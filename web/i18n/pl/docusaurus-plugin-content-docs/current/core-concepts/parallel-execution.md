@@ -37,6 +37,23 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--task-id <id>` |  | Wiąże uruchomienie z identyfikatorem zadania z planu sesji. |
 | `--isolation <mode>` |  | `worktree` tworzy świeży git worktree w tymczasowym katalogu worktree OMA. Worktree pozostaje z niezatwierdzonymi zmianami agenta, aby można było je przejrzeć, zatwierdzić i scalić albo odrzucić. |
 | `--read-only` |  | Dla recenzenta: agent nie zmienia żadnego pliku, a jego odpowiedź jest zapisywana jako raport. |
+| `--edit-only` |  | Zatwierdza edycje plików i nic więcej. Agent nie uruchamia żadnych poleceń, więc sprawdzenia wykonuje proces nadrzędny. Dostawca bez takiego trybu odmawia uruchomienia. |
+| `--model-id <id>` |  | Uruchamia na tym modelu, zapisanym tak, jak oczekuje docelowe CLI. Zastępuje skonfigurowany plan dla tego uruchomienia, łącznie z poziomem wysiłku i trasą dostawcy. |
+
+`--read-only`, `--edit-only` i brak obu to trzy poziomy uprawnień uruchomienia. Bez obu agent działa z flagą automatycznego zatwierdzania dostawcy.
+
+| Dostawca | `--edit-only` przekazuje | Skutek |
+|----------|--------------------------|--------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | Edycje są stosowane; powłoka jest niedostępna |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | Edycje są stosowane; powłoka jest odrzucana |
+| Antigravity | `--mode accept-edits` | Edycje są stosowane; powłoka jest odrzucana |
+| Qwen Code | `--approval-mode auto-edit` | Edycje są stosowane; powłoka jest niedostępna. Qwen resetuje tryb w folderze, któremu nie ufa |
+| Kiro | `--trust-tools=fs_read,fs_write` | Edycje są stosowane; powłoka jest odrzucana |
+| Codex | `--sandbox workspace-write` | Codex nie ma reguły na poziomie narzędzi: powłoka działa w piaskownicy, zapisy pozostają w workspace, a sieć jest wyłączona |
+| pi | `--exclude-tools bash,powershell` | Narzędzia powłoki są usunięte |
+| Cursor, OpenCode, Kilo, Kimi | (brak) | Odrzucane, chyba że `vendors.<id>.edit_only_flag` wskazuje ograniczenie |
+
+Pierwsze sześć wierszy uruchomiono na zainstalowanych CLI 2026-11-16 (Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). Cursor jest odrzucany, ponieważ jego narzędzie powłoki uruchamiało się bez `--force`, zarówno z `--sandbox enabled`, jak i bez niego. Własne reguły zezwoleń użytkownika u dostawcy nadal działają niezależnie od tych flag.
 
 ### Przykłady {#examples}
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: jedna sesja na pozycję z listy zadań {#agentbatch-worklist}
+
+Użyj przetwarzania wsadowego, gdy wiele pozycji ma tę samą postać, na przykład pliki do przetłumaczenia albo moduły do migracji. Pozycja jest gotowa wtedy, gdy potwierdzi to polecenie, a nie agent.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` to plik z jedną pozycją w wierszu (`-` czyta stdin). Puste wiersze i komentarze `#` są pomijane, a duplikaty usuwane.
+- `--check` to polecenie, które kończy się kodem 0, gdy pozycja jest gotowa. `{item}` jest zastępowane pozycją w każdym argumencie; polecenie uruchamia się bez powłoki.
+- `<prompt-template>` to plik zawierający `{item}`. Każda sesja otrzymuje wyrenderowany szablon, polecenie sprawdzające i bieżący wynik sprawdzenia.
+
+Wsad najpierw uruchamia sprawdzenie dla każdej pozycji i pomija te, które już przechodzą. Każda pozostała pozycja dostaje jedną sesję agenta na próbę, a proces nadrzędny ponownie uruchamia sprawdzenie po sesji. Czyste zakończenie agenta się nie liczy: liczy się wyłącznie sprawdzenie. Ponowne uruchomienie tego samego polecenia wznawia wsad, bo sprawdzenie rozstrzyga, co jeszcze zostało.
+
+| Flaga | Opis |
+|-------|------|
+| `--vendor <vendor>` | Dostawca CLI dla każdej pozycji |
+| `--fallback-vendors <vendors>` | Dostawcy, na których należy przełączać się po kolei, gdy bieżący ciągle zawodzi |
+| `--model-id <id>` | Model dla głównego dostawcy; dostawcy rezerwowi używają własnej konfiguracji |
+| `--edit-only` | Zatwierdzaj edycje plików i nic więcej |
+| `--concurrency <count>` | Liczba sesji działających jednocześnie (domyślnie 3) |
+| `--max-attempts <count>` | Liczba sesji na pozycję przed zgłoszeniem niepowodzenia (domyślnie 2) |
+| `--dry-run` | Uruchom sprawdzenia i wypisz, co zostałoby uruchomione |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | Takie samo znaczenie jak w `oma agent spawn` |
+
+Awaria dostawcy to uruchomienie kończące się kodem innym niż 0 lub 3, co oznacza błąd samego CLI dostawcy (limit, uwierzytelnianie, awaria). Nie zużywa ona próby. Po dwóch awariach dostawcy z rzędu wsad przechodzi do kolejnego dostawcy rezerwowego; gdy żaden nie został, zatrzymuje się i zgłasza pozostałe pozycje jako `not-run`, aby wyczerpany dostawca nie dostawał reszty listy.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+Raport trafia do `.agents/results/batch-<timestamp>/report.json` z jednym wpisem na pozycję: `already-passing`, `fixed`, `failed` albo `not-run`. Polecenie kończy się kodem 1, gdy dowolna pozycja ma status `failed` lub `not-run`.
 
 ---
 

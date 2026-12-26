@@ -11,7 +11,7 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | Settings | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | de naam (zie hieronder) | `.codex/agents` | Settings | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
@@ -20,14 +20,14 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extensie | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | — | Settings | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
+| MiniMax Code | `.agents/skills` | `/work` | — | Settings | — |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extensie | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | — | Extensie | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | — | Settings (project/lokaal/gebruiker; behoudt eigen hooks/HUD) | — |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins-pakket) |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` is de gedeelde map: die van het project en bij een globale installatie `~/.agents/skills`. Daarin staan elke skill en, als `<workflow>/SKILL.md`, een link naar elke workflow. In de skillmap van een host die de gedeelde map leest, zet OMA niets. Claude Code leest alleen zijn eigen mappen, Hermes leest de gedeelde map alleen als zijn instellingen die noemen, en de documentatie van de Kiro IDE noemt alleen `.kiro/skills`; deze drie krijgen in hun eigen map een link naar elke skill en workflow.
-
-Codex laat een `SKILL.md` die zelf een link is weg uit zijn lijst. Op macOS en Linux toont het daarom wel de skills maar geen workflow: noem de workflow in je bericht, bijvoorbeeld "Voer de workflow work uit". Op Windows zonder het recht om links te maken is het item een echt bestand, en werkt `$work` ook.
+`.agents/skills` is de gedeelde map: die van het project en bij een globale installatie `~/.agents/skills`. Daarin staan elke skill (`<skill>/SKILL.md`) en elke OMA-workflow (`<workflow>/SKILL.md`, gemarkeerd met `metadata.oma-kind: workflow`); bij een globale installatie is `~/.agents/skills/<name>` een maplink naar `~/.oma/.agents/skills/<name>`. Omdat elke `SKILL.md` een echt bestand is (nooit een bestandssymlink), toont Codex workflows direct naast skills (`$work` of `/`-menu) en ziet Antigravity geen oude `.agents/workflows/`-duplicaten. Zelfgemaakte workflows in `.agents/workflows/<name>.md` worden nog steeds gelinkt naar `.agents/skills/<name>/SKILL.md`. In de skillmap van een host die de gedeelde map leest, zet OMA niets. Claude Code leest alleen zijn eigen mappen, Hermes leest de gedeelde map alleen als zijn instellingen die noemen, en de documentatie van de Kiro IDE noemt alleen `.kiro/skills`; deze drie krijgen in hun eigen map een maplink naar elke skill en beschikbare workflow.
 
 Een hookbrug of een agentmap betekent niet dat er een subprocess-runtimeadapter is. Gemini is geen OMA-vendor; Antigravity CLI heeft een eigen integratie.
 
@@ -60,7 +60,7 @@ De manifesttrefwoorden (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `or
 Copilot leest niet-draagbare componenten uit de namespace `com.github.copilot/` die `oma emit` vanuit de SSOT vult:
 
 - `agents/<name>.agent.md`: dezelfde custom agents van Copilot die een projectinstallatie naar `.github/agents/` schrijft.
-- `commands/<workflow>.md`: één slashcommando per beschikbare workflow; elk leest `.agents/workflows/<workflow>.md` van het project.
+- `commands/<workflow>.md`: één slashcommando per beschikbare workflow; elk leest `.agents/skills/<workflow>/SKILL.md` van het project.
 - `rules/<rule>.instructions.md`: de regels met een bestandglob (`applyTo`) of `alwaysApply: true`; on-request-regels blijven bij de projectinstallatie.
 - `hooks/hooks.json` met `scripts/plugin-bootstrap.sh` en `scripts/plugin-hook.sh`: dezelfde fail-open scripts als de marketplace-invoer van Claude Code, uitgevoerd met `OMA_PLUGIN_VENDOR=copilot`. SessionStart voorziet de CLI en voert `oma install --yes` uit voor het huidige project; UserPromptSubmit, PreToolUse (Bash) en Stop sturen door naar `oma hook --vendor copilot` totdat de eigen registratie `.github/hooks/oma.json` van het project het overneemt. Elk commando eindigt op `|| true`, zodat een ontbrekende CLI of een onopgeloste pluginroot een toolaanroep nooit blokkeert.
 
@@ -105,7 +105,7 @@ Dit formaat is op 2026-11-05 gecontroleerd tegen de documentatie en de pakketres
 oma emit --target opencode-package
 ```
 
-De standaarduitvoer is `opencode-package/` (het enige geëmitte pakket dat gecommit blijft, zodat een clone het als directoryplugin kan laden); `--output-dir <base>` schrijft het onder `<base>/opencode-package/`. Het pakket (`oh-my-agent-opencode`) bevat de ongewijzigde SSOT-brug (`oma.ts`), een pakketinvoer (`index.ts`, de `main`/`exports`), `filter-test-output.sh` en een README. Het heeft geen afhankelijkheden; de `oma`-CLI moet op PATH staan, en elke hook faalt open wanneer die ontbreekt.
+De standaarduitvoer is `opencode-package/` (genegeerd door Git; de map wordt op aanvraag gegenereerd in plaats van gecommit, en de releaseworkflow publiceert het naar npm als `oh-my-agent-opencode` naast `pi-package/` en `commandcode-mod/`); `--output-dir <base>` schrijft het onder `<base>/opencode-package/`. Het pakket (`oh-my-agent-opencode`) bevat de ongewijzigde SSOT-brug (`oma.ts`), een pakketinvoer (`index.ts`, de `main`/`exports`), `filter-test-output.sh` en een README. Het heeft geen afhankelijkheden; de `oma`-CLI moet op PATH staan, en elke hook faalt open wanneer die ontbreekt.
 
 De twee hosts laden pakketplugins via verschillende contracten, en de invoer bedient beide vanuit één default export: OpenCode 2.x leest `{ id, setup(ctx) }` en `setup` registreert `ctx.session.hook("prompt" | "context" | "experimental.idle")` en `ctx.tool.hook("execute.before")`, elk omgezet naar de handlers `chat.message`, `experimental.chat.system.transform`, `session.idle` en `tool.execute.before` van de brug; Kilo Code en OpenCode 1.18.29+ vereisen een object met `server()`, en dat is de brug zelf. Handlerlogica wordt niet gedupliceerd.
 
@@ -120,7 +120,9 @@ Registreer het op pakketnaam in `.opencode/opencode.json` (project) of `~/.confi
 
 Kilo Code leest dezelfde sleutel uit `.kilo/kilo.json` of `~/.config/kilo/kilo.json`; `kilo plugin oh-my-agent-opencode` voegt de invoer voor je toe. Beide hosts dispatchen met de gedeelde identiteit `opencode`, die antwoordt in het Claude-JSON-dialect dat de brug leest. Een project waarin `oma link` al `./plugins/oma/oma.ts` heeft geregistreerd, heeft het pakket niet nodig; houd er één van de twee.
 
-OpenCode 2.x accepteert ook een directoryplugin (`"plugin": ["../path/to/opencode-package"]`, relatief ten opzichte van het configuratiebestand), die het geëmitte pakket zonder npm laadt. OpenCode 2.x vereist dat geconfigureerde pluginpaden mappen zijn en weigert een invoer van één bestand: de registratie `./plugins/oma/oma.ts` per project die `oma link` schrijft, wordt daar overgeslagen ("configured plugin path must be a directory"). Gebruik op OpenCode 2.x daarom dit pakket; Kilo Code laadt het bestand per project nog steeds.
+OpenCode 2.x accepteert ook een directoryplugin (`"plugin": ["../path/to/opencode-package"]`, relatief ten opzichte van het configuratiebestand), die het geëmitte pakket zonder npm laadt. OpenCode 2.x vereist dat geconfigureerde pluginpaden mappen zijn en weigert een invoer van één bestand: de registratie `./plugins/oma/oma.ts` per project die `oma link` schrijft, wordt daar overgeslagen ("configured plugin path must be a directory"). OpenCode 2.x laadt dezelfde installatie per project in plaats daarvan via het automatisch ontdekte `plugins/oma/index.ts`; Kilo Code laadt het bestand per project nog steeds.
+
+OpenCode 2.x laadt plug-ins vanuit de globale configuratiemap en vanuit de `.opencode` van elke map boven de sessiemap, en markeert een tweede plug-in met een al gebruikte ID als mislukt ("Duplicate plugin ID"). Wanneer een installatie per project onder een andere oma-installatie staat (een git-worktree binnen de hoofdcheckout, of een willekeurig project op een machine met een globale installatie), behoudt de buitenste installatie de ID `oh-my-agent` en voert de hooks voor de sessie uit. De installatie eronder meldt zich als `oh-my-agent.shadowed-<hash>` en registreert geen hooks, zodat de plug-inlijst geen fout toont en geen enkele hook tweemaal draait. Een geneste kopie die is gegenereerd door een oudere oma-versie blijft "Duplicate plugin ID" tonen totdat je haar opnieuw genereert met `oma update`.
 
 Geverifieerd op 2026-11-08 tegen OpenCode 2.2.6 en Kilo Code CLI 7.8.27: beide losten `plugin: ["oh-my-agent-opencode"]` op vanuit de projectconfiguratie (`opencode debug config`, `kilo debug config`), OpenCode probeerde de npm-installatie (een 404 tot het pakket is gepubliceerd) en bleef fail-open, en met het pakket in de plugincache van elke host (`<cache>/opencode/npm/<spec>/node_modules/`, `<cache>/kilo/packages/<spec>/node_modules/`) ontving een headless `run "orchestrate: say hi"` tegen een lokaal OpenAI-compatibel endpoint op beide hosts `[OMA WORKFLOW: ORCHESTRATE]` in de system prompt, gevolgd door de herhaalde invoeren van de persistente modus tot de reinforcementlimiet. De releaseworkflow publiceert het geëmitte pakket bij elke CLI-release naar npm als `oh-my-agent-opencode`.
 

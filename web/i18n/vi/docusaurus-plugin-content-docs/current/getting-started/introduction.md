@@ -41,7 +41,7 @@ Danh mục tách riêng ba khái niệm dễ nhầm:
 
 - **[Skill](./glossary.md#skill)** là các gói kiến thức domain dưới `.agents/skills/*/SKILL.md`. Chúng định tuyến từ ý định trong ngôn ngữ tự nhiên và tải tài nguyên theo từng lớp.
 - **[Định nghĩa agent](./glossary.md#agent-definition)** là các tệp dưới `.agents/agents/`. Chúng cung cấp persona subagent theo vendor và tham chiếu tới một hoặc nhiều skill.
-- **[Workflow](./glossary.md#workflow)** là các định nghĩa quy trình dưới `.agents/workflows/`. `oma-mode`, `work` và `ultrawork` là workflow [liên tục](./glossary.md#persistent-workflow); các workflow còn lại chạy tới báo cáo rồi không giữ chế độ liên tục.
+- **[Workflow](./glossary.md#workflow)** là các định nghĩa quy trình dưới `.agents/skills/<name>/SKILL.md` (`metadata.oma-kind: workflow`). `oma-mode`, `work` và `ultrawork` là workflow [liên tục](./glossary.md#persistent-workflow); các workflow còn lại chạy tới báo cáo rồi không giữ chế độ liên tục.
 
 Các phần dưới đây giữ lại danh mục skill chi tiết. Khi tên hoặc mô tả thay đổi, frontmatter của `SKILL.md` đang chạy là nguồn có thẩm quyền.
 
@@ -208,7 +208,7 @@ Keyword hook, skill injector và Stop hook chỉ chạy trên các host có bậ
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -221,7 +221,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Nguồn: `.agents/hooks/core/keyword-detector.ts` (bỏ qua slash command, khớp tên mode tường minh), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` và các tệp workflow dưới `.agents/workflows/`. Không phải workflow nào cũng có mọi cổng kiểm tra: `/work` chạy verify script, `/review` chạy QA review, còn `/oma-mode` thêm [judge](./glossary.md#judge).
+Nguồn: `.agents/hooks/core/keyword-detector.ts` (bỏ qua slash command, khớp tên mode tường minh), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` và các tệp workflow dưới `.agents/skills/*/SKILL.md`. Không phải workflow nào cũng có mọi cổng kiểm tra: `/work` chạy verify script, `/review` chạy QA review, còn `/oma-mode` thêm [judge](./glossary.md#judge).
 
 ---
 
@@ -258,6 +258,12 @@ Khi chạy trong Claude Code, oh-my-agent hiển thị chỉ báo trạng thái 
 
 HUD được cung cấp bởi `.agents/hooks/core/hud.ts`, dùng tính năng hook `statusLine` của Claude Code.
 
+### Command Code
+
+Command Code không có lệnh `statusLine` tự do: hàng bên dưới ô nhập là một đối tượng `statusline` có cấu trúc trong `~/.commandcode/settings.json`, được cấu hình bằng `/statusline`. Khi OMA cài đặt hoặc liên kết Command Code, nó khởi tạo sẵn bố cục mặc định **một lần**, chỉ khi bạn chưa có `statusline` của riêng mình. Bố cục này bật các mục tích hợp tương ứng với OMA HUD: mô hình, mức dùng ngữ cảnh, nhánh Git và các huy hiệu tác vụ nền, chế độ quyền, IDE, pull request, taste và gợi ý phím tắt, cùng mô hình giai đoạn ghim bên phải và nhóm `legacy-mods`. Một `statusline` có sẵn không bao giờ bị ghi đè, các khóa cấu hình khác được giữ nguyên, và `oma uninstall` chỉ gỡ khóa này khi nó vẫn giống hệt bản khởi tạo của OMA; mọi thay đổi bạn tự cấu hình hoặc chỉnh bằng `/statusline` đều được giữ lại.
+
+Các trường mà mục tích hợp không hiển thị được (chi phí phiên, giới hạn 5h/7d, số dòng thêm/xóa, trạng thái subagent và hàng đợi, workflow OMA đang chạy, token và nhãn `[OMA]`) sẽ cần một đoạn mod Command Code qua `cmd.ui.setStatus`. OMA chưa cung cấp đoạn này: dữ liệu thanh trạng thái của vendor chứa chi phí và giới hạn tốc độ không được truyền tới mod, còn mod `oh-my-agent-commandcode` được cài riêng bằng `cmd mods add`. Nhóm `legacy-mods` khởi tạo sẵn đã bật, nên mọi đoạn mod trong tương lai sẽ hiển thị trên hàng mà không cần đổi cấu hình.
+
 ---
 
 ## Tự động phát hiện
@@ -288,8 +294,8 @@ oh-my-agent không chỉ giới hạn ở Claude Code. Vendor có hook dùng chu
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | Không có |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | Không có |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML `[[hooks]]` chỉ global trong `~/.kimi-code/config.toml`) | Không có |
-| **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | Không có |
+| **Antigravity** | `.agents/hooks.json` → `oma hook script --vendor antigravity` (`PreInvocation` / `PreToolUse` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | bản khởi tạo `statusline` có cấu trúc → `~/.commandcode/settings.json` (mục tích hợp; không có lệnh tự do) |
 | **OpenCode** | Bridge trong process (`installOpencodePlugin`) → `oma hook run --raw` | Không có |
 | **pi** | Bridge trong process (`installPiExtension`) → `oma hook run --raw` | Không có |
 

@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | Geordende, komma-gescheiden vendor-fallbacks wanneer de primaire vendor niet kan draaien. |
 | `--task-id <id>` | | Koppel de spawn aan een task-ID uit het sessieplan. |
 | `--isolation <mode>` | | `worktree` maakt een verse git-worktree onder de tijdelijke OMA-worktreemap. De worktree blijft beschikbaar, met de niet-gecommitte wijzigingen van de agent, om ze te bekijken, te committen en te mergen of weg te gooien. |
-| `--read-only` | | Voor een reviewer: de agent wijzigt geen bestand, en zijn antwoord wordt als rapport opgeslagen. |
+| `--read-only` | | Voor een reviewer: de agent wijzigt geen enkel bestand en het antwoord wordt als rapport opgeslagen. |
+| `--edit-only` | | Keurt bestandsbewerkingen goed en niets anders. De agent voert geen commando's uit, dus het bovenliggende proces draait de controles. Een vendor zonder zo'n modus weigert de start. |
+| `--model-id <id>` | | Draait op dit model, gespeld zoals de doel-CLI het verwacht. Vervangt het geconfigureerde plan voor deze spawn, inclusief effort en providerroute. |
+
+`--read-only`, `--edit-only` en geen van beide zijn de drie machtigingsniveaus van een spawn. Zonder beide draait de agent met de auto-approve-vlag van de vendor.
+
+| Vendor | `--edit-only` geeft door | Effect |
+|--------|--------------------------|--------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | Bewerkingen worden toegepast; shell is niet beschikbaar |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | Bewerkingen worden toegepast; shell wordt geweigerd |
+| Antigravity | `--mode accept-edits` | Bewerkingen worden toegepast; shell wordt geweigerd |
+| Qwen Code | `--approval-mode auto-edit` | Bewerkingen worden toegepast; shell is niet beschikbaar. Qwen zet de modus terug in een map die het niet vertrouwt |
+| Kiro | `--trust-tools=fs_read,fs_write` | Bewerkingen worden toegepast; shell wordt geweigerd |
+| Codex | `--sandbox workspace-write` | Codex heeft geen regel op toolniveau: de shell draait in de sandbox, schrijfacties blijven in de workspace en het netwerk staat uit |
+| pi | `--exclude-tools bash,powershell` | Shelltools worden verwijderd |
+| Cursor, OpenCode, Kilo, Kimi | (geen) | Geweigerd tenzij `vendors.<id>.edit_only_flag` een beperking opgeeft |
+
+De eerste zes rijen zijn op 2026-11-16 getest tegen de geïnstalleerde CLI's (Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). Cursor wordt geweigerd omdat zijn shelltool zonder `--force` draaide, zowel met als zonder `--sandbox enabled`. Eigen allow-regels van de gebruiker bij een vendor blijven bovenop deze vlaggen gelden.
 
 ### Voorbeelden
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: één sessie per item op de werklijst {#agentbatch-worklist}
+
+Gebruik een batch wanneer veel items dezelfde vorm hebben, zoals bestanden om te vertalen of modules om te migreren. Elk item is klaar wanneer een commando dat zegt, niet wanneer een agent dat zegt.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` is een bestand met één item per regel (`-` leest stdin). Lege regels en `#`-commentaar worden overgeslagen en duplicaten verwijderd.
+- `--check` is een commando dat eindigt met 0 wanneer een item klaar is. `{item}` wordt in elk argument vervangen door het item; het commando draait zonder shell.
+- `<prompt-template>` is een bestand dat `{item}` bevat. Elke sessie krijgt het ingevulde sjabloon, het controlecommando en de huidige uitvoer van de controle.
+
+De batch voert eerst de controle uit voor elk item en slaat de geslaagde over. Elk overgebleven item krijgt één agentsessie per poging, waarna het bovenliggende proces de controle opnieuw uitvoert. Een foutloze exit van de agent telt niet: alleen de controle telt. Hetzelfde commando opnieuw uitvoeren hervat de batch, omdat de controle bepaalt wat er nog over is.
+
+| Vlag | Beschrijving |
+|------|--------------|
+| `--vendor <vendor>` | CLI-vendor voor elk item |
+| `--fallback-vendors <vendors>` | Vendors om op volgorde naar over te schakelen wanneer de huidige blijft falen |
+| `--model-id <id>` | Model voor de primaire vendor; fallback-vendors gebruiken hun eigen configuratie |
+| `--edit-only` | Bestandsbewerkingen goedkeuren en niets anders |
+| `--concurrency <count>` | Sessies tegelijk (standaard 3) |
+| `--max-attempts <count>` | Sessies per item voordat het als mislukt wordt gemeld (standaard 2) |
+| `--dry-run` | De controles uitvoeren en melden wat zou worden gestart |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | Zelfde betekenis als bij `oma agent spawn` |
+
+Een vendorfout is een spawn die eindigt met een andere code dan 0 of 3, wat betekent dat de vendor-CLI zelf faalde (quotum, authenticatie, crash). Die kost geen poging. Na twee vendorfouten op rij schakelt de batch over naar de volgende fallback-vendor; als er geen over is, stopt hij en meldt de resterende items als `not-run`, zodat een uitgeputte vendor niet de rest van de werklijst krijgt.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+Het rapport wordt geschreven naar `.agents/results/batch-<timestamp>/report.json` met één vermelding per item: `already-passing`, `fixed`, `failed` of `not-run`. Het commando eindigt met 1 wanneer een item `failed` of `not-run` is.
 
 ---
 

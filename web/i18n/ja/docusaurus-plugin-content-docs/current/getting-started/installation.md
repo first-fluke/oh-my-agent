@@ -64,9 +64,10 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 - **Claude Code 設定**: `.claude/settings.json` の未設定のキーが補完されます。`skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180` と、auto memory、adaptive thinking、エラーレポート、組み込みの git 指示をオフにする env フラグが含まれます。すでに設定している値は保持されます。
 - **確認なしで実行されるコマンド**: Claude Code では `git add`、`ls`、`oma`、`oma-code` のツール（`.claude/settings.json` の `permissions.allow`）、Qwen Code では `ls` と `oma`（`.qwen/settings.json`）です。再び確認させるには、同じ項目を `permissions.ask` にも書きます。削除しただけの項目は次の `oma update` で戻ります。
 - **co-author トレーラー**: Claude Code のコミット attribution が `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` になり、PR には "Generated with oh-my-agent" の一行が付きます。オフにするには `scm.co_author.enabled: false` を設定してください。
+- **ネイティブのコミットトレーラーをオフ**: `scm.co_author` の設定にかかわらず、Copilot CLI 向けの `.github/copilot/settings.json` には `includeCoAuthoredBy: false` を、Command Code 向けの `.commandcode/settings.json` には `attribution.commit: ""` を設定し、Command Code が `Co-authored-by: CommandCodeBot` を付けないようにします。グローバルインストールでは Command Code の設定を `~/.commandcode/settings.json` に書き込みます。Copilot の設定はプロジェクトごとです。
 - **commit-msg ガード**: `.githooks/commit-msg` は、`.githooks/co-authors.allow` にも `scm.co_author.email` にもない `Co-authored-by` アドレスを拒否します。`git config --local core.hooksPath .githooks` が設定されるのはプロジェクトの初回インストール時だけで、値が未設定であり、ほかにフックを管理するもの（hk、husky、lefthook、pre-commit、または `.git/hooks` 内のファイル）がない場合に限ります。それ以外の場合は、oma がガードを有効にする方法を表示します。以前のリリースがこの値を設定し、自分のフックが実行されなくなった場合は、`git config --unset core.hooksPath` を実行してください。オプトアウトするには `scm.co_author.enforce_hook: false` を設定してください。
 - **バックグラウンド更新**: `oma update` はバックグラウンドで `oma` CLI を更新し（止めるには `auto_update_cli: false` または `OMA_SKIP_VERSION_CHECK=1`）、それに対応する `oma-code` を取得します。
-- **非対話の実行**（`-y`、`OMA_YES=1`、`CI=true`）では、`--preset` で別のプリセットを選ばない限り `All` スキルプリセットと `model_preset: auto`、バックエンド言語として Python を使います。`mcp.devtools_browsers` にブラウザがすでに登録されていない限り、ブラウザ MCP は選択されません（Aside のインストールスクリプトも実行しません）。
+- **非対話の実行**（`-y`、`OMA_YES=1`、`CI=true`）では、`--preset` で別のプリセット（ロールバンドルまたは従来のスキルプリセット）を選ばない限り、再インストール時は保存済みのインストールプリセット、それ以外はすべてのスキルを使い、あわせて `model_preset: auto` とバックエンド言語として Python を使います。保存済みの `mcp.devtools_browsers` 項目、または `marketing` のようなロールバンドルがすでに選択していない限り、ブラウザ MCP は選択されません（Aside のインストールスクリプトも実行しません）。`--preset` なしの初回無人実行ではすべてのスキルをインストールしますが、保存済みの `preset:` は書き込みません。選択を保存するには `--preset all` を渡してください。
 
 ---
 
@@ -78,55 +79,70 @@ bunx oh-my-agent@latest
 
 このコマンドは依存関係のブートストラップなしで対話式インストーラーを起動します。事前に bun をインストールしてください。
 
-インストーラーで[スキルプリセット](./glossary.md#skill-preset)を選びます。現在のプリセットは `cli/constants/skill-data.ts` の `PRESETS` で定義されています。
+インストーラーは最初にインストールプリセットを尋ね、そのあと初期設定された各値を調整できます。ロールバンドルは `cli/platform/install-presets.ts` に、従来のスキル専用プリセットは `cli/constants/skill-data.ts` の `PRESETS` に定義されています。2 つの層で共通する `--preset` 名は `all` だけで、どちらの層でも全スキル一覧を指します。
 
 ### プリセット {#presets}
 
 リポジトリで必要な作業に合うプリセットを選んでください。下の表のスキル名は `oma-` 接頭辞を省略しています。
 
+**ロールインストールプリセット**は複数のプロンプトにまとめて答えます。スキル一覧、DevTools ブラウザ MCP の選択、コードインテリジェンスプロバイダーの初期値を設定し、後から `oma update` が適用する新スキル方針も保持します。初期設定された各値は対話モードでそれぞれのプロンプト（またはプロバイダーフラグ）から個別に上書きできます。再インストール時は保存済みのプロバイダー選択やブラウザ選択が引き続き初期値より優先されます。
+
+| プリセット | 選ぶ場面（プロジェクトの種類） | 含まれるスキル | ブラウザ MCP 初期選択 | コードインテリジェンス | 更新時の新スキル |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | 任意のプロジェクト、またはすべてのワークフローをそのまま使いたい場合 | レジストリ内のすべてのスキル (33) | デフォルトのプロンプト（対話時は Aside を事前選択、無人時は保存済みがない限りなし） | `oma-code` | 追加する（`--with-new-skills` の動作） |
+| **engineer** | ソフトウェアリポジトリ：実装、レビュー、デバッグ、インフラ、リポジトリのワークフロー | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | デフォルトのプロンプト | `oma-code` | 自動インストールしない（追加するには `--with-new-skills` を渡す） |
+| **researcher** | 文献・市場・文書調査と学術執筆 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 初期選択なし（保存済みの選択が引き続き優先） | `oma-code` | 自動インストールしない（追加するには `--with-new-skills` を渡す） |
+| **marketing** | 市場調査、ビジュアルデザイン、コンテンツ制作、スライド作成 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools を初期選択（保存済みの選択が引き続き優先） | `oma-code` | 自動インストールしない（追加するには `--with-new-skills` を渡す） |
+
+対話プロンプトまたは `--preset all|engineer|researcher|marketing` で選んだロールバンドルは、`.agents/oma-config.yaml` のトップレベル `preset:` として保存されます。`oma update`（新スキル方針を読む）と `oma update mcp`（保存済みのブラウザ選択がないときにブラウザ初期選択を再適用する）がこれを再適用します。別のバンドルへ切り替えて保存するには、`oma update` または `oma update mcp` に `--preset <name>` を渡してください。非対話の再インストールでは保存済みのバンドルを再利用します。保存済みバンドルのない初回非対話実行はすべてのスキルをインストールしますが `preset:` は書き込みません。保存するには `--preset all` を渡してください。
+
+**従来のスキル専用プリセット**も既存スクリプト向けに `--preset` で引き続き受け付けます。選ぶのはスキルの軸だけで、ブラウザ MCP、コードインテリジェンスプロバイダー、新スキル方針は初期設定せず、`preset:` にも保存しません。共有ファイル、エージェント、ワークフロー、フック、プロバイダー設定は引き続きランタイムインストーラーに従い、より小さいプリセットで再インストールしても以前にインストール済みのスキルは保持されます。
+
 | プリセット | 選ぶ場面（プロジェクトの種類） | 含まれるスキル | 数 |
 |--------|-------------------------------|-----------------|-------|
-| **all** | 任意のプロジェクト、またはすべてのワークフローをそのまま使いたい場合 | レジストリ内のすべてのスキル | 32 |
-| **fullstack** | バックエンドと Terraform インフラを持つ Web とモバイルのクライアント | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | バックエンドとデータベースを持つ Web フロントエンド | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | バックエンドと Terraform インフラを持つ Web とモバイルのクライアント | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | バックエンドとデータベースを持つ Web フロントエンド | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | バックエンドとデータベースを持つモバイルアプリ | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | Web UI のみ | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | Web UI のみ | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | データベースを持つ API またはサービス | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | モバイルアプリのみ | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | インフラ、CI/CD、オブザーバビリティの作業 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | セキュリティスキャン、コードレビュー、修正 | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | 論文、市場調査、PDF/HWP/Office の変換 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | デザインアセット、画像、音声、文章コンテンツ | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | デザインアセット、画像、音声、文章コンテンツ | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-プリセットはスキルのまとまりです。スキルごとにサブエージェント定義を1つ作るものではありません。`all` プリセットは実行時のスキルレジストリから展開されるため、リポジトリに追加されたスキルも一覧に反映されます。ドメインプリセットには、その用途のスキルだけが含まれます。
+プリセットはスキルのまとまりです。スキルごとにサブエージェント定義を1つ作るものではありません。`all` プリセットは実行時のスキルレジストリから展開されるため、リポジトリに追加されたスキルも一覧に反映されます。厳選されたロールバンドルと従来のドメインプリセットには、その用途のスキルだけが含まれます。
 
 コマンドラインからプリセットを選ぶこともできます。
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` には表内の名前を指定でき、対話式のスキル選択や非対話時のデフォルトである `all` より優先されます。未知の名前はインストール開始前に拒否されます。オプションを省略すると、従来の選択フローが維持されます。このオプションが選ぶのはスキルのみであり、共有ファイル、エージェント、ワークフロー、フック、プロバイダー設定は引き続きランタイムインストーラーに従って導入されます。より小さいプリセットで再インストールしても、以前にインストール済みのスキルは保持されます。カスタム選択は対話式メニューでのみ利用でき、`custom` や空の値は `--preset` では受け付けられません。
+`--preset` には上の表のロールバンドル名と従来名を指定でき、対話式のプリセット・スキル選択や非対話時のデフォルトである `all` より優先されます。未知の名前はインストール開始前に拒否されます。オプションを省略すると、対話時はプリセットを尋ね、無人実行時は従来の選択フローを維持します。カスタム選択は対話式メニューでのみ利用でき、`custom` や空の値は `--preset` では受け付けられません。対話モードでは、カスタマイズするかどうかを尋ねられたときにロールバンドルの初期スキルを微調整できます。
 
 インストール後は、選択されたスキル一覧とワークフローの利用可能状況レポートを確認してください。ワークフローが公開されるのは、必要なスキルマニフェストに有効な名前と説明が揃っている場合だけです。既存で保持されたスキルによってそれらの要件を満たすこともできます。条件付き参照は別途報告され、選択したプリセットを拡張することはありません。このチェックはマニフェストを対象としており、ツール、プロバイダー、認証情報、実行については別途確認が必要です。
 
 ### プリセット外のスキルが必要なワークフロー {#workflows-that-need-skills-outside-a-preset}
 
-どのプリセットもワークフローとエージェント定義をすべてコピーします。ただし、コマンドやプロンプトが公開されるのは、必要なスキルが利用可能なワークフローだけです。たとえば、新規の `frontend` インストールでは `oma-docs` がないため `/docs` は利用できません。一方、`/work`、`/ultrawork` は、プリセットに含まれる PM、QA、orchestration の各スキルがエントリー要件を満たすため利用できます。インストーラーは `all` へ切り替えずに、その不足スキルを報告します。
+どのプリセットもワークフローとエージェント定義をすべてコピーします。ただし、コマンドやプロンプトが公開されるのは、必要なスキルが利用可能なワークフローだけです。たとえば、新規の frontend インストールでは `oma-docs` がないため `/docs` は利用できません。一方、`/work`、`/ultrawork` は、プリセットに含まれる PM、QA、orchestration の各スキルがエントリー要件を満たすため利用できます。ロールバンドルも同じ規則に従います。新規の `engineer` インストールでは `/docs`、`/explain`、`/security` を満たし、新規の `researcher` インストールでは `/explain` を満たしますが PM も QA もないため `/plan` や `/review` は満たしません。新規の `marketing` インストールでは `/video` と `/plan` を満たしますが `/review` は満たしません。インストーラーは `all` へ切り替えずに、その不足スキルを報告します。
 
 | ワークフロー | 必須のエントリースキル | それらを含むプリセット |
 |----------|-------------|-------------------------|
 | `/oma-mode` | なし | すべてのプリセット |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | すべてのプリセット |
 
 分岐固有の参照は引き続き参考情報扱いです。たとえば `/convert` は入力を検査したうえで PDF、HWP、動画ツールを選び、`/oma-mode` と `/ultrawork` はリファクタリングの分岐で `oma-refactor` を必要とする場合があります。これらは無条件のエントリー要件ではありません。
@@ -327,11 +343,12 @@ agents:
 |-------|------|-------------|-------------|
 | `language` | string | はい | 応答言語コード。en、ko、ja、zh、es、fr、de、pt、ru、nl、pl に対応します。 |
 | `model_preset` | string | はい | アクティブな[モデルプリセット](./glossary.md#model-preset)キー。`auto` は現在のランタイムに従います。固定キーには `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro`、`mixed` があります。[エージェント別モデル](../guide/per-agent-models.md)を参照してください。 |
+| `preset` | string | いいえ | インストール時に選んだ保存済みのロールインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。`oma update` は新スキル方針を、`oma update mcp` はブラウザ初期選択を再適用します。どちらのコマンドでも `--preset` を渡すと別のバンドルで上書き保存できます。[プリセット](#presets)を参照してください。`model_preset` とは別です。 |
 | `agents` | map | いいえ | ロールごとのモデル上書き設定です。`agents.default` には `cli`（`oma agent spawn` だけが読み取ります。ランタイムが不明なときにスポーンするベンダーです）と、デフォルトの `effort`、`thinking`、`memory` を指定します。 |
 | `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`oma-code` または `gortex`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
 | `date_format` | string | いいえ | タイムスタンプ形式（`ISO`、`US`、`EU`）。デフォルトは `ISO` です。 |
 | `timezone` | string | いいえ | タイムゾーン識別子（例: `Asia/Seoul`）。省略するとホストのシステムタイムゾーンを使います。 |
-| `auto_update_cli` | boolean | いいえ | 通常の CLI チェックでバックグラウンド更新を許可するかどうか。デフォルトは `true` で、`false` にすると無効になります。 CLI がプロジェクトのアセットより古い場合、`oma update` はまず CLI を更新し、再実行を求めます。更新できない場合は、アセットを変更せずに停止します。 |
+| `auto_update_cli` | boolean | いいえ | `oma update` が CLI も同時に更新するかどうか。パッケージマネージャーの完了を待ち、PATH が選択するバージョンを確認します。デフォルトは `true` で、`false` にすると無効になります。CLI がプロジェクトのアセットより古い場合、`oma update` はまず CLI を更新し、再実行を求めます。更新できない場合は、アセットを変更せずに停止します。 |
 | `telemetry` | boolean | いいえ | ベンダーのテレメトリーを許可するかどうか。デフォルトは `false` です。 |
 | `agents` | map | いいえ | エージェントごとの部分オーバーライド（オブジェクト型の `AgentSpec`）。プリセットのデフォルトに浅くマージします。 |
 | `models` | map | いいえ | ユーザー定義のモデルスラッグ。以前は `models.yaml` に置かれていました。 |

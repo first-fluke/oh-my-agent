@@ -11,7 +11,7 @@ description: Odkrywanie umiejętności, definicje agentów, hooki i formaty paki
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | Settings | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | nazwę (patrz niżej) | `.codex/agents` | Settings | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (pakiet Agent Plugins) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
@@ -20,14 +20,14 @@ description: Odkrywanie umiejętności, definicje agentów, hooki i formaty paki
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extension | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | — | Settings | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (pakiet Agent Plugins) |
+| MiniMax Code | `.agents/skills` | `/work` | — | Settings | — |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extension | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | — | Extension | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | — | Settings (projekt/lokalnie/użytkownik; zachowuje własne hooki/HUD) | — |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (pakiet Agent Plugins) |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` to folder wspólny: ten w projekcie, a przy instalacji globalnej `~/.agents/skills`. Zawiera każdą umiejętność oraz, jako `<workflow>/SKILL.md`, dowiązanie do każdego workflowu. W folderze umiejętności hosta, który czyta folder wspólny, OMA niczego nie umieszcza. Claude Code czyta tylko własne foldery, Hermes czyta folder wspólny tylko wtedy, gdy wskazują go jego ustawienia, a dokumentacja Kiro IDE wymienia tylko `.kiro/skills`; te trzy hosty otrzymują we własnym folderze dowiązanie do każdej umiejętności i każdego workflowu.
-
-Codex pomija na swojej liście `SKILL.md`, który sam jest dowiązaniem. Dlatego w macOS i Linuksie pokazuje umiejętności, ale żadnego workflowu: podaj nazwę workflowu w wiadomości, na przykład „Uruchom workflow work”. W Windows bez prawa do tworzenia dowiązań wpis jest prawdziwym plikiem i `$work` też działa.
+`.agents/skills` to folder wspólny: ten w projekcie, a przy instalacji globalnej `~/.agents/skills`. Zawiera każdą umiejętność (`<skill>/SKILL.md`) oraz każdy workflow OMA (`<workflow>/SKILL.md`, oznaczony `metadata.oma-kind: workflow`); przy instalacji globalnej `~/.agents/skills/<name>` jest dowiązaniem katalogowym do `~/.oma/.agents/skills/<name>`. Ponieważ każdy `SKILL.md` jest prawdziwym plikiem (nigdy dowiązaniem symbolicznym pliku), Codex pokazuje workflowy bezpośrednio obok umiejętności (`$work` albo menu `/`), a Antigravity nie widzi starych duplikatów `.agents/workflows/`. Własne workflowy użytkownika umieszczone w `.agents/workflows/<name>.md` nadal są linkowane do `.agents/skills/<name>/SKILL.md`. W folderze umiejętności hosta, który czyta folder wspólny, OMA niczego nie umieszcza. Claude Code czyta tylko własne foldery, Hermes czyta folder wspólny tylko wtedy, gdy wskazują go jego ustawienia, a dokumentacja Kiro IDE wymienia tylko `.kiro/skills`; te trzy hosty otrzymują we własnym folderze dowiązanie katalogowe do każdej umiejętności i każdego dostępnego workflowu.
 
 Mostek hooków albo katalog agentów nie oznacza adaptera runtime'u podprocesu. Gemini nie jest dostawcą OMA; Antigravity CLI ma własną integrację.
 
@@ -60,7 +60,7 @@ Słowa kluczowe manifestu (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, 
 Copilot czyta nieprzenośne komponenty z przestrzeni nazw `com.github.copilot/`, którą `oma emit` wypełnia ze SSOT:
 
 - `agents/<name>.agent.md`: te same niestandardowe agenty Copilot, które instalacja projektu zapisuje do `.github/agents/`.
-- `commands/<workflow>.md`: jedno polecenie slash na dostępny workflow; każde czyta `.agents/workflows/<workflow>.md` projektu.
+- `commands/<workflow>.md`: jedno polecenie slash na dostępny workflow; każde czyta `.agents/skills/<workflow>/SKILL.md` projektu.
 - `rules/<rule>.instructions.md`: reguły z globem plików (`applyTo`) albo `alwaysApply: true`; reguły na żądanie zostają przy instalacji projektu.
 - `hooks/hooks.json` ze `scripts/plugin-bootstrap.sh` i `scripts/plugin-hook.sh`: te same skrypty fail-open co we wpisie marketplace Claude Code, uruchamiane z `OMA_PLUGIN_VENDOR=copilot`. SessionStart dostarcza CLI i uruchamia `oma install --yes` dla bieżącego projektu; UserPromptSubmit, PreToolUse (Bash) i Stop przekazują do `oma hook --vendor copilot`, dopóki nie przejmie tego rejestracja `.github/hooks/oma.json` projektu. Każde polecenie kończy się `|| true`, więc brakujące CLI albo nierozstrzygnięty katalog główny wtyczki nigdy nie blokuje wywołania narzędzia.
 
@@ -105,7 +105,7 @@ Ten format sprawdzono 2026-11-05 względem dokumentacji zainstalowanego pakietu 
 oma emit --target opencode-package
 ```
 
-Domyślne wyjście to `opencode-package/` (jedyny emitowany pakiet, który pozostaje commitowany, więc klon może załadować go jako wtyczkę katalogową); `--output-dir <base>` zapisuje je w `<base>/opencode-package/`. Pakiet (`oh-my-agent-opencode`) zawiera niezmieniony mostek SSOT (`oma.ts`), wpis pakietu (`index.ts`, `main`/`exports`), `filter-test-output.sh` i README. Nie ma zależności; CLI `oma` musi być na PATH, a każdy hook działa w trybie fail-open, gdy go brakuje.
+Domyślne wyjście to `opencode-package/` (ignorowane przez Git; drzewo jest generowane na żądanie zamiast commitowane, a workflow wydania publikuje je w npm jako `oh-my-agent-opencode` obok `pi-package/` i `commandcode-mod/`); `--output-dir <base>` zapisuje je w `<base>/opencode-package/`. Pakiet (`oh-my-agent-opencode`) zawiera niezmieniony mostek SSOT (`oma.ts`), wpis pakietu (`index.ts`, `main`/`exports`), `filter-test-output.sh` i README. Nie ma zależności; CLI `oma` musi być na PATH, a każdy hook działa w trybie fail-open, gdy go brakuje.
 
 Oba hosty ładują wtyczki pakietowe przez różne kontrakty, a wpis obsługuje oba z jednego domyślnego eksportu: OpenCode 2.x czyta `{ id, setup(ctx) }`, a `setup` rejestruje `ctx.session.hook("prompt" | "context" | "experimental.idle")` i `ctx.tool.hook("execute.before")`, każde zaadaptowane na handlery mostka `chat.message`, `experimental.chat.system.transform`, `session.idle` i `tool.execute.before`; Kilo Code i OpenCode 1.18.29+ wymagają obiektu z `server()`, którym jest sam mostek. Logika handlerów nie jest duplikowana.
 
@@ -120,7 +120,9 @@ Zarejestruj go nazwą pakietu w `.opencode/opencode.json` (projekt) albo `~/.con
 
 Kilo Code czyta ten sam klucz z `.kilo/kilo.json` albo `~/.config/kilo/kilo.json`; `kilo plugin oh-my-agent-opencode` dodaje wpis. Oba hosty dispatchują ze współdzieloną tożsamością `opencode`, która odpowiada w dialekcie JSON Claude czytanym przez mostek. Projekt, w którym `oma link` już zarejestrował `./plugins/oma/oma.ts`, nie potrzebuje pakietu; zostaw jedno albo drugie.
 
-OpenCode 2.x przyjmuje też wtyczkę katalogową (`"plugin": ["../path/to/opencode-package"]`, względnie wobec pliku konfiguracji), która ładuje wyemitowany pakiet bez npm. OpenCode 2.x wymaga, aby skonfigurowane ścieżki wtyczek były katalogami, i odrzuca wpis jednoplikowy: rejestracja per projekt `./plugins/oma/oma.ts`, którą zapisuje `oma link`, jest tam pomijana („configured plugin path must be a directory”), więc na OpenCode 2.x użyj tego pakietu; Kilo Code nadal ładuje plik per projekt.
+OpenCode 2.x przyjmuje też wtyczkę katalogową (`"plugin": ["../path/to/opencode-package"]`, względnie wobec pliku konfiguracji), która ładuje wyemitowany pakiet bez npm. OpenCode 2.x wymaga, aby skonfigurowane ścieżki wtyczek były katalogami, i odrzuca wpis jednoplikowy: rejestracja per projekt `./plugins/oma/oma.ts`, którą zapisuje `oma link`, jest tam pomijana („configured plugin path must be a directory”). OpenCode 2.x ładuje tę samą instalację per projekt przez automatycznie wykrywane `plugins/oma/index.ts`; Kilo Code nadal ładuje plik per projekt.
+
+OpenCode 2.x ładuje wtyczki z globalnego katalogu konfiguracji oraz z `.opencode` każdego katalogu powyżej katalogu sesji i oznacza drugą wtyczkę o zajętym już identyfikatorze jako nieudaną („Duplicate plugin ID”). Gdy instalacja per projekt znajduje się pod inną instalacją oma (np. git worktree utworzony wewnątrz głównego checkoutu albo dowolny projekt na maszynie z instalacją globalną), najbardziej zewnętrzna instalacja zachowuje identyfikator `oh-my-agent` i uruchamia hooki sesji. Instalacja poniżej zgłasza się jako `oh-my-agent.shadowed-<hash>` i nie rejestruje hooków, więc lista wtyczek nie pokazuje błędów i żaden hook nie uruchamia się dwukrotnie. Zagnieżdżona kopia wygenerowana przez starsze wydanie oma nadal pokazuje „Duplicate plugin ID”, dopóki nie zostanie odświeżona przez `oma update`.
 
 Zweryfikowano 2026-11-08 względem OpenCode 2.2.6 i Kilo Code CLI 7.8.27: oba rozstrzygnęły `plugin: ["oh-my-agent-opencode"]` z konfiguracji projektu (`opencode debug config`, `kilo debug config`), OpenCode próbowało instalacji npm (404, dopóki pakiet nie zostanie opublikowany) i pozostało w trybie fail-open, a po umieszczeniu pakietu w cache wtyczek każdego hosta (`<cache>/opencode/npm/<spec>/node_modules/`, `<cache>/kilo/packages/<spec>/node_modules/`) bezgłowe `run "orchestrate: say hi"` wobec lokalnego endpointu zgodnego z OpenAI otrzymało `[OMA WORKFLOW: ORCHESTRATE]` w prompcie systemowym na obu hostach, a następnie ponowne wejścia trybu trwałego aż do limitu wzmocnień. Workflow wydań publikuje wyemitowany pakiet w npm jako `oh-my-agent-opencode` przy każdym wydaniu CLI.
 

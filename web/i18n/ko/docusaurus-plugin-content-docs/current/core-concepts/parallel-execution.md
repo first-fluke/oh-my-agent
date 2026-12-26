@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | 기본 벤더를 실행할 수 없을 때 사용할 쉼표로 구분한 벤더 폴백 순서입니다. |
 | `--task-id <id>` | | 세션 계획의 태스크 ID에 스폰을 연결합니다. |
 | `--isolation <mode>` | | `worktree`는 임시 OMA 워크트리 디렉토리 아래에 새 git 워크트리를 만듭니다. 에이전트의 변경은 커밋되지 않은 채로 워크트리에 남으므로, 검토한 뒤 커밋하고 머지하거나 폐기할 수 있습니다. |
-| `--read-only` | | 리뷰어용입니다. 에이전트는 파일을 바꾸지 않고, 답변은 보고서로 저장됩니다. |
+| `--read-only` | | 리뷰어용 옵션입니다. 에이전트가 파일을 수정하지 않으며 응답이 보고서로 저장됩니다. |
+| `--edit-only` | | 파일 편집만 허용합니다. 에이전트는 명령을 실행하지 않으므로 부모 프로세스가 검사를 실행합니다. 이런 모드가 없는 벤더는 실행을 거부합니다. |
+| `--model-id <id>` | | 대상 CLI가 기대하는 표기의 모델로 실행합니다. 이 스폰에서는 effort와 프로바이더 경로를 포함해 설정된 플랜을 대체합니다. |
+
+`--read-only`, `--edit-only`, 그리고 둘 다 지정하지 않는 경우가 스폰의 세 가지 권한 수준입니다. 둘 다 없으면 벤더의 자동 승인 플래그로 실행됩니다.
+
+| 벤더 | `--edit-only`가 전달하는 인자 | 효과 |
+|------|-------------------------------|------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | 편집은 적용되고 셸은 사용할 수 없습니다 |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | 편집은 적용되고 셸은 거부됩니다 |
+| Antigravity | `--mode accept-edits` | 편집은 적용되고 셸은 거부됩니다 |
+| Qwen Code | `--approval-mode auto-edit` | 편집은 적용되고 셸은 사용할 수 없습니다. 신뢰하지 않는 폴더에서는 Qwen이 모드를 초기화합니다 |
+| Kiro | `--trust-tools=fs_read,fs_write` | 편집은 적용되고 셸은 거부됩니다 |
+| Codex | `--sandbox workspace-write` | Codex에는 도구 단위 규칙이 없어 셸이 샌드박스 안에서 실행되며 쓰기는 워크스페이스로 제한되고 네트워크는 꺼집니다 |
+| pi | `--exclude-tools bash,powershell` | 셸 도구가 제거됩니다 |
+| Cursor, OpenCode, Kilo, Kimi | (없음) | `vendors.<id>.edit_only_flag`로 제한을 지정하지 않으면 거부됩니다 |
+
+위 6개 행은 2026-11-16에 설치된 CLI로 확인했습니다(Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). Cursor는 `--sandbox enabled` 유무와 관계없이 `--force` 없이 셸 도구가 실행되었기 때문에 거부됩니다. 각 벤더의 사용자 수준 허용 규칙은 이 플래그들 위에도 그대로 적용됩니다.
 
 ### 예제
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: 작업 목록 항목당 하나의 세션 {#agentbatch-worklist}
+
+번역할 파일이나 마이그레이션할 모듈처럼 형태가 같은 항목이 많을 때 배치를 사용합니다. 각 항목의 완료 여부는 에이전트의 말이 아니라 검사 명령이 결정합니다.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items`는 한 줄에 항목 하나씩 적힌 파일입니다(`-`는 표준 입력을 읽습니다). 빈 줄과 `#` 주석은 건너뛰고 중복은 제거됩니다.
+- `--check`는 항목이 완료되면 0으로 종료하는 명령입니다. 모든 인자의 `{item}`이 해당 항목으로 치환되며 셸 없이 실행됩니다.
+- `<prompt-template>`은 `{item}`을 포함한 파일입니다. 각 세션은 치환된 템플릿, 검사 명령, 현재 검사 출력을 받습니다.
+
+배치는 먼저 모든 항목에 검사를 실행해 이미 통과한 항목은 건너뜁니다. 남은 항목마다 시도 1회당 에이전트 세션 하나를 실행하고, 세션이 끝나면 부모 프로세스가 검사를 다시 실행합니다. 에이전트가 정상 종료해도 완료로 치지 않으며 오직 검사 결과만 인정됩니다. 같은 명령을 다시 실행하면 검사가 남은 항목을 가려내므로 배치를 이어서 진행할 수 있습니다.
+
+| 플래그 | 설명 |
+|--------|------|
+| `--vendor <vendor>` | 모든 항목에 사용할 CLI 벤더 |
+| `--fallback-vendors <vendors>` | 현재 벤더가 계속 실패할 때 순서대로 전환할 벤더 |
+| `--model-id <id>` | 기본 벤더용 모델입니다. 폴백 벤더는 자체 설정을 사용합니다 |
+| `--edit-only` | 파일 편집만 허용합니다 |
+| `--concurrency <count>` | 동시에 실행할 세션 수(기본값 3) |
+| `--max-attempts <count>` | 실패로 보고하기 전 항목당 최대 세션 수(기본값 2) |
+| `--dry-run` | 검사를 실행하고 어떤 항목이 디스패치될지 보고합니다 |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | `oma agent spawn`과 같은 의미입니다 |
+
+벤더 실패는 0이나 3이 아닌 종료 코드로 끝난 스폰을 뜻하며, 벤더 CLI 자체가 실패했음(할당량 소진, 인증 오류, 크래시)을 의미합니다. 이는 시도 횟수를 차감하지 않습니다. 벤더 실패가 두 번 연속 발생하면 배치는 다음 폴백 벤더로 넘어가고, 남은 벤더가 없으면 멈춘 뒤 나머지 항목을 `not-run`으로 보고해 소진된 벤더에 남은 목록을 계속 보내지 않습니다.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+보고서는 `.agents/results/batch-<timestamp>/report.json`에 저장되며 항목마다 `already-passing`, `fixed`, `failed`, `not-run` 중 하나가 기록됩니다. `failed`나 `not-run` 항목이 하나라도 있으면 종료 코드 1로 끝납니다.
 
 ---
 

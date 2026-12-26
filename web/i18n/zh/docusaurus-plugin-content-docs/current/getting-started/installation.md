@@ -63,9 +63,10 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 - **Claude Code 设置**：补全 `.claude/settings.json` 中尚未设置的键，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
 - **不经询问就运行的命令**：Claude Code 中是 `git add`、`ls`、`oma` 和 `oma-code` 的工具（`.claude/settings.json` 中的 `permissions.allow`），Qwen Code 中是 `ls` 和 `oma`（`.qwen/settings.json`）。想重新被询问，就把同一条目也写进 `permissions.ask`；只删除的条目会在下次 `oma update` 时恢复。
 - **共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。
+- **关闭原生提交 trailer**：无论 `scm.co_author` 如何设置，Copilot CLI 的 `.github/copilot/settings.json` 都会写入 `includeCoAuthoredBy: false`，Command Code 的 `.commandcode/settings.json` 都会写入 `attribution.commit: ""`，使 Command Code 不再追加 `Co-authored-by: CommandCodeBot`。全局安装会将 Command Code 设置写入 `~/.commandcode/settings.json`；Copilot 设置仅按项目生效。
 - **commit-msg 守卫**：`.githooks/commit-msg` 会拒绝不在 `.githooks/co-authors.allow` 或 `scm.co_author.email` 中的 `Co-authored-by` 地址。只有项目的首次安装才会设置 `git config --local core.hooksPath .githooks`，并且仅在该值未设置、也没有其他方式管理钩子（hk、husky、lefthook、pre-commit 或 `.git/hooks` 中的文件）时设置；否则 oma 会打印如何启用该守卫。如果早期版本设置了该值，而你自己的钩子不再运行，请运行 `git config --unset core.hooksPath`。设置 `scm.co_author.enforce_hook: false` 可退出。
 - **后台更新**：`oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并下载与之对应的 `oma-code`。
-- **非交互式运行**（`-y`、`OMA_YES=1`、`CI=true`）使用 `All` 技能预设，除非 `--preset` 另行指定；同时使用 `model_preset: auto`，并以 Python 作为后端语言。除非 `mcp.devtools_browsers` 已列出某个浏览器，否则不会选择任何浏览器 MCP（也会跳过 Aside 安装脚本）。
+- **非交互式运行**（`-y`、`OMA_YES=1`、`CI=true`）在重新安装时使用已保存的安装预设，否则安装全部技能，除非 `--preset` 选择了其他预设（角色组合包或旧版技能预设）；同时使用 `model_preset: auto`，并以 Python 作为后端语言。除非已保存的 `mcp.devtools_browsers` 条目或 `marketing` 等角色组合包已选中某个浏览器，否则不会选择任何浏览器 MCP（也会跳过 Aside 安装脚本）。不带 `--preset` 的全新无人值守运行会安装全部技能，但不会写入已保存的 `preset:`；传入 `--preset all` 可持久化该选择。
 
 ---
 
@@ -77,55 +78,70 @@ bunx oh-my-agent@latest
 
 这会启动交互式安装器，但不会执行依赖引导。你需要先安装 bun。
 
-安装器会提示你选择[技能预设](./glossary.md#skill-preset)。当前预设定义在 `cli/constants/skill-data.ts` 的 `PRESETS` 中：
+安装器会先询问安装预设，再让你逐项调整预填值。角色组合包定义在 `cli/platform/install-presets.ts` 中，旧版纯技能预设定义在 `cli/constants/skill-data.ts` 的 `PRESETS` 中。两层只共用一个 `--preset` 名称 `all`，在两层中都表示同一个全部技能列表：
 
 ### 预设 {#presets}
 
 选择与仓库所需工作相匹配的预设。下表中的技能名称省略了 `oma-` 前缀。
 
+**角色安装预设**一次回答多项提示：它们会预填技能列表、DevTools 浏览器 MCP 选择和代码智能提供商，并附带 `oma update` 后续应用的新技能策略。在交互模式下，每个预填值仍可在各自的提示（或对应的提供商标志）中单独覆盖；重新安装时，已保存的提供商或浏览器选择仍然优先于预填值。
+
+| 预设 | 适用的项目 | 包含的技能 | 浏览器 MCP 预填 | 代码智能 | 更新时的新技能 |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | 任何项目，或希望所有工作流开箱即用 | 注册表中的全部技能 (33) | 默认提示（交互模式下预选 Aside；无人值守时除非已保存否则不选） | `oma-code` | 保留（`--with-new-skills` 行为） |
+| **engineer** | 软件仓库：实现、审查、调试、基础设施与仓库工作流 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | 默认提示 | `oma-code` | 不自动安装；传入 `--with-new-skills` 以添加 |
+| **researcher** | 文献、市场或文档研究及学术写作 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 不预填（已保存的选择仍然优先） | `oma-code` | 不自动安装；传入 `--with-new-skills` 以添加 |
+| **marketing** | 市场研究、视觉设计、内容制作与演示文稿 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | 预填 Chrome DevTools（已保存的选择仍然优先） | `oma-code` | 不自动安装；传入 `--with-new-skills` 以添加 |
+
+在交互提示中或通过 `--preset all|engineer|researcher|marketing` 选择的角色组合包会作为顶级字段 `preset:` 保存在 `.agents/oma-config.yaml` 中。`oma update` 会重新应用它（读取其新技能策略），`oma update mcp` 也会在没有已保存浏览器选择时重新应用它的浏览器预填选项；向 `oma update` 或 `oma update mcp` 传入 `--preset <name>` 可覆盖并持久化另一个组合包。在非交互式重新安装时会复用已保存的组合包。没有已保存组合包的全新非交互式运行会安装全部技能，但不会写入 `preset:`；传入 `--preset all` 可持久化它。
+
+**旧版纯技能预设**仍可通过 `--preset` 供现有脚本使用。它们只选择技能维度：不预填浏览器 MCP、代码智能提供商或新技能策略，也不会保存为 `preset:`。共享文件、智能体、工作流、钩子和提供方设置仍遵循运行时安装器，使用较小的预设重装时也会保留之前已安装的技能。
+
 | 预设 | 适用的项目 | 包含的技能 | 数量 |
 |--------|-------------------------------|-----------------|-------|
-| **all** | 任何项目，或希望所有工作流开箱即用 | 注册表中的全部技能 | 32 |
-| **fullstack** | 带后端和 Terraform 基础设施的 Web 与移动客户端 | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | 带后端和数据库的 Web 前端 | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | 带后端和 Terraform 基础设施的 Web 与移动客户端 | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | 带后端和数据库的 Web 前端 | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | 带后端和数据库的移动应用 | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | 仅 Web UI | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | 仅 Web UI | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | 带数据库的 API 或服务 | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | 仅移动应用 | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | 基础设施、CI/CD 和可观测性工作 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | 安全扫描、代码审查和修复 | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | 论文、市场研究以及 PDF/HWP/Office 转换 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | 设计素材、图像、语音和文字内容 | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | 设计素材、图像、语音和文字内容 | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-预设是技能集合，不会为每项技能创建一个子智能体定义。`all` 预设从实时技能注册表展开，因此列表可以随着仓库增长。领域预设只包含该方向所需的技能。
+预设是技能集合，不会为每项技能创建一个子智能体定义。`all` 预设从实时技能注册表展开，因此列表可以随着仓库增长。精选角色组合包和旧版领域预设只包含该方向所需的技能。
 
 从命令行选择预设：
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` 使用上表中的名称，优先级高于交互式技能提示和非交互式的 `all` 默认值。未知名称会在安装开始前被拒绝。省略该选项则沿用现有的选择流程。该选项只选择技能；共享文件、智能体、工作流、钩子和提供方设置仍遵循运行时安装器。使用较小的预设重装时，会保留之前已安装的技能。自定义选择只能通过交互式菜单完成，`--preset` 不接受 `custom` 和空值。
+`--preset` 使用上表中的角色组合包名和旧版名称，优先级高于交互式预设与技能提示以及非交互式的 `all` 默认值。未知名称会在安装开始前被拒绝。省略该选项时，交互模式下会询问预设，无人值守模式下则沿用现有的选择流程。自定义选择只能通过交互式菜单完成，`--preset` 不接受 `custom` 和空值。在交互模式下，当安装器询问是否自定义时，仍可微调角色组合包预填的技能。
 
 安装完成后，请查看已选技能列表和工作流可用性报告。只有当工作流所需的技能清单包含有效名称和说明时，该工作流才会公开暴露。现有保留的技能可以满足这些要求。条件引用会单独报告，不会扩展所选预设。此检查只覆盖清单；工具、提供方、凭据和执行仍需各自单独验证。
 
 ### 需要预设之外技能的工作流 {#workflows-that-need-skills-outside-a-preset}
 
-每个预设都会复制工作流和智能体定义，但只有所需技能可用的工作流才会公开对应的命令和提示词。例如，全新安装的 frontend 预设不会提供 `/docs`，因为它缺少 `oma-docs`；而 `/work` 和 `/ultrawork` 可以使用，因为该预设自带的 PM、QA 和 orchestration 技能已经满足它们的入口要求。安装器会报告缺少的技能，而不会自动切换到 `all`。
+每个预设都会复制工作流和智能体定义，但只有所需技能可用的工作流才会公开对应的命令和提示词。例如，全新安装的 frontend 预设不会提供 `/docs`，因为它缺少 `oma-docs`；而 `/work` 和 `/ultrawork` 可以使用，因为该预设自带的 PM、QA 和 orchestration 技能已经满足它们的入口要求。角色组合包遵循同样的规则：全新安装的 `engineer` 满足 `/docs`、`/explain` 和 `/security`，全新安装的 `researcher` 满足 `/explain` 但不满足 `/plan` 或 `/review`（既没有 PM 也没有 QA），全新安装的 `marketing` 满足 `/video` 和 `/plan` 但不满足 `/review`。安装器会报告缺少的技能，而不会自动切换到 `all`。
 
 | 工作流 | 必需的入口技能 | 包含这些技能的预设 |
 |----------|-------------|-------------------------|
 | `/oma-mode` | 无 | 所有预设 |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | 所有预设 |
 
 分支级引用仍然只是建议性的。例如，`/convert` 会在检查输入后再选择 PDF、HWP 或视频工具；`/oma-mode` 和 `/ultrawork` 在重构分支上可能需要 `oma-refactor`。这些引用不是无条件的入口要求。
@@ -326,11 +342,12 @@ agents:
 |-------|------|----------|-------------|
 | `language` | string | 是 | 响应语言代码。支持 en、ko、ja、zh、es、fr、de、pt、ru、nl、pl。 |
 | `model_preset` | string | 是 | 当前[模型预设](./glossary.md#model-preset)键。`auto` 遵循当前运行时；固定键包括 `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro` 和 `mixed`。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
+| `preset` | string | 否 | 安装时选择并保存的角色安装预设（`all`、`engineer`、`researcher` 或 `marketing`）。`oma update` 会重新应用其新技能策略，`oma update mcp` 会重新应用其浏览器预填选项；向任一命令传入 `--preset` 可覆盖并持久化新的组合包。参见[预设](#presets)。该字段与 `model_preset` 不同。 |
 | `agents` | map | 否 | 按角色覆盖的模型设置；`agents.default` 包含 `cli`（仅由 `oma agent spawn` 读取：运行时未知时要启动的供应商）以及默认的 `effort`、`thinking` 和 `memory`。 |
 | `providers` | map | 否 | 能力提供商：`code_intelligence`（`oma-code` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
 | `date_format` | string | 否 | 时间戳格式（`ISO`、`US`、`EU`）。默认值：`ISO`。 |
 | `timezone` | string | 否 | 时区标识符（例如 `Asia/Seoul`）。省略时使用主机系统时区。 |
-| `auto_update_cli` | boolean | 否 | 是否允许例行 CLI 检查在后台更新。默认值：`true`（使用 `false` 退出）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并请你再运行一次；若无法更新，则在不更改资源的情况下停止。 |
+| `auto_update_cli` | boolean | 否 | `oma update` 是否同时更新 CLI。该命令会等待包管理器完成，并检查 PATH 选中的版本。默认值：`true`（使用 `false` 退出）。如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并请你再运行一次；若无法更新，则在不更改资源的情况下停止。 |
 | `telemetry` | boolean | 否 | 是否加入供应商遥测。默认值：`false`。 |
 | `agents` | map | 否 | 按智能体进行的部分覆盖（仅对象形式的 `AgentSpec`）。在预设默认值之上进行浅合并。 |
 | `models` | map | 否 | 用户定义的模型 slug，过去保存在 `models.yaml` 中。 |

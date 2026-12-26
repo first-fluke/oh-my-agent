@@ -11,7 +11,7 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | Không có | Settings | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | tên (xem bên dưới) | `.codex/agents` | Settings | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (package Agent Plugins) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
@@ -20,14 +20,14 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extension | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | Không có | Settings | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (package Agent Plugins) |
+| MiniMax Code | `.agents/skills` | `/work` | Không có | Settings | Không có |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extension | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | Không có | Extension | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | Không có | Settings (project/local/user; giữ hook/HUD tùy chỉnh) | Không có |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (package Agent Plugins) |
 | ZCode | `.agents/skills` | `$work` | Không có | Không có | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` là thư mục dùng chung: thư mục của project, hoặc `~/.agents/skills` với bản cài global. Thư mục này chứa từng skill và, dưới dạng `<workflow>/SKILL.md`, một link tới từng workflow. OMA không đặt gì vào thư mục skill của một host đọc thư mục dùng chung. Claude Code chỉ đọc các thư mục của riêng nó, Hermes chỉ đọc thư mục dùng chung khi setting của nó có ghi, còn tài liệu của Kiro IDE chỉ nêu `.kiro/skills`; ba host này nhận link tới từng skill và workflow trong thư mục riêng.
-
-Codex bỏ khỏi danh sách một `SKILL.md` mà bản thân nó là link. Vì vậy trên macOS và Linux, Codex hiện các skill nhưng không hiện workflow nào: hãy nêu tên workflow trong tin nhắn, ví dụ “Chạy workflow work”. Trên Windows không có quyền tạo link, mục đó là một file thật và `$work` cũng dùng được.
+`.agents/skills` là thư mục dùng chung: thư mục của project, và `~/.agents/skills` với bản cài global. Thư mục này chứa từng skill (`<skill>/SKILL.md`) và từng workflow OMA (`<workflow>/SKILL.md`, gắn `metadata.oma-kind: workflow`); với bản cài global, `~/.agents/skills/<name>` là liên kết thư mục trỏ tới `~/.oma/.agents/skills/<name>`. Vì mỗi `SKILL.md` là tệp thật (không bao giờ là symlink tệp), Codex liệt kê trực tiếp workflow cùng với skill (`$work` hoặc menu `/`), còn Antigravity không thấy bản trùng cũ từ `.agents/workflows/`. Các workflow tùy chỉnh do người dùng đặt trong `.agents/workflows/<name>.md` vẫn được liên kết vào `.agents/skills/<name>/SKILL.md`. OMA không đặt gì vào thư mục skill của một host đọc thư mục dùng chung. Claude Code chỉ đọc các thư mục của riêng nó, Hermes chỉ đọc thư mục dùng chung khi setting của nó có ghi, còn tài liệu của Kiro IDE chỉ nêu `.kiro/skills`; ba host này nhận liên kết thư mục tới từng skill và workflow khả dụng trong thư mục riêng.
 
 Một cầu nối hook hoặc một thư mục agent không có nghĩa là đã có adapter runtime dạng subprocess. Gemini không phải vendor OMA; Antigravity CLI có tích hợp riêng.
 
@@ -60,7 +60,7 @@ Các keyword của manifest (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`
 Copilot đọc các thành phần không di động từ namespace `com.github.copilot/` mà `oma emit` điền từ SSOT:
 
 - `agents/<name>.agent.md`: cùng các custom agent Copilot mà bản cài project ghi vào `.github/agents/`.
-- `commands/<workflow>.md`: một slash command cho mỗi workflow có sẵn; mỗi command đọc `.agents/workflows/<workflow>.md` của project.
+- `commands/<workflow>.md`: một slash command cho mỗi workflow có sẵn; mỗi command đọc `.agents/skills/<workflow>/SKILL.md` của project.
 - `rules/<rule>.instructions.md`: các rule có glob file (`applyTo`) hoặc `alwaysApply: true`; rule theo yêu cầu ở lại với bản cài project.
 - `hooks/hooks.json` cùng `scripts/plugin-bootstrap.sh` và `scripts/plugin-hook.sh`: cùng các script fail-open như mục marketplace Claude Code, chạy với `OMA_PLUGIN_VENDOR=copilot`. SessionStart cung cấp CLI và chạy `oma install --yes` cho project hiện tại; UserPromptSubmit, PreToolUse (Bash) và Stop chuyển tiếp tới `oma hook --vendor copilot` cho đến khi đăng ký `.github/hooks/oma.json` của chính project tiếp quản. Mọi lệnh kết thúc bằng `|| true`, nên CLI thiếu hoặc gốc plugin không phân giải được không bao giờ chặn một lần gọi tool.
 
@@ -105,7 +105,7 @@ Pi cũng hỗ trợ nguồn Git và npm. Repository đã khai báo skill source 
 oma emit --target opencode-package
 ```
 
-Output mặc định là `opencode-package/` (package được emit duy nhất vẫn được commit, để một clone có thể tải nó như plugin thư mục); `--output-dir <base>` ghi nó dưới `<base>/opencode-package/`. Package (`oh-my-agent-opencode`) chứa cầu nối SSOT không đổi (`oma.ts`), một entry package (`index.ts`, `main`/`exports`), `filter-test-output.sh` và một README. Nó không có dependency; CLI `oma` phải có trên PATH, và mọi hook fail-open khi thiếu nó.
+Output mặc định là `opencode-package/` (bị gitignore; cây thư mục được tạo theo nhu cầu thay vì commit, và workflow phát hành xuất bản nó lên npm dưới tên `oh-my-agent-opencode` cùng với `pi-package/` và `commandcode-mod/`); `--output-dir <base>` ghi nó dưới `<base>/opencode-package/`. Package (`oh-my-agent-opencode`) chứa cầu nối SSOT không đổi (`oma.ts`), một entry package (`index.ts`, `main`/`exports`), `filter-test-output.sh` và một README. Nó không có dependency; CLI `oma` phải có trên PATH, và mọi hook fail-open khi thiếu nó.
 
 Hai host tải plugin package qua các hợp đồng khác nhau, và entry phục vụ cả hai từ một default export: OpenCode 2.x đọc `{ id, setup(ctx) }` và `setup` đăng ký `ctx.session.hook("prompt" | "context" | "experimental.idle")` cùng `ctx.tool.hook("execute.before")`, mỗi cái được chuyển sang các handler `chat.message`, `experimental.chat.system.transform`, `session.idle` và `tool.execute.before` của cầu nối; Kilo Code và OpenCode 1.18.29+ cần một object có `server()`, chính là cầu nối. Logic handler không bị nhân đôi.
 
@@ -120,7 +120,9 @@ Hai host tải plugin package qua các hợp đồng khác nhau, và entry phụ
 
 Kilo Code đọc cùng khóa từ `.kilo/kilo.json` hoặc `~/.config/kilo/kilo.json`; `kilo plugin oh-my-agent-opencode` thêm mục giúp bạn. Cả hai host dispatch với danh tính `opencode` dùng chung, trả lời bằng phương ngữ JSON Claude mà cầu nối đọc. Project mà `oma link` đã đăng ký `./plugins/oma/oma.ts` không cần package; hãy giữ một trong hai.
 
-OpenCode 2.x cũng nhận plugin thư mục (`"plugin": ["../path/to/opencode-package"]`, tương đối với file cấu hình), nên tải package đã emit mà không cần npm. Lưu ý OpenCode 2.x yêu cầu đường plugin đã cấu hình phải là thư mục và từ chối mục một file: đăng ký `./plugins/oma/oma.ts` theo project mà `oma link` ghi bị bỏ qua ở đó ("configured plugin path must be a directory"), nên trên OpenCode 2.x hãy dùng package này; Kilo Code vẫn tải file theo project.
+OpenCode 2.x cũng nhận plugin thư mục (`"plugin": ["../path/to/opencode-package"]`, tương đối với file cấu hình), nên tải package đã emit mà không cần npm. Lưu ý OpenCode 2.x yêu cầu đường plugin đã cấu hình phải là thư mục và từ chối mục một file: đăng ký `./plugins/oma/oma.ts` theo project mà `oma link` ghi bị bỏ qua ở đó ("configured plugin path must be a directory"). Thay vào đó, OpenCode 2.x tải chính bản cài theo project đó qua `plugins/oma/index.ts` được tự động phát hiện; Kilo Code vẫn tải file theo project.
+
+OpenCode 2.x tải plugin từ thư mục cấu hình toàn cục và từ `.opencode` của mọi thư mục phía trên thư mục phiên, rồi đánh dấu lỗi một plugin thứ hai có id đã bị chiếm ("Duplicate plugin ID"). Khi một bản cài theo project nằm dưới một bản cài oma khác (một git worktree tạo bên trong checkout chính, hoặc bất kỳ project nào trên máy có bản cài toàn cục), bản cài ngoài cùng giữ id `oh-my-agent` và chạy hook cho phiên. Bản cài bên dưới báo danh là `oh-my-agent.shadowed-<hash>` và không đăng ký hook, nên danh sách plugin không báo lỗi và không hook nào chạy hai lần. Bản sao lồng nhau tạo bởi bản phát hành oma cũ hơn hành vi này vẫn hiện "Duplicate plugin ID" cho đến khi được tạo lại bằng `oma update`.
 
 Đã xác minh ngày 2026-11-08 với OpenCode 2.2.6 và Kilo Code CLI 7.8.27: cả hai phân giải `plugin: ["oh-my-agent-opencode"]` từ cấu hình project (`opencode debug config`, `kilo debug config`), OpenCode thử cài npm (404 cho đến khi package được đăng) và vẫn fail-open, và khi package được đặt trong cache plugin của từng host (`<cache>/opencode/npm/<spec>/node_modules/`, `<cache>/kilo/packages/<spec>/node_modules/`) một lần `run "orchestrate: say hi"` headless tới endpoint tương thích OpenAI cục bộ nhận `[OMA WORKFLOW: ORCHESTRATE]` trong system prompt trên cả hai host, rồi các lần vào lại persistent-mode cho tới trần reinforcement. Workflow phát hành đăng package đã emit lên npm dưới tên `oh-my-agent-opencode` cùng mỗi bản phát hành CLI.
 

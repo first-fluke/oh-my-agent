@@ -12,7 +12,7 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | 설정 | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | 설정 | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | 이름(아래 참고) | `.codex/agents` | 설정 | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | 설정 | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | 설정 | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | 설정 | `.cursor-plugin/plugin.json` |
@@ -21,14 +21,14 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | 확장 | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | — | 설정 | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
+| MiniMax Code | `.agents/skills` | `/work` | — | 설정 | — |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | 확장 | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | — | 확장 | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | — | 설정(프로젝트/로컬/사용자, 커스텀 훅·HUD 유지) | — |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | 설정 | `plugin.json`(Agent Plugins 패키지) |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills`는 공유 폴더입니다. 프로젝트에서는 프로젝트 안의 폴더이고, 글로벌 설치에서는 `~/.agents/skills`입니다. 이 폴더에는 각 스킬과, `<workflow>/SKILL.md` 형태로 각 워크플로우를 가리키는 링크가 있습니다. 공유 폴더를 읽는 호스트의 스킬 폴더에는 OMA가 아무것도 넣지 않습니다. Claude Code는 자체 폴더만 읽고, Hermes는 설정에 적혀 있을 때만 공유 폴더를 읽으며, Kiro IDE 문서에는 `.kiro/skills`만 나옵니다. 그래서 이 세 호스트에는 각 스킬과 워크플로우의 링크를 자체 폴더에 만듭니다.
-
-Codex는 `SKILL.md` 자체가 링크이면 목록에서 뺍니다. 그래서 macOS와 Linux에서는 스킬만 보이고 워크플로우는 보이지 않습니다. "work 워크플로우를 실행해 줘"처럼 메시지에 워크플로우 이름을 적으세요. 링크를 만들 권한이 없는 Windows에서는 실제 파일이 놓이므로 `$work`도 사용할 수 있습니다.
+`.agents/skills`는 공유 폴더입니다. 프로젝트에서는 프로젝트 안의 폴더이고, 글로벌 설치에서는 `~/.agents/skills`입니다. 이 폴더에는 각 스킬(`<skill>/SKILL.md`)과 각 OMA 워크플로우(`<workflow>/SKILL.md`, `metadata.oma-kind: workflow` 표시)가 들어 있습니다. 글로벌 설치에서는 `~/.agents/skills/<name>`이 `~/.oma/.agents/skills/<name>`을 가리키는 디렉토리 링크입니다. 모든 `SKILL.md`가 실제 파일(파일 심볼릭 링크가 아님)이므로 Codex는 워크플로우를 스킬과 나란히 바로 나열하고(`$work` 또는 `/` 메뉴), Antigravity에는 옛 `.agents/workflows/` 중복이 나타나지 않습니다. 사용자가 `.agents/workflows/<name>.md`에 만든 커스텀 워크플로우는 여전히 `.agents/skills/<name>/SKILL.md`로 링크됩니다. 공유 폴더를 읽는 호스트의 스킬 폴더에는 OMA가 아무것도 넣지 않습니다. Claude Code는 자체 폴더만 읽고, Hermes는 설정에 적혀 있을 때만 공유 폴더를 읽으며, Kiro IDE 문서에는 `.kiro/skills`만 나옵니다. 그래서 이 세 호스트에는 각 스킬과 사용 가능한 워크플로우의 디렉토리 링크를 자체 폴더에 만듭니다.
 
 훅 브리지나 에이전트 디렉토리가 있다고 해서 서브프로세스 런타임 어댑터가 있는 것은 아닙니다. Gemini는 OMA 벤더가 아니며, Antigravity CLI는 별도의 통합을 갖습니다.
 
@@ -61,7 +61,7 @@ Git과 마켓플레이스 설치는 의존성 없이 저장소를 클론하므�
 Copilot은 `oma emit`이 SSOT에서 채우는 `com.github.copilot/` 네임스페이스에서 이식되지 않는 컴포넌트를 읽습니다.
 
 - `agents/<name>.agent.md`: 프로젝트 설치가 `.github/agents/`에 쓰는 것과 같은 Copilot 커스텀 에이전트입니다.
-- `commands/<workflow>.md`: 사용할 수 있는 워크플로우마다 슬래시 명령 하나입니다. 각각 프로젝트의 `.agents/workflows/<workflow>.md`를 읽습니다.
+- `commands/<workflow>.md`: 사용할 수 있는 워크플로우마다 슬래시 명령 하나입니다. 각각 프로젝트의 `.agents/skills/<workflow>/SKILL.md`를 읽습니다.
 - `rules/<rule>.instructions.md`: 파일 glob(`applyTo`)이 있거나 `alwaysApply: true`인 규칙입니다. 요청 시 규칙은 프로젝트 설치에 남습니다.
 - `hooks/hooks.json`과 `scripts/plugin-bootstrap.sh`, `scripts/plugin-hook.sh`: Claude Code 마켓플레이스 항목과 같은 fail-open 스크립트이며 `OMA_PLUGIN_VENDOR=copilot`으로 실행됩니다. SessionStart는 CLI를 준비하고 현재 프로젝트에 `oma install --yes`를 실행합니다. UserPromptSubmit, PreToolUse(Bash), Stop은 프로젝트 자체의 `.github/hooks/oma.json` 등록이 이어받을 때까지 `oma hook --vendor copilot`으로 전달합니다. 모든 명령은 `|| true`로 끝나므로, CLI가 없거나 플러그인 루트를 해석하지 못해도 도구 호출을 막지 않습니다.
 
@@ -106,7 +106,7 @@ Pi는 Git과 npm 소스도 지원합니다. 저장소는 이미 루트 `package.
 oma emit --target opencode-package
 ```
 
-기본 출력은 `opencode-package/`입니다(커밋된 채로 남는 유일한 생성 패키지이며, 클론이 디렉토리 플러그인으로 로드할 수 있음). `--output-dir <base>`는 `<base>/opencode-package/` 아래에 씁니다. 패키지(`oh-my-agent-opencode`)에는 변경되지 않은 SSOT 브리지(`oma.ts`), 패키지 엔트리(`index.ts`, `main`/`exports`), `filter-test-output.sh`, README가 있습니다. 의존성은 없습니다. `oma` CLI가 PATH에 있어야 하며, 없으면 모든 훅은 fail-open입니다.
+기본 출력은 `opencode-package/`입니다(gitignored. 커밋하지 않고 필요할 때 생성되며, 릴리스 워크플로우가 `pi-package/` 및 `commandcode-mod/`와 함께 `oh-my-agent-opencode`로 npm에 배포합니다). `--output-dir <base>`는 `<base>/opencode-package/` 아래에 씁니다. 패키지(`oh-my-agent-opencode`)에는 변경되지 않은 SSOT 브리지(`oma.ts`), 패키지 엔트리(`index.ts`, `main`/`exports`), `filter-test-output.sh`, README가 있습니다. 의존성은 없습니다. `oma` CLI가 PATH에 있어야 하며, 없으면 모든 훅은 fail-open입니다.
 
 두 호스트는 서로 다른 계약으로 패키지 플러그인을 로드하며, 엔트리는 기본 export 하나로 둘 다 처리합니다. OpenCode 2.x는 `{ id, setup(ctx) }`를 읽고, `setup`이 `ctx.session.hook("prompt" | "context" | "experimental.idle")`와 `ctx.tool.hook("execute.before")`를 등록합니다. 각각은 브리지의 `chat.message`, `experimental.chat.system.transform`, `session.idle`, `tool.execute.before` 핸들러에 맞춰집니다. Kilo Code와 OpenCode 1.18.29 이상은 `server()`가 있는 객체를 요구하며, 그것이 브리지 자체입니다. 핸들러 로직은 중복되지 않습니다.
 
@@ -121,7 +121,9 @@ oma emit --target opencode-package
 
 Kilo Code는 `.kilo/kilo.json` 또는 `~/.config/kilo/kilo.json`에서 같은 키를 읽습니다. `kilo plugin oh-my-agent-opencode`가 항목을 추가합니다. 두 호스트는 공유 `opencode` 정체성으로 디스패치하며, 브리지가 읽는 Claude JSON 방언으로 응답합니다. `oma link`가 이미 `./plugins/oma/oma.ts`를 등록한 프로젝트에는 패키지가 필요 없습니다. 둘 중 하나만 유지하세요.
 
-OpenCode 2.x는 디렉토리 플러그인(`"plugin": ["../path/to/opencode-package"]`, 설정 파일 기준 상대 경로)도 받으며, npm 없이 생성된 패키지를 로드합니다. OpenCode 2.x는 설정된 플러그인 경로가 디렉토리여야 하고 단일 파일 항목을 거부합니다. `oma link`가 쓰는 프로젝트별 `./plugins/oma/oma.ts` 등록은 거기서 건너뜁니다("configured plugin path must be a directory"). 따라서 OpenCode 2.x에서는 이 패키지를 사용하세요. Kilo Code는 프로젝트별 파일을 그대로 로드합니다.
+OpenCode 2.x는 디렉토리 플러그인(`"plugin": ["../path/to/opencode-package"]`, 설정 파일 기준 상대 경로)도 받으며, npm 없이 생성된 패키지를 로드합니다. OpenCode 2.x는 설정된 플러그인 경로가 디렉토리여야 하고 단일 파일 항목을 거부합니다. `oma link`가 쓰는 프로젝트별 `./plugins/oma/oma.ts` 등록은 거기서 건너뜁니다("configured plugin path must be a directory"). 대신 OpenCode 2.x는 자동 감지되는 `plugins/oma/index.ts`를 통해 같은 프로젝트 설치를 로드하며, Kilo Code는 프로젝트별 파일을 그대로 로드합니다.
+
+OpenCode 2.x는 글로벌 설정 디렉토리와 세션 디렉토리 위쪽의 모든 디렉토리에 있는 `.opencode`에서 플러그인을 로드하며, 이미 사용 중인 ID를 가진 두 번째 플러그인은 실패로 표시합니다("Duplicate plugin ID"). 프로젝트별 설치가 다른 oma 설치 아래에 놓일 때(메인 체크아웃 안에 만든 git 워크트리, 또는 글로벌 설치가 있는 컴퓨터의 모든 프로젝트) 가장 바깥쪽 설치가 `oh-my-agent` ID를 유지하고 세션의 훅을 실행합니다. 아래쪽 설치는 `oh-my-agent.shadowed-<hash>`로 보고되고 훅을 등록하지 않으므로, 플러그인 목록에 실패가 뜨지 않고 훅도 두 번 실행되지 않습니다. 이 동작 이전의 oma 릴리스가 만든 중첩 복사본은 `oma update`로 다시 생성할 때까지 "Duplicate plugin ID"를 계속 표시합니다.
 
 2026-11-08에 OpenCode 2.2.6과 Kilo Code CLI 7.8.27을 기준으로 확인했습니다. 둘 다 프로젝트 설정에서 `plugin: ["oh-my-agent-opencode"]`를 해석했습니다(`opencode debug config`, `kilo debug config`). OpenCode는 npm 설치를 시도했고(패키지가 게시되기 전에는 404) fail-open을 유지했습니다. 패키지를 각 호스트의 플러그인 캐시(`<cache>/opencode/npm/<spec>/node_modules/`, `<cache>/kilo/packages/<spec>/node_modules/`)에 두면, 로컬 OpenAI 호환 엔드포인트에 대한 헤드리스 `run "orchestrate: say hi"`가 두 호스트 모두 시스템 프롬프트에서 `[OMA WORKFLOW: ORCHESTRATE]`를 받았고, 이어서 강화 한도까지 지속 모드 재진입이 이어졌습니다. 릴리스 워크플로우는 CLI 릴리스마다 생성된 패키지를 npm에 `oh-my-agent-opencode`로 게시합니다.
 

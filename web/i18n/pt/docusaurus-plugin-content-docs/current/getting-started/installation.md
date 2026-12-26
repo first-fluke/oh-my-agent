@@ -63,9 +63,10 @@ O bootstrap continua depois de falhas em dependências opcionais e informa os co
 - **Configurações do Claude Code**: as chaves não definidas em `.claude/settings.json` são preenchidas, incluindo `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` e flags de env que desativam auto memory, adaptive thinking, relatório de erros e as instruções de git embutidas. Os valores que você já definiu são mantidos.
 - **Comandos executados sem perguntar**: `git add`, `ls`, `oma` e as ferramentas do `oma-code` no Claude Code (`permissions.allow` em `.claude/settings.json`), `ls` e `oma` no Qwen Code (`.qwen/settings.json`). Para que ele volte a perguntar, repita a entrada em `permissions.ask`; uma entrada que você só apaga volta no próximo `oma update`.
 - **Trailer de coautoria**: a atribuição de commits do Claude Code passa a ser `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`, e os PRs recebem uma linha "Generated with oh-my-agent". Defina `scm.co_author.enabled: false` para desativar.
+- **Trailers nativos de commit desativados**: diga o que disser `scm.co_author`, `.github/copilot/settings.json` recebe `includeCoAuthoredBy: false` para o Copilot CLI, e `.commandcode/settings.json` recebe `attribution.commit: ""` para que o Command Code não adicione mais `Co-authored-by: CommandCodeBot`. Uma instalação global grava a configuração do Command Code em `~/.commandcode/settings.json`; a configuração do Copilot é somente por projeto.
 - **Guarda de commit-msg**: `.githooks/commit-msg` rejeita endereços `Co-authored-by` que não estão em `.githooks/co-authors.allow` nem em `scm.co_author.email`. Só a primeira instalação de um projeto define `git config --local core.hooksPath .githooks`, e só enquanto o valor não está definido e nada mais gerencia os hooks (hk, husky, lefthook, pre-commit ou arquivos em `.git/hooks`); caso contrário, o oma mostra como ativar a guarda. Se uma versão anterior definiu o valor e os seus próprios hooks deixaram de ser executados, execute `git config --unset core.hooksPath`. Defina `scm.co_author.enforce_hook: false` para desativar.
 - **Atualizações em segundo plano**: `oma update` atualiza a CLI `oma` em segundo plano (`auto_update_cli: false` ou `OMA_SKIP_VERSION_CHECK=1` para interromper) e baixa o `oma-code` correspondente.
-- **Execuções não interativas** (`-y`, `OMA_YES=1`, `CI=true`) usam o preset de skills `All`, salvo se `--preset` selecionar outro, além de `model_preset: auto` e Python como linguagem de backend. Elas não selecionam nenhum browser MCP (e pulam o script de instalação do Aside), a menos que `mcp.devtools_browsers` já liste um.
+- **Execuções não interativas** (`-y`, `OMA_YES=1`, `CI=true`) usam o preset de instalação salvo na reinstalação, ou todas as skills caso contrário, salvo se `--preset` selecionar outro preset (um pacote de função ou um preset legado de skills), além de `model_preset: auto` e Python como linguagem de backend. Elas não selecionam nenhum browser MCP (e pulam o script de instalação do Aside), a menos que uma entrada salva em `mcp.devtools_browsers` ou um pacote de função como `marketing` já selecione um. Uma execução não supervisionada nova sem `--preset` instala todas as skills, mas não grava um `preset:` salvo; passe `--preset all` para persistir essa escolha.
 
 ---
 
@@ -77,55 +78,70 @@ bunx oh-my-agent@latest
 
 Isso inicia o instalador interativo sem o bootstrap de dependências. Você precisa ter o bun instalado.
 
-O instalador pede que você escolha um [preset de skills](./glossary.md#skill-preset). Os presets atuais estão definidos em `PRESETS` em `cli/constants/skill-data.ts`:
+O instalador pede primeiro um preset de instalação e depois permite ajustar cada valor preenchido. Os pacotes de função estão definidos em `cli/platform/install-presets.ts`; os presets legados apenas de skills estão definidos em `PRESETS` em `cli/constants/skill-data.ts`. As duas camadas compartilham apenas um nome de `--preset`, `all`, que aponta para a mesma lista completa de skills em ambas:
 
 ### Presets {#presets}
 
 Escolha o preset que corresponde ao trabalho de que o repositório precisa. Os nomes de skills abaixo omitem o prefixo `oma-`.
 
+**Presets de instalação por função** respondem a vários prompts de uma vez: preenchem a lista de skills, a seleção do MCP de navegador DevTools e o provider de inteligência de código, além de definir a política de novas skills que `oma update` aplica depois. Cada valor preenchido continua podendo ser alterado individualmente no seu próprio prompt (ou com a respectiva flag de provider) no modo interativo; uma escolha salva de provider ou navegador continua prevalecendo na reinstalação.
+
+| Preset | Escolha-o quando o projeto for | Skills incluídas | Seleção inicial de MCP de navegador | Inteligência de código | Novas skills ao atualizar |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | Qualquer projeto, ou quando você quer que todo workflow funcione imediatamente | Todas as skills do registro (33) | Prompt padrão (Aside pré-selecionado no modo interativo; nenhum sem supervisão, salvo se já estiver salvo) | `oma-code` | Mantidas (comportamento de `--with-new-skills`) |
+| **engineer** | Um repositório de software: implementação, revisão, depuração, infraestrutura e fluxo do repositório | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | Prompt padrão | `oma-code` | Não instaladas automaticamente; passe `--with-new-skills` para adicioná-las |
+| **researcher** | Pesquisa bibliográfica, de mercado ou documental e redação acadêmica | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | Nenhuma seleção inicial (uma escolha salva continua prevalecendo) | `oma-code` | Não instaladas automaticamente; passe `--with-new-skills` para adicioná-las |
+| **marketing** | Pesquisa de mercado, design visual, produção de conteúdo e apresentações | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools pré-selecionado (uma escolha salva continua prevalecendo) | `oma-code` | Não instaladas automaticamente; passe `--with-new-skills` para adicioná-las |
+
+Um pacote de função escolhido no prompt interativo ou com `--preset all|engineer|researcher|marketing` é salvo no nível superior como `preset:` em `.agents/oma-config.yaml`. Ele é reaplicado por `oma update` (que lê sua política de novas skills) e por `oma update mcp` (que reaplica sua seleção inicial de navegador quando não existe escolha salva); passe `--preset <name>` para `oma update` ou `oma update mcp` para substituir e salvar outro pacote. Em uma reinstalação não interativa, o pacote salvo é reutilizado. Uma execução não interativa nova sem pacote salvo instala todas as skills, mas não grava `preset:`; passe `--preset all` para salvá-lo.
+
+**Presets legados apenas de skills** continuam aceitos por `--preset` para scripts existentes. Eles selecionam somente o eixo de skills: não preenchem MCP de navegador, provider de inteligência de código nem política de novas skills, e não são salvos como `preset:`. Arquivos compartilhados, agentes, workflows, hooks e configuração de providers continuam seguindo o instalador do runtime, e reinstalar com um preset menor mantém as skills já instaladas.
+
 | Preset | Escolha-o quando o projeto for | Skills incluídas | Quantidade |
 |--------|-------------------------------|-----------------|-------|
-| **all** | Qualquer projeto, ou quando você quer que todo workflow funcione imediatamente | Todas as skills do registro | 32 |
-| **fullstack** | Clientes web e mobile com backend e infraestrutura Terraform | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | Um frontend web com backend e banco de dados | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | Clientes web e mobile com backend e infraestrutura Terraform | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | Um frontend web com backend e banco de dados | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | Um app mobile com backend e banco de dados | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | Somente uma UI web | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | Somente uma UI web | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | Uma API ou serviço com banco de dados | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | Somente um app mobile | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Trabalho de infraestrutura, CI/CD e observabilidade | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Varredura de segurança, revisão de código e remediação | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | Artigos científicos, pesquisa de mercado e conversão de PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | Ativos de design, imagens, voz e conteúdo escrito | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | Ativos de design, imagens, voz e conteúdo escrito | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-Presets são conjuntos de skills; eles não criam uma definição de subagente para cada skill. O preset `all` é expandido a partir do registro ativo de skills, então a lista pode crescer com o repositório. Presets de domínio incluem apenas as skills daquele foco.
+Presets são conjuntos de skills; eles não criam uma definição de subagente para cada skill. O preset `all` é expandido a partir do registro ativo de skills, então a lista pode crescer com o repositório. Os pacotes de função curados e os presets legados de domínio incluem apenas as skills daquele foco.
 
 Escolha um preset pela linha de comando:
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` usa os nomes da tabela e tem prioridade sobre o prompt interativo de skills e sobre o padrão `all` no modo não interativo. Nomes desconhecidos são rejeitados antes do início da instalação. Omitir essa opção mantém o fluxo de seleção existente. A opção seleciona apenas skills; arquivos compartilhados, agentes, workflows, hooks e configuração de providers continuam seguindo o instalador do runtime. Reinstalar com um preset menor mantém as skills já instaladas. A seleção personalizada fica disponível apenas no menu interativo; `custom` e valores vazios não são aceitos em `--preset`.
+`--preset` usa os nomes de pacotes de função e os nomes legados das tabelas acima e tem prioridade sobre os prompts interativos de preset e skills e sobre o padrão `all` no modo não interativo. Nomes desconhecidos são rejeitados antes do início da instalação. Omitir essa opção pede um preset no modo interativo e mantém o fluxo de seleção existente no modo não supervisionado. A seleção personalizada fica disponível apenas no menu interativo; `custom` e valores vazios não são aceitos em `--preset`. No modo interativo, as skills iniciais de um pacote de função ainda podem ser ajustadas quando o instalador pergunta se você deseja personalizá-las.
 
 Depois da instalação, confira a lista de skills selecionadas e o relatório de disponibilidade de workflows. Um workflow só fica exposto quando os manifestos das skills obrigatórias têm nomes e descrições válidos. Skills já mantidas no projeto podem atender a esses requisitos. Referências condicionais são informadas separadamente e não ampliam o preset selecionado. Essa verificação cobre apenas os manifestos; ferramentas, providers, credenciais e execução ainda exigem verificações próprias.
 
 ### Workflows que precisam de skills fora de um preset {#workflows-that-need-skills-outside-a-preset}
 
-Todo preset copia as definições de workflows e agentes. Comandos e prompts só ficam expostos para workflows cujas skills obrigatórias estão disponíveis. Por exemplo, uma instalação limpa do preset `frontend` deixa `/docs` indisponível porque falta `oma-docs`, enquanto `/work` e `/ultrawork` ficam disponíveis: as skills de PM, QA e orchestration do preset atendem aos requisitos de entrada deles. O instalador informa a skill ausente sem trocar para `all`.
+Todo preset copia as definições de workflows e agentes. Comandos e prompts só ficam expostos para workflows cujas skills obrigatórias estão disponíveis. Por exemplo, uma instalação limpa do preset frontend deixa `/docs` indisponível porque falta `oma-docs`, enquanto `/work` e `/ultrawork` ficam disponíveis: as skills de PM, QA e orchestration do preset atendem aos requisitos de entrada deles. Os pacotes de função seguem a mesma regra: uma instalação limpa de `engineer` atende `/docs`, `/explain` e `/security`, uma instalação limpa de `researcher` atende `/explain`, mas não `/plan` nem `/review` (não tem PM nem QA), e uma instalação limpa de `marketing` atende `/video` e `/plan`, mas não `/review`. O instalador informa a skill ausente sem trocar para `all`.
 
 | Workflow | Skills de entrada obrigatórias | Presets que as incluem |
 |----------|--------------------------------|-------------------------|
 | `/oma-mode` | nenhuma | todos os presets |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | todos os presets |
 
 Referências específicas de ramificação permanecem apenas informativas. Por exemplo, `/convert` escolhe ferramentas de PDF, HWP ou vídeo depois de inspecionar a entrada; `/oma-mode` e `/ultrawork` podem precisar de `oma-refactor` em um fluxo de refatoração. Essas referências não são requisitos incondicionais de entrada.
@@ -326,11 +342,12 @@ agents:
 |-------|------|-------------|-----------|
 | `language` | string | Sim | Código do idioma de resposta. Dá suporte a en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
 | `model_preset` | string | Sim | Chave do [preset de modelo](./glossary.md#model-preset) ativo. `auto` segue o runtime atual; as chaves fixas incluem `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` e `mixed`. Consulte [Modelos por agente](../guide/per-agent-models.md). |
+| `preset` | string | Não | Preset de instalação por função salvo (`all`, `engineer`, `researcher` ou `marketing`) escolhido na instalação. `oma update` reaplica sua política de novas skills e `oma update mcp` sua seleção inicial de navegador; passe `--preset` a qualquer um dos dois comandos para substituir e salvar um novo pacote. Consulte [Presets](#presets). É distinto de `model_preset`. |
 | `agents` | map | Não | Overrides de modelo por papel; `agents.default` define `cli` (lido apenas por `oma agent spawn`: o vendor a iniciar quando o runtime é desconhecido), além de `effort`, `thinking` e `memory` padrão. |
 | `providers` | map | Não | Providers de capacidade: `code_intelligence` (`oma-code` ou `gortex`), `code_intelligence_guard` (`block` ou `off`), `docs` (`context7`), `web` (`native` ou `brave`) e `semantic_memory` (`agentmemory`, `honcho` ou `none`); suas seções de credenciais (`brave`, `exa`, `honcho`); e providers de LLM nomeados como `free` (o gateway FreeLLMAPI usado por `model_preset: free`). Mantenha as chaves de API em variáveis de ambiente. |
 | `date_format` | string | Não | Formato do timestamp (`ISO`, `US`, `EU`). Padrão: `ISO`. |
 | `timezone` | string | Não | Identificador de fuso horário (por exemplo, `Asia/Seoul`). Valores omitidos usam o fuso horário do sistema host. |
-| `auto_update_cli` | boolean | Não | Define se verificações rotineiras da CLI podem atualizar em segundo plano. Padrão: `true` (desative com `false`). Se a CLI for mais antiga que os assets do projeto, `oma update` atualiza primeiro a CLI e pede que você o execute de novo; se não puder, para sem alterar os assets. |
+| `auto_update_cli` | boolean | Não | Define se `oma update` também atualiza a CLI. O comando aguarda o gerenciador de pacotes e verifica qual versão o PATH seleciona. Padrão: `true` (desative com `false`). Se a CLI for mais antiga que os assets do projeto, `oma update` atualiza primeiro a CLI e pede que você o execute de novo; se não puder, para sem alterar os assets. |
 | `telemetry` | boolean | Não | Ativação opcional da telemetria do vendor. Padrão: `false`. |
 | `agents` | map | Não | Overrides parciais por agente (o `AgentSpec` deve ser somente um objeto). Mesclados superficialmente sobre os padrões do preset. |
 | `models` | map | Não | Slugs de modelo definidos pelo usuário, anteriormente em `models.yaml`. |

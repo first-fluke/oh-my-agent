@@ -11,7 +11,7 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | 设置 | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | 设置 | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | 名称（见下文） | `.codex/agents` | 设置 | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | 设置 | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | 设置 | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | 设置 | `.cursor-plugin/plugin.json` |
@@ -20,14 +20,14 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | 扩展 | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | — | 设置 | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
+| MiniMax Code | `.agents/skills` | `/work` | 无 | 设置 | 无 |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | 扩展 | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | — | 扩展 | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | 无 | 设置（项目/本地/用户，保留自定义钩子与 HUD） | 无 |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | 设置 | `plugin.json`（Agent Plugins 包） |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` 是共享文件夹：项目安装时位于项目中，全局安装时为 `~/.agents/skills`。其中有每个技能，还有以 `<workflow>/SKILL.md` 形式指向每个工作流的链接。对于读取共享文件夹的宿主，OMA 不会在它自己的技能文件夹中放任何内容。Claude Code 只读取自己的文件夹；Hermes 只有在设置中写明时才读取共享文件夹；Kiro IDE 的文档只提到 `.kiro/skills`。因此，这三个宿主会在各自的文件夹中得到指向每个技能和工作流的链接。
-
-如果 `SKILL.md` 本身是链接，Codex 不会把它列出来。因此在 macOS 和 Linux 上，它只显示技能，不显示工作流：请在消息中写出工作流的名称，例如“运行 work 工作流”。在没有链接创建权限的 Windows 上，该条目是真实文件，`$work` 也可以使用。
+`.agents/skills` 是共享文件夹：项目安装时位于项目中，全局安装时为 `~/.agents/skills`。其中包含每个技能（`<skill>/SKILL.md`）和每个 OMA 工作流（`<workflow>/SKILL.md`，带有 `metadata.oma-kind: workflow`）；全局安装时，`~/.agents/skills/<name>` 是指向 `~/.oma/.agents/skills/<name>` 的目录链接。由于每个 `SKILL.md` 都是真实文件（从不使用文件符号链接），Codex 会将工作流与技能直接并列展示（`$work` 或 `/` 菜单），Antigravity 也不会看到旧版 `.agents/workflows/` 重复项。用户在 `.agents/workflows/<name>.md` 中创建的自定义工作流仍会链接到 `.agents/skills/<name>/SKILL.md`。对于读取共享文件夹的宿主，OMA 不会在它自己的技能文件夹中放任何内容。Claude Code 只读取自己的文件夹；Hermes 只有在设置中写明时才读取共享文件夹；Kiro IDE 的文档只提到 `.kiro/skills`。因此，这三个宿主会在各自的文件夹中得到指向每个技能和可用工作流的目录链接。
 
 有钩子桥接或智能体目录，并不表示有子进程运行时适配器。Gemini 不是 OMA 供应商；Antigravity CLI 有自己的集成。
 
@@ -60,7 +60,7 @@ Git 和 marketplace 安装会克隆不含依赖的仓库，因此根目录就是
 Copilot 从 `oma emit` 按 SSOT 填入的 `com.github.copilot/` 命名空间读取不可移植的组件：
 
 - `agents/<name>.agent.md`：与项目安装写到 `.github/agents/` 的 Copilot 自定义智能体相同。
-- `commands/<workflow>.md`：每个可用工作流一条斜杠命令；每条都读取项目的 `.agents/workflows/<workflow>.md`。
+- `commands/<workflow>.md`：每个可用工作流一条斜杠命令；每条都读取项目的 `.agents/skills/<workflow>/SKILL.md`。
 - `rules/<rule>.instructions.md`：带文件 glob（`applyTo`）或 `alwaysApply: true` 的规则；按请求加载的规则仍留在项目安装中。
 - `hooks/hooks.json`，以及 `scripts/plugin-bootstrap.sh` 和 `scripts/plugin-hook.sh`：与 Claude Code marketplace 条目相同的失败时放行脚本，以 `OMA_PLUGIN_VENDOR=copilot` 运行。SessionStart 会准备 CLI，并对当前项目运行 `oma install --yes`；UserPromptSubmit、PreToolUse（Bash）和 Stop 会转发到 `oma hook --vendor copilot`，直到项目自己的 `.github/hooks/oma.json` 注册接管。每条命令都以 `|| true` 结尾，因此缺少 CLI 或插件根目录无法解析时，绝不会挡住工具调用。
 
@@ -105,7 +105,7 @@ Pi 也支持 Git 和 npm 来源。仓库已经在根目录 `package.json` 中声
 oma emit --target opencode-package
 ```
 
-默认输出是 `opencode-package/`（唯一仍会提交的生成包，因此克隆后可以把它当作目录插件加载）；`--output-dir <base>` 会把它写到 `<base>/opencode-package/` 下。这个包（`oh-my-agent-opencode`）包含未改动的 SSOT 桥接（`oma.ts`）、包入口（`index.ts`，即 `main` / `exports`）、`filter-test-output.sh` 和一份 README。它没有依赖；`oma` CLI 必须在 PATH 上。缺少它时，每个钩子都会失败时放行。
+默认输出是 `opencode-package/`（已加入 gitignore；按需生成而非提交，发布工作流会将其与 `pi-package/` 和 `commandcode-mod/` 一同以 `oh-my-agent-opencode` 发布到 npm）；`--output-dir <base>` 会把它写到 `<base>/opencode-package/` 下。这个包（`oh-my-agent-opencode`）包含未改动的 SSOT 桥接（`oma.ts`）、包入口（`index.ts`，即 `main` / `exports`）、`filter-test-output.sh` 和一份 README。它没有依赖；`oma` CLI 必须在 PATH 上。缺少它时，每个钩子都会失败时放行。
 
 两个宿主通过不同契约加载包插件，而入口用同一个默认导出来同时满足两者：OpenCode 2.x 读取 `{ id, setup(ctx) }`，`setup` 注册 `ctx.session.hook("prompt" | "context" | "experimental.idle")` 和 `ctx.tool.hook("execute.before")`，并分别适配到桥接的 `chat.message`、`experimental.chat.system.transform`、`session.idle` 和 `tool.execute.before` 处理器；Kilo Code 和 OpenCode 1.18.29+ 需要带 `server()` 的对象，这个对象就是桥接本身。处理器逻辑没有复制一份。
 
@@ -120,7 +120,9 @@ oma emit --target opencode-package
 
 Kilo Code 从 `.kilo/kilo.json` 或 `~/.config/kilo/kilo.json` 读取同一个键；`kilo plugin oh-my-agent-opencode` 会替你加入这条条目。两个宿主都用共享的 `opencode` 身份调度，并以桥接所读取的 Claude JSON 方言回答。`oma link` 已经注册了 `./plugins/oma/oma.ts` 的项目不需要这个包；两者保留一个即可。
 
-OpenCode 2.x 也接受目录插件（`"plugin": ["../path/to/opencode-package"]`，相对于配置文件），这样可以不经过 npm 加载生成的包。注意 OpenCode 2.x 要求已配置的插件路径是目录，并拒绝单文件条目：`oma link` 写入的按项目 `./plugins/oma/oma.ts` 注册在那里会被跳过（“configured plugin path must be a directory”），因此在 OpenCode 2.x 上改用这个包；Kilo Code 仍会加载按项目的文件。
+OpenCode 2.x 也接受目录插件（`"plugin": ["../path/to/opencode-package"]`，相对于配置文件），这样可以不经过 npm 加载生成的包。注意 OpenCode 2.x 要求已配置的插件路径是目录，并拒绝单文件条目：`oma link` 写入的按项目 `./plugins/oma/oma.ts` 注册在那里会被跳过（“configured plugin path must be a directory”）。OpenCode 2.x 改为通过自动发现的 `plugins/oma/index.ts` 加载同一套按项目安装；Kilo Code 仍会加载按项目的文件。
+
+OpenCode 2.x 会从全局配置目录以及会话目录上方每个目录的 `.opencode` 加载插件，并将第二个使用已被占用 ID 的插件标记为失败（“Duplicate plugin ID”）。当按项目安装位于另一套 oma 安装之下时（例如在主检出目录内创建的 git worktree，或装有全局安装的机器上的任意项目），最外层安装保留 `oh-my-agent` ID 并为会话运行钩子。下层安装则以 `oh-my-agent.shadowed-<hash>` 报告且不注册钩子，因此插件列表不会报错，钩子也不会重复运行。由早于此行为的 oma 版本生成的嵌套副本仍会显示“Duplicate plugin ID”，直到使用 `oma update` 重新生成为止。
 
 2026年11月8日对照 OpenCode 2.2.6 和 Kilo Code CLI 7.8.27 验证：两者都从项目配置解析了 `plugin: ["oh-my-agent-opencode"]`（`opencode debug config`、`kilo debug config`）。OpenCode 尝试了 npm 安装（包发布前为 404），并保持失败时放行。把包放进各宿主的插件缓存（`<cache>/opencode/npm/<spec>/node_modules/`、`<cache>/kilo/packages/<spec>/node_modules/`）后，对本地 OpenAI 兼容端点执行无头 `run "orchestrate: say hi"`，两个宿主的系统提示中都收到了 `[OMA WORKFLOW: ORCHESTRATE]`，随后是持久化模式的再次进入，直到强化上限。发布工作流会在每次 CLI 发布时把生成的包以 `oh-my-agent-opencode` 发布到 npm。
 

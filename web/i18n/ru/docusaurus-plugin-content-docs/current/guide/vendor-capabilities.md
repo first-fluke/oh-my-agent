@@ -11,7 +11,7 @@ description: Обнаружение навыков, определения аг�
 | --- | --- | --- | --- | --- | --- |
 | Antigravity CLI | `.agents/skills` | `/work` | — | Settings | `antigravity-plugin/plugin.json` |
 | Claude Code | `.claude/skills` | `/work` | `.claude/agents` | Settings | `.claude-plugin/plugin.json` |
-| Codex | `.agents/skills` | имя (см. ниже) | `.codex/agents` | Settings | `plugin.json` |
+| Codex | `.agents/skills` | `$work` | `.codex/agents` | Settings | `plugin.json` |
 | Command Code | `.agents/skills` | `/work` | `.commandcode/agents` | Settings | `commandcode-mod/package.json` |
 | Copilot CLI | `.agents/skills` | `/work` | `.github/agents` | Settings | `plugin.json` (пакет Agent Plugins) |
 | Cursor | `.agents/skills` | `/work` | `.cursor/agents`, `.grok/agents` | Settings | `.cursor-plugin/plugin.json` |
@@ -20,14 +20,14 @@ description: Обнаружение навыков, определения аг�
 | Kilo Code | `.agents/skills` | `/work` | `.kilo/agents` | Extension | `opencode-package/package.json` |
 | Kimi | `.agents/skills` | `/skill:work` | — | Settings | `.kimi-plugin/plugin.json` |
 | Kiro | `.kiro/skills` | `/work` | `.kiro/agents` | Settings | `plugin.json` (пакет Agent Plugins) |
+| MiniMax Code | `.agents/skills` | `/work` | — | Settings | — |
 | OpenCode | `.agents/skills` | `@work` | `.opencode/agents` | Extension | `opencode-package/package.json` |
 | Pi | `.agents/skills` | `/skill:work` | — | Extension | `pi-package/package.json` |
+| Qoder CLI | `.agents/skills` | `/work` | — | Settings (проект/локально/пользователь; сохраняет свои хуки/HUD) | — |
 | Qwen Code | `.agents/skills` | `/work` | `.qwen/agents` | Settings | `plugin.json` (пакет Agent Plugins) |
 | ZCode | `.agents/skills` | `$work` | — | — | `.zcode-plugin/plugin.json` |
 
-`.agents/skills` — общая папка: в проекте это папка проекта, а при глобальной установке — `~/.agents/skills`. В ней лежит каждый навык и, в виде `<workflow>/SKILL.md`, ссылка на каждый рабочий процесс. В папку навыков хоста, который читает общую, OMA ничего не кладёт. Claude Code читает только свои папки, Hermes читает общую только тогда, когда она указана в его настройках, а в документации Kiro IDE названа только `.kiro/skills`; эти три хоста получают в своей папке ссылку на каждый навык и каждый рабочий процесс.
-
-Codex не включает в список `SKILL.md`, который сам является ссылкой. Поэтому в macOS и Linux он показывает навыки, но ни одного рабочего процесса: назовите рабочий процесс в сообщении, например «Запусти рабочий процесс work». В Windows без права создавать ссылки запись — это настоящий файл, и `$work` тоже работает.
+`.agents/skills` — общая папка: в проекте это папка проекта, а при глобальной установке `~/.agents/skills`. В ней лежат каждый навык (`<skill>/SKILL.md`) и каждый рабочий процесс OMA (`<workflow>/SKILL.md`, отмеченный `metadata.oma-kind: workflow`); при глобальной установке `~/.agents/skills/<name>` является ссылкой на каталог `~/.oma/.agents/skills/<name>`. Поскольку каждый `SKILL.md` — настоящий файл (никогда не символическая ссылка на файл), Codex показывает рабочие процессы прямо рядом с навыками (`$work` или меню `/`), а Antigravity не видит устаревших дубликатов `.agents/workflows/`. Пользовательские рабочие процессы из `.agents/workflows/<name>.md` по-прежнему связываются в `.agents/skills/<name>/SKILL.md`. В папку навыков хоста, который читает общую, OMA ничего не кладёт. Claude Code читает только свои папки, Hermes читает общую только тогда, когда она указана в его настройках, а в документации Kiro IDE названа только `.kiro/skills`; эти три хоста получают в своей папке ссылку на каталог для каждого навыка и каждого доступного рабочего процесса.
 
 Мост хуков или каталог агентов не означают адаптер runtime подпроцесса. Gemini не является вендором OMA; у Antigravity CLI своя интеграция.
 
@@ -60,7 +60,7 @@ com.github.copilot/      # Copilot CLI components (see below)
 Copilot читает непереносимые компоненты из пространства имён `com.github.copilot/`, которое `oma emit` заполняет из SSOT:
 
 - `agents/<name>.agent.md`: те же пользовательские агенты Copilot, которые установка проекта записывает в `.github/agents/`.
-- `commands/<workflow>.md`: одна slash-команда на доступный рабочий процесс; каждая читает `.agents/workflows/<workflow>.md` проекта.
+- `commands/<workflow>.md`: одна slash-команда на доступный рабочий процесс; каждая читает `.agents/skills/<workflow>/SKILL.md` проекта.
 - `rules/<rule>.instructions.md`: правила с glob файла (`applyTo`) или `alwaysApply: true`; правила по запросу остаются у установки проекта.
 - `hooks/hooks.json` со `scripts/plugin-bootstrap.sh` и `scripts/plugin-hook.sh`: те же fail-open скрипты, что у записи marketplace Claude Code, запускаются с `OMA_PLUGIN_VENDOR=copilot`. SessionStart готовит CLI и выполняет `oma install --yes` для текущего проекта; UserPromptSubmit, PreToolUse (Bash) и Stop передаются в `oma hook --vendor copilot`, пока регистрация собственного `.github/hooks/oma.json` проекта не перехватит их. Каждая команда заканчивается `|| true`, поэтому отсутствующий CLI или неразрешённый корень плагина никогда не блокируют вызов инструмента.
 
@@ -105,7 +105,7 @@ Pi также поддерживает источники Git и npm. Репоз
 oma emit --target opencode-package
 ```
 
-Вывод по умолчанию — `opencode-package/` (единственный создаваемый пакет, который остаётся закоммиченным, чтобы клон мог загрузить его как плагин-каталог); `--output-dir <base>` записывает его в `<base>/opencode-package/`. Пакет (`oh-my-agent-opencode`) содержит неизменный мост SSOT (`oma.ts`), точку входа пакета (`index.ts`, `main`/`exports`), `filter-test-output.sh` и README. Зависимостей нет; CLI `oma` должен быть в PATH, и каждый хук работает в режиме fail-open, если его нет.
+Вывод по умолчанию — `opencode-package/` (игнорируется Git; дерево генерируется по требованию, а не коммитится, и рабочий процесс релиза публикует его в npm как `oh-my-agent-opencode` наряду с `pi-package/` и `commandcode-mod/`); `--output-dir <base>` записывает его в `<base>/opencode-package/`. Пакет (`oh-my-agent-opencode`) содержит неизменный мост SSOT (`oma.ts`), точку входа пакета (`index.ts`, `main`/`exports`), `filter-test-output.sh` и README. Зависимостей нет; CLI `oma` должен быть в PATH, и каждый хук работает в режиме fail-open, если его нет.
 
 Два хоста загружают плагины пакета по разным контрактам, и точка входа обслуживает оба из одного экспорта по умолчанию: OpenCode 2.x читает `{ id, setup(ctx) }`, и `setup` регистрирует `ctx.session.hook("prompt" | "context" | "experimental.idle")` и `ctx.tool.hook("execute.before")`, каждый адаптирован на обработчики моста `chat.message`, `experimental.chat.system.transform`, `session.idle` и `tool.execute.before`; Kilo Code и OpenCode 1.18.29+ требуют объект с `server()`, и это сам мост. Логика обработчиков не дублируется.
 
@@ -120,7 +120,9 @@ oma emit --target opencode-package
 
 Kilo Code читает тот же ключ из `.kilo/kilo.json` или `~/.config/kilo/kilo.json`; `kilo plugin oh-my-agent-opencode` добавляет запись за вас. Оба хоста диспетчеризуют с общей идентичностью `opencode`, которая отвечает на диалекте Claude JSON, который читает мост. Проекту, где `oma link` уже зарегистрировал `./plugins/oma/oma.ts`, пакет не нужен; оставьте что-то одно.
 
-OpenCode 2.x также принимает плагин-каталог (`"plugin": ["../path/to/opencode-package"]`, относительно файла конфигурации), который загружает сгенерированный пакет без npm. OpenCode 2.x требует, чтобы настроенные пути плагинов были каталогами, и отклоняет запись из одного файла: регистрация `./plugins/oma/oma.ts` на проект, которую записывает `oma link`, там пропускается («configured plugin path must be a directory»), поэтому на OpenCode 2.x используйте этот пакет; Kilo Code по-прежнему загружает файл проекта.
+OpenCode 2.x также принимает плагин-каталог (`"plugin": ["../path/to/opencode-package"]`, относительно файла конфигурации), который загружает сгенерированный пакет без npm. OpenCode 2.x требует, чтобы настроенные пути плагинов были каталогами, и отклоняет запись из одного файла: регистрация `./plugins/oma/oma.ts` на проект, которую записывает `oma link`, там пропускается («configured plugin path must be a directory»). Вместо этого OpenCode 2.x загружает ту же установку проекта через автоматически обнаруживаемый `plugins/oma/index.ts`; Kilo Code по-прежнему загружает файл проекта.
+
+OpenCode 2.x загружает плагины из глобального каталога конфигурации и из `.opencode` каждого каталога выше каталога сессии, и помечает второй плагин с уже занятым идентификатором как завершившийся ошибкой («Duplicate plugin ID»). Когда установка проекта находится ниже другой установки oma (например, git worktree внутри основного checkout или любой проект на машине с глобальной установкой), самая внешняя установка сохраняет идентификатор `oh-my-agent` и выполняет хуки для сессии. Установка ниже представляется как `oh-my-agent.shadowed-<hash>` и не регистрирует хуки, поэтому список плагинов не показывает ошибок и ни один хук не запускается дважды. Вложенная копия, созданная более ранним релизом oma, продолжает показывать «Duplicate plugin ID», пока не будет пересоздана командой `oma update`.
 
 Проверено 2026-11-08 на OpenCode 2.2.6 и Kilo Code CLI 7.8.27: оба разрешили `plugin: ["oh-my-agent-opencode"]` из конфигурации проекта (`opencode debug config`, `kilo debug config`), OpenCode попытался установить npm (404, пока пакет не опубликован) и остался fail-open, а когда пакет лежал в кэше плагинов каждого хоста (`<cache>/opencode/npm/<spec>/node_modules/`, `<cache>/kilo/packages/<spec>/node_modules/`), headless `run "orchestrate: say hi"` против локального endpoint, совместимого с OpenAI, получил `[OMA WORKFLOW: ORCHESTRATE]` в системном prompt на обоих хостах, затем повторные входы постоянного режима до лимита подкрепления. Рабочий процесс релиза публикует сгенерированный пакет в npm как `oh-my-agent-opencode` с каждым релизом CLI.
 

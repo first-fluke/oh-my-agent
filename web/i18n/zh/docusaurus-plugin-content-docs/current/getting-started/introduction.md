@@ -41,7 +41,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 
 - [**技能**](./glossary.md#skill)是 `.agents/skills/*/SKILL.md` 下的领域知识包。它们根据自然语言意图路由，并逐步加载资源。
 - [**智能体定义**](./glossary.md#agent-definition)是 `.agents/agents/` 下的文件。它们提供供应商原生的子智能体角色，并引用一个或多个技能。
-- [**工作流**](./glossary.md#workflow)是 `.agents/workflows/` 下的流程定义。`oma-mode`、`work` 和 `ultrawork` 是[持久化工作流](./glossary.md#persistent-workflow)，其余工作流只生成报告，不会保持持久化模式。
+- [**工作流**](./glossary.md#workflow)是 `.agents/skills/<name>/SKILL.md`（`metadata.oma-kind: workflow`）下的流程定义。`oma-mode`、`work` 和 `ultrawork` 是[持久化工作流](./glossary.md#persistent-workflow)，其余工作流只生成报告，不会保持持久化模式。
 
 以下各节保留详细的技能目录。名称或描述发生变化时，以实时 `SKILL.md` 前置元数据为准。
 
@@ -209,7 +209,7 @@ oh-my-agent 通过原生技能或提示加载，以及生成的集成文件，�
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -222,7 +222,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-来源：`.agents/hooks/core/keyword-detector.ts`（跳过斜杠命令、显式匹配模式名称）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`，以及 `.agents/workflows/` 下的工作流文件。并非每个工作流都具备所有关卡：`/work` 运行验证脚本，`/review` 运行 QA 审查，`/oma-mode` 加入[judge](./glossary.md#judge)。
+来源：`.agents/hooks/core/keyword-detector.ts`（跳过斜杠命令、显式匹配模式名称）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`，以及 `.agents/skills/*/SKILL.md` 下的工作流文件。并非每个工作流都具备所有关卡：`/work` 运行验证脚本，`/review` 运行 QA 审查，`/oma-mode` 加入[judge](./glossary.md#judge)。
 
 ---
 
@@ -258,6 +258,12 @@ flowchart TD
 
 HUD 由 `.agents/hooks/core/hud.ts` 提供，使用 Claude Code 的 `statusLine` 钩子功能。
 
+### Command Code
+
+Command Code 没有自由格式的 `statusLine` 命令：输入框下方的一行由 `~/.commandcode/settings.json` 中的结构化 `statusline` 对象控制，可通过 `/statusline` 配置。当 OMA 安装或链接 Command Code 时，仅在你尚未配置自己的 `statusline` 时写入**一次**默认布局。该布局启用与 OMA HUD 对应的内置项：模型、上下文用量、Git 分支，以及后台任务、权限模式、IDE、Pull Request、taste 和快捷键提示徽章，加上右侧固定的阶段模型与 `legacy-mods` 分组。已有的 `statusline` 绝不会被覆盖，其他无关配置键会保留，且 `oma uninstall` 仅在该键仍与 OMA 初始模板完全一致时才会移除它；你自己配置或用 `/statusline` 修改过的任何内容都会保留。
+
+内置项无法显示的字段（会话费用、5h/7d 速率限制、增删行数、子智能体与队列状态、当前活动的 OMA 工作流、token 数量以及 `[OMA]` 标签）需要通过 `cmd.ui.setStatus` 提供 Command Code mod 片段。OMA 尚未提供该片段：携带费用与速率限制的供应商状态栏数据不会传给 mod，而且 `oh-my-agent-commandcode` mod 需要另外通过 `cmd mods add` 安装。预置的 `legacy-mods` 分组处于开启状态，因此未来添加的任何 mod 片段无需修改配置即可在该行显示。
+
 ---
 
 ## 自动检测 {#automatic-detection}
@@ -288,8 +294,8 @@ oh-my-agent 不局限于 Claude Code。支持钩子的供应商共享 `oma hook 
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | 无 |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | 无 |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop`（`~/.kimi-code/config.toml` 中仅支持全局的 `[[hooks]]`） | 无 |
-| **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 无 |
+| **Antigravity** | `.agents/hooks.json` → `oma hook script --vendor antigravity` (`PreInvocation` / `PreToolUse` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 结构化 `statusline` 初始模板 → `~/.commandcode/settings.json`（内置项，无自由命令） |
 | **OpenCode** | 进程内桥接（`installOpencodePlugin`） → `oma hook run --raw` | 无 |
 | **pi** | 进程内桥接（`installPiExtension`） → `oma hook run --raw` | 无 |
 

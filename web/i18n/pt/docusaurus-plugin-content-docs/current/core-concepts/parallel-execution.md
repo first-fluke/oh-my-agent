@@ -36,7 +36,24 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors <vendors>` | | Fallbacks de vendor ordenados e separados por vírgula quando o primário não puder executar. |
 | `--task-id <id>` | | Vincula a criação a um ID de tarefa do plano da sessão. |
 | `--isolation <mode>` | | `worktree` cria um worktree Git novo no diretório temporário de worktrees do OMA. O worktree permanece, com as alterações do agente sem commit, para que você possa revisá-las, fazer commit e merge ou descartá-las. |
-| `--read-only` | | Para um revisor: o agente não altera nenhum arquivo, e a resposta dele é salva como relatório. |
+| `--read-only` | | Para um revisor: o agente não altera nenhum arquivo e sua resposta é salva como relatório. |
+| `--edit-only` | | Aprova edições de arquivo e nada mais. O agente não executa comandos, então o processo pai executa as verificações. Um vendor sem esse modo recusa o início. |
+| `--model-id <id>` | | Executa neste modelo, grafado como a CLI de destino espera. Substitui o plano configurado para esta execução, incluindo esforço e rota de provider. |
+
+`--read-only`, `--edit-only` e nenhum dos dois são os três níveis de permissão de um spawn. Sem nenhum deles, o agente roda com a flag de aprovação automática do vendor.
+
+| Vendor | `--edit-only` envia | Efeito |
+|--------|---------------------|--------|
+| Claude Code | `--disallowedTools Bash --permission-mode acceptEdits` | Edições são aplicadas; o shell fica indisponível |
+| Grok | `--permission-mode acceptEdits --allow Edit --allow Write` | Edições são aplicadas; o shell é recusado |
+| Antigravity | `--mode accept-edits` | Edições são aplicadas; o shell é recusado |
+| Qwen Code | `--approval-mode auto-edit` | Edições são aplicadas; o shell fica indisponível. O Qwen redefine o modo em uma pasta em que não confia |
+| Kiro | `--trust-tools=fs_read,fs_write` | Edições são aplicadas; o shell é recusado |
+| Codex | `--sandbox workspace-write` | O Codex não tem regra por ferramenta: o shell roda na sandbox, as gravações ficam no workspace e a rede fica desligada |
+| pi | `--exclude-tools bash,powershell` | As ferramentas de shell são removidas |
+| Cursor, OpenCode, Kilo, Kimi | (nenhum) | Recusado salvo se `vendors.<id>.edit_only_flag` indicar uma restrição |
+
+As seis primeiras linhas foram testadas nas CLIs instaladas em 2026-11-16 (Claude Code 2.1.325, Grok 1.0.77, agy 1.5.9, Qwen Code 0.27.1, kiro-cli 3.2.1, Codex 0.167.1). O Cursor é recusado porque sua ferramenta de shell executou sem `--force`, com e sem `--sandbox enabled`. Regras próprias de permissão do usuário no vendor continuam valendo além dessas flags.
 
 ### Exemplos
 
@@ -58,6 +75,9 @@ oma agent spawn backend ./prompts/auth-api.md session-01 -w ./apps/api
 
 # Run inside an isolated git worktree (hypothesis spawn pattern)
 oma agent spawn backend "Try a Drizzle-based rewrite" session-01 --isolation worktree
+
+# Hand a task to a named vendor and model, with edits approved and nothing else
+oma agent spawn docs ./prompts/translate-intro.md session-01 --vendor grok --model-id grok-4.7 --edit-only
 ```
 
 ---
@@ -90,6 +110,45 @@ wait
 # After implementation, run QA (sequential; depends on implementation)
 oma agent spawn qa "Review all implementations for security and accessibility" session-02 --read-only
 ```
+
+---
+
+## oma agent batch: uma sessão por item da lista {#agentbatch-worklist}
+
+Use um lote quando muitos itens têm o mesmo formato, como arquivos para traduzir ou módulos para migrar. Cada item termina quando um comando confirma, não quando um agente diz.
+
+```bash
+oma agent batch <agent-id> <prompt-template> --items <file> --check "<command>" [options]
+```
+
+- `--items` é um arquivo com um item por linha (`-` lê stdin). Linhas em branco e comentários `#` são ignorados, e duplicatas são descartadas.
+- `--check` é um comando que sai com 0 quando um item está pronto. `{item}` é substituído pelo item em todos os argumentos; o comando roda sem shell.
+- `<prompt-template>` é um arquivo que contém `{item}`. Cada sessão recebe o modelo preenchido, o comando de verificação e a saída atual da verificação.
+
+O lote executa primeiro a verificação para cada item e pula os que já passam. Cada item restante recebe uma sessão de agente por tentativa, e o processo pai executa a verificação novamente depois da sessão. Uma saída limpa do agente não conta: só a verificação conta. Executar o mesmo comando de novo retoma o lote, porque a verificação decide o que falta.
+
+| Flag | Descrição |
+|------|-----------|
+| `--vendor <vendor>` | Vendor CLI para todos os itens |
+| `--fallback-vendors <vendors>` | Vendors para alternar, em ordem, quando o atual continua falhando |
+| `--model-id <id>` | Modelo para o vendor principal; vendors de fallback usam a própria configuração |
+| `--edit-only` | Aprovar edições de arquivo e nada mais |
+| `--concurrency <count>` | Sessões em paralelo (padrão 3) |
+| `--max-attempts <count>` | Sessões por item antes de relatar falha (padrão 2) |
+| `--dry-run` | Executar as verificações e mostrar o que seria disparado |
+| `--session-id <id>`, `--workspace <path>`, `--timeout-seconds`, `--deadline` | Mesmo significado de `oma agent spawn` |
+
+Uma falha de vendor é um spawn que termina com código diferente de 0 ou 3, indicando que a própria CLI do vendor falhou (cota, autenticação, travamento). Ela não consome tentativa. Após duas falhas de vendor seguidas, o lote passa para o próximo vendor de fallback; se não restar nenhum, ele para e relata os itens restantes como `not-run`, evitando enviar o resto da lista para um vendor esgotado.
+
+```bash
+# Fix lint errors one file per session; rerun the same command to resume
+oma agent batch frontend ./prompts/fix-lint.md \
+  --items ./files-with-lint-errors.txt \
+  --check "bunx biome check {item}" \
+  --vendor antigravity --fallback-vendors grok,claude --edit-only
+```
+
+O relatório é gravado em `.agents/results/batch-<timestamp>/report.json` com uma entrada por item: `already-passing`, `fixed`, `failed` ou `not-run`. O comando sai com 1 quando algum item está como `failed` ou `not-run`.
 
 ---
 

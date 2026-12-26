@@ -63,9 +63,10 @@ Bootstrap vẫn tiếp tục sau lỗi dependency tùy chọn và báo các lệ
 - **Setting của Claude Code**: các key chưa được đặt trong `.claude/settings.json` sẽ được điền vào, gồm `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` và các env flag tắt auto memory, adaptive thinking, báo cáo lỗi và chỉ dẫn git tích hợp sẵn. Giá trị bạn đã đặt sẽ được giữ nguyên.
 - **Lệnh chạy mà không hỏi**: `git add`, `ls`, `oma` và các công cụ của `oma-code` trong Claude Code (`permissions.allow` trong `.claude/settings.json`), `ls` và `oma` trong Qwen Code (`.qwen/settings.json`). Để được hỏi lại, hãy lặp lại mục đó trong `permissions.ask`; mục bạn chỉ xóa đi sẽ quay lại ở lần `oma update` tiếp theo.
 - **Co-author trailer**: commit attribution của Claude Code trở thành `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`, và PR có thêm dòng "Generated with oh-my-agent". Đặt `scm.co_author.enabled: false` để tắt.
+- **Tắt commit trailer gốc**: bất kể `scm.co_author` đặt gì, `.github/copilot/settings.json` nhận `includeCoAuthoredBy: false` cho Copilot CLI, còn `.commandcode/settings.json` nhận `attribution.commit: ""` để Command Code không còn thêm `Co-authored-by: CommandCodeBot`. Bản cài đặt toàn cục ghi thiết lập Command Code vào `~/.commandcode/settings.json`; thiết lập Copilot chỉ áp dụng theo từng dự án.
 - **Commit-msg guard**: `.githooks/commit-msg` từ chối các địa chỉ `Co-authored-by` không có trong `.githooks/co-authors.allow` hoặc `scm.co_author.email`. Chỉ lần cài đặt đầu tiên của dự án mới đặt `git config --local core.hooksPath .githooks`, và chỉ khi giá trị này chưa được đặt và không có gì khác quản lý hook (hk, husky, lefthook, pre-commit hoặc các tệp trong `.git/hooks`); nếu không, oma sẽ in ra cách bật guard. Nếu một bản phát hành trước đã đặt giá trị này và các hook của bạn không còn chạy, hãy chạy `git config --unset core.hooksPath`. Đặt `scm.co_author.enforce_hook: false` nếu không muốn dùng.
 - **Cập nhật ở chế độ nền**: `oma update` cập nhật `oma` CLI ở chế độ nền (`auto_update_cli: false` hoặc `OMA_SKIP_VERSION_CHECK=1` để dừng) và tải `oma-code` tương ứng.
-- **Các lần chạy không tương tác** (`-y`, `OMA_YES=1`, `CI=true`) dùng skill preset `All` trừ khi `--preset` chọn preset khác, cộng `model_preset: auto` và Python làm ngôn ngữ backend. Chúng không chọn browser MCP nào (và bỏ qua script cài Aside) trừ khi `mcp.devtools_browsers` đã liệt kê một mục.
+- **Các lần chạy không tương tác** (`-y`, `OMA_YES=1`, `CI=true`) dùng preset cài đặt đã lưu khi cài lại, hoặc mọi skill trong trường hợp khác, trừ khi `--preset` chọn preset khác (một gói vai trò hoặc preset skill cũ), cộng `model_preset: auto` và Python làm ngôn ngữ backend. Chúng không chọn browser MCP nào (và bỏ qua script cài Aside) trừ khi một mục đã lưu trong `mcp.devtools_browsers` hoặc một gói vai trò như `marketing` đã chọn sẵn. Một lần chạy mới không giám sát mà không có `--preset` sẽ cài mọi skill nhưng không ghi `preset:` đã lưu; truyền `--preset all` để lưu lựa chọn đó.
 
 ---
 
@@ -77,55 +78,70 @@ bunx oh-my-agent@latest
 
 Lệnh này khởi chạy installer tương tác mà không bootstrap dependency. Bạn cần cài bun trước.
 
-Installer yêu cầu bạn chọn một [skill preset](./glossary.md#skill-preset). Các preset hiện tại được định nghĩa trong `PRESETS` tại `cli/constants/skill-data.ts`:
+Installer hỏi preset cài đặt trước, rồi cho phép bạn điều chỉnh từng giá trị đã điền sẵn. Các gói vai trò được định nghĩa trong `cli/platform/install-presets.ts`; các preset cũ chỉ gồm skill được định nghĩa trong `PRESETS` tại `cli/constants/skill-data.ts`. Hai lớp chỉ dùng chung một tên `--preset`, là `all`, đều chỉ cùng danh sách đầy đủ mọi skill:
 
 ### Preset {#presets}
 
 Chọn preset khớp với công việc mà repository cần. Tên skill bên dưới đã bỏ tiền tố `oma-`.
 
+**Preset cài đặt theo vai trò** trả lời nhiều câu hỏi cùng lúc: chúng điền sẵn danh sách skill, lựa chọn MCP trình duyệt DevTools và provider code-intelligence, đồng thời mang chính sách skill mới mà `oma update` áp dụng sau này. Mỗi giá trị điền sẵn vẫn có thể ghi đè riêng tại prompt của nó (hoặc bằng cờ provider tương ứng) ở chế độ tương tác; lựa chọn provider hoặc trình duyệt đã lưu vẫn thắng giá trị điền sẵn khi cài lại.
+
+| Preset | Chọn khi project là | Skill bao gồm | Lựa chọn MCP trình duyệt điền sẵn | Code intelligence | Skill mới khi cập nhật |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | Bất kỳ project nào, hoặc khi bạn muốn mọi workflow hoạt động ngay | Mọi skill trong registry (33) | Prompt mặc định (Aside được chọn sẵn khi tương tác; không chọn khi không giám sát trừ khi đã lưu) | `oma-code` | Giữ lại (hành vi của `--with-new-skills`) |
+| **engineer** | Một repository phần mềm: triển khai, review, gỡ lỗi, hạ tầng và workflow của repo | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | Prompt mặc định | `oma-code` | Không tự cài; truyền `--with-new-skills` để thêm |
+| **researcher** | Nghiên cứu tài liệu, thị trường hoặc học thuật và viết học thuật | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | Không điền sẵn (lựa chọn đã lưu vẫn thắng) | `oma-code` | Không tự cài; truyền `--with-new-skills` để thêm |
+| **marketing** | Nghiên cứu thị trường, thiết kế hình ảnh, sản xuất nội dung và bài thuyết trình | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Điền sẵn Chrome DevTools (lựa chọn đã lưu vẫn thắng) | `oma-code` | Không tự cài; truyền `--with-new-skills` để thêm |
+
+Một gói vai trò chọn trong prompt tương tác hoặc qua `--preset all|engineer|researcher|marketing` được lưu ở cấp cao nhất dưới khóa `preset:` trong `.agents/oma-config.yaml`. Nó được áp dụng lại bởi `oma update` (đọc chính sách skill mới) và `oma update mcp` (áp dụng lại lựa chọn trình duyệt mặc định khi chưa có lựa chọn trình duyệt đã lưu); truyền `--preset <name>` cho `oma update` hoặc `oma update mcp` để ghi đè và lưu gói khác. Khi cài lại không tương tác, gói đã lưu sẽ được dùng lại. Một lần chạy không tương tác mới mà chưa có gói đã lưu sẽ cài mọi skill nhưng không ghi `preset:`; truyền `--preset all` để lưu lại.
+
+**Preset cũ chỉ gồm skill** vẫn được `--preset` chấp nhận cho các script hiện có. Chúng chỉ chọn trục skill: không điền sẵn MCP trình duyệt, provider code-intelligence hay chính sách skill mới, và không được lưu thành `preset:`. File dùng chung, agent, workflow, hook và thiết lập provider vẫn theo installer runtime, và cài lại với preset nhỏ hơn vẫn giữ các skill đã cài trước đó.
+
 | Preset | Chọn khi project là | Skill bao gồm | Số lượng |
 |--------|-------------------------------|-----------------|-------|
-| **all** | Bất kỳ project nào, hoặc khi bạn muốn mọi workflow hoạt động ngay | Mọi skill trong registry | 32 |
-| **fullstack** | Client web và mobile có backend và hạ tầng Terraform | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | Web frontend có backend và database | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | Client web và mobile có backend và hạ tầng Terraform | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | Web frontend có backend và database | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | Ứng dụng mobile có backend và database | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | Chỉ web UI | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | Chỉ web UI | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | API hoặc service có database | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | Chỉ ứng dụng mobile | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Công việc hạ tầng, CI/CD và observability | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Quét bảo mật, review mã và khắc phục | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | Paper, nghiên cứu thị trường và chuyển đổi PDF/HWP/Office | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | Design asset, hình ảnh, giọng nói và nội dung viết | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | Design asset, hình ảnh, giọng nói và nội dung viết | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-Preset là các bundle skill, không tạo một định nghĩa subagent cho mỗi skill. Preset `all` mở rộng từ registry skill đang chạy, nên danh sách có thể tăng cùng repository. Preset domain chỉ bao gồm skill cần cho trọng tâm đó.
+Preset là các bundle skill, không tạo một định nghĩa subagent cho mỗi skill. Preset `all` mở rộng từ registry skill đang chạy, nên danh sách có thể tăng cùng repository. Các gói vai trò tuyển chọn và preset domain cũ chỉ bao gồm skill cần cho trọng tâm đó.
 
 Chọn preset từ dòng lệnh:
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` dùng các tên trong bảng và được ưu tiên hơn prompt skill tương tác cùng mặc định `all` khi không tương tác. Tên không xác định bị từ chối trước khi cài đặt bắt đầu. Bỏ qua tùy chọn này thì giữ luồng chọn hiện có. Tùy chọn chọn skill; file dùng chung, agent, workflow, hook và thiết lập provider vẫn theo installer runtime. Cài lại với preset nhỏ hơn vẫn giữ các skill đã cài trước đó. Chọn tùy chỉnh chỉ có trong menu tương tác; `--preset` không chấp nhận `custom` và giá trị rỗng.
+`--preset` dùng tên các gói vai trò và tên cũ trong các bảng trên và được ưu tiên hơn prompt preset và skill tương tác cùng mặc định `all` khi không tương tác. Tên không xác định bị từ chối trước khi cài đặt bắt đầu. Bỏ qua tùy chọn này thì hỏi preset khi tương tác và giữ luồng chọn hiện có khi không giám sát. Chọn tùy chỉnh chỉ có trong menu tương tác; `--preset` không chấp nhận `custom` và giá trị rỗng. Ở chế độ tương tác, các skill điền sẵn của một gói vai trò vẫn có thể tinh chỉnh khi installer hỏi bạn có muốn tùy biến chúng không.
 
 Sau khi cài, hãy đọc danh sách skill đã chọn và báo cáo workflow còn dùng được. Một workflow chỉ được đưa ra khi các manifest skill bắt buộc có tên và mô tả hợp lệ. Skill hiện có được giữ lại có thể đáp ứng các yêu cầu đó. Tham chiếu có điều kiện được báo riêng và không mở rộng preset đã chọn. Kiểm tra này bao quát manifest; tool, provider, credential và việc thực thi vẫn cần kiểm tra riêng.
 
 ### Workflow cần skill nằm ngoài preset {#workflows-that-need-skills-outside-a-preset}
 
-Mọi preset đều sao chép định nghĩa workflow và agent. Command và prompt chỉ được đưa ra cho workflow có đủ skill bắt buộc. Ví dụ, bản cài frontend mới để `/docs` không dùng được vì thiếu `oma-docs`, trong khi `/work` và `/ultrawork` vẫn dùng được: skill PM, QA và orchestration của preset đã đáp ứng yêu cầu đầu vào của chúng. Installer báo skill còn thiếu mà không chuyển sang `all`.
+Mọi preset đều sao chép định nghĩa workflow và agent. Command và prompt chỉ được đưa ra cho workflow có đủ skill bắt buộc. Ví dụ, bản cài frontend mới để `/docs` không dùng được vì thiếu `oma-docs`, trong khi `/work` và `/ultrawork` vẫn dùng được: skill PM, QA và orchestration của preset đã đáp ứng yêu cầu đầu vào của chúng. Các gói vai trò tuân theo cùng quy tắc: bản cài `engineer` mới đáp ứng `/docs`, `/explain` và `/security`, bản cài `researcher` mới đáp ứng `/explain` nhưng không đáp ứng `/plan` hay `/review` (vì không có PM lẫn QA), còn bản cài `marketing` mới đáp ứng `/video` và `/plan` nhưng không đáp ứng `/review`. Installer báo skill còn thiếu mà không chuyển sang `all`.
 
 | Workflow | Skill đầu vào bắt buộc | Preset có các skill đó |
 |----------|-------------|-------------------------|
 | `/oma-mode` | không có | mọi preset |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | mọi preset |
 
 Tham chiếu theo nhánh vẫn mang tính tham khảo. Ví dụ, `/convert` chọn tool PDF, HWP hoặc video sau khi xem input; `/oma-mode` và `/ultrawork` có thể cần `oma-refactor` cho nhánh refactor. Các tham chiếu này không phải yêu cầu đầu vào vô điều kiện.
@@ -326,11 +342,12 @@ agents:
 |-------|------|----------|-------------|
 | `language` | string | Có | Mã ngôn ngữ phản hồi. Hỗ trợ en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
 | `model_preset` | string | Có | Key [model preset](./glossary.md#model-preset) đang hoạt động. `auto` theo runtime hiện tại; key cố định gồm `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` và `mixed`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md). |
+| `preset` | string | Không | Preset cài đặt theo vai trò đã lưu (`all`, `engineer`, `researcher` hoặc `marketing`) được chọn khi cài đặt. `oma update` áp dụng lại chính sách skill mới và `oma update mcp` áp dụng lại lựa chọn trình duyệt mặc định; truyền `--preset` cho một trong hai lệnh để ghi đè và lưu gói mới. Xem [Preset](#presets). Field này tách biệt với `model_preset`. |
 | `agents` | map | Không | Override model theo role; `agents.default` giữ `cli` (chỉ `oma agent spawn` đọc: vendor được spawn khi không xác định được runtime) cùng `effort`, `thinking` và `memory` mặc định. |
 | `providers` | map | Không | Capability provider: `code_intelligence` (`oma-code` hoặc `gortex`), `code_intelligence_guard` (`block` hoặc `off`), `docs` (`context7`), `web` (`native` hoặc `brave`) và `semantic_memory` (`agentmemory`, `honcho` hoặc `none`); các section credential của chúng (`brave`, `exa`, `honcho`); và các LLM provider có tên như `free` (gateway FreeLLMAPI mà `model_preset: free` dùng). Giữ API key trong biến môi trường. |
 | `date_format` | string | Không | Định dạng timestamp (`ISO`, `US`, `EU`). Mặc định: `ISO`. |
 | `timezone` | string | Không | Định danh timezone (ví dụ `Asia/Seoul`). Giá trị bỏ trống dùng timezone của hệ thống host. |
-| `auto_update_cli` | boolean | Không | Cho phép kiểm tra CLI định kỳ cập nhật trong background hay không. Mặc định: `true` (tắt bằng `false`). Nếu CLI cũ hơn asset của dự án, `oma update` cập nhật CLI trước và yêu cầu bạn chạy lại; nếu không được, nó dừng mà không thay đổi asset. |
+| `auto_update_cli` | boolean | Không | `oma update` có cập nhật luôn CLI hay không. Lệnh chờ trình quản lý gói và kiểm tra phiên bản mà PATH chọn. Mặc định: `true` (tắt bằng `false`). Nếu CLI cũ hơn asset của dự án, `oma update` cập nhật CLI trước và yêu cầu bạn chạy lại; nếu không được, nó dừng mà không thay đổi asset. |
 | `telemetry` | boolean | Không | Cho phép telemetry của vendor. Mặc định: `false`. |
 | `agents` | map | Không | Override từng agent một phần (object-only `AgentSpec`). Merge nông lên default của preset. |
 | `models` | map | Không | Slug model do người dùng định nghĩa, trước đây nằm trong `models.yaml`. |

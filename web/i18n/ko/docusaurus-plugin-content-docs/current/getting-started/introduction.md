@@ -41,7 +41,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 
 - [**스킬**](./glossary.md#skill)은 `.agents/skills/*/SKILL.md` 아래의 도메인 지식 패키지입니다. 자연어 의도에서 라우팅되고 리소스를 점진적으로 로드합니다.
 - [**에이전트 정의**](./glossary.md#agent-definition)는 `.agents/agents/` 아래의 파일입니다. 벤더 네이티브 서브에이전트 페르소나를 제공하고 하나 이상의 스킬을 참조합니다.
-- [**워크플로우**](./glossary.md#workflow)는 `.agents/workflows/` 아래의 프로세스 정의입니다. `oma-mode`, `work`, `ultrawork`는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
+- [**워크플로우**](./glossary.md#workflow)는 `.agents/skills/<name>/SKILL.md`(`metadata.oma-kind: workflow`) 아래의 프로세스 정의입니다. `oma-mode`, `work`, `ultrawork`는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
 
 아래 섹션은 자세한 스킬 카탈로그를 유지합니다. 이름이나 설명이 달라질 때는 실제 `SKILL.md` 프론트매터를 기준으로 삼으세요.
 
@@ -207,7 +207,7 @@ oh-my-agent은 선택한 AI IDE와 CLI의 네이티브 스킬·프롬프트 로�
 ```mermaid
 flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
-  SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
+  SL -->|yes| WF["Workflow: .agents/skills/name/SKILL.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
   KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
@@ -220,7 +220,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-출처: `.agents/hooks/core/keyword-detector.ts`(슬래시 명령 건너뛰기, 명시적 모드 이름 매칭), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, 그리고 `.agents/workflows/` 아래의 워크플로우 파일입니다. 모든 워크플로우에 모든 게이트가 있는 것은 아닙니다. `/work`는 검증 스크립트를, `/review`는 QA 리뷰를 실행하고, `/oma-mode`는 [judge](./glossary.md#judge)를 추가합니다.
+출처: `.agents/hooks/core/keyword-detector.ts`(슬래시 명령 건너뛰기, 명시적 모드 이름 매칭), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, 그리고 `.agents/skills/*/SKILL.md` 아래의 워크플로우 파일입니다. 모든 워크플로우에 모든 게이트가 있는 것은 아닙니다. `/work`는 검증 스크립트를, `/review`는 QA 리뷰를 실행하고, `/oma-mode`는 [judge](./glossary.md#judge)를 추가합니다.
 
 ---
 
@@ -256,6 +256,12 @@ Claude Code에서 실행 시, oh-my-agent은 상태바에 지속적으로 `[OMA]
 
 HUD는 `.agents/hooks/core/hud.ts`에서 Claude Code의 `statusLine` 훅 기능을 사용합니다.
 
+### Command Code
+
+Command Code에는 자유 형식의 `statusLine` 명령이 없습니다. 입력창 아래 줄은 `~/.commandcode/settings.json`의 구조화된 `statusline` 객체이며 `/statusline`으로 설정합니다. OMA는 Command Code를 설치하거나 링크할 때 사용자만의 `statusline`이 아직 없는 경우에만 기본 레이아웃을 **한 번** 넣습니다. OMA HUD에 해당하는 내장 항목(모델, 컨텍스트 사용량, Git 브랜치, 그리고 백그라운드 작업·권한 모드·IDE·풀 리퀘스트·taste·단축키 힌트 배지)과 오른쪽에 고정된 단계 모델 및 `legacy-mods` 그룹을 켭니다. 이미 있는 `statusline`은 덮어쓰지 않고 다른 설정 키도 그대로 둡니다. `oma uninstall`은 이 키가 OMA가 넣은 초기값과 완전히 같을 때만 지우며, 사용자가 직접 설정했거나 `/statusline`으로 바꾼 내용은 건드리지 않습니다.
+
+내장 항목으로 보여 줄 수 없는 정보(세션 비용, 5시간/7일 사용량 한도, 추가·삭제 줄 수, 서브에이전트 및 대기열 상태, 실행 중인 OMA 워크플로우, 토큰 수, `[OMA]` 표시)는 `cmd.ui.setStatus`를 쓰는 Command Code 모드 세그먼트가 필요합니다. OMA는 아직 이 세그먼트를 포함하지 않습니다. 비용과 사용량 한도가 담긴 벤더 상태 줄 페이로드가 모드에 전달되지 않고, `oh-my-agent-commandcode` 모드도 `cmd mods add`로 따로 설치해야 하기 때문입니다. 초기에 넣어 둔 `legacy-mods` 그룹이 켜져 있으므로 나중에 모드 세그먼트가 생기면 설정을 바꾸지 않아도 그대로 표시됩니다.
+
 ---
 
 ## 자동 감지
@@ -286,8 +292,8 @@ oh-my-agent은 Claude Code에 한정되지 않습니다. 훅을 지원하는 벤
 | **Grok** | `oma-hook.sh --vendor grok --event UserPromptSubmit` / `PreToolUse` / `Stop` | 없음 |
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | 없음 |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (`~/.kimi-code/config.toml`의 글로벌 전용 TOML `[[hooks]]`) | 없음 |
-| **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 없음 |
+| **Antigravity** | `.agents/hooks.json` → `oma hook script --vendor antigravity` (`PreInvocation` / `PreToolUse` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 구조화된 `statusline` 초기 설정 → `~/.commandcode/settings.json` (내장 항목, 자유 명령 없음) |
 | **OpenCode** | 인프로세스 브릿지(`installOpencodePlugin`) → `oma hook run --raw` | 없음 |
 | **pi** | 인프로세스 브릿지(`installPiExtension`) → `oma hook run --raw` | 없음 |
 
