@@ -1,13 +1,14 @@
 //! Which class has a member of a value.
 
 use std::collections::HashSet;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use super::{Inside, Value, Values};
+use super::{Inside, Value, Values, is_plain};
 use crate::origins::{Origin, Read};
 use crate::scopes::Scope;
-use crate::tokens::{Role, Tokens};
+use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::Spot;
 
 /// A class that another one is made from.
@@ -69,6 +70,16 @@ const PROPERTIES: [&str; 3] = [
     "builtins.property",
     "functools.cached_property",
 ];
+/// Classes with a constructor that takes the fields of every class below them.
+const MODELS: [&str; 3] = [
+    "msgspec.Struct",
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+];
+/// Functions that give a field more than its default.
+const FIELDS: [&str; 3] = ["dataclasses.field", "msgspec.field", "pydantic.Field"];
+/// So many aliases of a type lead from one to the next at most.
+const ALIASES: usize = 3;
 
 impl Values<'_, '_> {
     /// Does this member of a value belong to the owner? Nothing when nobody can tell.
@@ -204,87 +215,156 @@ impl Values<'_, '_> {
         None
     }
 
-    /// A keyword of a generated dataclass constructor leads to the field itself.
-    pub fn constructor_field(&self, read: &Read, argument: usize) -> Option<Spot> {
-        let name = read.tokens.text(argument);
-        let called = read.tokens.called(argument)?;
-        if !read.tokens.is(called + 1, "(") {
+    /// Where a keyword leads: `total` in `Cart(total=1)` to a parameter, or to a field when the constructor is generated.
+    pub fn keyword(&self, read: &Read, argument: usize) -> Option<Spot> {
+        let tokens = &read.tokens;
+        let name = tokens.text(argument);
+        let called = tokens.called(argument)?;
+        // `class Order(Cart, total=1)` calls no constructor.
+        if !tokens.is(called + 1, "(") || tokens.has_bases(called + 1) {
             return None;
         }
-        let Origin::Made(path, class) = self.origins.at(read, called) else {
-            return None;
-        };
-        let there = self.origins.read(&path)?;
-        let tokens = &there.tokens;
-        let [class] = there.made(&class)[..] else {
-            return None;
-        };
-        // No bases, metaclass or custom constructor.
-        if tokens.before(class) != "class" || !tokens.is(class + 1, ":") {
-            return None;
+        if tokens.is(called, "__init__") && tokens.before(called) == "." {
+            return match self.before(read, called - 1)? {
+                Value::Super(class) => self.constructed(&self.line(&class)?[1..], name),
+                Value::Object(class) | Value::Class(class) => {
+                    self.constructed(&self.line(&class)?, name)
+                }
+                _ => None,
+            };
         }
-        let decorators = self.decorators(&there, class)?;
-        let [one] = &decorators[..] else { return None };
-        let is_dataclass = matches!(
-            one.as_str(),
-            "dataclasses.dataclass" | "dataclasses.dataclass()"
-        );
-        if !is_dataclass
-            || tokens
-                .decorators(class)
-                .any(|at| matches!(tokens.text(at), "init" | "**"))
-        {
-            return None;
-        }
-        let scope = Scope::Class(tokens.statement(class));
-        for special in ["__init__", "__new__"] {
-            if there.owners(special)?.made_by(scope).next().is_some() {
-                return None;
+        match self.named(read, called)? {
+            Value::Function(function, _) => self.taken(&function, name),
+            Value::Class(class) => {
+                // Another class of a package can have a constructor of its own.
+                let line = self.line(&class)?;
+                let is_known = |base: &Base| matches!(base, Base::Own(_)) || is_model(base);
+                let is_all = self.makes_itself(&class) && line.iter().all(is_known);
+                is_all.then(|| self.constructed(&line, name))?
             }
+            _ => None,
         }
-        let owners = there.owners(name)?;
-        let mut fields = owners.made_by(scope);
-        let field = fields.next()?;
-        if fields.next().is_some()
-            || tokens.above(field).next() != Some(tokens.statement(class))
-            || !tokens.is(field + 1, ":")
-        {
-            return None;
-        }
-        self.plain_field(&there, field)
     }
 
-    /// Direct types and unions of them exclude ClassVar and KW_ONLY, even under aliases.
-    fn plain_field(&self, read: &Read, field: usize) -> Option<Spot> {
-        let tokens = &read.tokens;
-        let end = tokens.around(field).end;
-        let mut ty = field + 2;
-        let after = loop {
-            if !tokens.is(ty, "None") {
-                match self.named(read, ty)? {
-                    Value::Class(_) => {}
-                    Value::Foreign(name) if name.starts_with("builtins.") => {}
-                    _ => return None,
+    /// Where the constructor of the first of these classes gets a keyword.
+    fn constructed(&self, line: &[Base], name: &str) -> Option<Spot> {
+        let mut is_generated = false;
+        for class in line {
+            let Base::Own(class) = class else {
+                return None;
+            };
+            match self.own(class, "__init__")?.declared[..] {
+                [] => {}
+                // A constructor that is generated below does not get to this one.
+                [function] if !is_generated => {
+                    let there = self.origins.read(&class.path)?;
+                    return self.taken(&self.spot(&there, function), name);
                 }
+                _ => return None,
             }
-            if !tokens.is(ty + 1, "|") {
-                break ty + 1;
+            let has_fields = self.has_fields(class)?;
+            match self.own(class, name)?.declared[..] {
+                [] => {}
+                [field] if has_fields => return self.plain_field(class, field),
+                _ => return None,
             }
-            ty += 2;
+            is_generated |= has_fields;
+        }
+        None
+    }
+
+    /// The parameter of a function that a keyword leads to. Nothing when a decorator can give another function.
+    fn taken(&self, function: &Spot, name: &str) -> Option<Spot> {
+        let read = self.origins.read(&function.path)?;
+        let tokens = &read.tokens;
+        let function = tokens.at(function.offset)?;
+        let decorators = self.decorators(&read, function)?;
+        if tokens.before(function) != "def" || !decorators.iter().all(|one| is_plain(one)) {
+            return None;
+        }
+        let parameter = tokens.taking(function, name)?;
+        Some(self.spot(&read, parameter))
+    }
+
+    /// Does this class bring a constructor that takes the names with a type in its body? Nothing when nobody can tell.
+    fn has_fields(&self, class: &Spot) -> Option<bool> {
+        let read = self.origins.read(&class.path)?;
+        let name = read.tokens.at(class.offset)?;
+        let decorators = self.decorators(&read, name)?;
+        let is_dataclass = |one: &String| one.trim_end_matches("()") == "dataclasses.dataclass";
+        if !decorators.iter().any(is_dataclass) {
+            return Some(self.line(class)?.iter().any(is_model));
+        }
+        let mut options = read.tokens.decorators(name);
+        let can_be_none = options.any(|at| matches!(read.tokens.text(at), "init" | "**"));
+        (!can_be_none).then_some(true)
+    }
+
+    /// The place of a field that a constructor takes by its own name. Nothing when its type or its default can say something
+    /// else, as in `total: ClassVar[int]` and `total: int = Field(alias="sum")`.
+    fn plain_field(&self, class: &Spot, field: usize) -> Option<Spot> {
+        let read = self.origins.read(&class.path)?;
+        let tokens = &read.tokens;
+        let all = tokens.around(field);
+        let is_changed = |at| {
+            matches!(
+                tokens.text(at),
+                "alias" | "init" | "validation_alias" | "**"
+            )
         };
-        // A default may be a call of field(init=False).
-        if after != end
-            && (!tokens.is(after, "=")
-                || !tokens.is(after + 2, "(")
-                || self.origins.at(read, after + 1)
-                    != Origin::Foreign("dataclasses.field".to_owned())
-                || !tokens.is(end - 1, ")")
-                || tokens.bracket(end - 1) != Some(after + 2)
-                || (after..end).any(|at| matches!(tokens.text(at), "init" | "**")))
+        if tokens.above(field).next() != Some(tokens.statement(tokens.at(class.offset)?))
+            || !tokens.has_type(field)
+            || all.clone().any(is_changed)
         {
             return None;
         }
-        Some(self.spot(read, field))
+        let default = tokens.end_of_part(field + 2, &["="]).unwrap_or(all.end);
+        if self.is_marked(&read, field + 2..default, ALIASES) {
+            return None;
+        }
+        let mut given = default..all.end;
+        let is_name = |at| tokens.kind(at) == Some(Kind::Name);
+        let is_literal =
+            !given.any(|at| is_name(at) && !matches!(tokens.text(at), "None" | "True" | "False"));
+        let is_known = || {
+            let open = tokens.bracket(all.end - 1)?;
+            let is_whole = tokens.chain(open).last() == Some(&(default + 1));
+            let Origin::Foreign(called) = self.origins.at(&read, open - 1) else {
+                return None;
+            };
+            Some(is_whole && tokens.is(open, "(") && FIELDS.contains(&&*called))
+        };
+        (is_literal || is_known() == Some(true)).then(|| self.spot(&read, field))
+    }
+
+    /// Can this type say that its name is no field? An alias has the type of what it stands for.
+    fn is_marked(&self, read: &Read, mut ty: Range<usize>, aliases: usize) -> bool {
+        let tokens = &read.tokens;
+        ty.any(|at| match (tokens.kind(at), tokens.role_of(at)) {
+            (Some(Kind::Name), Role::Name | Role::Attribute) => match self.origins.at(read, at) {
+                Origin::Foreign(whole) => {
+                    let name = whole.rsplit('.').next().unwrap_or_default();
+                    matches!(name, "ClassVar" | "Final" | "InitVar" | "KW_ONLY")
+                }
+                Origin::Module(_) => false,
+                Origin::Made(path, name) => {
+                    let Some(there) = self.origins.read(&path) else {
+                        return true;
+                    };
+                    let mut made = there.made(&name).into_iter();
+                    made.any(|at| {
+                        let is_class = there.tokens.before(at) == "class";
+                        let given = at + 1..there.tokens.around(at).end;
+                        !is_class && (aliases == 0 || self.is_marked(&there, given, aliases - 1))
+                    })
+                }
+                Origin::Inner => false,
+                Origin::Value | Origin::Unclear => true,
+            },
+            // A type between quotes can be any of them.
+            (Some(Kind::Text), _) => self.origins.is_type(read, at) != Some(false),
+            _ => false,
+        })
     }
 
     /// The place that declares this member, when there is only one. What the body of a class makes counts more than what its
@@ -545,6 +625,10 @@ impl Values<'_, '_> {
         }
         Some(line)
     }
+}
+
+fn is_model(base: &Base) -> bool {
+    matches!(base, Base::Foreign(name) if MODELS.contains(&&**name))
 }
 
 /// Can something in a package be an object that is made from a class of this project, as `flask.current_app` can? A module

@@ -81,6 +81,11 @@ const ENTERED: [&str; 2] = [
     "contextlib.contextmanager",
 ];
 
+/// Does this decorator leave what a function takes and gives as the text says it?
+fn is_plain(decorator: &str) -> bool {
+    PLAIN.contains(&decorator) || ENTERED.contains(&decorator)
+}
+
 /// What a file does with its values that can make something else of them.
 #[derive(Default)]
 struct Changes {
@@ -244,10 +249,14 @@ impl<'o, 'f> Values<'o, 'f> {
         let tokens = &read.tokens;
         let name = tokens.text(token);
         let changes = self.changes(read);
-        if changes.is_narrowed(read, token) {
+        let origin = self.origins.at(read, token);
+        // No check makes something else of a class or a function.
+        let is_fixed =
+            matches!(&origin, Origin::Made(path, name) if self.origins.is_declared(path, name));
+        if !is_fixed && changes.is_narrowed(read, token) {
             return None;
         }
-        match self.origins.at(read, token) {
+        match origin {
             Origin::Made(path, name) => {
                 let there = self.origins.read(&path)?;
                 let is_far = path != read.path || !read.functions(token).is_empty();
@@ -531,8 +540,7 @@ impl<'o, 'f> Values<'o, 'f> {
         let name = tokens.at(function.offset)?;
         let decorators = self.decorators(&read, name)?;
         let is_manager = decorators.iter().any(|one| ENTERED.contains(&&**one));
-        let is_known = |one: &String| PLAIN.contains(&&**one) || ENTERED.contains(&&**one);
-        if !decorators.iter().all(is_known) {
+        if !decorators.iter().all(|one| is_plain(one)) {
             return None;
         }
         let given = self.written(&read, name, of.as_ref())?;

@@ -458,7 +458,7 @@ impl<'f> Origins<'f> {
     }
 
     /// Does a file make this name with nothing but `def` and `class`?
-    fn is_declared(&self, path: &ProjectPath, name: &str) -> bool {
+    pub fn is_declared(&self, path: &ProjectPath, name: &str) -> bool {
         self.read(path).is_some_and(|read| {
             let made = read.made(name);
             let is_declared = |token: &usize| read.tokens.role_of(*token) == Role::Declared;
