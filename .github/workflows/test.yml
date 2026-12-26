@@ -166,6 +166,8 @@ jobs:
       #   - the project of a live evaluation: its programs get USERPROFILE, TEMP
       #     and SystemRoot on Windows, and nothing else from the session
       #   - the search guard: folders as Git Bash names them (/c/Users, /tmp)
+      #   - errors after a shell command: Git with an index and objects outside
+      #     of the repository, and the PowerShell tool
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -199,6 +201,7 @@ jobs:
           __tests__/global-host-folders.test.ts
           commands/skills/eval/project.test
           __tests__/native-search-win32.test.ts
+          hook/code-look.test hook/shell-feedback.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

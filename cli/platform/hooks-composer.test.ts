@@ -158,13 +158,13 @@ describe("Claude hook variant contract — PreToolUse matcher union", () => {
       const entry = settings.hooks.PreToolUse[0];
       // scm-guard / test-filter filter on Bash; code-intelligence-guard also
       // needs native search tools; role-guard and diagnostic feedback need
-      // native edits.
+      // native edits, the latter also the shells.
       expect(entry.matcher).toBe(
-        "Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit",
+        "Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit|PowerShell",
       );
       expect(entry.hooks).toHaveLength(1);
       expect(entry.hooks[0].command).toContain(
-        "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit'",
+        "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|NotebookEdit|MultiEdit|PowerShell'",
       );
       // The guards (12) + diagnostic feedback (11) + startup margin (5).
       expect(entry.hooks[0].timeout).toBe(28);

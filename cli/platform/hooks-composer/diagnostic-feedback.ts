@@ -1,7 +1,11 @@
 import type { HookEvent, HookVariant } from "./variant-types.js";
 
-const EDIT_MATCHERS: Readonly<Record<string, string>> = {
-  claude: "Edit|Write|MultiEdit",
+/**
+ * Tools that change files. The other hosts call the hook after a shell command
+ * anyway, because the matcher of another hook names it.
+ */
+const MATCHERS: Readonly<Record<string, string>> = {
+  claude: "Edit|Write|MultiEdit|Bash|PowerShell",
   codex: "apply_patch|Edit|Write",
   qwen: "write_file|edit|replace|edit_file",
   commandcode: "write|edit",
@@ -10,16 +14,20 @@ const EDIT_MATCHERS: Readonly<Record<string, string>> = {
   kiro: "fs_write|str_replace|fs_append",
 };
 
+/** After a tool that failed, Claude Code has an event of its own. */
+const EVENTS: Readonly<Record<string, readonly string[]>> = {
+  claude: ["PreToolUse", "PostToolUse", "PostToolUseFailure"],
+  kiro: ["preToolUse", "postToolUse"],
+};
+
 /** Keep installer matchers and the bundled router aligned without rewriting definitions. */
 export function withDiagnosticFeedbackHookEvents<T extends HookVariant>(
   variant: T,
 ): T {
-  const matcher = EDIT_MATCHERS[variant.vendor];
+  const matcher = MATCHERS[variant.vendor];
   if (!matcher) return variant;
   const events = { ...variant.events };
-  for (const name of variant.vendor === "kiro"
-    ? ["preToolUse", "postToolUse"]
-    : ["PreToolUse", "PostToolUse"]) {
+  for (const name of EVENTS[variant.vendor] ?? ["PreToolUse", "PostToolUse"]) {
     const original = events[name];
     const entries: HookEvent[] = original
       ? Array.isArray(original)

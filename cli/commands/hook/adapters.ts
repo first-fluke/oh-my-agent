@@ -31,6 +31,7 @@ const EVENT_KINDS: Readonly<Record<string, HookInput["kind"]>> = {
   PreToolUse: "pre_tool",
   preToolUse: "pre_tool", // kiro, cursor
   PostToolUse: "post_tool",
+  PostToolUseFailure: "post_tool", // claude
   postToolUse: "post_tool", // kiro, cursor
   Stop: "stop",
   stop: "stop", // kiro, cursor
