@@ -13,6 +13,9 @@ const STEP: usize = 512;
 ///
 /// Offsets are bytes of the text, a byte order mark at its beginning not counted. An offset behind the
 /// end means the end, and one inside a character means the beginning of that character.
+///
+/// A `\r` that no `\n` follows is a `\n` here. In all languages it ends a line, and a comment with it, so
+/// nobody else has to know this. No offset changes.
 #[derive(Debug)]
 pub struct SourceText {
     text: String,
@@ -41,44 +44,29 @@ impl Counts {
 
 impl SourceText {
     pub fn new(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            exact: true,
-            lines: OnceLock::new(),
-            counts: OnceLock::new(),
-        }
+        let text = text.into();
+        Self::whole(with_ended_lines(&text).unwrap_or(text), true)
     }
 
     /// Reads UTF-8, and UTF-16 when a byte order mark says so. Bytes that are neither become `U+FFFD`,
     /// and [`is_exact`](Self::is_exact) tells that this has happened.
     pub fn from_bytes(bytes: Vec<u8>) -> Self {
-        let units = |wide: &[u8], unit: fn([u8; 2]) -> u16| -> Vec<u16> {
-            let (pairs, _) = wide.as_chunks::<2>();
-            pairs.iter().map(|pair| unit(*pair)).collect()
-        };
-        let wide = match bytes.as_slice() {
-            [0xFF, 0xFE, rest @ ..] => Some((units(rest, u16::from_le_bytes), rest.len())),
-            [0xFE, 0xFF, rest @ ..] => Some((units(rest, u16::from_be_bytes), rest.len())),
-            _ => None,
-        };
-        if let Some((units, length)) = wide {
-            let text = String::from_utf16(&units);
-            let exact = text.is_ok() && length % 2 == 0;
-            return Self {
-                exact,
-                ..Self::new(text.unwrap_or_else(|_| String::from_utf16_lossy(&units)))
-            };
-        }
-        let bytes = match bytes.strip_prefix(b"\xEF\xBB\xBF") {
-            Some(rest) => rest.to_vec(),
-            None => bytes,
-        };
-        match String::from_utf8(bytes) {
-            Ok(text) => Self::new(text),
-            Err(error) => Self {
-                exact: false,
-                ..Self::new(String::from_utf8_lossy(error.as_bytes()).into_owned())
-            },
+        let (text, exact) = decoded(bytes);
+        Self::whole(with_ended_lines(&text).unwrap_or(text), exact)
+    }
+
+    /// The same, but each `\r` stays as it is, for somebody who looks for one.
+    pub(crate) fn as_on_disk(bytes: Vec<u8>) -> Self {
+        let (text, exact) = decoded(bytes);
+        Self::whole(text, exact)
+    }
+
+    fn whole(text: String, exact: bool) -> Self {
+        Self {
+            text,
+            exact,
+            lines: OnceLock::new(),
+            counts: OnceLock::new(),
         }
     }
 
@@ -255,6 +243,55 @@ impl SourceText {
     }
 }
 
+/// The text in these bytes, and whether each of them could be read as text.
+fn decoded(bytes: Vec<u8>) -> (String, bool) {
+    let units = |wide: &[u8], unit: fn([u8; 2]) -> u16| -> Vec<u16> {
+        let (pairs, _) = wide.as_chunks::<2>();
+        pairs.iter().map(|pair| unit(*pair)).collect()
+    };
+    let wide = match bytes.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => Some((units(rest, u16::from_le_bytes), rest.len())),
+        [0xFE, 0xFF, rest @ ..] => Some((units(rest, u16::from_be_bytes), rest.len())),
+        _ => None,
+    };
+    if let Some((units, length)) = wide {
+        let text = String::from_utf16(&units);
+        let exact = text.is_ok() && length % 2 == 0;
+        let text = text.unwrap_or_else(|_| String::from_utf16_lossy(&units));
+        return (text, exact);
+    }
+    let bytes = match bytes.strip_prefix(b"\xEF\xBB\xBF") {
+        Some(rest) => rest.to_vec(),
+        None => bytes,
+    };
+    match String::from_utf8(bytes) {
+        Ok(text) => (text, true),
+        Err(error) => (
+            String::from_utf8_lossy(error.as_bytes()).into_owned(),
+            false,
+        ),
+    }
+}
+
+/// The text with a `\n` for each `\r` that no `\n` follows. Nothing when it has none, as nearly all texts.
+fn with_ended_lines(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let first = memchr::memchr(b'\r', bytes)?;
+    // Without a way out of this loop the processor looks at many bytes at once. So `\r\n` costs nothing either.
+    let has_one = |found, two: &[u8]| found | ((two[0] == b'\r') & (two[1] != b'\n'));
+    if !bytes[first..].windows(2).fold(false, has_one) && !text.ends_with('\r') {
+        return None;
+    }
+    let mut bytes = bytes.to_vec();
+    for at in first..bytes.len() {
+        if bytes[at] == b'\r' && bytes.get(at + 1) != Some(&b'\n') {
+            bytes[at] = b'\n';
+        }
+    }
+    // It is still UTF-8.
+    String::from_utf8(bytes).ok()
+}
+
 /// Files are far smaller than 4 GiB: [`Context::read`](crate::Context::read) refuses larger ones.
 fn small(number: usize) -> u32 {
     u32::try_from(number).unwrap_or(u32::MAX)
@@ -286,6 +323,26 @@ mod tests {
             ]
         );
         assert_eq!(SourceText::new("").line_count(), 1);
+    }
+
+    #[test]
+    fn a_carriage_return_alone_ends_a_line() {
+        for (written, expected) in [
+            ("a\r\nb\n", "a\r\nb\n"),
+            ("// é\rb\r", "// é\nb\n"),
+            ("\r\r\n\n\r\r", "\n\r\n\n\n\n"),
+        ] {
+            assert_eq!(SourceText::new(written).as_str(), expected);
+            let bytes = written.as_bytes().to_vec();
+            assert_eq!(SourceText::from_bytes(bytes.clone()).as_str(), expected);
+            let on_disk = SourceText::as_on_disk(bytes);
+            assert_eq!(on_disk.as_str(), written);
+            assert_eq!(on_disk.starts(), SourceText::new(written).starts());
+        }
+        let wide = SourceText::from_bytes(b"\xFF\xFEa\0\r\0".to_vec());
+        assert_eq!((wide.as_str(), wide.is_exact()), ("a\n", true));
+        let korean = SourceText::from_bytes(b"\xC7\ra".to_vec());
+        assert_eq!((korean.as_str(), korean.is_exact()), ("\u{FFFD}\na", false));
     }
 
     #[test]

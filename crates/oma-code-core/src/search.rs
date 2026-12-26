@@ -161,7 +161,7 @@ impl Pattern {
         if !is_text(&bytes) {
             return Hits::default();
         }
-        let text = SourceText::from_bytes(bytes);
+        let text = SourceText::as_on_disk(bytes);
         let mut hits = self.look_in(&text, path, room);
         if !text.is_exact() && !self.ascii {
             let message = format!("{path} is not in UTF-8, so matches in it can be missing");
@@ -582,6 +582,17 @@ mod tests {
             Ok(Found::Incomplete(_)) => panic!("it is complete"),
             Err(refusal) => format!("{:?}", refusal.reason),
         }
+    }
+
+    /// Everybody else reads one that stands alone as `\n`.
+    #[test]
+    fn a_carriage_return_can_be_found() {
+        let project = Project::new(&[("a.txt", "one\rtwo\r\n")]);
+        let over = question::Search {
+            multiline: true,
+            ..asked(r"one\rtwo")
+        };
+        assert_eq!(found(&project, &over), ["a.txt:1:1"]);
     }
 
     #[test]
