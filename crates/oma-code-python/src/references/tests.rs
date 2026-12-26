@@ -9,10 +9,12 @@ mod unreachable;
 
 use std::collections::BTreeSet;
 use std::fmt::Write;
+use std::process::{Stdio, exit};
 
-use oma_code_core::testing::Project;
+use oma_code_core::testing::{Project, helper, work};
 use oma_code_core::{
-    Answer, Context, Flag, Language, Open, Place, Symbol, SymbolKind, Use, UseKind, Why, Word,
+    Answer, Context, Flag, Language, Limits, Open, Place, Symbol, SymbolKind, Use, UseKind, Why,
+    Word, own_memory_mb, with_room,
 };
 use oma_code_syntax::Outline;
 
@@ -2261,4 +2263,55 @@ fn places_and_kinds() {
             "b.py:2:28",
         ]
     );
+}
+
+/// The process of a question about 60 files. In each, one place has a type that `ty` alone knows, and before it stand
+/// a thousand sums. Every sum has a type of its own, with a long text in it.
+#[test]
+fn a_question_about_long_types() {
+    let Some(limit) = work() else {
+        return;
+    };
+    let sums = String::from_iter((0..1000).map(|n| format!("    long + '{n}'\n")));
+    let text = |n| {
+        let long = format!("from shop import make\ndef pay():\n    long = '{n:04}' * 1000\n");
+        (
+            format!("a{n}.py"),
+            long + &sums + "    [make()][0].total()\n",
+        )
+    };
+    let texts = Vec::from_iter((0..60).map(text));
+    let shop = "class Cart:\n    def total(self): ...\ndef make():\n    return Cart()\n";
+    let files = texts
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()));
+    let project = Project::new(&Vec::from_iter(files.chain([("shop.py", shop)])));
+    let context = project.context_with(Limits {
+        memory_mb: limit.parse().unwrap(),
+        ..Limits::default()
+    });
+    context.guard(|refusal| {
+        println!("\n{:?}", refusal.reason);
+        exit(0);
+    });
+    let (uses, open) = with_room(|| {
+        let answer = answer(&context, "shop.py", "Cart/total", None);
+        parts(answer.unwrap())
+    });
+    let is_much = own_memory_mb() > 100;
+    println!("\n{} uses and {} open", uses.len(), open.len());
+    println!("more than 100 MB: {is_much}");
+}
+
+/// Where a question has less room than all of its places need together, the answer is the same.
+#[test]
+fn a_question_with_too_little_room() {
+    for (limit, needs) in [("1000", "more than 100 MB: true"), ("100", "")] {
+        let mut question = helper("references::tests::a_question_about_long_types", limit);
+        let output = question.stderr(Stdio::null()).output().unwrap();
+        let all = String::from_utf8(output.stdout).unwrap();
+        for said in ["\n60 uses and 0 open\n", needs] {
+            assert!(all.contains(said), "{limit} MB: {all}");
+        }
+    }
 }

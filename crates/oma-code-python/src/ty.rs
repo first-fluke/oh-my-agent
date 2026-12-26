@@ -1,4 +1,4 @@
-//! `ty`: the type checker, which answers for one question in a process of its own.
+//! `ty`: the type checker, which works in this process for one question.
 //!
 //! It gets its settings and all places at once, and reads the files by itself. One place that it cannot answer does not
 //! spoil the others.
@@ -9,17 +9,16 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::rc::Rc;
 use std::slice;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Asked, Context, Flag, Position, ProjectPath, Protocol, Reason, Refusal, Server, Severity,
-    SourceText, Span, Unread,
+    Context, Flag, OwnWork, Position, ProjectPath, Reason, Refusal, Severity, SourceText, Span,
+    Unread, own_memory_mb,
 };
 use oma_code_syntax::Outline;
-use oma_code_ty::messages::{self, About, Ask, Begin, Check, File, Followed, Look, Write};
+use oma_code_ty::{About, File, Found, Project, Settings};
 
 use crate::environment::{Installed, among_packages, is_among_links, real};
 use crate::files::Files;
@@ -106,14 +105,13 @@ pub struct Seen {
     pub used: HashSet<ProjectPath>,
 }
 
-/// The running `ty`. It ends when this is dropped.
+/// `ty` with a project in memory.
 pub struct Ty<'c> {
     context: &'c Context,
-    server: Server,
-    /// It does one thing after the other.
-    is_steady: bool,
-    /// It reads the settings, and nobody has asked yet how that went.
-    begun: Option<Asked>,
+    /// Its part of the memory that all questions share.
+    _work: OwnWork,
+    /// It goes only with this.
+    project: Option<Project>,
     /// The texts with which it answers, as far as somebody has asked about them.
     opened: HashMap<ProjectPath, Arc<SourceText>>,
     /// The files that it has named.
@@ -137,59 +135,61 @@ enum Named {
 }
 
 impl<'c> Ty<'c> {
-    /// Starts `ty` in the root of the project, with this virtual environment. It loads nothing before
-    /// [`begin`](Self::begin), so the settings can be put together while it gets up.
-    pub fn start(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
-        Self::run(context, environment, false)
+    /// Looks at the project, or at the part of it that this folder is.
+    pub fn begin(
+        context: &'c Context,
+        folder: &ProjectPath,
+        setup: Setup,
+    ) -> Result<Self, Refusal> {
+        Self::with(context, folder, setup, false)
     }
 
-    /// Starts a `ty` that does one thing after the other, for whoever compares what it says about two texts.
+    /// The same for a `ty` that does one thing after the other, for whoever compares what it says about two texts.
     /// Otherwise, where types need each other in a circle, it depends on the fastest thread whether there
     /// is an error, and how `ty` words it. Many files take longer in this way.
-    pub fn start_steady(context: &'c Context, environment: Option<&Path>) -> Result<Self, Refusal> {
-        Self::run(context, environment, true)
+    pub fn begin_steady(
+        context: &'c Context,
+        folder: &ProjectPath,
+        setup: Setup,
+    ) -> Result<Self, Refusal> {
+        Self::with(context, folder, setup, true)
     }
 
-    fn run(
+    fn with(
         context: &'c Context,
-        environment: Option<&Path>,
+        folder: &ProjectPath,
+        mut setup: Setup,
         is_steady: bool,
     ) -> Result<Self, Refusal> {
-        let mut command = itself()?;
-        command.current_dir(context.root().path());
-        match environment {
-            Some(folder) => command.env("VIRTUAL_ENV", folder),
-            None => command.env_remove("VIRTUAL_ENV"),
+        #[cfg(test)]
+        crate::testing::may_ask_ty()?;
+        Project::clear();
+        let work = context.work(USUAL_MB)?;
+        let environment = setup.environment.as_deref();
+        let settings = Settings {
+            folder: in_unicode(&context.root().absolute(folder))?,
+            environment: environment.map(in_unicode).transpose()?,
+            own: setup.options["configuration"].take(),
+            is_steady,
+            limit_mb: context.limits().memory_mb,
+            used_mb: own_memory_mb,
         };
-        let server = Server::start(context, command, USUAL_MB, Protocol::LanguageServer)?;
         Ok(Self {
             context,
-            server,
-            is_steady,
-            begun: None,
+            _work: work,
+            project: Some(Project::begin(settings).map_err(failed)?),
             opened: HashMap::new(),
             named: HashMap::new(),
             types: RefCell::default(),
             asked: BTreeSet::new(),
             names: BTreeSet::new(),
-            installed: None,
-            _temporary: vec![],
+            installed: setup.installed,
+            _temporary: setup.temporary,
         })
     }
 
-    /// Says how to look at the project, or at the part of it that this folder is. Everything else comes
-    /// after this.
-    pub fn begin(&mut self, folder: &ProjectPath, mut setup: Setup) -> Result<(), Refusal> {
-        self._temporary = setup.temporary;
-        self.installed = setup.installed;
-        let begin = Begin {
-            folder: self.absolute(folder)?,
-            settings: setup.options["configuration"].take(),
-            is_steady: self.is_steady,
-        };
-        // It reads them while somebody puts together what to ask.
-        self.begun = Some(self.server.ask(Begin::NAME, begin)?);
-        Ok(())
+    fn project(&mut self) -> &mut Project {
+        self.project.as_mut().expect("nobody has dropped this")
     }
 
     /// What it has looked at for everything that it has answered so far.
@@ -197,7 +197,7 @@ impl<'c> Ty<'c> {
         if self.asked.is_empty() {
             return Ok(Seen::default());
         }
-        let followed = self.ask(&Followed {})?.into_iter();
+        let followed = self.project().followed().into_iter();
         let used = followed.filter_map(|file| in_project(self.context, Path::new(&file)));
         Ok(Seen {
             used: used.collect(),
@@ -216,11 +216,9 @@ impl<'c> Ty<'c> {
 
     /// Gives `ty` another text for a file than the one on the disk.
     pub fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
-        let write = Write {
-            file: self.absolute(path)?.into(),
-            text: text.as_str().into(),
-        };
-        self.server.tell(Write::NAME, write)?;
+        let file = self.absolute(path)?;
+        let written = self.project().write(&file, text.as_str());
+        written.map_err(failed)?;
         self.opened.insert(path.clone(), text);
         Ok(())
     }
@@ -346,11 +344,6 @@ impl<'c> Ty<'c> {
         })
     }
 
-    /// Every place that means what the name at each of these places means, its declarations as well.
-    pub fn references(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
-        self.about_places(About::Uses, spots)
-    }
-
     /// Where the types of the values at these places are declared.
     pub fn type_definitions(&mut self, spots: &[Spot]) -> Result<Vec<Said<Vec<Target>>>, Refusal> {
         self.about_places(About::Type, spots)
@@ -448,8 +441,10 @@ impl<'c> Ty<'c> {
             self.asked.insert(path.clone());
         }
         let files = paths.iter().map(|path| self.absolute(path));
-        let files = files.collect::<Result<_, _>>()?;
-        let reports = self.ask(&Check { files })?;
+        let files = files.collect::<Result<Vec<_>, _>>()?;
+        let reports = self.project().check(&files).map_err(failed)?;
+        // It does not look at the time while it works.
+        self.context.check()?;
         let reports = paths.iter().zip(reports).map(|(path, report)| {
             let text = &self.opened[path];
             let found = report?.into_iter().map(|found| finding(text, found));
@@ -496,7 +491,9 @@ impl<'c> Ty<'c> {
             places[file].1.push(small(*offset));
             numbers[file].push(number);
         }
-        let looked = self.ask(&Look { about, places })?;
+        let looked = self.project().look(about, &places).map_err(failed)?;
+        // It does not look at the time while it works.
+        self.context.check()?;
         for file in &looked.files {
             if !self.named.contains_key(file) {
                 let named = named_by(self.context, self.installed.as_deref(), file);
@@ -507,24 +504,13 @@ impl<'c> Ty<'c> {
         for (number, found) in numbers.into_iter().flatten().zip(looked.found) {
             all[number] = found.and_then(|found| {
                 let targets = found.into_iter();
-                let targets = targets.map(|messages::Found(file, from, to)| {
+                let targets = targets.map(|Found(file, from, to)| {
                     self.target(&looked.files[file], from as usize..to as usize)
                 });
                 targets.collect()
             });
         }
         Ok(all)
-    }
-
-    /// Asks something and waits for the answer.
-    fn ask<A: Ask>(&mut self, question: &A) -> Result<A::Answer, Refusal> {
-        let failed = |why| Refusal::new(Reason::EngineFailed, why);
-        let asked = self.server.ask(A::NAME, question)?;
-        if let Some(begun) = self.begun.take() {
-            let begun = self.server.answer::<messages::Said<()>>(begun)?;
-            begun.and_then(|begun| begun).map_err(failed)?;
-        }
-        self.server.answer(asked)?.map_err(failed)
     }
 
     /// A place as `ty` names it. No name is empty, so a stretch without any length means the file as a module.
@@ -581,36 +567,30 @@ impl<'c> Ty<'c> {
         text.clone()
     }
 
-    /// Where a file of the project lies, in Unicode as `ty` needs it.
+    /// Where a file of the project lies.
     fn absolute(&self, path: &ProjectPath) -> Result<String, Refusal> {
-        let file = self.context.root().absolute(path).into_os_string();
-        file.into_string().map_err(|file| {
-            let message = format!("`ty` cannot read {}: it is not Unicode", file.display());
-            Refusal::new(Reason::EngineFailed, message)
-        })
+        in_unicode(&self.context.root().absolute(path))
     }
 }
 
-/// This program once more. With this argument it is `ty` and nothing else.
-#[cfg(not(test))]
-fn itself() -> Result<Command, Refusal> {
-    let program = std::env::current_exe().map_err(|error| {
-        Refusal::new(
-            Reason::EngineFailed,
-            format!("`oma-code` does not find itself: {error}"),
-        )
-    })?;
-    let mut command = Command::new(program);
-    command.arg("ty");
-    Ok(command)
+impl Drop for Ty<'_> {
+    fn drop(&mut self) {
+        if self.context.ends_with_question()
+            && let Some(project) = self.project.take()
+        {
+            project.leave();
+        }
+    }
 }
 
-/// The tests are a program of their own, and one of them is `ty` when somebody asks for it.
-#[cfg(test)]
-fn itself() -> Result<Command, Refusal> {
-    crate::testing::may_ask_ty()?;
-    let work = tests::WORK.get();
-    Ok(oma_code_core::testing::helper("ty::tests::ty_itself", work))
+fn failed(why: String) -> Refusal {
+    Refusal::new(Reason::EngineFailed, format!("`ty` {why}"))
+}
+
+/// A path as `ty` needs it.
+fn in_unicode(path: &Path) -> Result<String, Refusal> {
+    let text = path.to_str().map(str::to_owned);
+    text.ok_or_else(|| failed(format!("cannot read {}: it is not Unicode", path.display())))
 }
 
 /// The file that `ty` means.
@@ -717,17 +697,17 @@ fn other_text(path: &ProjectPath) -> String {
     format!("{path} changed while the question was answered")
 }
 
-fn finding(text: &SourceText, found: messages::Finding) -> Option<Finding> {
+fn finding(text: &SourceText, found: oma_code_ty::Finding) -> Option<Finding> {
     let (from, to) = (found.from as usize, found.to as usize);
     // These are places in the text.
     text.as_str().get(from..to)?;
     Some(Finding {
         span: text.span(from, to),
         severity: match found.severity {
-            messages::Severity::Error => Severity::Error,
-            messages::Severity::Warning => Severity::Warning,
-            messages::Severity::Info => Severity::Info,
-            messages::Severity::Hint => Severity::Hint,
+            oma_code_ty::Severity::Error => Severity::Error,
+            oma_code_ty::Severity::Warning => Severity::Warning,
+            oma_code_ty::Severity::Info => Severity::Info,
+            oma_code_ty::Severity::Hint => Severity::Hint,
         },
         code: found.code,
         message: found.message,
@@ -741,38 +721,15 @@ fn small(offset: usize) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-    use std::io::{BufRead as _, Write as _, stdin, stdout};
-    use std::process::abort;
+    use std::process::{Stdio, exit};
     use std::time::Duration;
 
-    use oma_code_core::testing::{Project, work};
+    use oma_code_core::testing::{Project, helper, work};
     use oma_code_core::{Limits, own_folder, with_room};
     use serde_json::{Value, json};
 
     use super::*;
     use crate::testing::path;
-
-    thread_local! {
-        /// What the process does that a test starts.
-        pub static WORK: Cell<&'static str> = const { Cell::new("ty") };
-    }
-
-    /// The process that all tests here ask.
-    #[test]
-    fn ty_itself() {
-        let Some(work) = work() else {
-            return;
-        };
-        // The name of the test can stand on this line.
-        println!();
-        stdout().flush().unwrap();
-        if work == "crash" {
-            stdin().lock().read_line(&mut String::new()).unwrap();
-            abort();
-        }
-        with_room(|| oma_code_ty::serve(stdin().lock(), stdout().lock())).unwrap();
-    }
 
     fn inside(targets: &Said<Vec<Target>>) -> Vec<(&str, usize)> {
         let targets = targets.as_ref().unwrap().iter();
@@ -784,9 +741,7 @@ mod tests {
     }
 
     fn begun(context: &Context) -> Ty<'_> {
-        let mut ty = Ty::start(context, None).unwrap();
-        ty.begin(&ProjectPath::root(), setup(json!({}))).unwrap();
-        ty
+        Ty::begin(context, &ProjectPath::root(), setup(json!({}))).unwrap()
     }
 
     fn setup(options: Value) -> Setup {
@@ -818,12 +773,6 @@ mod tests {
         assert!(file.ends_with("builtins.pyi"), "{file:?}");
         assert_eq!(found[3], Ok(vec![]));
         assert_eq!(found[4], Ok(vec![Target::Module(path("model.py"))]));
-        let uses = ty.references(&[Spot::new(&path("model.py"), 4)]).unwrap();
-        let from = shop.find("total as").unwrap();
-        assert_eq!(
-            inside(&uses[0]),
-            [("model.py", 4), ("the shop/größe.py", from)]
-        );
     }
 
     /// They are on the disk as soon as an answer names them.
@@ -921,8 +870,7 @@ mod tests {
         let shop_path = path("the `shop`/größe.py");
         let ask = |options| {
             let context = project.context();
-            let mut ty = Ty::start(&context, None).unwrap();
-            ty.begin(&ProjectPath::root(), setup(options)).unwrap();
+            let mut ty = Ty::begin(&context, &ProjectPath::root(), setup(options)).unwrap();
             let size = Spot::new(&shop_path, shop.find("size").unwrap());
             let found = ty.definitions(&[size]).unwrap();
             assert_eq!(inside(&found[0]), [("three.py", 28)]);
@@ -1001,7 +949,7 @@ mod tests {
         assert_eq!(name(9, 0, 1), None);
     }
 
-    /// More places than a thread takes at a time, and more bytes than a pipe holds.
+    /// More places than a thread takes at a time.
     #[test]
     fn many_questions_at_a_time() {
         let text: String = (0..2500).map(|n| format!("name{n:04} = {n}\n")).collect();
@@ -1018,36 +966,52 @@ mod tests {
         assert_eq!(ty.definitions(&[]).unwrap(), []);
     }
 
-    /// It is never an answer with less in it.
+    /// The process of a question that takes far longer than its limits.
     #[test]
-    fn limits_and_crashes_are_refusals() {
-        // This takes far longer than the limits here.
-        let text: String = (0..20_000).map(|n| format!("name{n} = {n}\n")).collect();
-        let project = Project::new(&[("a.py", &text)]);
-        let refused = |limits| {
-            let context = project.context_with(limits);
-            let ask = || {
-                let mut ty = Ty::start(&context, None)?;
-                ty.begin(&ProjectPath::root(), setup(json!({})))?;
-                let names = text.match_indices("name").map(|(offset, _)| offset);
-                let spots = names.map(|offset| Spot::new(&path("a.py"), offset));
-                ty.definitions(&Vec::from_iter(spots))
-            };
-            ask().unwrap_err()
+    fn a_question_with_limits() {
+        let Some(work) = work() else {
+            return;
         };
         let usual = Limits::default();
-        let little = Limits {
-            memory_mb: 5,
-            ..usual
+        let limits = match work.as_str() {
+            // The libraries of Python alone need more.
+            "little memory" => Limits {
+                memory_mb: 25,
+                ..usual
+            },
+            _ => Limits {
+                time: Duration::from_millis(20),
+                ..usual
+            },
         };
-        assert_eq!(refused(little).reason, Reason::MemoryLimit);
-        let short = Limits {
-            time: Duration::from_millis(20),
-            ..usual
-        };
-        assert_eq!(refused(short).reason, Reason::TimeLimit);
-        WORK.set("crash");
-        assert_eq!(refused(usual).reason, Reason::EngineFailed);
+        let text: String = (0..40_000).map(|n| format!("name{n} = {n}\n")).collect();
+        let project = Project::new(&[("a.py", &text)]);
+        let context = project.context_with(limits);
+        context.guard(|refusal| {
+            println!("\n{:?}", refusal.reason);
+            exit(0);
+        });
+        let names = text.match_indices("name").map(|(offset, _)| offset);
+        let spots = names.map(|offset| Spot::new(&path("a.py"), offset));
+        let spots = Vec::from_iter(spots);
+        match with_room(|| begun(&context).definitions(&spots)) {
+            Ok(found) => println!("\nall {}", found.len()),
+            Err(refusal) => println!("\n{:?}", refusal.reason),
+        }
+    }
+
+    /// An answer never has less in it because of a limit: there is a refusal.
+    #[test]
+    fn limits_of_a_question() {
+        for (work, said) in [
+            ("little memory", "MemoryLimit"),
+            ("little time", "TimeLimit"),
+        ] {
+            let mut question = helper("ty::tests::a_question_with_limits", work);
+            let output = question.stderr(Stdio::null()).output().unwrap();
+            let all = String::from_utf8(output.stdout).unwrap();
+            assert!(all.contains(&format!("\n{said}\n")), "{work}: {all}");
+        }
     }
 
     #[test]
@@ -1078,15 +1042,16 @@ mod tests {
         let config = "[environment]\npython = 'nowhere'\n";
         let project = Project::new(&[("a.py", "a = 1\n"), ("ty.toml", config)]);
         let context = project.context();
-        let place = [Spot::new(&path("a.py"), 0)];
-        let refusal = begun(&context).definitions(&place).unwrap_err();
+        let begin = |options| {
+            let begun = Ty::begin(&context, &ProjectPath::root(), setup(options));
+            begun.map(drop).unwrap_err()
+        };
+        let refusal = begin(json!({}));
         assert_eq!(refusal.reason, Reason::EngineFailed);
         assert!(refusal.message.contains("ty.toml"), "{}", refusal.message);
         // An option that does not exist is a mistake of ours and never passes in silence.
-        let mut ty = Ty::start(&context, None).unwrap();
         let options = json!({ "configuration": { "environment": { "pyton": "." } } });
-        ty.begin(&ProjectPath::root(), setup(options)).unwrap();
-        let refusal = ty.definitions(&place).unwrap_err();
+        let refusal = begin(options);
         assert!(refusal.message.contains("pyton"), "{}", refusal.message);
     }
 

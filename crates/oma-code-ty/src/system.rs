@@ -22,13 +22,16 @@ use ruff_notebook::{Notebook, NotebookError};
 pub struct Files {
     /// The other texts, and how many there were of each file. With another number it is another file for `ty`.
     texts: Arc<HashMap<SystemPathBuf, (Arc<str>, u32)>>,
+    /// The virtual environment. The question knows which one it is, and not what it was started with.
+    environment: Option<String>,
     disk: OsSystem,
 }
 
 impl Files {
-    pub fn new(folder: &SystemPath) -> Self {
+    pub fn new(folder: &SystemPath, environment: Option<String>) -> Self {
         Self {
             texts: Arc::default(),
+            environment,
             disk: OsSystem::new(folder),
         }
     }
@@ -122,7 +125,10 @@ impl System for Files {
     }
 
     fn env_var(&self, name: &str) -> std::result::Result<String, VarError> {
-        self.disk.env_var(name)
+        match name {
+            "VIRTUAL_ENV" => self.environment.clone().ok_or(VarError::NotPresent),
+            _ => self.disk.env_var(name),
+        }
     }
 
     fn command_executor(&self) -> Option<&dyn CommandExecutor> {

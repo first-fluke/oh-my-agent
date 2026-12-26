@@ -104,7 +104,6 @@ fn main() -> ExitCode {
         Ok(Command::Ask(options)) => with_room(|| ask(&options)),
         Ok(Command::Mcp(options)) => serve(options).map(|()| 0),
         Ok(Command::Call(server, options)) => with_room(|| mcp::call(&server, &options, &Crates)),
-        Ok(Command::Ty) => with_room(ty).map(|()| 0),
         Ok(Command::Help(help)) => print(help.trim_end()).map(|()| 0),
         Ok(Command::Version) => print(&format!("oma-code {VERSION}")).map(|()| 0),
         Ok(Command::Licenses) => print(LICENSES.trim_end()).map(|()| 0),
@@ -169,12 +168,6 @@ fn serve(options: Options) -> Result<(), String> {
     };
     let served = mcp::serve(std::io::stdin().lock(), std::io::stdout(), processes);
     served.map_err(|error| format!("cannot read: {error}"))
-}
-
-/// The type checker for Python, in the process that a question has started for it.
-fn ty() -> Result<(), String> {
-    let served = oma_code_ty::serve(std::io::stdin().lock(), std::io::stdout().lock());
-    served.map_err(|error| format!("cannot answer: {error}"))
 }
 
 fn read(mut input: impl Read) -> Result<Question, Refusal> {

@@ -52,7 +52,6 @@ fn a_reply_for_every_question() {
     assert_eq!(nothing["reason"], "invalidQuestion");
 }
 
-/// For this one the program starts itself a second time.
 #[test]
 fn a_question_about_python() {
     let project = Project::new(&[("cart.py", "total: int = 'one'\n")]);

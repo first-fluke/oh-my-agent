@@ -5,13 +5,12 @@
 //! from an empty environment that knows only the repository's own packages, and what is open then is asked
 //! again with the real one.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::{env, fs, io, iter};
+use std::{env, fs, io};
 
-use oma_code_core::{ProjectPath, Reason, Refusal};
+use oma_code_core::{Reason, Refusal};
 use serde_json::{Value, json};
 
 use crate::environment::{Installed, Modules};
@@ -99,28 +98,6 @@ impl Setup {
         Ok(())
     }
 
-    /// Uses are searched in these files only, whatever the settings of the project say about them.
-    ///
-    /// `ty` leaves out everything, and then not these. A few hundred of them are too many to be named as what counts:
-    /// then it looks into every folder, also into those with the installed packages.
-    pub fn search_in<'p>(&mut self, files: impl Iterator<Item = &'p ProjectPath>) {
-        let mut kept = BTreeSet::new();
-        for file in files {
-            kept.insert(format!("!{}", pattern(file)));
-            let mut folder = file.folder();
-            while !folder.is_root() && kept.insert(format!("!{}/", pattern(&folder))) {
-                folder = folder.folder();
-            }
-        }
-        // The usual exceptions, and those of the project, come before these.
-        let exclude: Vec<_> = iter::once("**".to_owned()).chain(kept).collect();
-        self.options["configuration"]["src"] = json!({
-            "include": ["**"],
-            "exclude": exclude,
-            "respect-ignore-files": false,
-        });
-    }
-
     /// For what `ty check` says in the project.
     pub fn for_checks(modules: &Modules) -> Result<Self, Refusal> {
         let mut paths: Vec<_> = modules.first.iter().collect();
@@ -152,22 +129,6 @@ impl Setup {
             temporary,
         })
     }
-}
-
-/// A pattern that means this one file or folder.
-fn pattern(path: &ProjectPath) -> String {
-    let mut pattern = String::with_capacity(path.as_str().len());
-    for character in path.as_str().chars() {
-        match character {
-            // It cannot be written in a pattern, so here any character may stand.
-            '\\' => pattern.push('?'),
-            _ if character.is_alphanumeric() || "_-./".contains(character) => {
-                pattern.push(character)
-            }
-            _ => pattern.extend(['\\', character]),
-        }
-    }
-    pattern
 }
 
 /// `ty` replaces `$NAME` in a path.
@@ -304,16 +265,6 @@ mod tests {
             assert_eq!(paths(&setup)[1..], before);
             drop(setup);
             assert!(!folder.exists());
-        }
-    }
-
-    #[test]
-    fn a_pattern_means_one_file() {
-        let pattern = |path: &str| pattern(&ProjectPath::new(path).unwrap());
-        assert_eq!(pattern("src/größe_1-a.py"), "src/größe_1-a.py");
-        assert_eq!(pattern("a [b]{c}*?!.py"), r"a\ \[b\]\{c\}\*\?\!.py");
-        if !cfg!(windows) {
-            assert_eq!(pattern(r"a\b.py"), "a?b.py");
         }
     }
 

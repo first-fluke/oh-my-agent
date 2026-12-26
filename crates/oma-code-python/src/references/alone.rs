@@ -61,13 +61,12 @@ pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
 }
 
 /// Keep the places that need a type separate. If an alias or the body of a class
-/// cannot be accounted for, let the server search the whole project as before.
+/// cannot be accounted for, let `ty` look at every place with the name.
 pub fn told<'f>(
     files: &'f Files<'f>,
     asked: &Asked,
     mentions: &Mentions,
     alike: &[Alike<'f>],
-    mut need_type: impl FnMut(),
 ) -> Option<Told> {
     let mut told = Told::default();
     for alike in alike {
@@ -123,12 +122,7 @@ pub fn told<'f>(
                     {
                         return None;
                     }
-                    Verdict::Unclear => {
-                        if told.unclear.is_empty() {
-                            need_type();
-                        }
-                        told.unclear.push(mention.clone());
-                    }
+                    Verdict::Unclear => told.unclear.push(mention.clone()),
                 }
             }
             // `amount` in `from shop import total as amount` is a use as well.
@@ -150,8 +144,8 @@ pub fn told<'f>(
     Some(told)
 }
 
-/// An unrelated import or quoted type can require a full search. The server
-/// can still leave a qualified name or a lookup on a known module open.
+/// An unrelated import or quoted type can require a full search. `ty` can
+/// still leave a qualified name or a lookup on a known module open.
 pub fn resolve_texts<'f>(
     files: &'f Files<'f>,
     asked: &Asked,

@@ -1,6 +1,6 @@
 [package]
 name = "oma-code-ty"
-description = "The parts of ty that oma-code asks about Python files, in a process of its own for each question"
+description = "The parts of ty that oma-code asks about Python files"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

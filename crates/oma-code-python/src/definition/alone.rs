@@ -10,21 +10,11 @@ use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
 use crate::values::Values;
 
-/// Can the text tell where this name leads?
-pub fn can_be_told(files: &Files, spot: &Spot) -> bool {
-    let role = files.tokens(&spot.path).ok().and_then(|tokens| {
-        let token = tokens.at(spot.offset)?;
-        Some(tokens.role_of(token))
-    });
-    role.is_some_and(|role| !matches!(role, Role::Argument | Role::Comment))
-}
-
 /// Where the names at these places lead, as far as the text alone tells it.
 pub fn told(
     files: &Files,
     environments: &Environments,
     spots: &[&Spot],
-    mut need_type: impl FnMut() -> Result<(), Refusal>,
 ) -> Result<Vec<Option<Target>>, Refusal> {
     #[cfg(test)]
     if crate::random::full_search() {
@@ -40,15 +30,10 @@ pub fn told(
         numbers.sort_by_key(|at| &paths[*at]);
         for here in numbers.chunk_by(|one, other| paths[*one] == paths[*other]) {
             let Some(read) = origins.read(&paths[here[0]]) else {
-                need_type()?;
                 continue;
             };
             for at in here {
                 told[*at] = target(files, &origins, &values, &read, spots[*at].offset);
-                if told[*at].is_none() {
-                    // Start while other places in the batch are still being read.
-                    need_type()?;
-                }
             }
         }
     }

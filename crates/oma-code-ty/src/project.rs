@@ -2,12 +2,14 @@
 
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::thread::{self, Builder, available_parallelism};
+use std::time::{Duration, Instant};
 
 use rayon::ThreadPoolBuilder;
-use ruff_db::STACK_SIZE;
 use ruff_db::files::system_path_to_file;
-use ruff_db::system::{SystemPath, SystemPathBuf};
+use ruff_db::system::SystemPath;
+use ruff_db::{Db as _, STACK_SIZE};
 use ruff_ranged_value::{RangedValue, ValueSource};
 use serde::de::value::MapDeserializer;
 use serde_json::Value;
@@ -17,44 +19,94 @@ use ty_project::watch::ChangeEvent;
 use ty_project::{CheckMode, Db as _, ProjectDatabase, ProjectMetadata, UseUv};
 use ty_python_semantic::default_lint_registry;
 
+use crate::findings;
 use crate::followed;
-use crate::messages::{About, Begin, Finding, Look, Looked, Said};
+use crate::places::{self, safely};
+use crate::said::{About, Finding, Looked, Said};
 use crate::system::Files;
-use crate::{findings, places};
 
 /// As many threads as the server of `ty` has at most.
 const THREADS: usize = 4;
 
+/// So long a thread works before it looks again how much memory there is.
+const LOOK: Duration = Duration::from_millis(5);
+
+/// How to look at a project.
+#[derive(Debug)]
+pub struct Settings {
+    /// Here, and in the folders above, `ty` looks for the settings of the project.
+    pub folder: String,
+    /// The virtual environment, when it is not the usual one of the project.
+    pub environment: Option<String>,
+    /// They look like those in `ty.toml`, and count more than the project's own.
+    pub own: Value,
+    /// Does one thing after the other. Otherwise, where types need each other in a circle, it depends on the fastest
+    /// thread whether there is an error, and how `ty` words it.
+    pub is_steady: bool,
+    /// With more memory than this, in MB, the question ends.
+    pub limit_mb: u32,
+    /// How much this process uses now.
+    pub used_mb: fn() -> u32,
+}
+
 pub struct Project {
     db: ProjectDatabase,
-    is_steady: bool,
+    settings: Settings,
+    /// With more memory than this, in MB, it is time for an empty one, see [`all`](Self::all).
+    most: u32,
+    /// So many lines were in the log when it began.
+    lines: usize,
 }
+
+/// The last project that nobody asks any more, see [`Project::leave`].
+static LEFT: Mutex<Option<ProjectDatabase>> = Mutex::new(None);
 
 impl Project {
     /// Reads the settings. Files are read when somebody asks about them.
-    pub fn begin(begin: &Begin) -> Said<Self> {
-        let folder = SystemPathBuf::from(begin.folder.as_str());
-        let files = Files::new(&folder);
-        let wrong = |error: &dyn std::fmt::Display| {
-            format!("cannot work with the settings of this project: {error:#}")
-        };
-        let mut metadata = ProjectMetadata::discover(&folder, &files).map_err(|e| wrong(&e))?;
-        // Without this the settings of a project could start `uv`, and that could want the network.
-        let no_uv = RangedValue::new(UseUv::Off, ValueSource::Editor);
-        let own = own_settings(&begin.settings)?;
-        metadata.set_override_options(Options::from_uv_mode(Some(no_uv)).combine(own));
-        metadata
-            .apply_configuration_files(&files)
-            .map_err(|e| wrong(&e))?;
-        let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
-        db.set_check_mode(CheckMode::OpenFiles);
+    pub fn begin(settings: Settings) -> Said<Self> {
+        let folder = SystemPath::new(&settings.folder);
+        let files = Files::new(folder, settings.environment.clone());
+        let db = safely(|| open(&settings, files))??;
         Ok(Self {
             db,
-            is_steady: begin.is_steady,
+            most: most(&settings),
+            settings,
+            lines: followed::listen(),
         })
     }
 
-    pub fn write(&mut self, file: &str, text: &str) {
+    /// Forgets everything but the texts that somebody has written.
+    fn renew(&mut self) -> Said<()> {
+        let files = self.db.system().as_any().downcast_ref::<Files>();
+        let files = files.expect("the files that it began with").clone();
+        self.db = safely(|| open(&self.settings, files))??;
+        self.most = most(&self.settings);
+        Ok(())
+    }
+
+    /// Nobody asks this one any more. In a process that ends with its question it only has to make room for another
+    /// one: to take apart what `ty` has in memory takes longer than some questions.
+    pub fn leave(self) {
+        *LEFT.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.db);
+    }
+
+    /// Makes room for another one.
+    pub fn clear() {
+        drop(LEFT.lock().unwrap_or_else(PoisonError::into_inner).take());
+    }
+
+    /// The files in which imports were followed since it began. There can be others among them, of another project that
+    /// somebody looks at in the same time.
+    pub fn followed(&self) -> Vec<String> {
+        followed::files(self.lines)
+    }
+
+    /// Another text for a file than the one on the disk.
+    pub fn write(&mut self, file: &str, text: &str) -> Said<()> {
+        safely(|| self.put(file, text))
+    }
+
+    fn put(&mut self, file: &str, text: &str) {
         let file = SystemPath::new(file);
         let files = self.db.system_mut().as_any_mut();
         let files = files
@@ -65,52 +117,87 @@ impl Project {
         self.db.apply_changes(&[change]);
     }
 
-    pub fn look(&self, look: &Look) -> Looked {
-        if look.about == About::Uses {
-            // `ty` searches as many files at a time as there are processors.
-            start_threads(0);
-        }
-        let parts = places::parts(&look.places);
-        let found = self.each(parts.len(), |db, number| {
-            places::look(db, look.about, &parts[number])
-        });
-        places::together(found)
+    /// The same question about many places: files, and the offsets in them.
+    pub fn look(&mut self, about: About, places: &[(String, Vec<u32>)]) -> Said<Looked> {
+        let parts = places::parts(places);
+        let known = self.all(&parts, |_, _| {}, |db, part| places::look(db, about, part));
+        known.map(places::together)
     }
 
-    pub fn check(&mut self, files: &[String]) -> Vec<Said<Vec<Finding>>> {
+    /// What is wrong in these files.
+    pub fn check(&mut self, files: &[String]) -> Said<Vec<Said<Vec<Finding>>>> {
         // With more threads `ty` does parts of a file at the same time. That takes more memory and hardly less time.
         start_threads(1);
         // Only an opened file is checked.
-        for file in files {
-            let path = SystemPath::new(file);
-            let project = self.db.project();
-            if let Ok(file) = system_path_to_file(&self.db, path)
-                && project.is_file_included(&self.db, path).is_included()
-            {
-                project.open_file(&mut self.db, file);
+        let open = |db: &mut ProjectDatabase, files: &[String]| {
+            for file in files {
+                let path = SystemPath::new(file);
+                let project = db.project();
+                if let Ok(file) = system_path_to_file(db, path)
+                    && project.is_file_included(db, path).is_included()
+                {
+                    project.open_file(db, file);
+                }
             }
-        }
-        self.each(files.len(), |db, number| findings::of(db, &files[number]))
+        };
+        self.all(files, open, |db, file| findings::of(db, file))
     }
 
-    /// Does this work for every number, and gives the results in their order.
-    fn each<T: Send>(
+    /// Does this work for all of them, and gives the results in their order.
+    ///
+    /// `ty` keeps whatever it works out. When that has become too much, an empty one goes on with those that are left.
+    /// It works out some things once more, but the question has an answer.
+    fn all<P: Sync, T: Send>(
+        &mut self,
+        all: &[P],
+        prepare: impl Fn(&mut ProjectDatabase, &[P]),
+        work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
+    ) -> Said<Vec<T>> {
+        let mut done = Vec::with_capacity(all.len());
+        while done.len() < all.len() {
+            if !done.is_empty() || (self.settings.used_mb)() > self.most {
+                self.renew()?;
+            }
+            let left = &all[done.len()..];
+            prepare(&mut self.db, left);
+            done.extend(self.some(left, &work));
+        }
+        Ok(done)
+    }
+
+    /// The same for as many of them as there is memory for, and at least one.
+    fn some<P: Sync, T: Send>(
         &self,
-        count: usize,
-        work: impl Fn(&ProjectDatabase, usize) -> T + Sync,
+        all: &[P],
+        work: impl Fn(&ProjectDatabase, &P) -> T + Sync,
     ) -> Vec<T> {
+        let (used_mb, most) = (self.settings.used_mb, self.most);
         let next = AtomicUsize::new(0);
         let run = |db: ProjectDatabase| {
-            let numbers =
-                || Some(next.fetch_add(1, Ordering::Relaxed)).filter(|next| *next < count);
             let mut done = Vec::new();
-            while let Some(number) = numbers() {
-                done.push((number, work(&db, number)));
+            let mut looked = None::<Instant>;
+            loop {
+                let is_time = looked.is_none_or(|looked| looked.elapsed() > LOOK);
+                if is_time && next.load(Ordering::Relaxed) > 0 {
+                    if used_mb() > most {
+                        break;
+                    }
+                    looked = Some(Instant::now());
+                }
+                let number = next.fetch_add(1, Ordering::Relaxed);
+                let Some(one) = all.get(number) else {
+                    break;
+                };
+                done.push((number, work(&db, one)));
             }
             done
         };
         let most = available_parallelism().map_or(1, usize::from).min(THREADS);
-        let others = if self.is_steady { 1 } else { most.min(count) };
+        let others = if self.settings.is_steady {
+            1
+        } else {
+            most.min(all.len())
+        };
         let mut done = thread::scope(|scope| {
             let start = |_| {
                 let db = self.db.clone();
@@ -131,8 +218,38 @@ impl Project {
     }
 }
 
-/// The threads among which `ty` itself divides work, with as much stack as in its own program. `0` means as many as there
-/// are processors.
+/// It leaves room for what the threads are at when they see it, and for what others need.
+///
+/// Not every system takes back all that the last one had. The next one works in that, and may take a quarter of what is
+/// left on top of it. However many there are, together they never come to the limit.
+fn most(settings: &Settings) -> u32 {
+    if settings.is_steady {
+        return u32::MAX;
+    }
+    let (limit, used) = (settings.limit_mb, (settings.used_mb)());
+    (limit / 5 * 3).max(used + limit.saturating_sub(used) / 4)
+}
+
+/// `ty` with nothing in memory yet but the settings.
+fn open(settings: &Settings, files: Files) -> Said<ProjectDatabase> {
+    let folder = SystemPath::new(&settings.folder);
+    let wrong = |error: &dyn std::fmt::Display| {
+        format!("cannot work with the settings of this project: {error:#}")
+    };
+    let mut metadata = ProjectMetadata::discover(folder, &files).map_err(|e| wrong(&e))?;
+    // Without this the settings of a project could start `uv`, and that could want the network.
+    let no_uv = RangedValue::new(UseUv::Off, ValueSource::Editor);
+    let own = own_settings(&settings.own)?;
+    metadata.set_override_options(Options::from_uv_mode(Some(no_uv)).combine(own));
+    metadata
+        .apply_configuration_files(&files)
+        .map_err(|e| wrong(&e))?;
+    let mut db = ProjectDatabase::fallible(metadata, files).map_err(|e| wrong(&e))?;
+    db.set_check_mode(CheckMode::OpenFiles);
+    Ok(db)
+}
+
+/// The threads among which `ty` itself divides work, with as much stack as in its own program.
 fn start_threads(count: usize) {
     let threads = ThreadPoolBuilder::new().num_threads(count);
     // It fails when they are there already.
@@ -153,19 +270,24 @@ fn own_settings(settings: &Value) -> Said<Options> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicU32;
+
     use oma_code_core::testing;
     use serde_json::json;
 
     use super::*;
-    use crate::messages::{File, Found, Severity};
+    use crate::said::{File, Found, Severity};
 
     /// A project with these files, and `ty` with it in memory.
     fn begun(files: &[(&str, &str)]) -> (testing::Project, Project) {
         let project = testing::Project::new(files);
-        let begun = Project::begin(&Begin {
+        let begun = Project::begin(Settings {
             folder: absolute(&project, ""),
-            settings: json!({}),
+            environment: None,
+            own: json!({}),
             is_steady: false,
+            limit_mb: 1000,
+            used_mb: || 0,
         });
         (project, begun.unwrap())
     }
@@ -190,33 +312,40 @@ mod tests {
 
     #[test]
     fn every_way_to_write_a_text() {
-        let mark = "\u{feff}size = 1  # é\nsize\n";
+        let mark = "\u{feff}# é\nsize = 1\nsize\n";
         let wide: Vec<u8> = mark.encode_utf16().flat_map(u16::to_le_bytes).collect();
         for bytes in [mark.as_bytes(), &wide] {
-            let (project, ty) = begun(&[("b.py", "from a import size\n")]);
+            let (project, mut ty) = begun(&[("b.py", "from a import size\n")]);
             let [a, b] = ["a.py", "b.py"].map(|file| absolute(&project, file));
             std::fs::write(&a, bytes).unwrap();
-            let looked = ty.look(&Look {
-                about: About::Uses,
-                places: vec![(a.clone(), vec![15]), (b.clone(), vec![14])],
-            });
-            let [a, b] = [a, b].map(File::Disk);
+            let places = [(a.clone(), vec![14]), (b, vec![14])];
+            let looked = ty.look(About::Definition, &places).unwrap();
             for number in 0..2 {
-                let mut found = found(&looked, number);
-                found.sort_by_key(|(file, from, _)| (*file == &b, *from));
-                assert_eq!(found, [(&a, 0, 4), (&a, 15, 19), (&b, 14, 18)]);
+                assert_eq!(found(&looked, number), [(&File::Disk(a.clone()), 5, 9)]);
             }
         }
     }
 
     #[test]
-    fn places_that_are_not_there() {
-        let (project, ty) = begun(&[("a.py", "é = 1\n")]);
-        let [a, b] = ["a.py", "b.py"].map(|file| absolute(&project, file));
-        let looked = ty.look(&Look {
-            about: About::Declaration,
-            places: vec![(a.clone(), vec![0, 1, 99]), (b, vec![0])],
+    fn settings_that_ty_does_not_know() {
+        let begun = Project::begin(Settings {
+            folder: std::env::temp_dir().to_str().unwrap().to_owned(),
+            environment: None,
+            own: json!({ "colour": 1 }),
+            is_steady: false,
+            limit_mb: 1000,
+            used_mb: || 0,
         });
+        let why = begun.map(drop).unwrap_err();
+        assert!(why.contains("colour"), "{why}");
+    }
+
+    #[test]
+    fn places_that_are_not_there() {
+        let (project, mut ty) = begun(&[("a.py", "é = 1\n")]);
+        let [a, b] = ["a.py", "b.py"].map(|file| absolute(&project, file));
+        let places = [(a.clone(), vec![0, 1, 99]), (b, vec![0])];
+        let looked = ty.look(About::Declaration, &places).unwrap();
         assert_eq!(found(&looked, 0), [(&File::Disk(a), 0, 2)]);
         for (number, why) in [(1, "changed"), (2, "changed"), (3, "is not there")] {
             let said = looked.found[number].as_ref().unwrap_err();
@@ -245,7 +374,7 @@ mod tests {
         let text = "import os\nsize: str = 1\ndef f(cart: 'Cart'):\n    return\n    size\n";
         let (project, mut ty) = begun(&[("a.py", text), ("b.py", "")]);
         let files = ["a.py", "b.py", "c.py"].map(|file| absolute(&project, file));
-        let said = ty.check(&files);
+        let said = ty.check(&files).unwrap();
         let [Ok(found), Ok(nothing), Err(missing)] = &said[..] else {
             panic!("{said:?}");
         };
@@ -271,9 +400,43 @@ mod tests {
     fn many_threads() {
         let (_project, mut ty) = begun(&[]);
         for (is_steady, count) in [(false, 1000), (true, 1000), (false, 0)] {
-            ty.is_steady = is_steady;
+            ty.settings.is_steady = is_steady;
             let numbers = Vec::from_iter(0..count);
-            assert_eq!(ty.each(count, |_, number| number), numbers);
+            assert_eq!(ty.some(&numbers, |_, number| *number), numbers);
         }
+    }
+
+    /// Whenever it looks, there is less room than `ty` needs. So it gets one part, and then an empty one goes on.
+    #[test]
+    fn many_empty_ones() {
+        static USED: AtomicU32 = AtomicU32::new(0);
+        let (project, mut ty) = begun(&[
+            ("a.py", "size = 1\n"),
+            ("b.py", "from a import size\n"),
+            ("c.py", "from b import size\nsize: str\n"),
+        ]);
+        let files = ["a.py", "b.py", "c.py"].map(|file| absolute(&project, file));
+        ty.settings.used_mb = || USED.fetch_add(1000, Ordering::Relaxed);
+        // They all have to know this text.
+        ty.write(&files[0], "\n\nsize = 1\n").unwrap();
+
+        let places = files.clone().map(|file| (file, vec![14]));
+        let places = [
+            (files[0].clone(), vec![2]),
+            places[1].clone(),
+            places[2].clone(),
+        ];
+        let looked = ty.look(About::Declaration, &places).unwrap();
+        let a = File::Disk(files[0].clone());
+        for number in 0..3 {
+            assert_eq!(found(&looked, number), [(&a, 2, 6)]);
+        }
+        let most = ty.most;
+        assert!(most > 1000, "it was never an empty one: {most}");
+
+        let said = ty.check(&files).unwrap();
+        let errors = said.iter().map(|said| said.as_ref().unwrap().len());
+        assert_eq!(Vec::from_iter(errors), [0, 0, 1]);
+        assert!(ty.most > most);
     }
 }
