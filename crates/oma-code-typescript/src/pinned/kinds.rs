@@ -156,8 +156,12 @@ impl Kind {
     pub const SPREAD_ASSIGNMENT: Kind = Kind(305);
     pub const ENUM_MEMBER: Kind = Kind(306);
     pub const JS_DOC: Kind = Kind(315);
+    pub const JS_DOC_LINK: Kind = Kind(319);
+    pub const JS_DOC_LINK_CODE: Kind = Kind(320);
+    pub const JS_DOC_LINK_PLAIN: Kind = Kind(321);
     pub const JS_DOC_PARAMETER_TAG: Kind = Kind(333);
     pub const JS_DOC_PROPERTY_TAG: Kind = Kind(340);
+    pub const JS_DOC_SEE_TAG: Kind = Kind(339);
 }
 
 /// `TypeFlags` of the compiler.
