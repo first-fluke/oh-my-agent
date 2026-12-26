@@ -47,13 +47,13 @@ pub(super) fn reason(
         (Why::Missing, false) if tokens.role_of(token) == Role::Attribute => {
             receiver(&origins, &read, token, &asked)
         }
-        (Why::Untyped, false)
+        (Why::Untyped, _)
             if asked.is_member()
                 && tokens.role_of(token) == Role::Argument
                 && !tokens.in_pattern(token)
                 && tokens.is(token, &asked.name) =>
         {
-            parameter(&origins, &read, tokens.called(token)?, &asked.name)
+            parameter(&origins, &read, tokens.called(token)?, &asked, found)
         }
         (Why::Text, _) if tokens.kind(token) == Some(Kind::Text) => {
             text(&origins, &read, token, offset, &asked, found)
@@ -105,9 +105,33 @@ fn receiver(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Opti
     None
 }
 
-fn parameter(origins: &Origins, read: &Read, called: usize, name: &str) -> Option<String> {
+fn parameter(
+    origins: &Origins,
+    read: &Read,
+    called: usize,
+    asked: &Asked,
+    found: bool,
+) -> Option<String> {
+    let name = &asked.name;
+    let values = Values::new(origins);
+    let inspected = values.inspected(read, called);
+    if let Some(Value::Class(class)) = &inspected
+        && let Scope::Member(owner) = &asked.scope
+        && values.is_set_by(read, called, name, |at| owner.declared().contains(at))? == found
+    {
+        let there = origins.read(&class.path)?;
+        let at = there.tokens.source().position(class.offset);
+        return Some(format!(
+            "the signature belongs to the class at {}:{at}",
+            class.path
+        ));
+    }
+    if found {
+        return None;
+    }
+    let callable = inspected.or_else(|| values.named(read, called))?;
     // A decorator can hide the signature, even when the file declares this very parameter.
-    let Value::Function(spot, _) = Values::new(origins).named(read, called)? else {
+    let Value::Function(spot, _) = callable else {
         return None;
     };
     let there = origins.read(&spot.path)?;
