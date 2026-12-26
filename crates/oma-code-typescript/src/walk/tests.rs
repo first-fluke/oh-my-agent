@@ -362,7 +362,8 @@ fn check(text: &str, library: Level, doubted: usize) {
     // It has to be of use, too.
     let count = |outcome| all.get(&(library, outcome)).map_or(0, Vec::len);
     let known = asked.len() - count(Outcome::Unknown);
-    assert!(count(Outcome::Right) * 5 > known * 4, "{counts}");
+    let least = 80.min(100 - doubted);
+    assert!(count(Outcome::Right) * 100 > known * least, "{counts}");
     let dear = (library, Outcome::Doubted);
     let (_, names) = say(&all, |level, outcome, _| (level, outcome) == dear);
     let is_cheap = count(Outcome::Doubted) * 100 <= known * doubted;
@@ -587,6 +588,9 @@ fn types_that_are_alike() {
 fn guessed_types() {
     check(include_str!("../../traps/guessed.txt"), Level::Library, 15);
     check(include_str!("../../traps/indexed.txt"), Level::Library, 20);
+    // The walk does not see which type a key picks. As long as the file of that type is not loaded, it says that it
+    // does not know.
+    check(include_str!("../../traps/keyed.txt"), Level::Library, 25);
 }
 
 /// The walk stops behind so many steps, and in packages behind fewer. It says so.

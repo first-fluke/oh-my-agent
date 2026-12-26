@@ -1364,6 +1364,17 @@ impl<'c> Checker<'c> {
             .map(|it| self.type_(it)))
     }
 
+    /// What a type has at least that only a call makes complete: `Shop[K]`, `T` in `T extends Cart`. There is none for
+    /// a type that is complete already.
+    pub fn at_least(&self, of: &Type) -> Reply<Option<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_base_constraint_of_type_exported(of.it)
+        };
+        Ok(self
+            .ask_about(&of.of, "constraint", ask)?
+            .map(|it| self.type_(it)))
+    }
+
     /// What a function takes.
     pub fn parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
         Ok(self.all_symbols(of.it.parameters()))

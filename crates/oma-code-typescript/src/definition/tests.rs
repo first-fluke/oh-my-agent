@@ -151,6 +151,8 @@ fn everywhere_with_a_guess() {
     each_alone(include_str!("../../traps/guessed.txt"));
     check(include_str!("../../traps/indexed.txt"));
     each_alone(include_str!("../../traps/indexed.txt"));
+    check(include_str!("../../traps/keyed.txt"));
+    each_alone(include_str!("../../traps/keyed.txt"));
 }
 
 #[test]

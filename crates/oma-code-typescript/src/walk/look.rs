@@ -14,12 +14,13 @@ pub use forms::{called, parameters};
 use found::can_find;
 
 use std::collections::HashSet;
+use std::rc::Rc;
 use std::slice;
 
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
 use super::guards::{By, Test, member, owner, reference, way};
-use super::{Choice, Lack, Ordered, Seen, Step, Walk};
+use super::{Choice, Lack, Ordered, Seen, Step, Typed, Walk};
 use crate::class::is_class;
 use crate::doubt::is_missing;
 use crate::graph::is_script;
@@ -65,7 +66,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Call(_) => look.call(node)?,
         Step::Taken(_, name) => {
             let type_ = checker.type_at(&file, node)?;
-            if look.check(type_.as_ref()) {
+            if look.typed(type_.as_ref())? {
                 look.go(Step::Declared, node.parent());
             }
             let lack = look.without(type_.as_ref(), name)?;
@@ -74,7 +75,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
-            if look.check(type_.as_ref()) {
+            if look.typed(type_.as_ref())? {
                 look.go(Step::Around, node);
             }
             // `clone({ total: 1 })`: a function can take an object that has more than it asks for.
@@ -117,7 +118,8 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Joined(_) => look.joined(node)?,
         Step::Spread(_) => {
             let copied = node.children().next().unwrap_or(node.missing());
-            look.check(checker.type_at(&file, copied)?.as_ref());
+            let type_ = checker.type_at(&file, copied)?;
+            look.typed(type_.as_ref())?;
             look.names(copied);
         }
         Step::Calculated(_) => look.calculated(node)?,
@@ -255,6 +257,7 @@ impl<'l> Look<'l, '_> {
             Role::Property(left) => {
                 self.names(left);
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
+                self.typed_owner(left)?;
                 self.narrowed(left, Some((&name.text(), symbol.as_slice())))?;
                 let symbol = self.target(symbol, name)?;
                 if is_by_index(symbol.as_ref()) {
@@ -262,7 +265,10 @@ impl<'l> Look<'l, '_> {
                 }
                 self.meant(symbol.as_ref())?;
             }
-            Role::Indexed(type_) => self.names(type_),
+            Role::Indexed(type_) => {
+                self.names(type_);
+                self.typed(self.checker.type_at(self.file, type_)?.as_ref())?;
+            }
             Role::Attribute(attributes) => {
                 self.tag(attributes.parent())?;
                 let found = self.keyed(attributes, &name.text())?;
@@ -271,7 +277,7 @@ impl<'l> Look<'l, '_> {
             Role::Taken(pattern) => {
                 self.go(Step::Declared, pattern.parent());
                 let type_ = self.checker.type_at(self.file, pattern)?;
-                self.check(type_.as_ref());
+                self.typed(type_.as_ref())?;
                 let found = self.checker.declared_in(type_, &name.text())?;
                 self.narrowed(taken_apart(pattern), Some((&name.text(), &found)))?;
                 self.meant_all(&found)?;
@@ -308,10 +314,95 @@ impl<'l> Look<'l, '_> {
         Ok(())
     }
 
+    /// Goes on at the type of a value whose members matter. The compiler finds it also where no name leads to it: by a
+    /// key, as for `shop.get("cart")` with `Shop[K]`, or in what a function is given. When such a type extends
+    /// something that is not loaded, the compiler does not say so: `[name: string]: unknown` has every name, and the
+    /// next type that it extends can have the same one. Is something missing in the type itself, as for
+    /// [`check`](Self::check)?
+    pub fn typed(&mut self, type_: Option<&Type>) -> Reply<bool> {
+        let Some(type_) = type_ else {
+            return Ok(false);
+        };
+        let typed = self.declaring(type_)?;
+        self.seen.next.extend(typed.steps.iter().cloned());
+        self.seen.is_blind |= typed.is_blind;
+        Ok(typed.is_blind)
+    }
+
+    /// The same for what stands in front of a member. The enum in the type `Size.Small` has no type of its own there,
+    /// and when that of a value is missing, nobody finds the member either: see [`nowhere`](Self::nowhere).
+    fn typed_owner(&mut self, owner: Node<'l>) -> Reply<()> {
+        let type_ = self.checker.type_at(self.file, owner)?;
+        if self.typed(type_.as_ref().filter(|type_| !is_missing(type_)))? {
+            self.names(owner);
+        }
+        Ok(())
+    }
+
+    /// The steps to the classes and interfaces from which a type has its members.
+    fn declaring(&self, type_: &Type) -> Reply<Rc<Typed>> {
+        if let Some(known) = self.walk.typed.borrow().get(type_) {
+            return Ok(known.clone());
+        }
+        let (mut typed, mut parts) = (Typed::default(), vec![type_.clone()]);
+        let mut seen = HashSet::new();
+        while let Some(part) = parts.pop() {
+            if !seen.insert(part.clone()) {
+                continue;
+            }
+            typed.is_blind |= is_missing(&part);
+            if part.flags.has(types::UNION) || part.flags.has(types::INTERSECTION) {
+                parts.extend(self.checker.parts(&part)?);
+                continue;
+            }
+            if !part.flags.has(types::OBJECT) {
+                // `Shop[K]`
+                parts.extend(self.checker.at_least(&part)?);
+                continue;
+            }
+            let symbol = self.checker.symbol_of(&part)?;
+            let declared = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
+            let is_own = |one: &&Handle| !self.checker.is_library(one.file());
+            let has_bases = [
+                Kind::CLASS_DECLARATION,
+                Kind::CLASS_EXPRESSION,
+                Kind::INTERFACE_DECLARATION,
+            ];
+            let mut own = declared.iter().filter(is_own);
+            if let Some(own) = own.find(|one| has_bases.contains(&one.kind())) {
+                typed.steps.push(self.by_name(own)?);
+            } else if let Some(made) = declared.iter().find(|one| one.kind() == Kind::MAPPED_TYPE) {
+                // `Readonly<Cart>`, `{ [K in keyof Cart]: Cart[K] }`
+                let alias = self.checker.alias_of(&part)?;
+                let alias = alias.map_or(Vec::new(), |alias| alias.declarations);
+                if let Some(alias) = alias.iter().find(is_own) {
+                    typed.steps.push(self.by_name(alias)?);
+                }
+                let made = Some(made).filter(is_own).cloned();
+                typed.steps.extend(made.map(Step::Inside));
+                parts.extend(self.checker.alias_arguments(&part)?);
+            }
+        }
+        let typed = Rc::new(typed);
+        let mut all = self.walk.typed.borrow_mut();
+        all.insert(type_.clone(), typed.clone());
+        Ok(typed)
+    }
+
+    /// The step to all declarations of the thing that this one declares.
+    fn by_name(&self, declared: &Handle) -> Reply<Step> {
+        let file = self.checker.file_by(declared.file())?;
+        let name = file.node(declared).child(Part::Name);
+        Ok(match name.is_missing() {
+            true => Step::Declared(declared.clone()),
+            false => Step::Name(Handle::new(&file, name)),
+        })
+    }
+
     /// The properties that a key of this object can mean.
     fn keyed(&mut self, object: Node<'l>, name: &str) -> Reply<Vec<Symbol>> {
         let type_ = self.checker.expected_at(self.file, object)?;
-        self.check(type_.as_ref());
+        self.typed(type_.as_ref())?;
         let found = self.checker.declared_in(type_.clone(), name)?;
         self.parted(object, type_.as_ref(), name, &found)?;
         Ok(found)
@@ -458,6 +549,7 @@ impl<'l> Look<'l, '_> {
         let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
         if let Role::Property(left) = Role::of(name) {
             self.seen.is_typed = true;
+            self.typed_owner(left)?;
             self.narrowed(left, Some((&name.text(), symbol.as_slice())))?;
             if is_by_index(symbol.as_ref()) {
                 self.choose(Choice::Here);
@@ -513,8 +605,9 @@ impl<'l> Look<'l, '_> {
     fn without(&self, type_: Option<&Type>, name: &str) -> Reply<Option<Lack>> {
         Ok(match type_.filter(|type_| is_known(Some(type_))) {
             Some(type_) if self.checker.makes(type_, name)? => None,
-            Some(_) => Some(Lack::Absent(name.to_owned())),
-            None => Some(Lack::Property(name.to_owned())),
+            // The compiler knows `Shop[K]`, but perhaps not what a shop has.
+            Some(type_) if !self.declaring(type_)?.is_blind => Some(Lack::Absent(name.to_owned())),
+            _ => Some(Lack::Property(name.to_owned())),
         })
     }
 
