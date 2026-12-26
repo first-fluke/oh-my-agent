@@ -592,6 +592,7 @@ fn child(at: P<tsrs_ast::Node>, part: Part) -> At {
         (Part::DotDotDotToken, K::BindingElement) => at.as_binding_element().dot_dot_dot_token(),
         (Part::DotDotDotToken, K::NamedTupleMember) => at.as_named_tuple_member().dot_dot_dot_token,
         (Part::DotDotDotToken, K::JsxExpression) => at.as_jsx_expression().dot_dot_dot_token,
+        (Part::QuestionToken, K::Parameter) => at.as_parameter_declaration().question_token(),
         (
             Part::QuestionDotToken,
             K::PropertyAccessExpression

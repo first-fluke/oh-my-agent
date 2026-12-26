@@ -411,8 +411,9 @@ of them would cost more than the rest of the answer:
   whoever gets a whole module and takes a named export out of it, like a router with `lazy: () => import("./cart")`.
   Only a default export is named there. `cart["total"]` and `Cart["total"]` are uses like any other.
 - `references` in TypeScript: which signature a call takes, when the function has several and nobody knows the type of an
-  argument, because a package is not there. The compiler takes the first one that fits. So `make(one).total` can belong
-  to a cart, although the answer says that it belongs to what the first signature gives back.
+  argument, because a package is not there. The compiler takes the first one that fits. `make(one).total` and
+  `make(one).cart.total` are open then. Where the value goes on through a function or a second variable, as in
+  `make(one).map((cart) => cart.total)`, the answer says what belongs to the first signature.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
