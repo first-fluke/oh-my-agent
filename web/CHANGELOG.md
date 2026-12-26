@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.10.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.9.3...web-v20.10.0) (2026-12-26)
+
+
+### Features
+
+* **hooks:** tell the agent of new errors after a shell command ([#1758](https://github.com/first-fluke/oh-my-agent/issues/1758)) ([d97e5db](https://github.com/first-fluke/oh-my-agent/commit/d97e5dbe15d706c1445523cf270863cc1f9620fa))
+
 ## [20.9.3](https://github.com/first-fluke/oh-my-agent/compare/web-v20.9.2...web-v20.9.3) (2026-12-26)
 
 
