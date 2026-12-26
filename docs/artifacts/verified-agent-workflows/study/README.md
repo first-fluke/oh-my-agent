@@ -53,7 +53,7 @@ python harness/run_study.py --runtime R1 --work <path>                        # 
 - R2 needs only `LLM_API_KEY`, an OpenAI API key. Its endpoint, model and effort level are pinned in `harness/drivers/__init__.py` (Amendment 15). Before every attempt the runner reads OpenAI's page of the model and asks the API whether this key may use it. That calls no model.
 - No `.env` file may lie in a directory above the installation of OpenHands, for example in the home directory (Amendment 14).
 - On Windows, start the runner from PowerShell (`$env:STUDY_OMA = '["node", ...]'`) and close every Git Bash first. While one is open, `/tmp` in the shell of an R1 agent is the temp folder of the user, where a later agent could read what it left (Amendment 16).
-- R1 runs while no other agent session works on that computer, because Claude Code opens a Git Bash with every Bash command. Each record of R1 says whether one was open when the agent's run started and when it ended. The runner does not stop for it, but the results tables name these runs (Amendment 17).
+- R1 runs while no other agent session works on that computer, because Claude Code opens a Git Bash with every Bash command. Each record of R1 says whether one was open when the agent's run started and when it ended. The runner does not stop for it, but the results tables name these runs (Amendment 17). For R1's move to an isolated Linux machine on the author's Mac, where a wrapper script gives each run its own `/tmp` and other sessions may work on the host Mac, see DESIGN.md, "Deviations", 26 December 2026.
 - If a version manager such as mise does not trust this clone, start Python by its full path. The runner asks every tool for its version in the `--work` directory, where the agents work, and starts nothing if one does not answer. In a record, `npm` is what the harness and R1 use, and `npm (R2)` is what the agents of R2 get in their own home (Amendment 16).
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.
@@ -73,7 +73,7 @@ gh workflow run study-selftest.yml --ref <branch> -f second_pass=R1
 - Every label that differs from the first pass is in that table. If there is one, `evidence/second-pass/reasons.json` is written by hand and has the reasons: `{"R1 S1, attempt 2, D1": "..."}`. Nobody opens the held-out tests or their output to find one.
 - A job fails if a state gets no second label. A label that differs does not fail it.
 
-**The overhead probe** (§8.2) runs once on Linux, in CI, and once on the Windows computer of the agents, right after R1. Nothing else may run on that computer at the same time.
+**The overhead probe** (§8.2) runs once on Linux, in CI, and once on the Windows computer of the agents, right after R1. Nothing else may run on that computer at the same time. Because R1 moved off mini-win, the Windows probe runs once on mini-win when no other session works there instead of right after R1 (DESIGN.md, "Deviations", 26 December 2026).
 
 ```bash
 gh workflow run study-selftest.yml --ref <branch> -f overhead=true            # Linux; its Windows job is only a rehearsal

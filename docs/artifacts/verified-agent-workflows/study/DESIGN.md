@@ -1612,3 +1612,97 @@ Sections 4 and 8.2 plan these two, but they leave open how each is done. Section
   - **Windows:** the computer of the agents, right after R1 and before other work starts there again. The task of OMA that runs there every five minutes (above) is switched off for that time. A CI job on windows-latest only rehearses the command, and its numbers do not count.
 - **What is repeated.** Each computer measures once. Only if the probe stops with an error does it start again. The results name every such run.
 - **Linux.** The probe ran once, on 25 December (CI run 51688112840), and nothing was repeated. [results-overhead.md](results-overhead.md) has the result.
+
+### R1 moves to a Linux machine on the author's Mac, 26 December 2026
+
+On 26 December 2026 the paper's owner decided to run R1 in an isolated Linux machine on the author's Mac instead of on mini-win. The decision was made before any run of R1, with R2's results known.
+
+**Affected runs:** all agent runs of R1 and its resolution runs. No run of R2 is affected. Sections 2.2 (mini-win, Amendment 4) and 2.4 ("never on the author's Mac") do not hold for R1 any more. The sections above "Deviations" stay as they are (section 0).
+
+**Reason.** On 26 December the disk of mini-win was full (0.7 GB free), filled by other work, and that computer is being emptied. gpu-win, the second choice of the design, does not answer.
+
+**What stays.** All tasks, contracts, labels, predictions and the pass bar stay as they are. So do the harness, the runner, the study commit (`d7c233e04bfaeb37a6def009093534354171b69d`), Claude Code (`2.1.353`), the model (`claude-opus-5-5`), the effort level (`medium`), OMA (`27.6.1`), Node.js (`26.15.1`), npm (`11.9.0`) and Python (`3.13.17`).
+
+#### What differs from mini-win
+
+| Item | mini-win (R2, planned for R1) | `oma-study` on the author's Mac (R1) |
+|---|---|---|
+| System and architecture | `Windows-11-10.0.26300-SP0` (native Windows) | OrbStack 2.2.5 isolated Linux machine (`Ubuntu 24.04.5 LTS`, kernel `Linux 7.2.12-orbstack-00394-gbecdd6130068`, `aarch64`, `glibc 2.39`), created with `--isolated --isolate-network --arch arm64 --cpus 4 --memory 6G --disk 40G --user study` |
+| Resource limits | Native host (no container limit) | Cgroup v2 limits of 4 CPUs (`cpu.max` `400000 100000`) and 6 GiB memory (`memory.max` `6442450944`, `memory.swap.max` `0`). Inside the machine, `nproc` and `os.process_cpu_count()` still report 14 (`os.cpu_count()` reports 15, `cpuset.cpus.effective` `0-14`), `/proc/meminfo` reports 11.7 GiB (`12,303,448 kB`), and `df /` reports OrbStack's shared 558 GiB volume rather than the 40 GB limit. None of the checks changed because of this. |
+| Agent's shell | Git Bash (MSYS2, `msys-2.0.dll`) | GNU Bash `5.2.21(1)-release` (`aarch64-unknown-linux-gnu`) |
+| Git | `git version 2.55.0.windows.3` | `git version 2.43.0` (`1:2.43.0-1ubuntu7.5`, the newest offered by Ubuntu 24.04 without building) |
+| Python build | `Python 3.13.17` (Windows installation, bundled pip with `packaging 26.2`) | `Python 3.13.17` built from the official python.org source archive (`GCC 13.3.0`), bundled `pip 26.2.2` with `packaging 26.2` |
+| npm | `11.9.0` (`semver 7.7.3`) for the harness and R1; `11.21.3` (`semver 7.8.6`) also present from Node 26.15.1 (used by R2) | `11.9.0` (`semver 7.7.3`) only; replaces the bundled `11.21.3` inside Node 26.15.1 |
+| Claude Code binary | Native Windows `claude.exe` (`2.1.353`) | Native Linux `aarch64` binary from `@anthropic-ai/claude-code@2.1.353` (`@anthropic-ai/claude-code-linux-arm64`), started through the `/tmp` wrapper script |
+| `/tmp` | Git Bash `/tmp` is the run's `TMPDIR` only while no other Git Bash is open; records list `msys-2.0.dll` programs at start and end (Amendment 17) | Every start gets a new, empty `tmpfs` at `/tmp` via `bubblewrap 0.9.0`. `git_bash` is not recorded on Linux. |
+| What else runs on the computer | No other agent session and no other Git Bash during R1 (section 9); Windows Defender real-time protection and OMA's five-minute Serena task | Nothing else runs inside `oma-study`. Other agent sessions work on the host Mac during R1; they cannot reach the machine, but they share CPU and disk I/O on the Mac. |
+
+#### Isolation of `/tmp` and of the network
+
+The driver sets `TMPDIR` per run (Amendment 16), but on Linux `/tmp` itself is shared across all runs, so a later agent could read what an earlier one left there. To keep the harness unchanged, `STUDY_CLAUDE` names a wrapper script outside the clone (`/opt/study-tools/claude-r1`) that gives each start a fresh, empty `tmpfs` at `/tmp` with `bubblewrap 0.9.0` and then `exec`s the pinned native binary with the same arguments, input, output, exit status, environment and process group:
+
+```sh
+#!/bin/sh
+set -eu
+exec bwrap --dev-bind / / --perms 1777 --tmpfs /tmp --die-with-parent -- \
+  /opt/study-tools/claude-2.1.353/node_modules/@anthropic-ai/claude-code-linux-arm64/claude "$@"
+```
+
+OrbStack's `--isolated --isolate-network` blocked `/Users`, `/mnt/mac`, the `mac` command, `host.orb.internal`, `host.docker.internal` and loopback ports, but still let connections reach the Mac's non-loopback IP addresses (bridge, LAN and Tailscale) on wildcard-bound ports. Root-owned `nftables` rules (`/etc/nftables.conf`, loaded at every boot by `nftables.service` before `network-pre.target`) drop all non-loopback IPv6 traffic and all non-public IPv4 traffic except DNS to OrbStack's resolver (`0.250.250.200:53`) and DHCP, and the `study` user has no `sudo` entry, no password and no membership in `sudo`, `adm` or `orbstack`:
+
+```nft
+#!/usr/sbin/nft -f
+
+flush ruleset
+
+table inet study_egress {
+    chain output {
+        type filter hook output priority 0; policy accept;
+
+        # Loopback stays open for local test servers and IPC.
+        oifname "lo" accept
+
+        # Drop all non-loopback IPv6 (the Mac may have a public IPv6 address).
+        meta nfproto ipv6 drop
+
+        # Allow DNS only to the machine resolver, and DHCP for lease renewal.
+        ip daddr 0.250.250.200 udp dport 53 accept
+        ip daddr 0.250.250.200 tcp dport 53 accept
+        udp sport 68 udp dport 67 accept
+
+        # Drop private, CGNAT/Tailscale, link-local, loopback, OrbStack special,
+        # multicast, reserved, and broadcast IPv4 ranges.
+        meta pkttype { broadcast, multicast } drop
+        ip daddr {
+            0.0.0.0/8,
+            10.0.0.0/8,
+            100.64.0.0/10,
+            127.0.0.0/8,
+            169.254.0.0/16,
+            172.16.0.0/12,
+            192.168.0.0/16,
+            198.18.0.0/15,
+            224.0.0.0/4,
+            240.0.0.0/4
+        } drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+}
+```
+
+#### What this means for the results
+
+- **Cross-runtime comparison.** R1 and R2 already differ in agent and model, and now also in the operating system and architecture. No difference between R1 and R2 can be put down to one of the three alone.
+- **Labels.** R2's 195 states received the same labels on Windows and on Linux ([results-r2.md](results-r2.md)), and the task definitions passed on both systems in CI as well as in `oma-study`.
+- **Second pass of the oracle (section 4).** For R1, both passes now run on Linux, so the second pass checks another computer (GitHub `ubuntu-latest`, `x86_64`) and not another operating system.
+- **Times and load.** Times of R1 cannot be compared with those of R2. Other agent sessions work on the same Mac during R1: they cannot reach `oma-study`, but they take CPU time on the Mac. The rule of section 9 that no other agent session works on the computer was there because of Git Bash's common `/tmp`; the wrapper script now does what that rule was for, and the CPU load on the Mac remains.
+
+#### What an agent can reach, and what runs before and after R1
+
+- **Reachable inside `oma-study`:** the claude.ai login in `/home/study/.claude` (as on mini-win, section 9), the clone of the study at `d7c233e04` (which holds the contracts, inductions, trial fixes and published seal, and none of R2's records), the installed tools under `/opt`, and the public internet over IPv4. Nothing of the Mac is reachable (no files, no `mac` command, no SSH agent, no host IP or port), and the `study` user has no root access.
+- **Checks without a model in `oma-study` (at `d7c233e04`):** `harness/selftest.py` (0 problems, 185 s), `tasks/verify_tasks.py` (21 of 21 tasks and probes pass, 124 of 124 checks end as stated, 32 of 32 inductions and reversions apply, 0 installed copies newer than base), `tasks/dry_run.py` (21 of 21 without a harness error, 12 of 12 inductions applied), `run_study.py --plan --runtime R1` (90 agent runs), and `run_study.py --check --runtime R1 --work /home/study/w` ("Ready: R1 could start here").
+- **Smoke test before R1:** one smoke test with the model on the self-test cases C2 and P1, with no task of the study. It is no evidence.
+- **Overhead probe for Windows (section 8.2):** was to run right after R1 on the computer of the agents. It now runs once on mini-win, the computer of R2's agents, when no other session works there. The command and the sizes stay as planned.
