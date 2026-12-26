@@ -242,6 +242,11 @@ fn everywhere_in_tags() {
 }
 
 #[test]
+fn everywhere_with_what_a_package_describes_too() {
+    check(include_str!("../../traps/described.txt"));
+}
+
+#[test]
 fn everywhere_with_a_pattern_in_a_config() {
     check(include_str!("../../traps/pattern.txt"));
     each_alone(include_str!("../../traps/pattern.txt"));

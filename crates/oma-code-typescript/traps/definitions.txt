@@ -54,6 +54,48 @@ declare module "kit" { export const ^total: number; }
 === a.ts
 import { total } from "kit";
 ~total;
+##### the same where the name stands inside of what the file says
+declare module "kit" { const ^total: number; export default ~total; }
+##### a picture that a package describes, too, and an import brings the package first
+lists all files
+loads everything
+=== tsconfig.json
+{ "include": ["src", "types"] }
+=== node_modules/kit/client.d.ts
+declare module "*.png" { const ^theirs: string; export default theirs; }
+=== types/images.d.ts
+declare module "*.png" { const ours: string; export default ours; }
+=== src/early.ts
+import "kit/client";
+=== src/logo.ts
+import ~logo from "./logo.png";
+##### a name that only the package has, which comes in with another one
+lists all files
+loads everything
+=== node_modules/kit/client.d.ts
+declare module "cart" { export const ^total: number; }
+=== node_modules/tool/index.d.ts
+/// <reference types="kit/client" />
+export declare const tool: number;
+=== cart.d.ts
+declare module "cart" { export const price: number; }
+=== b.ts
+export { tool } from "tool";
+=== a.ts
+import { ~total } from "cart";
+##### the same where that package is not installed
+open: Missing: `total` comes from `cart`, and nobody finds it there
+lists all files
+loads everything
+=== node_modules/tool/index.d.ts
+/// <reference types="kit/client" />
+export declare const tool: number;
+=== cart.d.ts
+declare module "cart" { export const price: number; }
+=== b.ts
+export { tool } from "tool";
+=== a.ts
+import { ^~total } from "cart";
 ##### a name that a package declares for everyone, when only another file imports it
 lists all files
 loads everything

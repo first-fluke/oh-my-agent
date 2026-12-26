@@ -278,6 +278,10 @@ config come before `include`, and both count in their order. `references` to the
 would lead there if this one came first. When another project has the file with the import, too, and reads this one first,
 it is a use.
 
+A package can have one, too, as Vite has in `vite/client`. The compiler reads the package where it comes to the first
+import that leads there, also by way of another package. `definition` looks for that import, and so it names the file that
+the compiler takes.
+
 ## What a key means in TypeScript
 
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the

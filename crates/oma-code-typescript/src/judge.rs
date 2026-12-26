@@ -488,7 +488,7 @@ impl<'q> Judge<'q> {
         let declarations = symbol.map_or(Vec::new(), |symbol| symbol.declarations);
         for one in &declarations {
             let file = self.checker.file_by(one.file())?;
-            let module = named_module(file.node(one));
+            let module = file.node(one).named_module();
             // `declare module "$lib/*"` counts only as long as nobody finds a file for the path.
             if module.is_some_and(|module| module.child(Part::Name).text().contains('*'))
                 || self.speaks_for_everyone() && self.can_be_joined_by(one)?
@@ -505,7 +505,7 @@ impl<'q> Judge<'q> {
     fn can_be_joined_by(&self, declaration: &Handle) -> Reply<bool> {
         for one in &self.declarations {
             let file = self.checker.file_by(one.file())?;
-            if named_module(file.node(one)).is_some() {
+            if file.node(one).named_module().is_some() {
                 return Ok(true);
             }
         }
@@ -1581,14 +1581,7 @@ fn is_key(declaration: &Handle) -> bool {
 /// The `declare module "kit"` around a node with which a module adds something to another one. In a script it says all
 /// that there is.
 fn added_to<'t>(file: &'t File, node: Node<'t>) -> Option<Node<'t>> {
-    named_module(node).filter(|_| file.tree.is_module())
-}
-
-/// The `declare module "kit"` around a node.
-fn named_module(node: Node) -> Option<Node> {
-    let is_named =
-        |at: &Node| at.kind() == Kind::MODULE_DECLARATION && at.child(Part::Name).is_quoted();
-    node.above().find(is_named)
+    node.named_module().filter(|_| file.tree.is_module())
 }
 
 /// The value that a pattern takes apart, when a variable is declared with it.
