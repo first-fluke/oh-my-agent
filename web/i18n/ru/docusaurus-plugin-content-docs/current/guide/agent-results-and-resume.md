@@ -1,28 +1,50 @@
 ---
-title: "Руководство: результаты агентов и возобновление"
+title: "Руководство: Результаты агентов и возобновление"
 sidebar_label: Результаты и возобновление
-description: Записывайте работу агентов проверяемыми claim, изучайте native context и восстанавливайте неполные сессии, не используя устаревшие evidence повторно.
+description: Фиксируйте работу агентов с помощью проверяемых заявок, разберитесь с автоматическими повторными проверками, восстанавливайте изменённые доставленные файлы и возобновляйте незавершённые сессии.
 ---
 
 # Результаты агентов и возобновление
 
-OMA рассматривает результат агента как небольшую запись evidence, а не только как exit code процесса. Run сохраняет ID task и session, fingerprint workspace, verification receipt, изменённые файлы, нерешённую работу и hash artifact. Благодаря этому coordinator может повторно использовать завершённую задачу, только пока её acceptance contract и input остаются совпадающими.
+OMA рассматривает результат работы агента как запись доказательств, а не просто как код завершения процесса. Запись запуска хранит идентификаторы задачи и сессии, хеши рабочего дерева, квитанции проверок, изменённые файлы, открытые пункты (`unresolved`), заметки (`notes`) и хеши доставленных файлов.
 
-Используйте этот жизненный цикл напрямую при запуске native agent. Рабочие процессы и `oma agent spawn` создают те же записи автоматически и оставляют завершение управляемого run родительскому координатору. Термины, используемые здесь, описаны в глоссарии: [запись запуска и claim](../getting-started/glossary.md#run-record-and-claim) и [план](../getting-started/glossary.md#plan).
+Используйте этот жизненный цикл напрямую для нативных агентов. Рабочие процессы и `oma agent spawn` создают такие же записи и оставляют завершающий шаг родительскому процессу. Определения терминов приведены в глоссарии: [Запись запуска и заявка](../getting-started/glossary.md#run-record-and-claim), [Повторная проверка](../getting-started/glossary.md#recheck) и [План](../getting-started/glossary.md#plan).
+
+## Когда задача не принята {#when-a-task-is-not-accepted}
+
+Сначала выполните `oma agent resume SESSION_ID --dry-run`. Команда ничего не запускает, ничего не меняет и выводит статус и причину для каждой задачи сессии. Они подскажут следующий шаг:
+
+| Статус и причина | Что это означает | Следующий шаг |
+| --- | --- | --- |
+| `ready`, `due: "recheck"` | Проверка не запускалась, либо после неё изменился файл или зависимость | Выполните `oma agent resume SESSION_ID --no-agents`. OMA запустит проверки, и заявка останется в силе, если они пройдут |
+| `ready`, `due: "agent"` | Работа не завершена: проверка падает, `unresolved` содержит открытый пункт или агент завершился с ошибкой | Исправьте сами или выполните `oma agent resume SESSION_ID`, чтобы запустить агента |
+| `blocked`, `A current contract with retry_policy=safe is required ...` | Работа не завершена, и OMA не может запустить агента, так как действует политика `manual` (по умолчанию). Остаток причины указывает источник проблемы | Исправьте сами или начните новый запуск |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... a delivered file is not what was claimed` | Проверки проходят, но доставленный файл изменился, и ни одна более поздняя заявка не указывает его в текущем виде | [Восстановите файл или заявите его новое содержимое](#restore-a-changed-delivered-file) |
+| `blocked`, `WORKFLOW_EVIDENCE_FAILURE: ... its claim does not hold` | Проверки проходят, но в заявке не хватает обязательного решения, поля или доставленного файла | Начните один новый запуск с исправленной заявкой |
+| `blocked`, `A dependency is blocked, failed or still running` | Эта задача ждёт другую задачу | Сначала завершите ту задачу |
+| `blocked`, `TASK has to be settled first, because ...` | Та задача изменила файл, доставленный этой задачей. Она не завершена, и OMA не может запустить для неё агента | [Сначала завершите ту задачу](#files-that-several-tasks-write). Восстанавливайте файл, только если никто не будет её продолжать |
+| `blocked`, `Attempt limit reached` | Лимит попыток плана исчерпан, поэтому новый запуск невозможен | Исправьте сами |
+| `running`, но никто над ней не работает | Нативный запуск не был завершён | Завершите его заявкой со статусом `partial` или `failed` |
+
+**Чтобы исправить самостоятельно**, измените файлы и выполните `oma agent resume SESSION_ID --no-agents`. OMA заново запустит проверку, поскольку файл изменился, и прежняя заявка останется в силе, если проверка пройдёт. Для этого не нужны новая заявка, новый запуск и дополнительная попытка, и это работает также при `retry_policy: "manual"`.
+
+**Начните новый запуск**, когда правкой файлов не помочь. Завершённый запуск сохраняет свою заявку. Новый запуск нужен, когда открытый пункт уже решён или был лишь замечанием (на этот раз поместите его в `notes`), когда не хватает обязательного решения или когда проверка упала из-за внешней причины, например отсутствия сети.
+
+Возобновить можно только сессию с планом. Без плана причина указана в поле `unresolved` вывода `finish`.
 
 ## Жизненный цикл вкратце
 
-| Шаг | Команда | Что записывается | Что сохранить |
+| Шаг | Команда | Записывает | Сохранить |
 | --- | --- | --- | --- |
-| 1. Contract | Отредактируйте `.agents/results/plan-SESSION_ID.json` | `acceptance_criteria` и `required_checks` task | ID сессии, ID task |
-| 2. Begin | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Запись run со статусом `running` | `runId`, `claimPath` |
-| 3. Context (необязательно) | `oma agent context AGENT --difficulty Medium` | Ничего | Context для prompt |
-| 4. Verify | `oma agent verify RUN_ID --required` | Один receipt на каждую проверку | Exit code |
-| 5. Claim | Запишите JSON по пути `claimPath` | Файл claim | Ничего |
-| 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Итоговый статус | `status` |
-| 7. Recover | `oma agent resume SESSION_ID --dry-run`, затем без `--dry-run` | Checkpoint восстановления и lease сессии | Статус каждой task |
+| 1. Контракт | Редактировать `.agents/results/plan-SESSION_ID.json` | `acceptance_criteria` и `required_checks` задачи | ID сессии, ID задачи |
+| 2. Начало | `oma agent begin AGENT TASK SESSION_ID --workspace .` | Запись запуска со статусом `running` | `runId`, `claimPath` |
+| 3. Контекст (необязательно) | `oma agent context AGENT --difficulty Medium` | Ничего | Контекст промпта |
+| 4. Проверка | `oma agent verify RUN_ID --required` | По одной квитанции на проверку (JSON в stdout, вывод проверок в stderr) | Код завершения |
+| 5. Заявка | Записать JSON в `claimPath` | Файл заявки | Ничего |
+| 6. Завершение | `oma agent finish RUN_ID CLAIM_PATH` | Заявку, затем отсутствующие или устаревшие проверки, запускаемые OMA, затем итоговый статус | `status` |
+| 7. Восстановление | `oma agent resume SESSION_ID --dry-run`, `--no-agents` или без обоих | Ничего при `--dry-run`; иначе отчёт о прогрессе и принятые решения | Статус по задачам |
 
-`oma agent spawn` выполняет шаги 2 и 6 за вас: parent-процесс начинает run и завершает его, когда child выходит.
+`oma agent spawn` выполняет шаги 2 и 6 за вас: родительский процесс начинает запуск и завершает его после выхода дочернего процесса, включая повторную проверку.
 
 ```mermaid
 flowchart TD
@@ -31,17 +53,20 @@ flowchart TD
   running -->|"oma agent verify"| running
   running --> claim["Claim written at claimPath"]
   claim --> finish["oma agent finish, or the spawning parent"]
-  finish -->|"claim completed, current receipts, nothing unresolved"| completed(["completed"])
-  finish -->|"unresolved items, missing checks or decisions, invalid claim"| partial(["partial"])
-  finish -->|"claim reports blocked"| blocked(["blocked"])
-  finish -->|"non-zero exit, failed or stale receipt, changed contract"| failed(["failed"])
+  finish -->|"claim says partial, open points, missing decisions, invalid claim"| partial(["partial"])
+  finish -->|"claim says blocked"| blocked(["blocked"])
+  finish -->|"claim says failed, non-zero exit, failed check on current files, changed contract"| failed(["failed"])
+  finish -->|"claim completed, all checks passed and nothing changed"| completed(["completed"])
+  finish -->|"claim completed, check missing or files changed"| recheck["OMA runs missing or outdated checks"]
+  recheck -->|"all pass"| completed
+  recheck -->|"a check fails"| failed
 ```
 
-Claim также может напрямую сообщить `partial` или `failed`. Finish никогда не повышает claim: он понижает claim `completed`, если его evidence не подтверждается, а ненулевой exit code делает любой run `failed`.
+Заявка может напрямую указать `partial`, `blocked` или `failed`. `finish` никогда не повышает статус заявки, а ненулевой код завершения делает любой запуск `failed`. С `--no-recheck` запуск вообще без квитанций завершается как `partial`. Запуск с квитанциями завершается как `failed`, если закреплённая проверка отсутствует, упала или старше изменения входных файлов. Изменение вне объявленных `inputs` оставляет статус `completed` с сообщением `Nobody has checked this`.
 
-## Запуск native run {#start-a-native-run}
+## Запуск нативного выполнения {#start-a-native-run}
 
-Сначала определите task и его `acceptance_criteria` и `required_checks` в плане `.agents/results/plan-SESSION_ID.json`. Для небольшой общей проверки проекта план может содержать одну task, например:
+Сначала опишите задачу, её `acceptance_criteria` и `required_checks` в `.agents/results/plan-SESSION_ID.json`:
 
 ```json
 {
@@ -49,13 +74,14 @@ Claim также может напрямую сообщить `partial` или `
     {
       "id": "docs",
       "agent": "docs",
-      "task": "Review README.md and report any documentation issues",
+      "task": "Review README.md and write a short report",
       "workspace": ".",
+      "inputs": ["README.md"],
       "acceptance_criteria": [
-        { "id": "diff-clean", "description": "The current Git diff has no whitespace errors" }
+        { "id": "diff-clean", "description": "README.md has no whitespace errors" }
       ],
       "required_checks": [
-        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check"], "cwd": "." }
+        { "id": "whitespace", "criteria": ["diff-clean"], "command": ["git", "diff", "--check", "--", "README.md"], "cwd": "." }
       ],
       "retry_policy": "manual"
     }
@@ -63,62 +89,86 @@ Claim также может напрямую сообщить `partial` или `
 }
 ```
 
-Эта проверка доказывает только отсутствие ошибок пробелов в Git diff; замените task, criterion и check настоящим acceptance contract проекта. Из корня проекта начните run:
+Замените задачу, критерий и проверку на реальный контракт приёмки проекта. Необязательное поле `inputs` сужает хеширование до объявленных файлов или папок относительно корня проекта. Перечислите всё, что читают проверки, включая тесты, конфигурацию и файлы зависимостей. Если не уверены, опустите `inputs` — тогда учитывается всё дерево. Файлы, игнорируемые Git внутри объявленной папки (например `__pycache__`), не учитываются, если только Git не игнорирует в ней всё. Объявите игнорируемый файл или папку явно, если проверка зависит от них.
+
+Из корня проекта начните запуск:
 
 ```bash
-oma agent begin docs docs SESSION_ID --workspace .
+oma agent begin docs docs demo-1 --workspace .
 ```
 
-Замените `SESSION_ID` ID сессии из плана. Команда `begin` печатает JSON с созданными UUID `runId` и `claimPath`, например:
+Команда выводит JSON со сгенерированным UUID `runId` и `claimPath`:
 
 ```json
 {
-  "runId": "<generated-run-id>",
+  "schemaVersion": 1,
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "sequence": 1,
   "taskId": "docs",
-  "sessionId": "<your-session-id>",
+  "sessionId": "demo-1",
   "status": "running",
-  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "…/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json",
+  …
 }
 ```
 
-Значения в угловых скобках — placeholder; используйте фактические значения из своего run. Успешный begin создаёт запись run в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и сохраняет snapshot task contract. Путь claim всегда указывает на запись run с `.claim.json` вместо `.json`.
+`begin` создаёт запись запуска в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и сохраняет снимок контракта задачи. Если более ранний запуск уже работал над той же задачей, `begin` сообщает в stderr, что тот запуск оставил незавершённым.
 
-## Загрузите context и выполните task
+## Загрузка контекста и выполнение задачи
 
-Перед редактированием загрузите ссылки, выбранные графом:
+Перед редактированием загрузите ссылки, выбранные по графу:
 
 ```bash
 oma agent context docs --difficulty Medium
 ```
 
-Сложность должна быть `Simple`, `Medium` или `Complex`. Команда печатает context, собранный для выбранного agent. Если context на основе графа отсутствует, исправьте определение task или продолжите документированный native-путь поиска; не создавайте фиктивный context receipt.
+Уровень сложности должен быть `Simple`, `Medium` или `Complex`. Если графового контекста нет, исправьте определение задачи или используйте документированный нативный путь поиска в проекте; не подделывайте квитанцию.
 
-Выполняйте task в workspace, записанном `begin`. Пока run активен, не меняйте session plan. Если task меняет acceptance criteria или required checks, после обновления плана начните новый run.
+Выполняйте задачу в рабочем каталоге, записанном командой `begin`. Не меняйте план сессии, пока запуск активен. Если критерии приёмки или обязательные проверки изменились, обновите план под новым ID сессии и начните новый запуск.
 
-## Запишите verification
+## Запись проверки
 
-Запустите каждую проверку, закреплённую acceptance contract:
-
-```bash
-oma agent verify RUN_ID --required
-```
-
-Замените `RUN_ID` UUID, который вернула команда `begin`. Команда выполняет объявленные argv и сохраняет настоящий exit code и fingerprint workspace до и после. Одну точную команду можно записать, если она входит в contract task:
+Выполните все проверки, закреплённые в контракте приёмки:
 
 ```bash
-oma agent verify RUN_ID -- git diff --check
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 --required
 ```
 
-Форму с точной командой используйте только для проверки, включённой в contract task; иначе сохраняйте `required_checks` в плане и используйте `--required`, чтобы receipt доказывал объявленные acceptance criteria.
+`verify` выводит в stdout только JSON: массив квитанций для `--required` и `--affected`, одну квитанцию для `-- <command>`. Вывод самих проверок идёт в stderr, поэтому `oma agent verify RUN_ID --required | jq` работает напрямую.
 
-Используйте `--affected PATH...` только когда граф содержит полный выбор тестов для этих путей. Проверки для каждого run выполняются последовательно. Ненулевой exit code или изменение workspace во время проверки делает receipt недействительным.
+```json
+[
+  {
+    "command": ["git", "diff", "--check", "--", "README.md"],
+    "cwd": "…/proj",
+    "checkId": "whitespace",
+    "startedAt": "2026-12-26T18:38:39.054Z",
+    "finishedAt": "2026-12-26T18:38:39.500Z",
+    "exitCode": 0,
+    "before": "ce140e65…",
+    "after": "ce140e65…",
+    "tree": {
+      "before": "3a3f0841…",
+      "after": "3a3f0841…"
+    },
+    "alone": true
+  }
+]
+```
 
-## Запишите claim и завершите run
+Также можно записать любую отдельную команду:
 
-Для task, которые выбирают API contract, политику аутентификации, модель данных,
-стратегию миграции, владельца состояния, область доступа к инфраструктуре или другое
-решение, от которого зависит дальнейшая работа, объявите `required_decisions` в task
-до dispatch:
+```bash
+oma agent verify 492b44a0-e5db-47e9-b9b3-47f673a333d0 -- git diff --check -- README.md
+```
+
+Она засчитывается для критерия только если её команда и каталог совпадают с закреплённой проверкой. Другая команда, упавшая на текущих файлах, заставит OMA отклонить заявку, даже если все закреплённые проверки прошли.
+
+Используйте `--affected PATH...` только когда граф содержит полный выбор тестов для этих путей. Проверки в рамках запуска выполняются последовательно. Ненулевой код завершения означает провал проверки. Если файл изменился во время или после проверки, OMA запускает проверку снова перед принятием заявки.
+
+## Запись и завершение заявки
+
+Для задач, принимающих архитектурное, API- или миграционное решение, от которого зависит дальнейшая работа, объявите `required_decisions` в задаче до её запуска:
 
 ```json
 "required_decisions": [
@@ -129,26 +179,29 @@ oma agent verify RUN_ID -- git diff --check
 ]
 ```
 
-Не указывайте это поле для task, которые следуют уже принятому решению. Требования
-закрепляются вместе с task contract и не могут быть удалены или изменены после dispatch.
-Список предлагаемых subject для agent можно получить командой
-`oma state decisions list --agent db-engineer --json`. Эти subject — варианты
-выбора, которые стоит использовать при необходимости; каталог не делает каждый выбор обязательным.
+Опустите это поле, если задача следует существующему решению. Список предлагаемых тем выводит `oma state decisions list --agent db-engineer --json`.
 
-Запишите файл claim по точному пути, который вернул `begin`:
+Запишите файл заявки:
 
 ```json
 {
   "status": "completed",
-  "changedFiles": [],
+  "changedFiles": ["README.md"],
   "unresolved": [],
-  "artifacts": []
+  "notes": ["src/app.js had an unrelated warning on main"],
+  "artifacts": [".agents/results/report.md"]
 }
 ```
 
-`status` принимает одно из значений `completed`, `partial`, `blocked` или `failed`. Пути задаются относительно корня проекта, каждый artifact должен быть обычным файлом внутри workspace. Используйте `verificationSkipped` только для конкретного review, у которого нет исполняемой проверки; это не превращает неудачную проверку в успешную.
+- `status` — одно из значений `completed`, `partial`, `blocked` или `failed`.
+- `changedFiles` перечисляет все файлы, которые вы изменили, переместили или удалили. OMA фиксирует их хеши, чтобы позже знать, какой запуск отвечает за [файл, который изменяют несколько задач](#files-that-several-tasks-write).
+- `unresolved` перечисляет то, чего задаче всё ещё не хватает, например невыполненный критерий или сомнение в собственной работе. Любая запись в `unresolved` блокирует заявку, поэтому при открытых вопросах заявляйте `partial`.
+- `notes` перечисляет всё остальное, о чём стоит знать человеку, например старую ошибку на `main` или чужое изменение. Заметки ничего не блокируют; `finish`, `resume` и `spawn` выводят их.
+- Если вы не смогли запустить обязательную проверку, например без доступа к сети, заявите `completed`, укажите это в `notes` и позвольте `finish` выполнить её. Если `finish` запускается в той же ограниченной песочнице, добавьте `--no-recheck`; затем `oma agent resume SESSION_ID --no-agents`, вызванный вне песочницы, выполнит проверку.
+- `artifacts` перечисляет обычные файлы по пути от корня проекта. `finish` сохраняет копию каждого доставленного файла размером до 10 МБ рядом с записями запусков.
+- Используйте `verificationSkipped` только для неисполняемого ревью; оно никогда не перекрывает проваленную проверку.
 
-Включите существенные решения в необязательный массив `decisions` в claim:
+Включите содержательные решения в необязательный массив `decisions`:
 
 ```json
 "decisions": [
@@ -162,82 +215,282 @@ oma agent verify RUN_ID -- git diff --check
 ]
 ```
 
-Parent сохраняет каждое решение как событие `decision.made` в сессии run
-и прикрепляет к нему фактические ID agent, task и run. Отсутствие обязательного решения
-оставляет результат partial, даже если исполняемые проверки прошли. Решения из
-другой task или попытки не могут удовлетворить требование. Receipt закрепляет
-ID событий решений и hash их содержимого; при повторном использовании проверяется, что эти события
-по-прежнему существуют, корректны и их содержимое не изменилось.
-Необязательные решения тоже записываются. Read-only agent возвращают тот же массив в
-своём claim `OMA_RESULT_JSON`, чтобы parent мог его сохранить.
+Отсутствие обязательного решения оставляет результат в статусе `partial`, даже если проверки прошли. Решения из другой задачи или попытки не засчитываются.
 
-После записи claim завершите native run:
+Завершите нативный запуск после записи заявки:
 
 ```bash
-oma agent finish RUN_ID CLAIM_PATH
+oma agent finish 492b44a0-e5db-47e9-b9b3-47f673a333d0 …/agent-runs/492b44a0-e5db-47e9-b9b3-47f673a333d0.claim.json
 ```
 
-Подставьте оба параметра из JSON begin. `CLAIM_PATH` — созданный путь `.claim.json`; не придумывайте другое имя файла.
+Можно использовать `claimPath` из `begin` или другое имя файла, записанного во время запуска. `finish` отклоняет два вида файлов и оставляет запуск открытым:
 
-Команда finish проверяет claim, текущий contract, актуальные receipt и hash artifact. Завершённый claim с устаревшим evidence становится failed или partial. Команда откажется завершить managed run, жизненным циклом которого управляет parent-процесс.
+- файл, записанный до начала запуска, и
+- `claimPath` другого запуска.
 
-## Поведение spawned и native run
+`finish` сначала записывает заявку, затем запускает отсутствующие или устаревшие закреплённые проверки. Если лимит времени прервёт `finish`, заявка останется записанной и следующий `oma agent resume` продолжит с этого места. Пока OMA выполняет эти проверки, `oma agent status` показывает `running`. Если в той же папке работает другой запуск, `finish` оставляет изменения вне `inputs` следующему `resume`. Тогда запуск может завершиться как `completed`, а `resume` всё равно ответит `ready`.
 
-`oma agent spawn` создаёт run, внедряет в prompt child его identity и инструкции результата, а parent может получить exit code child. Child должен записать claim и сообщить artifact; parent завершает managed receipt. Read-only child заканчивает своё последнее сообщение одной строкой `OMA_RESULT_JSON: {...}`. Parent сохраняет эту строку, а остальную часть сообщения записывает как отчёт в `.agents/results/`. Объяснение `verificationSkipped` остаётся отдельным от исполняемой проверки.
+`finish` выводит запись запуска с `checksRun` (числом проверок, которые OMA запустил сам) и `changed` (файлами, изменившимися после проверок заявки). Квитанция такой проверки содержит `"recheck": true`. Объект `recheck` в записи указывает, когда OMA принял заявку, что оставалось открытым и какие файлы изменились:
 
-Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` — evidence, используемый для повторного применения и возобновления. В сессии Codex, которую вы запускаете сами, агенты могут сохранять файлы в `.agents/` только с вашей настройкой; см. [Разрешения Codex](./codex-permissions.md).
+```json
+{
+  "runId": "42b5fa40-9d97-42f7-b63a-545de559b407",
+  "status": "completed",
+  "checks": [
+    {
+      "checkId": "whitespace",
+      "exitCode": 0,
+      "recheck": true,
+      …
+    }
+  ],
+  "notes": ["Could not run git diff in this sandbox"],
+  "recheck": {
+    "at": "2026-12-26T18:09:59.900Z",
+    "because": "whitespace has not run",
+    "changed": [],
+    "after": "ce140e65…"
+  },
+  "checksRun": 1,
+  "changed": []
+}
+```
 
-## Проверьте восстановление перед повтором
+`finish` завершается с кодом `0` только когда запуск заканчивается статусом `completed`.
 
-Сначала спросите OMA, что будет сделано:
+`finish` отказывается завершать управляемый запуск, начатый через `oma agent spawn`; им владеет родительский процесс.
+
+## Поведение при spawn и нативных запусках
+
+`oma agent spawn` создаёт запуск, добавляет идентификатор запуска и инструкции по заявке в промпт дочернего агента, перехватывает его код завершения и выполняет отсутствующие или устаревшие закреплённые проверки после его выхода. Агент в режиме только для чтения завершает последнее сообщение строкой `OMA_RESULT_JSON: {...}`; родитель сохраняет её, а остальную часть записывает как отчёт в `.agents/results/`. Если запущенный агент завершается ошибкой, конец его вывода сохраняется в `RUN_ID.output.txt` рядом с записью запуска.
+
+Читаемые отчёты в `.agents/results/` и заметки в `.agents/state/memories/` помогают следить за ходом работы. Запись запуска в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` служит доказательством для повторного использования и возобновления. Для сессии Codex, запущенной вручную, см. [Права Codex](./codex-permissions.md), чтобы агенты могли писать в `.agents/`.
+
+## Проверка и возобновление сессии
+
+Сначала посмотрите, что сделает OMA, ничего не запуская:
 
 ```bash
-oma agent resume SESSION_ID --dry-run
+oma agent resume demo-1 --dry-run
 ```
 
-Отчёт классифицирует каждую task как `reused`, `ready`, `running` или `blocked` и указывает причину:
+Каждая задача получает статус `reused`, `ready`, `running` или `blocked`. После выполнения действий `resume` также возвращает `completed` (принята только что) и `failed` (новый агент тоже не предоставил действительных доказательств). Для задачи `ready` поле `due` показывает, ждёт ли она `recheck` или `agent`:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "ready",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "A recheck is due, because src/app.js changed after whitespace ran",
+      "due": "recheck",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
 
 ```mermaid
 flowchart TD
   task["Plan task and its latest run"] --> live{"Latest run still running, with a live or unknown process?"}
   live -->|yes| running(["running"])
-  live -->|no| valid{"Completed evidence still current?"}
-  valid -->|yes| reused(["reused"])
-  valid -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
-  safe -->|yes| ready(["ready"])
-  safe -->|no| blocked(["blocked"])
+  live -->|no| parent{"A dependency blocked, failed or running?"}
+  parent -->|yes| blocked(["blocked"])
+  parent -->|no| work{"Agent has run, ended without an error and left no open point, contract unchanged?"}
+  work -->|no| safe{"retry_policy safe, replayable prompt and agent, attempts left?"}
+  work -->|yes| claim{"Claim valid, says completed, and has the required decisions?"}
+  claim -->|no| covered{"Every check passed, and nothing changed that they cover?"}
+  covered -->|"yes: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  covered -->|no| safe
+  claim -->|yes| stale{"Pinned check missing, or a file or a dependency changed since it ran?"}
+  stale -->|yes| recheck["ready (due: recheck)"]
+  recheck -->|"resume runs checks: one fails"| safe
+  recheck -->|"resume runs checks: all pass"| files{"Every delivered file as claimed, or named as it is now by a later accepted claim?"}
+  stale -->|no| passed{"Did every check pass?"}
+  passed -->|no| safe
+  passed -->|yes| files
+  files -->|no| unfinished{"Left like that by the last run of an unfinished task?"}
+  unfinished -->|"no: WORKFLOW_EVIDENCE_FAILURE"| blocked
+  unfinished -->|"yes, but a person has to settle that task"| blocked
+  unfinished -->|"yes, and that task can go on"| waits(["ready (due: recheck): that task goes first"])
+  files -->|yes| accepted(["completed after a recheck, otherwise reused"])
+  safe -->|yes| ready(["ready (due: agent)"])
+  safe -->|no| blocked
 ```
 
-Зависимость, которая не находится в состоянии `reused`, возвращает зависимую task `reused` в `ready` (или в `blocked`, если её нельзя воспроизвести), а task `ready`, зависимость которой находится в `blocked` или `running`, становится `blocked`. Корректный завершённый receipt используется повторно только тогда, когда его contract, input, hash artifact и evidence зависимостей по-прежнему актуальны. Живой managed process или native run без evidence активности не дублируется.
+Ключевые правила работы `resume`:
 
-Когда отчёт разрешает безопасное выполнение, возобновите готовые task в порядке зависимостей:
+- **Повторные проверки не требуют `retry_policy: "safe"` и не расходуют попытку.** Проверка, общая для нескольких задач, выполняется один раз для одного состояния файлов.
+- **Что запускает повторную проверку:** закреплённая проверка не запускалась, изменился объявленный входной файл, изменился другой файл рабочего дерева или родительская задача получила новый результат агента. Родитель, прошедший собственную повторную проверку, считается актуальным. Файлы, записываемые самим OMA, не учитываются, как и файлы, которые проверки перезаписывают при каждом запуске (например отчёт).
+- **Заключительный раунд проверок:** после завершения последнего агента OMA проводит ещё один раунд повторных проверок для задач с изменёнными файлами, а затем проверяет состояние ещё раз без запуска проверок. Статус `blocked` получает только задача, которая всё ещё падает, чьи файлы продолжают меняться или чей доставленный файл изменился без более поздней заявки, указывающей его.
+- **Файлы, которые изменяют несколько задач:** доставленный файл, например changelog, не считается изменённым, если более поздняя принятая заявка указывает его в текущем виде. Если его оставила изменённым незавершённая задача, та задача идёт первой. См. [ниже](#files-that-several-tasks-write).
+- **Автоматический повторный запуск агента** требует `retry_policy: "safe"`, воспроизводимого промпта и агента и оставшихся попыток. Политика по умолчанию — `manual`. Параметр `max_attempts` плана по умолчанию равен `3`, включая исходную попытку; `--max-attempts` может только снизить его, но не повысить.
+- **Код завершения:** `resume` возвращает `0` только если приняты все задачи. `--dry-run` всегда возвращает `0`.
+
+### Повторная проверка без запуска агентов (`--no-agents`)
+
+Чтобы утром проверить, остаётся ли ночная работа в силе, выполните:
 
 ```bash
-oma agent resume SESSION_ID
+oma agent resume demo-1 --no-agents
 ```
 
-Автоматический replay требует `retry_policy: "safe"`, воспроизводимого prompt и agent в плане либо сохранённом dispatch. По умолчанию используется `manual`. `--max-attempts` по умолчанию равен `3`, включая первую попытку:
+`--no-agents` выполняет все необходимые повторные проверки и принимает решение по каждой задаче, даже если время сессии истекло, без запуска агентов:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "completed",
+      "checksRun": 1,
+      "changed": ["src/app.js"],
+      "notes": ["src/app.js had an unrelated warning on main"],
+      "reason": "Accepted after a recheck, because src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 1,
+  "ok": true
+}
+```
+
+Чтобы также запустить задачи `ready` (`due: "agent"`) в порядке зависимостей:
 
 ```bash
-oma agent resume SESSION_ID --max-attempts 2
+oma agent resume demo-1
+oma agent resume demo-1 --max-attempts 2
 ```
 
-OMA записывает checkpoint восстановления в `.agents/state/agent-resume/` и использует lease сессии, чтобы два coordinator не могли повторить одну сессию. Во время восстановления план закреплён. Если изменился план или зависимость, либо более поздняя попытка изменила прежний input, затронутые task переходят в blocked и требуют нового verification run.
+OMA записывает отчёт о прогрессе в `~/.oma/u/<profile>/projects/<project-hash>/agent-resume/` и удерживает аренду сессии, чтобы два координатора не возобновляли одну сессию одновременно. `resume` начинает новую попытку и не восстанавливает прерванный диалог модели. Перед возобновлением завершите прерванный нативный запуск заявкой `partial` или `failed`.
 
-Возобновление начинает новую попытку; оно не восстанавливает прерванный разговор с моделью. Перед возобновлением прерванного native run пометьте старый run как `partial` или `failed`, указав фактический результат и нерешённую работу. Затем изучите отчёт dry-run и повторите только task с безопасным путём восстановления.
+### Пропуск автоматических повторных проверок (`--no-recheck`)
+
+Повторные проверки выполняются с правами того, кто запускает `finish`, `resume` или `spawn`, над кодом, написанным агентом. Родитель `oma agent spawn` запускает их вне песочницы агента; когда нативный агент сам вызывает `finish`, они выполняются внутри его песочницы. Закрепляйте только проверки, безопасные для многократного запуска.
+
+Передайте `--no-recheck` в `finish`, `resume` или `spawn`, если не хотите, чтобы OMA автоматически запускал проверки:
+
+```bash
+oma agent resume demo-1 --no-agents --no-recheck
+```
+
+При `--no-recheck` решение принимается только по объявленным `inputs`, а причина перечисляет файлы вне `inputs`, которые никто не проверял:
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "reused",
+      "checksRun": 0,
+      "changed": ["src/app.js"],
+      "reason": "Acceptance evidence and declared inputs remain current. Nobody has checked this: src/app.js changed after whitespace ran",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": true
+}
+```
+
+## Восстановление изменённого доставленного файла {#restore-a-changed-delivered-file}
+
+Если доставленный файл (`artifacts`) отличается от заявленного, OMA сначала запускает проверки, которые отсутствуют или старше изменения. Если одна из них падает, работа не завершена, и агенту или человеку нужно поработать снова. Если все проверки проходят, `resume` помечает задачу как `blocked` с кодом `WORKFLOW_EVIDENCE_FAILURE` и указывает файл и оба хеша SHA-256. Агент для такой задачи не запускается даже при `retry_policy: "safe"`, чтобы никто не перезаписал ручную правку. Пока проверка ещё требуется, `--dry-run` показывает `ready` (`due: "recheck"`), и причина также называет файл.
+
+```json
+{
+  "sessionId": "demo-1",
+  "tasks": [
+    {
+      "taskId": "docs",
+      "status": "blocked",
+      "reason": "WORKFLOW_EVIDENCE_FAILURE: the checks of run 492b44a0-… pass on the files as they are, but a delivered file is not what was claimed: .agents/results/report.md (SHA-256 at the claim 8bab9808…, now 25b8cd14…). …",
+      …
+    }
+  ],
+  "checksRun": 0,
+  "ok": false
+}
+```
+
+Сначала посмотрите изменения без записи на диск. Команда указана в причине:
+
+```bash
+oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 --dry-run
+```
+
+`restore --dry-run` выводит JSON в stdout и diff в стиле Git в stderr:
+
+```json
+{
+  "runId": "492b44a0-e5db-47e9-b9b3-47f673a333d0",
+  "files": [
+    {
+      "name": ".agents/results/report.md",
+      "claimed": "8bab9808…",
+      "found": "25b8cd14…",
+      "asClaimed": false
+    }
+  ]
+}
+```
+
+Далее есть два выхода:
+
+1. **Заявленное содержимое было верным:** восстановите файл побайтово из копии, сохранённой при `finish`:
+   ```bash
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0
+   # Или восстановите только отдельные файлы:
+   oma agent restore 492b44a0-e5db-47e9-b9b3-47f673a333d0 .agents/results/report.md
+   ```
+   OMA сохраняет копию заменённого файла и выводит её путь в `replaced`. После восстановления заявка снова действует (`reused`). Если текущее содержимое нужно другой принятой заявке, `restore` не трогает файл и завершается с кодом `1`, пока вы не укажете его явно. У OMA нет копии для файла больше 10 МБ, заявки из более старого релиза или после удаления командой `oma memory gc`; `restore` сообщает об этом и завершается с кодом `1`.
+2. **Новое содержимое верно:** оставьте код продукта и план без изменений и заявите новый файл в новом запуске (`begin` / `spawn` с `verify --required`, указав файл в `artifacts`, либо в `changedFiles`, если он удалён). Этот запуск может перезаписать файл. Он завершится статусом `failed`, если изменит что-либо ещё, покрытое проверками, и `partial`, если его заявка пропустит этот файл. Он засчитывается как попытка, и OMA отклоняет ещё один такой запуск, пока заявка задачи снова не будет принята.
+
+### Файлы, которые изменяют несколько задач {#files-that-several-tasks-write}
+
+Часто изменение вносит более поздняя задача — например, три задачи подряд дописывают по строке в `CHANGELOG.md`. Доставленный файл не считается изменённым, если OMA принял более позднюю заявку, которая указывает его в текущем виде в `artifacts` или `changedFiles`. То же действует, если та задача переместила или удалила файл. Предыдущая задача остаётся принятой, а причина указывает запуск, отвечающий за файл:
+
+```json
+{
+  "taskId": "api",
+  "status": "reused",
+  "reason": "Acceptance evidence and declared inputs remain current. CHANGELOG.md has changed since this claim, and run 7d1f0c9e-… of task docs has claimed it as it is now. 1 line of the claimed version is not there any more: oma agent restore 492b44a0-… --dry-run shows it",
+  …
+}
+```
+
+Исчезнувшие строки сами по себе ничего не решают. Но проверьте их, если причина их упоминает: более поздняя задача могла перезаписать работу предыдущей, а проверка не всегда это заметит.
+
+Если кто-то изменит файл после последней из этих заявок, все эти задачи станут `blocked`, и одно решение закроет их все. Каждая причина называет запуск с последней принятой версией. Восстановите ту версию или заявите новую в новом запуске любой из этих задач.
+
+Последняя из этих задач также может быть незавершённой: её агент дописал строку в `CHANGELOG.md`, после чего запуск закончился со статусом `partial` или компьютер выключился. Никто не отвечает за текущее состояние файла, и сделать это может только следующая заявка той задачи. Поэтому `resume` пропускает её вперёд, даже раньше задач, на которых она основана, пока их проверки проходят. Они ждут со статусом `ready` (`due: "recheck"`), и их причина называет задачу, которая идёт первой.
+
+Промпт нового агента перечисляет файлы, оставленные изменёнными прошлым запуском, и `oma agent begin` выводит то же в stderr. Новая заявка должна указать эти файлы, если только агент не вернёт заявленное содержимое. Если не сделано ни то ни другое, предыдущие задачи завершатся как `blocked`. Они также станут `blocked`, если OMA не может запустить агента для незавершённой задачи, например при политике `manual`. Тогда завершите ту задачу, и они снова вступят в силу.
+
+Отчёт в `.agents/results/` принадлежит только своему запуску, поэтому изменение там всегда требует решения.
 
 ## Примеры восстановления
 
 | Ситуация | Действие | Ожидаемый результат |
 | --- | --- | --- |
-| Обязательная проверка завершилась ошибкой | Исправьте task, снова выполните `oma agent verify RUN_ID --required`, затем завершите её новым claim. | Последний receipt заменяет неудачный результат, если fingerprint workspace актуален. |
-| Процесс завершился до claim | Пометьте run как partial или failed, затем выполните `oma agent resume SESSION_ID --dry-run`. | Старая попытка сохраняется; безопасная task получает `ready`, а manual task — `blocked`. |
-| Изменилась зависимость | Повторите зависимость и снова изучите отчёт. | Возможность повторного использования зависимой task отменяется, даже если её файлы не изменились. |
-| Изменились план или input | После стабилизации плана начните новый run. | Новый run сохраняет snapshot нового contract; старое evidence не используется повторно. |
-| Task требует решения | Запишите её как `blocked` с объяснением. | Resume оставит её blocked, пока не будут предоставлены решение и prompt. |
+| Обязательная проверка не запускалась или изменились входные файлы | Выполните `oma agent finish` или `oma agent resume SESSION_ID --no-agents`. | OMA запускает отсутствующие или устаревшие проверки. Если они проходят, заявка остаётся в силе без запуска агента. |
+| Обязательная проверка упала | До `finish`: исправьте файлы и снова выполните `oma agent verify RUN_ID --required`. После `finish`: исправьте файлы и выполните `oma agent resume SESSION_ID --no-agents`. | OMA запускает проверку снова, потому что файл изменился. Заявка остаётся в силе при успехе, без новой заявки и нового запуска. |
+| Доставленный файл изменился после заявки | Выполните команду `oma agent restore` из причины, сначала с `--dry-run`, или заявите новое содержимое в новом запуске. | Восстановление возвращает заявке статус `reused`; новый запуск заявляет новое содержимое. |
+| Процесс завершился до записи заявки | Нативный запуск: завершите его заявкой `partial` или `failed`. Запуск через `spawn`: делать ничего не нужно, `resume` видит, что процесса нет. Затем выполните `oma agent resume SESSION_ID --dry-run`. | Задача `safe` получает `ready` (`due: "agent"`); задача `manual` получает `blocked`. |
+| У зависимости появился новый результат агента | Выполните `oma agent resume SESSION_ID --no-agents` (или без `--no-agents`). | Зависимые задачи сначала проверяются повторно; агент запускается только при падении проверки. |
+| Изменился контракт плана | Начните новую сессию и новый запуск после стабилизации плана. | Новый запуск фиксирует новый контракт; старые доказательства не переиспользуются. |
+| Задаче требуется решение | Зафиксируйте её как `blocked` или укажите открытый пункт в `unresolved`. | Задача `manual` остаётся `blocked`. Для задачи `safe` команда `oma agent resume` запустит агента, поэтому примите решение заранее или используйте `--no-agents`. |
 
-## Дальнейшие шаги
+## Следующие шаги
 
-- Сообщения об ошибках `begin`, `verify`, `finish` и `resume`: [Устранение неполадок](./troubleshooting.md#find-your-error)
-- Ошибки разбора, отсутствие инструментов vendor, расписания и устаревшие данные evaluation: [Устранение неполадок](./troubleshooting.md)
-- Определение планов с task contract: [Мультиагентные проекты](./multi-agent-project.md)
+- Сообщения об ошибках `begin`, `verify`, `finish`, `restore` и `resume`: [Устранение неполадок](./troubleshooting.md#find-your-error)
+- Ошибки разбора, отсутствующие инструменты провайдеров, расписания и устаревшие данные оценок: [Устранение неполадок](./troubleshooting.md)
+- Определение планов с контрактами задач: [Мультиагентные проекты](./multi-agent-project.md)

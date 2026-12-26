@@ -345,7 +345,7 @@ oma stats get
 3. 使用 SKILL.md 核心规则、执行协议和任务相关资源组合智能体提示
 4. 将智能体作为独立 CLI 进程启动
 5. 在 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下记录结构化回执，并注入声明路径
-6. 智能体写入结构化声明，人类可读的进度和结果 Markdown 文件作为补充
+6. 智能体写入结构化声明；最后父进程会在结束运行前运行智能体遗漏或已过期的固定检查。人类可读的进度和结果 Markdown 文件作为补充
 
 ### 项目记忆存储 {#project-memory-store}
 

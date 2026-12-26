@@ -77,7 +77,7 @@ O template distribuído também contém blocos pertencentes aos consumidores. Su
 
 | Bloco | Chaves lidas pelo consumidor | Padrão | Efeito |
 | --- | --- | --- | --- |
-| `memory.gc` | `keep_sessions`, `max_age_days` | mantém 100 sessões; remove artefatos de execução com mais de 50 dias; `0` desabilita a remoção por idade | Padrões de `oma memory gc`; as flags do comando os substituem. |
+| `memory.gc` | `keep_sessions`, `max_age_days` | mantém 100 sessões; remove artefatos de execução com mais de 50 dias; `0` desabilita a remoção por idade | Padrões de `oma memory gc`; as flags do comando os substituem. `keep_sessions` também decide quais cópias de arquivos entregues e snapshots da árvore de trabalho são mantidos; execuções nativas não têm pasta de sessão, então contam as sessões mais recentes. |
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Ativa o guard de orçamento de linhas do stop-hook e define o orçamento de código por arquivo. |
 | `role_guard` | `enabled` | `true` | No Claude Code e no Codex, impede que os papéis que só revisam ou pesquisam (`qa-reviewer`, `design-reviewer`, `judge`, `research-explorer`) editem o projeto e que qualquer papel edite `.agents/`. Desative-o se seus agentes desenvolvem o conteúdo de `.agents/`. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | o template distribuído habilita conventional commits e proteção de PR, com as listas de coautor e nomes de arquivo do template | Controla a skill SCM, o commit hook e o guard de padrões secretos. Substitua os valores de identidade do template pelos seus antes de habilitar trailers de coautor. |

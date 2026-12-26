@@ -528,6 +528,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，智能体的改动尚未提交；会打印用于审查、提交、合并或丢弃的命令（不会自动合并）。 |
 | `--read-only` | 用于审查者：智能体不会更改任何文件，它的最后一条消息会作为报告保存到 `.agents/results/`。`claude`、`codex`、`grok` 和 `qwen` 使用 [`agent review`](#agent-review) 的选项启动；该节还说明这样的智能体能做什么以及需要哪个版本。`pi` 启动时不带编辑工具和 shell 工具。其他供应商需要在配置中设置 `read_only_flag`，否则会被拒绝。 |
 | `--fallback-vendors <vendors>` | 选择启用一条有序的回退链，以逗号分隔，最多包含三个已配置的 CLI 供应商。只有出现可识别的配额、速率限制或暂时性故障，并且有新的安全交接检查点时，才会继续执行。 |
+| `--no-recheck` | 在结束运行时跳过运行缺失或过期的检查。不传此选项时，父进程会使用你的权限在智能体沙箱外运行这些检查。 |
 
 **供应商解析顺序**：`--vendor` 标志 > `oma-config.yaml` 中的 `agents:` 覆盖项 > 当前 `model_preset` 的智能体默认值。
 
@@ -594,7 +595,7 @@ oma agent status <session-id> [agent-ids...] [--project-root <path>]
 | `--project-root <path>` | 要检查其运行记录、记忆和 PID 文件的项目 | 当前目录 |
 
 **状态值**：
-- `running`、`completed`、`partial`、`blocked`、`failed`：该智能体在本会话中最新一条运行记录的状态。如果一条 `running` 记录的运行进程已经不存在，则报告为 `failed`。角色的短名和长名（`backend`、`backend-engineer`）会找到相同的运行。
+- `running`、`completed`、`partial`、`blocked`、`failed`：该智能体在本会话中最新一条运行记录的状态。在 `finish` 和 `spawn` 结束阶段，当 OMA 正在运行声明的缺失或过期检查时也会显示 `running`。如果一条 `running` 记录的运行进程已经不存在，则报告为 `failed`。角色的短名和长名（`backend`、`backend-engineer`）会找到相同的运行。
 - `stale`：运行被记录为 `completed`，但其证据已无法通过验证。
 - `legacy-<status>`、`unverified`、`legacy-completed`：没有运行记录时，从较旧的 `result-<agent>.md` 文件或临时状态文件中读取。
 - 来自 PID 文件的 `running` / `crashed`：进程仍在运行，或已经不存在。
@@ -1824,11 +1825,24 @@ oma agent verify "<run-id>" --required
 # Or record one check and its real exit code
 oma agent verify "<run-id>" -- bun run test
 oma agent finish "<run-id>" "<claim-path>"
-# Inspect, then resume a session
+# Inspect, recheck without agents, or resume a session
 oma agent resume "$SESSION_ID" --dry-run
+oma agent resume "$SESSION_ID" --no-agents
+# Preview or restore delivered files that changed after a claim
+oma agent restore "<run-id>" --dry-run
+oma agent restore "<run-id>"
 ```
 
-`agent context` 加载按图选出的上下文；`begin` 启动一次运行，打印生成的运行 ID 和声明文件路径，并在当前检出中找不到会话计划时发出警告；`verify` 接收这个运行 ID，执行固定的检查（`--required`）、用 `--affected` 缩小检查范围，或者运行 `--` 之后的命令并记录其退出码；`finish` 接收运行 ID 和声明文件路径。`agent resume <session-id> --dry-run` 报告已就绪和可复用的任务，`agent resume <session-id> --max-attempts <n>`（默认 `3`）只重试计划允许的任务。`agent verify` 和 `agent resume` 接受 `--project-root <path>`，用于指定其他项目。计划和声明的结构参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn` 或 `agent review`。
+- `agent context`：为角色加载按图选出的上下文。
+- `agent begin`：启动一次运行，打印生成的运行 ID 和 `claimPath`，并在当前检出中找不到会话计划时发出警告。
+- `agent verify`：执行固定检查（`--required`）、用 `--affected` 缩小检查范围，或运行 `--` 之后的命令。stdout 仅打印 JSON 回执，检查输出发送到 stderr。
+- `agent finish`：记录声明，并在判定前运行缺失或过期的检查。会拒绝在 `begin` 前写入的文件或另一次运行的 `claimPath`，并保持运行打开。
+- `agent resume`：带 `--dry-run` 时将每个任务归类为 `reused`、`ready`（带 `due`：`recheck` 或 `agent`）、`running` 或 `blocked`。带 `--no-agents` 时执行待办复检并判定，不启动智能体。`--max-attempts <n>`（默认 `3`）限制计划允许的智能体重试次数。
+- `agent restore <run-id> [files...]`：从 `finish` 时保存的副本按字节恢复交付文件，同时保留被替换内容的副本。`--dry-run` 不写入磁盘，在 stdout 打印 JSON，在 stderr 打印 diff。如果另一条已接受的声明需要文件的当前内容，除非显式指定文件名，否则该文件保持不变。
+
+向 `agent finish`、`agent resume` 或 `agent spawn` 传入 `--no-recheck` 可跳过自动检查；否则它们会以调用方权限运行（`spawn` 在智能体沙箱外，原生智能体自行调用 `finish` 时在沙箱内）。`agent verify`、`agent finish`、`agent restore` 和 `agent resume` 接受 `--project-root <path>` 以指定其他项目。
+
+计划和声明的结构参见[Agent 结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn` 或 `agent review`。
 
 ### memory（记忆） {#memory}
 
@@ -1841,7 +1855,7 @@ oma memory import --source claude --since 7d --dry-run --json
 oma memory gc --scope sessions --keep 20 --dry-run --json
 ```
 
-`memory gc --scope` 接受 `all`（默认）、`sessions` 或 `serena`。`--max-age <duration>` 需要带单位，例如 `50d`；`0` 表示禁用按时间清理。
+`memory gc --scope` 接受 `all`（默认）、`sessions` 或 `serena`。`--max-age <duration>` 需要带单位，例如 `50d`；`0` 表示禁用按时间清理。清理会话时，`memory gc` 还会删除仅被已删除会话的运行引用的交付文件副本和工作树快照（JSON 中的 `prunedRunFiles`）；运行记录本身会保留。
 
 `memory keys` 配置 Honcho 连接或嵌入凭据；`--dry-run` 只预览写入位置，不读取也不写入密钥。`memory setup` 准备 AgentMemory 端点，并可选择用 `--install` 安装或用 `--start` 启动它。`memory daemon` 和 `memory service` 管理本地进程或操作系统服务集成。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade` 和 `memory gc` 属于维护操作；执行前请先检查它们的 JSON 或试运行输出。备份会复制 `~/.agentmemory`；如果 AgentMemory 把存储放在其他文件夹，也会把该文件夹复制为 `data-dir/`。
 

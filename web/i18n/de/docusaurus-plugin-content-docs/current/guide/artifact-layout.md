@@ -37,7 +37,7 @@ Verwenden Sie einen Projekt-Dokumentindex, etwa `docs/README.md`, um auf die gep
 | `.agents/results/plan-{sessionId}.json` | Aktueller Aufgabenplan |
 | `.agents/results/reviews-{sessionId}.json` | Welche Reviews von `/ultrawork` fällig sind und warum |
 | `.agents/state/memories/` | Sitzungszusammenfassungen, Task-Boards, Fortschritt, Lessons und Experimentaufzeichnungen |
-| Laufzeit `agent-runs/` | Strukturierte Ausführungsbelege (Receipts), Ergebnisdeklarationen (Claims) und Verifikationsbelege |
+| Laufzeit `agent-runs/` | Strukturierte Ausführungsbelege (Receipts), Ergebnisdeklarationen (Claims), Verifikationsbelege, Kopien gelieferter Dateien bis 10 MB und Arbeitsbaum-Snapshots |
 | Laufzeit `agent-plans/` | Eingefrorene Ausführungspläne |
 
 Berichtsunterverzeichnisse bleiben nach Domäne getrennt. Menschenlesbare Berichte ergänzen die strukturierten Belege; sie belegen eine verifizierte Fertigstellung nicht allein. Siehe [Agentenergebnisse und Fortsetzen](../agent-results-and-resume/).
