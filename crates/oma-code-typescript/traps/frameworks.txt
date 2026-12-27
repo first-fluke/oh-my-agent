@@ -13,7 +13,7 @@ export const sums = [1]; // is:sums
 export interface Row { sumOfAll: number; } // is:Row/sumOfAll
 === src/Attributes.vue
 <script setup lang="ts">
-import { cart, sums } from "./cart"; // open:cart open:sums
+import { cart, sums } from "./cart"; // use:cart use:sums
 const label = "the total", other = 'the sums';
 </script>
 <template>
@@ -54,7 +54,7 @@ b(title="one", :title="cart.total") // open:Cart/total open:cart
 </template>
 === src/One.vue
 <script setup lang="ts">
-import { cart } from "./cart"; // open:cart
+import { cart } from "./cart"; // use:cart
 </script>
 <template><b :title="cart.total" /> <!-- open:Cart/total open:cart --></template>
 === src/Row.vue
@@ -73,7 +73,7 @@ import Row from "./Row.vue";
 </template>
 === src/Page.svelte
 <script lang="ts">
-import { cart, sums } from "./cart"; // open:cart open:sums
+import { cart, sums } from "./cart"; // use:cart use:sums
 </script>
 <b title={cart.total} /> <!-- open:Cart/total open:cart -->
 <b title="{cart.total}" /> <!-- open:Cart/total open:cart -->
@@ -86,7 +86,7 @@ import { cart, sums } from "./cart"; // open:cart open:sums
 <b title="the total">the total</b>
 === src/Page.astro
 ---
-import { cart } from "./cart"; // open:cart
+import { cart } from "./cart"; // use:cart
 ---
 <b title={cart.total} /> <!-- open:Cart/total open:cart -->
 <b title=`${cart.total}` /> <!-- open:Cart/total open:cart -->
@@ -96,15 +96,15 @@ import { cart } from "./cart"; // open:cart
 <style>.total { color: red; }</style>
 <b title="the total">the total</b>
 === src/page.mdx
-import { cart } from "./cart" // open:cart
+import { cart } from "./cart" // use:cart
 
-export const sum = cart.total // open:Cart/total open:cart
+export const sum = cart.total // use:Cart/total use:cart
 
 The total is {cart.total}. {/* open:Cart/total open:cart */}
 
 <b title={cart.total}>the total</b> {/* open:Cart/total open:cart */}
 === src/shown.mdx
-import { cart } from "./cart" // open:cart
+import { cart } from "./cart" // use:cart
 
 {cart.total} {/* open:Cart/total open:cart */}
 

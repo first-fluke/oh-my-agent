@@ -226,8 +226,16 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
     };
     let line = |place: &Place| (place.path.clone(), place.at.line());
     let lines: BTreeSet<_> = uses.iter().map(line).collect();
-    for marked in marks.lines("use").filter(|marked| !lines.contains(marked)) {
-        say("the compiler knows no use at", marked);
+    // The complete compiler reads no pages. There the marks come from the framework's language server.
+    let page = |line: &Line| crate::graph::is_mixed(&line.0);
+    for marked in marks.lines("use") {
+        if page(marked) {
+            if !have.iter().any(|place| line(place) == *marked) {
+                say("missing use in a page at", marked);
+            }
+        } else if !lines.contains(marked) {
+            say("the compiler knows no use at", marked);
+        }
     }
     for marked in marks.lines("other").filter(|marked| lines.contains(marked)) {
         say("the compiler has a use at", marked);
@@ -241,7 +249,10 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
         .filter(|place| !related.contains(place))
         .map(line)
         .collect();
-    for more in more.iter().filter(|line| !marks.has("more", line)) {
+    for more in more
+        .iter()
+        .filter(|line| !(marks.has("more", line) || page(line) && marks.has("use", line)))
+    {
         say("no use at", more);
     }
     for marked in marks.lines("more").filter(|marked| !more.contains(marked)) {
@@ -843,8 +854,7 @@ fn references_to_what_is_added_to_a_package() {
     check(include_str!("../traps/not-installed.txt"), false);
 }
 
-/// Only the compiler of a framework understands its files, so each name that is code there is open. Much of it stands
-/// in quotation marks, like texts for people.
+/// Script imports have declarations. Much of the template code stands in quotation marks, like texts for people.
 #[test]
 fn references_in_files_of_frameworks() {
     check(include_str!("../traps/frameworks.txt"), false);
@@ -858,6 +868,34 @@ fn references_beside_the_texts_of_pages() {
     check(include_str!("../traps/pages-run.txt"), false);
     check(include_str!("../traps/pages-told.txt"), false);
     check(include_str!("../traps/pages-described.txt"), false);
+}
+
+/// A BOM, CRLF and an astral character before the use must leave the page column in characters.
+#[test]
+fn a_use_in_a_page_keeps_its_column() {
+    let text = "=== cart.ts
+export interface Cart { total: number } // is:Cart/total
+=== Row.vue
+\u{feff}<script setup lang=\"ts\">\r\nimport type { Cart } from './cart';\r\ndeclare const row: Cart;\r\nconst label = '😀' + row.total;\r\n</script>";
+    let (project, marks) = write(text);
+    let symbol = marked("Cart/total", &marks["Cart/total"]);
+    let context = project.context();
+    let answer = ask(&context, &symbol).unwrap();
+    let at = answer
+        .uses
+        .iter()
+        .find(|one| one.path.as_str() == "Row.vue")
+        .unwrap()
+        .at;
+    assert_eq!(at, Position::new(4, 25).unwrap());
+    context.finish();
+}
+
+/// The compiler judges the names in the scripts of a page, as in every other file. What the framework adds has no
+/// declaration, so it stays open.
+#[test]
+fn references_in_the_scripts_of_pages() {
+    check(include_str!("../traps/pages-scripts.txt"), false);
 }
 
 /// What a page declares itself is no member of a type from elsewhere: its variables, its props, and what has their types.

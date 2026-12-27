@@ -19,6 +19,8 @@ use super::attributes::{Attribute, attributes, name_of};
 use super::page::{behind, word_of_svelte};
 use super::tags::{Tags, Taker};
 use super::{Reach, outside, pieces, scripts, tag};
+use crate::class::is_class;
+use crate::doubt::is_function;
 use crate::pinned::{Kind, Part};
 use crate::role::Role;
 use crate::statements::{Reader, Token};
@@ -51,6 +53,34 @@ const DECLARING: [Kind; 19] = [
 /// Does this give something its name, whatever it is and wherever that comes from?
 pub fn gives_name(node: Node) -> bool {
     NAMING.contains(&node.kind())
+}
+
+/// Do two scripts of a page declare the same name? Each has a scope of its own, but as one module the first name wins.
+/// `scripts`: where they stand.
+pub fn has_twice(root: Node, scripts: &[Range<u32>]) -> bool {
+    if scripts.len() < 2 {
+        return false;
+    }
+    let is_scope = |of: &Node| {
+        let is_inner =
+            is_function(*of) || is_class(*of) || of.kind() == Kind::TYPE_ALIAS_DECLARATION;
+        is_inner || BLOCKS.contains(&of.kind())
+    };
+    let is_outermost = |one: &Node| {
+        let around = one.above().find(is_scope);
+        around.is_none_or(|of| of.kind() == Kind::SOURCE_FILE)
+    };
+    let all = root.below().filter(|one| gives_name(*one));
+    let mut all = all
+        .filter(is_outermost)
+        .filter(|one| one.child(Part::Name).is_word());
+    let mut seen = HashMap::default();
+    all.any(|one| {
+        let script = scripts.iter().position(|part| part.contains(&one.begin()));
+        let name = one.child(Part::Name).text().into_owned();
+        let other = seen.insert(name, script);
+        other.is_some_and(|other| other != script)
+    })
 }
 
 /// What gives a name to a value, a type or both, wherever that comes from.
@@ -260,7 +290,7 @@ impl<'t> Declared<'t> {
 
     /// Can a member that is declared by this name be that of another type, too? With `interface Props extends Cart` it can,
     /// and in a class that extends or implements something.
-    fn is_inherited(&self, member: Node) -> bool {
+    pub fn is_inherited(&self, member: Node) -> bool {
         let of = member.parent().parent();
         match of.kind() {
             Kind::INTERFACE_DECLARATION => {

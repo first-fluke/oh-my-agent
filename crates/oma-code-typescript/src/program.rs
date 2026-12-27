@@ -570,6 +570,8 @@ pub struct Compiler<'q> {
     count: usize,
     /// The files of which the compiler has another text than the one that it gets next.
     hidden: Vec<String>,
+    /// The modules that it reads in place of files like `cart.vue`, by these.
+    pages: HashMap<ProjectPath, ProjectPath>,
     /// Those of the loaded projects for which somebody has asked.
     files: RefCell<HashMap<P<SourceFile>, Rc<File>>>,
 }
@@ -591,6 +593,7 @@ impl<'q> Compiler<'q> {
             programs: Vec::new(),
             count: 0,
             hidden: Vec::new(),
+            pages: HashMap::default(),
             files: RefCell::default(),
         })
     }
@@ -608,7 +611,12 @@ impl<'q> Compiler<'q> {
     }
 
     fn key(&self, path: &ProjectPath) -> String {
-        self.key_of(&self.disk.full(path))
+        self.key_of(&self.full(path))
+    }
+
+    /// Where the compiler finds a file of the repository, or the module that it reads in place of that.
+    fn full(&self, path: &ProjectPath) -> String {
+        self.disk.full(self.pages.get(path).unwrap_or(path))
     }
 
     fn key_of(&self, path: &str) -> String {
@@ -620,6 +628,13 @@ impl<'q> Compiler<'q> {
         let path = self.disk.full(path);
         self.given.write(&path, text);
         self.hidden.push(path);
+    }
+
+    /// From the next project on, the compiler reads this module in place of a file like `cart.vue`. Somebody has written
+    /// it. It lies beside the file and has every name at the same place, so for all others it is that file.
+    pub fn stand_in(&mut self, page: &ProjectPath, module: ProjectPath) {
+        self.pages.insert(page.clone(), module);
+        self.paths.insert(self.key(page), page.clone());
     }
 
     /// From the next project on, this file is not there.
@@ -763,7 +778,7 @@ impl<'q> Compiler<'q> {
         written: &mut HashMap<String, String>,
     ) -> Vec<Value> {
         let configs = guests.iter().enumerate().map(|(number, guests)| {
-            let files = guests.files.iter().map(|path| self.disk.full(path));
+            let files = guests.files.iter().map(|path| self.full(path));
             let text = json!({
                 "extends": format!("./{}", name(&guests.config)),
                 "files": files.collect::<Vec<_>>(),
@@ -787,7 +802,7 @@ impl<'q> Compiler<'q> {
     ) -> (String, String) {
         let config = project.config.as_deref();
         let home = config.and_then(folder).unwrap_or(self.disk.root());
-        let full = |path| self.disk.full(path);
+        let full = |path| self.full(path);
         let mut files: Vec<_> = match project.order.is_empty() {
             true => project.files.union(&project.others).map(full).collect(),
             false => project.order.iter().map(full).collect(),

@@ -1,8 +1,7 @@
 //! Files like `cart.vue`: which parts of their text are code?
 //!
-//! Only the compiler of the framework knows what a name in them means, so each place with the name is named
-//! as open. But much of such a file is text for people, and a word there is no name. Where a look at the text
-//! does not tell, it counts as code.
+//! A word in text for people is no name. Where a look at the text does not tell, it counts as code.
+//! The compiler reads the scripts as modules. What only the framework can decide stays open.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -23,7 +22,7 @@ mod tags;
 pub use attributes::can_run;
 use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
 pub use called::{Given, Said, calls_itself, flat, own_name, sayings};
-pub use declared::{Declared, bases, given_in_tags, gives_name, is_option, is_whole};
+pub use declared::{Declared, bases, given_in_tags, gives_name, has_twice, is_option, is_whole};
 pub use module::Modules;
 pub use tags::{ANY, Tags, components, extends, is_of_elements};
 

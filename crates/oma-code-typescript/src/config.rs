@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 
 use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
+use crate::graph::is_mixed;
 use crate::own::{Own, package};
 
 mod built;
@@ -614,7 +615,7 @@ impl<'d> Configs<'d> {
     fn look(&self, file: &ProjectPath, asked: &mut Vec<String>) -> Option<String> {
         let full = self.disk.full(file);
         let mut above = self.above(&full);
-        above.find_map(|config| self.holder(config, &full, asked))
+        above.find_map(|config| self.holder(config, &full, is_mixed(file), asked))
     }
 
     /// The config that comes closest to a file which no project has.
@@ -634,8 +635,14 @@ impl<'d> Configs<'d> {
             .filter_map(|folder| self.config_in(folder))
     }
 
-    /// The config that contains a file: this one, or one that it refers to.
-    fn holder(&self, config: String, file: &str, asked: &mut Vec<String>) -> Option<String> {
+    /// The config that contains a file: this one, or one that it refers to. `is_page`: it is one like `cart.vue`.
+    fn holder(
+        &self,
+        config: String,
+        file: &str,
+        is_page: bool,
+        asked: &mut Vec<String>,
+    ) -> Option<String> {
         let mut queue = VecDeque::from([config]);
         while let Some(path) = queue.pop_front() {
             // To the compiler a reference to nothing is a mistake without a meaning.
@@ -643,7 +650,7 @@ impl<'d> Configs<'d> {
                 continue;
             }
             asked.push(path.clone());
-            if self.contains(&path, file) {
+            if self.contains(&path, file) || is_page && self.finds_page(&path, file) {
                 return Some(path);
             }
             queue.extend(self.read(&path).references.iter().cloned());
@@ -716,6 +723,14 @@ impl<'d> Configs<'d> {
         let includes = |one: &Pattern| (readable || data && one.names_data()) && fits(one);
         let found = config.include.iter().position(includes)?;
         (!config.exclude.iter().any(fits)).then_some(found)
+    }
+
+    /// Does a pattern of this config find a file like `cart.vue`? The compiler leaves it out, but the tools that read it
+    /// take the options of this project for it.
+    fn finds_page(&self, config: &str, file: &str) -> bool {
+        let config = self.read(config);
+        let fits = |one: &Pattern| one.fits(file, self.exact);
+        config.include.iter().any(fits) && !config.exclude.iter().any(fits)
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -1563,8 +1578,11 @@ mod tests {
                 ("apps/web/vite.config.ts", "apps/web/tsconfig.node.json"),
                 // By way of the references of the config at the top.
                 ("apps/shared/a.ts", "apps/web/tsconfig.app.json"),
+                // The compiler reads no file like this one, but the project finds it.
+                ("apps/web/src/a.vue", "apps/web/tsconfig.app.json"),
                 // No config contains it: the nearest one counts.
                 ("apps/web/test/a.ts", "apps/web/tsconfig.json"),
+                ("apps/web/test/a.vue", "apps/web/tsconfig.json"),
                 ("lib/src/a.ts", "lib/tsconfig.json"),
                 ("lib/test/a.ts", "lib/tsconfig.json"),
                 ("scripts/a.js", "scripts/jsconfig.json"),

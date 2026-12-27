@@ -3,13 +3,15 @@
 //! Only the compiler of the framework knows what such a name means. But TypeScript can read the code of the file as
 //! modules, with every sign at its place. Where their trees have no name there is only a comment or a text, so nothing
 //! there can be the symbol, unless a browser runs that text. In `t("cart.total")` it does not, just as in `cart.ts`.
-//! What the file declares itself is no member of a type from elsewhere, see `mixed/declared.rs`. All other places are
-//! open.
+//! What the file declares itself is no member of a type from elsewhere, see `mixed/declared.rs`.
+//!
+//! The compiler judges what is left in a script, see `judge/page.rs`. All other places are open.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use oma_code_core::{Open, ProjectPath, SourceText, Why};
+use rustc_hash::FxHashMap as HashMap;
 
 use super::components::Components;
 use super::{Around, Search};
@@ -34,8 +36,8 @@ pub(super) struct Pages<'n> {
     pub places: Places,
     /// The file of each module.
     pub homes: BTreeMap<ProjectPath, &'n ProjectPath>,
-    /// The module with the scripts of each file.
-    pub scripts: BTreeMap<&'n ProjectPath, ProjectPath>,
+    /// The scripts of each file.
+    pub scripts: BTreeMap<&'n ProjectPath, Script>,
     /// Where each file has code that can make a text which a browser runs.
     pub runs: BTreeMap<&'n ProjectPath, Vec<Range<usize>>>,
     /// Names that are in no module, although they can be code.
@@ -44,6 +46,31 @@ pub(super) struct Pages<'n> {
     pub unread: BTreeSet<(&'n ProjectPath, usize)>,
     /// Names that a component takes.
     pub given: Vec<Prop<'n>>,
+}
+
+/// The scripts of a file.
+pub(super) struct Script {
+    /// The first one of its modules. It has all of them.
+    pub(super) module: ProjectPath,
+    /// Where they stand there, in UTF-16.
+    parts: Vec<Range<u32>>,
+}
+
+impl Script {
+    fn has(&self, place: &Range<u32>) -> bool {
+        let mut parts = self.parts.iter();
+        parts.any(|part| part.start <= place.start && place.end <= part.end)
+    }
+}
+
+/// What such files say about the symbol.
+pub(super) struct Paged {
+    /// The names in their scripts for which the compiler has to say what they are.
+    pub known: Places,
+    /// Where the scripts of these files stand.
+    pub scripts: HashMap<ProjectPath, Vec<Range<u32>>>,
+    /// The names of which only the compiler of the framework knows more.
+    pub open: Vec<Open>,
 }
 
 /// A name that a component takes, like `total` in `<Cart total="1">`.
@@ -82,7 +109,14 @@ impl<'q> Search<'q> {
             if found.is_empty() {
                 continue;
             }
-            let Some(read) = mixed::modules(file, &text, &found, reach) else {
+            // A real file with the same name must keep its own text and its own uses.
+            let read = mixed::modules(file, &text, &found, reach);
+            let Some(read) = read.filter(|read| {
+                !read
+                    .modules
+                    .iter()
+                    .any(|module| self.disk.is_listed(&module.path))
+            }) else {
                 pages.unread.extend(found.keys().map(|at| (file, *at)));
                 continue;
             };
@@ -97,10 +131,18 @@ impl<'q> Search<'q> {
             }
             pages.left.extend(read.left.iter().map(|at| (file, *at)));
             pages.runs.insert(file, read.runs);
+            let mut parts = Some(read.scripts);
             for module in read.modules {
-                let is_first = !pages.scripts.contains_key(file);
-                if is_first {
-                    pages.scripts.insert(file, module.path.clone());
+                let first = parts.take();
+                let is_first = first.is_some();
+                if let Some(parts) = first {
+                    let part =
+                        |part: Range<usize>| text.to_utf16(part.start)..text.to_utf16(part.end);
+                    let script = Script {
+                        module: module.path.clone(),
+                        parts: parts.into_iter().map(part).collect(),
+                    };
+                    pages.scripts.insert(file, script);
                 }
                 if is_first || !module.places.is_empty() {
                     compiler.write(&module.path, &module.text);
@@ -114,19 +156,24 @@ impl<'q> Search<'q> {
         pages
     }
 
-    /// The names of the symbol that are open in files of frameworks. Those for which nothing there says where they come
-    /// from are left to [`unimported`](Self::unimported).
+    /// The names of the symbol in files of frameworks. Those for which nothing there says where they come from are left to
+    /// [`unimported`](Self::unimported).
     pub(super) fn pages(
         &self,
         compiler: &mut Compiler,
         around: Around<'q>,
         names: &Names,
         subject: &Subject,
-    ) -> Result<Vec<Open>, Failure> {
+    ) -> Result<Paged, Failure> {
+        let mut out = Paged {
+            known: Places::new(),
+            scripts: HashMap::default(),
+            open: Vec::new(),
+        };
         let files = names.files.difference(&names.unimported);
         let files = files.filter(|file| is_mixed(file)).collect::<Vec<_>>();
         if files.is_empty() {
-            return Ok(Vec::new());
+            return Ok(out);
         }
         let by_value = subject.is_member || names.as_property;
         let extending = match by_value {
@@ -152,7 +199,7 @@ impl<'q> Search<'q> {
             let Some(script) = pages.scripts.get(one.page) else {
                 continue;
             };
-            let script = compiler.tree_of(script)?;
+            let script = compiler.tree_of(&script.module)?;
             if components.declare(compiler, one.page, &script.tree, &one.tag, &one.name)? {
                 own.entry(one.page).or_default().insert(one.at);
             }
@@ -166,6 +213,7 @@ impl<'q> Search<'q> {
         open.extend(pages.unread);
         for file in files {
             let text = self.texts.text(file);
+            // A loader may use the default export, but the framework does not name it at the import path.
             let loads = names.loads.get(file).into_iter().flatten();
             open.extend(loads.map(|load| (file, text.from_utf16(load.path.start))));
         }
@@ -176,9 +224,11 @@ impl<'q> Search<'q> {
                 let text = self.texts.text(home);
                 let is_read = is_read(&file.tree);
                 let runs = |node: Node| reach.everyone && is_run(&text, node, &pages.runs[home]);
-                let script = match &pages.scripts[home] {
-                    script if script == module => file.clone(),
-                    script => compiler.tree_of(script)?,
+                let first = &pages.scripts[home];
+                let is_first = first.module == *module;
+                let script = match is_first {
+                    true => file.clone(),
+                    false => compiler.tree_of(&first.module)?,
                 };
                 let mut named = Vec::new();
                 for place in places {
@@ -196,23 +246,66 @@ impl<'q> Search<'q> {
                     {
                         continue;
                     }
-                    named.push((text.from_utf16(place.start), place.end));
+                    named.push(place);
                 }
+                let mut inherited = false;
                 if subject.is_member && !named.is_empty() {
                     let (tags, none) = (Tags::new(home, text.as_str(), reach), BTreeSet::new());
                     let own = own.get(home).unwrap_or(&none);
                     let (script, module) = (&script.tree, &file.tree);
                     let page = Declared::new(home, text.as_str(), tags, own, script, module);
-                    named.retain(|(at, end)| !page.has(*at, *end));
+                    named.retain(|place| !page.has(text.from_utf16(place.start), place.end));
+                    // A redeclared member and its uses still name the base, even if TypeScript sees only the new symbol.
+                    inherited = named
+                        .iter()
+                        .any(|place| page.is_inherited(module.name_at(place.end)));
                 }
-                open.extend(named.into_iter().map(|(at, _)| (home, at)));
+                let code = text.as_str();
+                let kind = home.extension();
+                let svelte = kind == Some("svelte");
+                let mdx = kind == Some("mdx");
+                // Svelte rewrites exported JavaScript props and their comments before checking them.
+                let js_props = svelte
+                    && first.module.extension() == Some("js")
+                    && subject.is_member
+                    && code.contains("export let");
+                let is_known = is_first
+                    && is_read
+                    && !inherited
+                    && !js_props
+                    && (subject.is_member || !names.supplied.contains(home))
+                    && !(mdx && script.tree.root().has_mistake())
+                    && !mixed::has_twice(script.tree.root(), &first.parts);
+                for place in named {
+                    // Code a browser may run is just a string to TypeScript.
+                    let in_text = reach.everyone && {
+                        let token = file.tree.text_at(place.start);
+                        !token.is_missing() && runs(token)
+                    };
+                    let at = text.from_utf16(place.start);
+                    // Only Svelte can tell whether a dollar name unwraps a store.
+                    let store = svelte && code[at..].starts_with('$');
+                    if is_known && first.has(place) && !in_text && !store {
+                        let known = out.known.entry(home.clone()).or_default();
+                        known.push(place.clone());
+                    } else {
+                        open.insert((home, at));
+                    }
+                }
             }
+        }
+        for (page, places) in &mut out.known {
+            places.sort_by_key(|place| place.start);
+            let script = &pages.scripts[page];
+            compiler.stand_in(page, script.module.clone());
+            out.scripts.insert(page.clone(), script.parts.clone());
         }
         let open = open.into_iter().map(|(file, at)| {
             let at = self.texts.text(file).position(at);
             Open::at(file.clone(), at, Why::Undecided, FOREIGN)
         });
-        Ok(open.collect())
+        out.open.extend(open);
+        Ok(out)
     }
 }
 
