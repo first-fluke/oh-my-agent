@@ -12,9 +12,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness.selftest_oracle import run_cases  # noqa: E402
+from round2.selftest_contracts import CASES as CONTRACT_CASES  # noqa: E402
 from round2.selftest_selection import CASES as SELECTION_CASES  # noqa: E402
 
-CASES = {**SELECTION_CASES}
+CASES = {**SELECTION_CASES, **CONTRACT_CASES}
 
 
 def main() -> int:
