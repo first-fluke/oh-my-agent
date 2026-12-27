@@ -166,7 +166,7 @@ oma link
 
 Qwen Code では、生成された Markdown 定義が `.qwen/agents/` に置かれます。OMA のロールは Agent ツールの `subagent_type` で選びます（例: `backend-engineer`）。利用できる定義は、Qwen Code の `/agents manage` で確認できます。ネイティブエージェントは、CLI スポーンと同じ[結果ライフサイクル](./agent-results-and-resume.md)（`oma agent begin`、`oma agent verify`、`oma agent finish`）を使います。`model_preset: free` の場合は、子エージェントがゲートウェイ設定を受け取れるよう `oma agent spawn` を使ってください。
 
-Qwen Code は、ほかのベンダーと同じ `code-intelligence-primer` を使います。Claude Code と同様に、共有プライマーを `SessionStart` と `UserPromptSubmit` に登録します。ガイダンスはセッションごとに 1 回、コンパクション後にもう一度注入されます。プライマーは設定されたプロバイダー（`oma-code` または Gortex）に従い、遅延ツール（deferred tool）のガイダンスを含みます。プロバイダーが利用できない場合やタイムアウトした場合は、ネイティブ検索へのフォールバックを許可します。Qwen は、コード検索のブロックやプロバイダー結果の追跡を別途追加しません。
+Qwen Code は、ほかのベンダーと同じ `code-intelligence-primer` を使います。Claude Code と同様に、共有プライマーを `SessionStart` と `UserPromptSubmit` に登録します。ガイダンスはセッションごとに 1 回、コンパクション後にもう一度注入されます。プライマーは設定されたプロバイダー（`oma-code`、Serena または Gortex）に従い、遅延ツール（deferred tool）のガイダンスを含みます。プロバイダーが利用できない場合やタイムアウトした場合は、ネイティブ検索へのフォールバックを許可します。Qwen は、コード検索のブロックやプロバイダー結果の追跡を別途追加しません。
 
 CLI を更新したら、`oma link qwen` を実行してフック設定とラッパーを再生成し、新しい Qwen セッションを開始してください。Qwen Code は、その設定を承認したあとでのみプロジェクトフックを実行します（`~/.qwen/hookApprovals.json`）。`oma link` は自分が書き込んだフックの承認を記録するため、最初の対話セッションでも `qwen -p` でもフックは保留されません。oma が書いていないフックを承認することはなく、Qwen で拒否した設定を上書きすることもありません。フック出力のテストが検証するのは統合の契約であり、モデルがどのツールを選ぶかまでは保証しません。
 

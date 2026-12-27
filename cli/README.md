@@ -108,7 +108,7 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 <details>
 <summary>What the installer also does by default</summary>
 
-- Installs **bun** (required). Tries **uv**, which the skills for PDF, slides and markets need, and fetches **`oma-code`** into `~/.oma/tools/`, checked against its SHA-256. It continues with a warning if one of them fails.
+- Installs **bun** (required). Tries **uv**, which the skills for PDF, slides and markets need. With the default code provider it fetches **`oma-code`** into `~/.oma/tools/` and checks its SHA-256. It continues with a warning if one of them fails.
 - Pre-selects the **Aside** browser MCP in the interactive setup, and installs it with `curl -fsSL https://releases.aside.com/install.sh | bash` only if you keep it selected. Deselect it in the browser MCP step, or change it later with `oma update mcp`.
 - Uses **AgentMemory** for semantic memory, which runs `bun install -g @agentmemory/agentmemory` and registers it as a login service (launchd, systemd user unit, or Windows scheduled task). Choose provider `none` or set `OMA_NO_AGENTMEMORY=1` to skip it.
 - Asks before linking skills into the home folder of Hermes. In `$HOME` without `--global` it asks for confirmation.
@@ -117,11 +117,11 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 - Writes **telemetry opt-outs** into vendor settings (Claude `DISABLE_TELEMETRY=1`, which also turns off Claude Code Remote Control; Gemini, Qwen, Codex, and Grok usage stats). Set `telemetry: true` to keep vendor defaults.
 - Disables **Qwen Code automatic memory saving** by adding `memory.enableManagedAutoMemory: false` when the setting is absent. Explicit `true` or `false` preferences and other memory settings are preserved.
 - Adds unset Claude Code settings to `.claude/settings.json`, including `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`, and env flags that turn off auto memory, adaptive thinking, error reporting, and built-in git instructions. Values you already set are kept.
-- Lets Claude Code run `git add`, `ls`, `oma`, and the tools of `oma-code` **without asking** (`permissions.allow` in `.claude/settings.json`), and Qwen Code `ls` and `oma` (`.qwen/settings.json`). To be asked again, repeat the entry under `permissions.ask`; one that you only delete comes back with the next `oma update`.
+- Lets Claude Code run `git add`, `ls`, `oma`, and the search tools of `oma-code` or Serena **without asking** (`permissions.allow` in `.claude/settings.json`), and Qwen Code `ls` and `oma` (`.qwen/settings.json`). To be asked again, repeat the entry under `permissions.ask`. An entry you only delete comes back with the next `oma update`.
 - Adds a **co-author trailer**: Claude Code's commit attribution becomes `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` and PRs get a "Generated with oh-my-agent" line. Set `scm.co_author.enabled: false` to turn this off.
 - Turns off the **native commit trailers** of Copilot CLI and Command Code, whatever `scm.co_author` says: `.github/copilot/settings.json` gets `includeCoAuthoredBy: false`, and `.commandcode/settings.json` gets `attribution.commit: ""` so Command Code no longer adds `Co-authored-by: CommandCodeBot`. A global install writes the Command Code setting to `~/.commandcode/settings.json`; the Copilot setting is per project only.
 - Installs a **commit-msg guard** in `.githooks/` that rejects unlisted `Co-authored-by` addresses. Only the first install of a project sets `git config --local core.hooksPath .githooks`, and only when nothing else manages the hooks. Set `scm.co_author.enforce_hook: false` to opt out.
-- `oma update` updates the `oma` CLI in the background (`auto_update_cli: false` or `OMA_SKIP_VERSION_CHECK=1` to stop it) and fetches the `oma-code` that belongs to it. If the CLI is older than the project's assets, `oma update` updates the CLI and stops so you can run it again; if it cannot, it exits without changing anything (`--allow-downgrade` overrides).
+- `oma update` updates the `oma` CLI in the background (`auto_update_cli: false` or `OMA_SKIP_VERSION_CHECK=1` to stop it) and fetches the matching `oma-code` when selected. If the CLI is older than the project's assets, `oma update` updates the CLI and stops so you can run it again. If it cannot, it exits without changing anything (`--allow-downgrade` overrides).
 - When the project's assets are newer than the `oma` CLI, `oma hook` tells the agent once per session that hooks may be skipped until the CLI is updated, and, unless `auto_update_cli: false`, updates only the CLI in the background (at most once every six hours; the result is kept in `.agents/state/cli-self-update.json`). It never runs `oma update` from a hook. `OMA_SKIP_VERSION_CHECK=1` turns the check off.
 - Non-interactive runs (`-y`, `OMA_YES=1`, `CI=true`) use the `All` install preset unless `--preset` selects another (role bundle or legacy skill preset), plus `model_preset: auto` and Python as the backend language. They select no browser MCP (and skip the Aside install script) unless `mcp.devtools_browsers` already lists one.
 
@@ -350,7 +350,7 @@ These pipelines report a missing source or vendor key instead of silently return
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
 | Role guard | In Claude Code and Codex, keeps roles that only review or research from editing the project, and every role from editing `.agents/` | `role_guard.enabled: false`; an edit through the shell is not seen |
 | Secret guard | Blocks `git add` of `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` and similar files | Prefix that one command with `OMA_SCM_ALLOW_SECRETS=1` |
-| Code-search guard | Blocks native recursive search in the project so the agent uses `oma-code` or Gortex. A command that does other work too runs, with a hint | `providers.code_intelligence_guard: off` |
+| Code-search guard | Blocks native recursive search in the project so the agent uses `oma-code`, Serena or Gortex. A command that does other work too runs, with a hint | `providers.code_intelligence_guard: off` |
 | Test filter | Keeps only failures and summaries from test output, so fewer tokens are spent | `OMA_TEST_FILTER=0` |
 | Session memory | When you switch or resume a session (or after compaction), re-injects the active session's recent events plus AgentMemory recall | Memory provider `none` or `OMA_NO_AGENTMEMORY=1` turns off the recall; the local event snapshot stays |
 
@@ -377,11 +377,13 @@ These pipelines report a missing source or vendor key instead of silently return
 |---|---|---|
 | Docs | Context7 | — |
 | Web search | Runtime native search | Brave Search |
-| Code intelligence | `oma-code` | Gortex (experimental) |
+| Code intelligence | `oma-code` | [Serena](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#serena), Gortex (experimental) |
 | Semantic memory | AgentMemory | Honcho (experimental), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
-`oma-code` is OMA's own program for questions about code. It searches every file, and finds symbols, definitions, uses and errors in TypeScript, JavaScript, Python and Dart. In supported hosts the agent also learns after each edit and each shell command which errors are new. A question starts what it needs and ends it again, so nothing keeps running. Provider selection is independent of the agent runtime; capabilities vary by provider and host.
+`oma-code` is OMA's own program for questions about code. It searches every file, and finds symbols, definitions, uses and errors in TypeScript, JavaScript, Python and Dart. In supported hosts the agent also learns after each edit and each shell command which errors are new. A question starts what it needs and ends it again, so nothing keeps running. Provider selection is independent of the agent runtime. Capabilities vary by provider and host.
+
+For languages such as Java, Go, Rust, Kotlin, Swift or Terraform, install Serena separately on `PATH` and run `oma install --code-intelligence serena`. The host starts Serena over stdio. OMA skips the `oma-code` download. Run `oma doctor` to check the setup.
 
 On 883 new questions about TypeScript, Python and Dart code, `oma-code 0.3.1` gave 874 right answers, Serena 869, and Gortex 677 of the 853 that it offers. `oma-code` is ahead in TypeScript and JavaScript. Serena is ahead in Dart, and when each kind of question counts as often as agents ask it. Over all kinds the difference between the two can be chance. We wrote the questions ourselves. All numbers, and what is not fair in them: [`crates/README.md`](https://github.com/first-fluke/oh-my-agent/blob/main/crates/README.md#benchmark) · [Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md#oma-code).
 
@@ -626,7 +628,7 @@ Planning and choosing the next step stay with your agent's model; oma has no fix
 - **[Benchmark Report](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md)**: trial builds with oma, plain Claude Code, superpowers, ECC, and oh-my-claudecode on one prompt, with method, scores, screenshots, and caveats
 - **[Supported Agents](https://github.com/first-fluke/oh-my-agent/blob/main/docs/SUPPORTED_AGENTS.md)**: support matrix across runtimes
 - **[Detailed Documentation](https://github.com/first-fluke/oh-my-agent/blob/main/docs/AGENTS_SPEC.md)**: technical spec and architecture
-- **[Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md)**: `oma-code`, and experimental Gortex and Honcho configuration, routing, and limits
+- **[Capability Providers](https://github.com/first-fluke/oh-my-agent/blob/main/docs/capability-providers.md)** covers `oma-code`, Serena, and experimental Gortex and Honcho configuration, routing, and limits
 
 > Star the project on GitHub:
 >

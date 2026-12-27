@@ -232,6 +232,8 @@ function skillLines(installed: readonly string[]): string[] {
 
 /** How to search code, for each provider. */
 const CODE_SEARCH: Record<CodeProviderName, string> = {
+  serena:
+    "Use Serena MCP for code search and navigation. Load deferred tools before use. Search with `search_for_pattern`, inspect declarations with `get_symbols_overview` and `find_symbol`, and trace uses with `find_referencing_symbols`. Use `find_file` when available or `git ls-files` for paths. If Serena is unavailable, use native search when the guard allows it. Keep OMA workflow state in .agents/state/.",
   gortex:
     "Gortex is the selected code-intelligence provider (experimental). Use its MCP tools for code search, navigation, impact, contracts and edits. Load deferred tools before use. While Gortex answers, native search is only for paths outside this project or ignored paths. When the PreToolUse guard lets a native search of the project through without a hint, that search is fine. `oma install`/`oma update` register this project with Gortex and maintain its exclude list; if graph tools answer `repo_not_tracked`, tell the user to run `oma update`. Never run gortex install/init or track additional repositories from an agent session. Context7 remains the documentation provider. OMA workflow state and verification stay in .agents/state/.",
   "oma-code":

@@ -13,6 +13,8 @@ import { readFolders } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
 import { browserMcpTargets } from "../../vendors/browser-mcp-targets.js";
+import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
+import { isOmaSerenaEntry } from "../../vendors/serena.js";
 import type { VendorDocCheck } from "./types.js";
 
 const OMA_DOCTOR_PROBE_TIMEOUT_MS = Number(
@@ -123,10 +125,11 @@ export async function checkCLI(
   });
 }
 
-/** First MCP file this host reads, project before user, that names a server. */
+/** First MCP file this host reads, project before user, with a matching server. */
 export function checkMCPConfig(
   root: string,
   vendor: string,
+  server?: string,
 ): { configured: boolean; path?: string } {
   const folders = readFolders();
   for (const global of [false, true]) {
@@ -139,8 +142,23 @@ export function checkMCPConfig(
         continue;
       try {
         const servers = browserMcpDocument(target).get(target.keys);
-        if (isRecord(servers) && Object.keys(servers).length > 0)
+        if (!isRecord(servers)) continue;
+        if (server === undefined) {
+          if (Object.keys(servers).length)
+            return { configured: true, path: target.path };
+        } else if (isRecord(servers[server])) {
+          const entry = servers[server];
+          if (
+            entry.enabled === false ||
+            entry.disabled === true ||
+            (server === "serena" && isOmaSerenaEntry(entry)) ||
+            (!global &&
+              vendor === "claude" &&
+              isClaudeMcpServerRejected(root, server))
+          )
+            return { configured: false };
           return { configured: true, path: target.path };
+        }
       } catch {
         // A file that does not parse configures nothing.
       }

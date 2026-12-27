@@ -1,6 +1,7 @@
 import type { AgentVariant } from "../platform/agent-composer.js";
 import type { CliVendor } from "../types/vendors.js";
 import { OMA_CODE_SERVER, OMA_CODE_TOOLS } from "./oma-code.js";
+import { SERENA_SEARCH_TOOLS } from "./serena.js";
 
 /** Tools and frontmatter that give a role the code-intelligence server. */
 export interface CodeIntelligenceGrant {
@@ -52,6 +53,8 @@ const SERVER_TOOLS: Record<
 > = {
   // crates/oma-code/src/offers.rs marks every tool `readOnlyHint`.
   [OMA_CODE_SERVER]: { all: OMA_CODE_TOOLS, reading: OMA_CODE_TOOLS },
+  // Isolated reviewers only launch entirely read-only servers. Serena can edit.
+  serena: { all: SERENA_SEARCH_TOOLS, reading: [] },
 };
 
 /** The tools of a code-intelligence server that change nothing, if any. */

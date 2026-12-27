@@ -350,7 +350,7 @@ oma install --preset marketing --yes
 | 리팩터 가드 | 종료 시점에 500줄이 넘는 수정 파일을 `refactor-engineer`용으로 표시합니다 | 옵트인: `refactor_guard.enabled` |
 | 역할 가드 | Claude Code와 Codex에서, 리뷰나 조사만 하는 역할은 프로젝트를, 모든 역할은 `.agents/`를 고치지 못하게 합니다 | `role_guard.enabled: false`. 셸로 고치는 것은 잡지 못합니다 |
 | 시크릿 가드 | `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` 같은 파일의 `git add`를 막습니다 | 그 커맨드 하나 앞에 `OMA_SCM_ALLOW_SECRETS=1`을 붙이기 |
-| 코드 검색 가드 | 프로젝트 안에서 네이티브 재귀 검색을 막아 에이전트가 `oma-code`나 Gortex를 쓰게 합니다. 다른 작업도 함께 하는 명령은 실행하고 힌트를 줍니다 | `providers.code_intelligence_guard: off` |
+| 코드 검색 가드 | 프로젝트 안에서 네이티브 재귀 검색을 막아 에이전트가 `oma-code`, Serena나 Gortex를 쓰게 합니다. 다른 작업도 함께 하는 명령은 실행하고 힌트를 줍니다 | `providers.code_intelligence_guard: off` |
 | 테스트 필터 | 테스트 출력에서 실패와 요약만 남겨 토큰을 덜 씁니다 | `OMA_TEST_FILTER=0` |
 | 세션 메모리 | 세션을 전환하거나 재개할 때(또는 컴팩션 후) 활성 세션의 최근 이벤트와 AgentMemory 회상 결과를 다시 주입합니다 | 메모리 프로바이더 `none` 또는 `OMA_NO_AGENTMEMORY=1`로 회상을 끔. 로컬 이벤트 스냅샷은 유지 |
 
@@ -377,7 +377,7 @@ oma install --preset marketing --yes
 |---|---|---|
 | 문서 | Context7 | — |
 | 웹 검색 | 런타임 네이티브 검색 | Brave Search |
-| 코드 인텔리전스 | `oma-code` | Gortex(실험적) |
+| 코드 인텔리전스 | `oma-code` | Serena, Gortex(실험적) |
 | 시맨틱 메모리 | AgentMemory | Honcho(실험적), none |
 | 브라우저 MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -625,7 +625,7 @@ agents:
 - **[벤치마크 리포트](../benchmarks/README.md)**: 프롬프트 하나로 oma, 순수 Claude Code, superpowers, ECC, oh-my-claudecode를 시험한 결과. 방법론, 점수, 스크린샷, 유의사항 포함
 - **[지원 에이전트](./SUPPORTED_AGENTS.md)**: 런타임별 지원 현황
 - **[상세 문서](./AGENTS_SPEC.md)**: 기술 스펙과 아키텍처
-- **[기능 프로바이더](./capability-providers.md)**: `oma-code`, 그리고 실험적 Gortex와 Honcho의 설정, 라우팅, 제약
+- **[기능 프로바이더](./capability-providers.md)**: `oma-code`, Serena, 그리고 실험적 Gortex와 Honcho의 설정, 라우팅, 제약
 
 > GitHub에서 프로젝트에 별표를 표시하려면:
 >

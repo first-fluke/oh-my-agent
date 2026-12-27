@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | Opcja | Akceptowane wartości |
 |:-------|:----------------|
 | `--preset <name>` | Preset instalacyjny dla roli (`all`, `engineer`, `researcher` albo `marketing`) lub starszy preset samych umiejętności (`frontend`, `research`, `fullstack` oraz pozostałe [nazwane presety umiejętności](../getting-started/installation.md#presets)). Indywidualny wybór Custom korzysta z menu interaktywnego. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Origin API Honcho (domyślnie dla nowego połączenia: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | ID workspace Honcho (domyślnie dla nowego połączenia: `oma`) |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` ma własne opcje `--yes`, `--ci`, `--all`, `--vendor <vendors>` i `--preset <name>`. Wybiera obsługiwane serwery MCP przeglądarki (Aside, Chrome DevTools lub Firefox DevTools) albo ego lite CLI dla wybranych dostawców zakresu projektu.
+`oma update mcp` ma własne opcje `--yes`, `--ci`, `--all`, `--vendor <vendors>` i `--preset <name>`. Wybiera obsługiwane serwery MCP przeglądarki (Aside, Chrome DevTools lub Firefox DevTools) albo ego lite CLI dla wybranych dostawców zakresu projektu. Polecenie synchronizuje też wpis MCP dla `providers.code_intelligence`.
 
 ### uninstall
 
@@ -693,7 +694,7 @@ Przegląd nie zmienia żadnego pliku. Każde CLI działa w najwęższym trybie, 
 | `qwen` | 0.21.5 | Tryb planowania bez narzędzi do edycji, w którym działają tylko polecenia odczytujące. |
 | `grok` | 1.0.114 | Piaskownica tylko do odczytu. Brak narzędzi do edycji. To wersja z npm, którą Grok z instalatora wypisuje jako `public`. |
 
-- Jedyne narzędzia MCP to te należące do dostawcy inteligencji kodu, które wyłącznie czytają. Przy `gortex` takich nie ma, więc recenzent szuka za pomocą `rg`, `grep` i `find`.
+- Recenzent może używać jedynie narzędzi MCP dostawcy `oma-code` służących wyłącznie do odczytu. Przy wyborze `gortex` lub `serena` wyszukuje za pomocą `rg`, `grep` i `find`.
 - W systemie Linux piaskownica `claude` wymaga `bubblewrap` i `socat`, a piaskownica `grok` wymaga `bubblewrap`. Bez `bubblewrap` Grok się nie uruchamia. Claude Code informuje, że piaskownica jest wyłączona, i uruchamia wtedy tylko polecenia odczytujące oraz te, na które pozwalają ustawienia użytkownika.
 - W systemie Windows `claude` i `grok` nie mają takiej piaskownicy: polecenie, na które pozwalają ustawienia użytkownika, nadal może zmienić pliki. OMA informuje o tym na początku przeglądu.
 - Pozostają dwie luki. Claude Code uruchamia polecenie poza piaskownicą, gdy ustawienia użytkownika wymieniają je w `sandbox.excludedCommands`, a reguła na nie pozwala. W systemie Linux polecenie Groka nadal może zmienić uprawnienia pliku.

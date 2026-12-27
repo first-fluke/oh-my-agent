@@ -25,7 +25,8 @@ De [installatiegids voor agenten](https://github.com/first-fluke/oh-my-agent/blo
 - **Een AI-aangedreven IDE of CLI**: minstens één ondersteunde host, zoals Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot of Hermes
 - **bun**: JavaScript-runtime en pakketbeheerder (wordt automatisch door het installatiescript geïnstalleerd als deze ontbreekt)
 - **uv**: Python-pakketbeheerder (het bootstrap-script biedt installatie aan als deze ontbreekt)
-- **Code-intelligenceprovider**: `oma-code` is de standaardprovider. Gortex wordt ook ondersteund wanneer je die in de providerconfiguratie selecteert. De installer haalt `oma-code` op; als dat mislukt, gaat hij met een waarschuwing verder en probeert `oma code install` het opnieuw. Bij een geselecteerde Gortex registreren `oma install` en `oma update` in projectmodus het project bij de Gortex-daemon (`gortex track`) wanneer het nog niet wordt getrackt, en voegen ze de door OMA gegenereerde mappen via de Gortex-CLI toe aan de uitsluitlijst van dat project; er wordt niets in de projectmap geschreven. Gortex zelf moet apart worden geïnstalleerd.
+- **Code-intelligenceprovider**: `oma-code` is de standaardprovider. De installer haalt `oma-code` op; als dat mislukt, gaat hij met een waarschuwing verder en probeert `oma code install` het opnieuw. Bij een geselecteerde Gortex registreren `oma install` en `oma update` in projectmodus het project bij de Gortex-daemon (`gortex track`) wanneer het nog niet wordt getrackt, en voegen ze de door OMA gegenereerde mappen via de Gortex-CLI toe aan de uitsluitlijst van dat project; er wordt niets in de projectmap geschreven. Gortex zelf moet apart worden geïnstalleerd.
+- Als je Serena kiest, installeer het dan apart en zorg dat `serena` in het `PATH` van de MCP-host staat. Selecteer Serena met `oma install --code-intelligence serena`. OMA registreert Serena via stdio zonder `oma-code` te downloaden of een achtergrondservice te starten.
 
 De installer groepeert integraties op basis van capability. Hook-vendors zijn Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro en Qwen; OpenCode en pi gebruiken extension bridges; Hermes krijgt skill-links; en ZCode krijgt MCP-servers. Je kunt meer dan één vendor selecteren, maar voor je eerste taak heb je alleen de host nodig die je wilt gebruiken.
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | Ja | Sleutel van de actieve [modelpreset](./glossary.md#model-preset). `auto` volgt de huidige runtime; vaste sleutels zijn onder meer `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` en `mixed`. Zie [Modellen per agent](../guide/per-agent-models.md). |
 | `preset` | string | Nee | Opgeslagen rol-installatiepreset (`all`, `engineer`, `researcher` of `marketing`) gekozen bij de installatie. `oma update` past het beleid voor nieuwe skills opnieuw toe en `oma update mcp` de browser-voorinstelling; geef `--preset` mee aan een van beide commando's om een nieuwe bundel in te stellen en op te slaan. Zie [Presets](#presets). Dit staat los van `model_preset`. |
 | `agents` | map | Nee | Modeloverschrijvingen per rol; `agents.default` bevat `cli` (alleen gelezen door `oma agent spawn`: de vendor die wordt gespawnd wanneer de runtime onbekend is) plus standaard `effort`, `thinking` en `memory`. |
-| `providers` | map | Nee | Capability-providers: `code_intelligence` (`oma-code` of `gortex`), `code_intelligence_guard` (`block` of `off`), `docs` (`context7`), `web` (`native` of `brave`) en `semantic_memory` (`agentmemory`, `honcho` of `none`); hun credentialsecties (`brave`, `exa`, `honcho`); en benoemde LLM-providers zoals `free` (de FreeLLMAPI-gateway die door `model_preset: free` wordt gebruikt). Bewaar API-sleutels in omgevingsvariabelen. |
+| `providers` | map | Nee | Capability-providers: `code_intelligence` (`oma-code`, `gortex` of `serena`), `code_intelligence_guard` (`block` of `off`), `docs` (`context7`), `web` (`native` of `brave`) en `semantic_memory` (`agentmemory`, `honcho` of `none`); hun credentialsecties (`brave`, `exa`, `honcho`); en benoemde LLM-providers zoals `free` (de FreeLLMAPI-gateway die door `model_preset: free` wordt gebruikt). Bewaar API-sleutels in omgevingsvariabelen. |
 | `date_format` | string | Nee | Tijdstempelformaat (`ISO`, `US`, `EU`). Standaard: `ISO`. |
 | `timezone` | string | Nee | Tijdzone-identificator (bijvoorbeeld `Asia/Seoul`). Weggelaten waarden gebruiken de tijdzone van het hostsysteem. |
 | `auto_update_cli` | boolean | Nee | Of `oma update` ook de CLI bijwerkt. Het commando wacht op de pakketbeheerder en controleert welke versie PATH kiest. Standaard: `true` (uitschakelen met `false`). Als de CLI ouder is dan de assets van het project, werkt `oma update` eerst de CLI bij en vraagt het je opnieuw te draaien; lukt dat niet, dan stopt het zonder de assets te wijzigen. |
@@ -371,11 +372,12 @@ oma doctor
 
 Dit commando controleert:
 - Of de geselecteerde host-CLI is geïnstalleerd en bereikbaar is; optionele tools worden apart gerapporteerd
-- Of geconfigureerde MCP-serververmeldingen geldig zijn (bijvoorbeeld `oma-code`, Gortex, Context7 of DevTools)
+- Of geconfigureerde MCP-serververmeldingen geldig zijn (bijvoorbeeld `oma-code`, Gortex, Serena, Context7 of DevTools)
 - Of skillbestanden bestaan met geldige SKILL.md-frontmatter
 - Of symlinks en hookscripts naar geldige doelen wijzen
 - Of hooks correct zijn geconfigureerd in de instellingenbestanden van de vendor
 - Of de geselecteerde code-intelligence- en memoryproviders bereikbaar zijn (bij Gortex ook of het huidige project zich in de getrackte set van de daemon bevindt)
+- Bij Serena controleert `oma doctor` het `PATH` en de MCP-vermelding.
 - Of `oma-config.yaml` geldig is en de vereiste velden bevat
 
 Als er iets mis is, identificeert `oma doctor` het ontbrekende of ongeldige onderdeel en maakt het onderscheid tussen blokkades voor de eerste taak en waarschuwingen over optionele integraties.

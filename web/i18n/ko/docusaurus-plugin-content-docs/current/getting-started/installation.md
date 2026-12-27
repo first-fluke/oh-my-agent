@@ -25,7 +25,8 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 기반 IDE 또는 CLI**: Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot, Hermes 등 지원되는 호스트 하나 이상
 - **bun**: JavaScript 런타임 및 패키지 매니저 (설치 스크립트에서 없으면 자동 설치)
 - **uv**: Python 패키지 매니저 (없으면 부트스트랩 스크립트가 설치를 제안)
-- **코드 인텔리전스 프로바이더**: `oma-code`가 기본 프로바이더입니다. 프로바이더 설정에서 선택하면 Gortex도 지원합니다. 설치 프로그램은 `oma-code`를 내려받습니다. 실패하면 경고 후 계속하며, `oma code install`로 다시 시도할 수 있습니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
+- **코드 인텔리전스 프로바이더**: `oma-code`가 기본 프로바이더입니다. 설치 프로그램은 `oma-code`를 내려받습니다. 실패하면 경고 후 계속하며, `oma code install`로 다시 시도할 수 있습니다. Gortex를 선택하면 프로젝트 모드의 `oma install`과 `oma update`가 아직 추적되지 않은 프로젝트를 Gortex 데몬에 등록하고(`gortex track`), OMA가 생성한 디렉토리를 Gortex CLI로 해당 프로젝트의 제외 목록에 추가합니다. 프로젝트 트리에는 아무것도 쓰지 않습니다. Gortex 자체는 별도로 설치해야 합니다.
+- Serena를 사용하려면 별도로 설치하고 MCP 호스트의 `PATH`에서 `serena`를 실행할 수 있도록 설정하세요. `oma install --code-intelligence serena`로 선택하면 OMA가 stdio로 Serena를 등록합니다. `oma-code`를 내려받거나 백그라운드 서비스를 시작하지 않습니다.
 
 설치 프로그램은 기능별로 통합을 분류합니다. 훅 벤더는 Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, Qwen입니다. OpenCode와 pi는 확장 브리지를 사용하고, Hermes는 스킬 링크를 받으며, ZCode는 MCP 서버를 받습니다. 여러 벤더를 선택할 수 있지만 첫 태스크에는 사용할 호스트만 있으면 됩니다.
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | 필수 | 활성 [모델 프리셋](./glossary.md#model-preset) 키. `auto`는 현재 런타임을 따르며, 고정 키로 `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, `mixed`를 사용할 수 있습니다. 자세한 내용은 [에이전트별 모델 설정](../guide/per-agent-models.md)을 참조하세요. |
 | `preset` | string | 선택 | 설치 시 선택한 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. `oma update`는 새 스킬 정책을, `oma update mcp`는 브라우저 초기값을 다시 적용합니다. 바꾸려면 두 명령 중 하나에 `--preset`을 넘겨 새 번들을 저장하세요. 자세한 내용은 [프리셋](#presets)을 참조하세요. `model_preset`과는 별개입니다. |
 | `agents` | map | 선택 | 역할별 모델 오버라이드입니다. `agents.default`에는 `cli`(`oma agent spawn`만 읽으며, 런타임을 알 수 없을 때 스폰할 벤더)와 기본 `effort`, `thinking`, `memory`가 들어 있습니다. |
-| `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `oma-code` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
+| `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `oma-code`, `gortex` 또는 `serena`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |
 | `timezone` | string | 선택 | 시간대 식별자(예: `Asia/Seoul`). 생략하면 호스트 시스템 시간대를 사용합니다. |
 | `auto_update_cli` | boolean | 선택 | `oma update`가 CLI도 함께 업데이트할지 결정합니다. 패키지 관리자가 끝날 때까지 기다린 뒤 PATH가 선택하는 버전을 확인합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 먼저 CLI를 업데이트하고 다시 실행하라고 안내합니다. 업데이트할 수 없으면 에셋을 바꾸지 않고 멈춥니다. |
@@ -371,11 +372,12 @@ oma doctor
 
 이 명령은 다음을 확인합니다:
 - 선택한 호스트 CLI가 설치되어 있고 접근 가능한지. 선택 사항인 도구는 별도로 보고합니다.
-- 설정된 MCP 서버 항목이 유효한지 (예: `oma-code`, Gortex, Context7, DevTools)
+- 설정된 MCP 서버 항목이 유효한지 (예: `oma-code`, Gortex, Serena, Context7, DevTools)
 - SKILL.md 프론트매터가 유효한 스킬 파일이 있는지
 - 심볼릭 링크와 훅 스크립트가 유효한 대상을 가리키는지
 - 벤더 설정 파일에 훅이 올바르게 설정되어 있는지
 - 선택한 코드 인텔리전스와 메모리 프로바이더에 연결 가능한지 (Gortex는 현재 프로젝트가 데몬의 추적 대상에 들어 있는지도 확인)
+- Serena를 선택하면 `oma doctor`가 `PATH`와 MCP 항목을 확인합니다.
 - `oma-config.yaml`이 필수 필드를 갖추고 유효한지
 
 문제가 발견되면 `oma doctor`가 누락되었거나 잘못된 항목을 식별하고 첫 태스크를 막는 문제와 선택적인 통합 경고를 구분합니다.

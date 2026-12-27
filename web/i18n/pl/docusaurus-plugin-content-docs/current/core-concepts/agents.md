@@ -485,10 +485,10 @@ Przewodniki obejmują cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-t
 - Wyszukaj podobne wzorce w innych miejscach
 - Napisz raport o błędzie w `.agents/results/bugs/`, gdy prosi o to użytkownik lub aktywny workflow albo gdy błąd jest CRITICAL/HIGH (szablon: `resources/bug-report-template.md`)
 
-**Narzędzia code intelligence (`oma-code` lub Gortex):**
-- `code_symbols` lub nawigacja po symbolach Gortex: znajdź funkcję
-- `code_references` lub analiza wpływu Gortex: znajdź wszystkie użycia
-- `code_search` lub wyszukiwanie Gortex: znajdź podobne problemy
+**Narzędzia code intelligence (`oma-code`, Serena lub Gortex):**
+- `code_symbols`, `find_symbol` lub nawigacja po symbolach Gortex: znajdź funkcję
+- `code_references`, `find_referencing_symbols` lub analiza wpływu Gortex: znajdź wszystkie użycia
+- `code_search`, `search_for_pattern` lub wyszukiwanie Gortex: znajdź podobne problemy
 
 ---
 

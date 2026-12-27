@@ -96,7 +96,7 @@ Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feat
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID van een searchprovider (kleine letters, cijfers, `_`, `-`), zoals `native` of `brave` | `native` |
-| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
+| `code_intelligence` | `oma-code`, `gortex`, `serena` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 

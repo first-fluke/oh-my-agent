@@ -16,7 +16,7 @@ requirement in a workflow or skill.
    project or ignored paths. If it is unavailable, has no applicable tool, or
    times out, do not retry the call: search project source with native tools
    (`rg`, `grep -rn`) as soon as the PreToolUse guard lets them through. The
-   guard opens while `oma-code` is not installed, or with
+   guard opens if the selected `oma-code` or `serena` is missing, or with
    `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1`. While it is closed, list repository
    paths via `git ls-files` and read single files (`Read` or non-recursive
    `grep -n`). Record the fallback and its limits in the result, and go back to

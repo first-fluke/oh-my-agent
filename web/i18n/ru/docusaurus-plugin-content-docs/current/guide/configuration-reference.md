@@ -96,7 +96,7 @@ oma doctor --profile
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID провайдера поиска (строчные буквы, цифры, `_`, `-`), например `native` или `brave` | `native` |
-| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
+| `code_intelligence` | `oma-code`, `gortex`, `serena` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 

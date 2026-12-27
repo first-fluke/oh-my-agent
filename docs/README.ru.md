@@ -344,7 +344,7 @@ Workflow запускает slash-команда: `/work` в большинст�
 | Refactor guard | При остановке отмечает отредактированные файлы длиннее 500 строк для `refactor-engineer` | Включается явно: `refactor_guard.enabled` |
 | Role guard | В Claude Code и Codex не даёт ролям, которые только проверяют или исследуют, менять проект, а всем ролям — менять `.agents/` | `role_guard.enabled: false`; правку через shell не видит |
 | Secret guard | Блокирует `git add` для `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` и похожих файлов | Добавьте `OMA_SCM_ALLOW_SECRETS=1` перед этой одной командой |
-| Code-search guard | Блокирует нативный рекурсивный поиск в проекте, чтобы агент пользовался `oma-code` или Gortex. Команда, выполняющая и другую работу, запускается с подсказкой | `providers.code_intelligence_guard: off` |
+| Code-search guard | Блокирует нативный рекурсивный поиск в проекте, чтобы агент пользовался `oma-code`, Serena или Gortex. Команда, выполняющая и другую работу, запускается с подсказкой | `providers.code_intelligence_guard: off` |
 | Фильтр тестов | Оставляет из вывода тестов только падения и сводки, чтобы тратилось меньше токенов | `OMA_TEST_FILTER=0` |
 | Память сессии | Когда вы переключаете или возобновляете сессию (или после compaction), заново внедряет недавние события активной сессии плюс recall из AgentMemory | Провайдер памяти `none` или `OMA_NO_AGENTMEMORY=1` отключает recall; локальный снимок событий остаётся |
 
@@ -371,7 +371,7 @@ Workflow запускает slash-команда: `/work` в большинст�
 |---|---|---|
 | Документация | Context7 | — |
 | Веб-поиск | Нативный поиск runtime | Brave Search |
-| Code intelligence | `oma-code` | Gortex (экспериментально) |
+| Code intelligence | `oma-code` | Serena, Gortex (экспериментально) |
 | Семантическая память | AgentMemory | Honcho (экспериментально), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -620,7 +620,7 @@ agents:
 - **[Отчёт о бенчмарках](../benchmarks/README.md)**: пробные сборки с oma, обычным Claude Code, superpowers, ECC и oh-my-claudecode на одном промпте, включая методику, оценки, скриншоты и оговорки
 - **[Поддерживаемые агенты](./SUPPORTED_AGENTS.md)**: матрица поддержки по runtime
 - **[Подробная документация](./AGENTS_SPEC.md)**: техническая спецификация и архитектура
-- **[Провайдеры возможностей](./capability-providers.md)**: `oma-code`, а также экспериментальная настройка Gortex и Honcho, маршрутизация и ограничения
+- **[Провайдеры возможностей](./capability-providers.md)**: `oma-code`, Serena, а также экспериментальная настройка Gortex и Honcho, маршрутизация и ограничения
 
 > Добавьте проект в избранное на GitHub.
 >

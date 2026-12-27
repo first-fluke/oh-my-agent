@@ -106,6 +106,7 @@ describe("servers copied from .agents/mcp.json", () => {
     remote: { url: "https://remote.example/mcp" },
     // The selected one is registered elsewhere. Old templates name Serena.
     "oma-code": { command: "oma-code", args: ["mcp"] },
+    gortex: { command: "gortex", args: ["mcp"] },
     serena: OMA_SERENA,
   };
 
@@ -126,6 +127,7 @@ describe("servers copied from .agents/mcp.json", () => {
 
     expect(servers(target)).toMatchObject({ remote, context7 });
     expect(servers(target)).not.toHaveProperty("oma-code");
+    expect(servers(target)).not.toHaveProperty("gortex");
     expect(servers(target)).not.toHaveProperty("serena");
   });
 

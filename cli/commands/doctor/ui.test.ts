@@ -183,6 +183,26 @@ describe("renderDoctorReport", () => {
     );
   });
 
+  it("reports Serena's binary and MCP entry without a daemon probe", async () => {
+    await renderDoctorReport({
+      ...report,
+      providers: {
+        ...report.providers,
+        codeIntelligence: {
+          provider: "serena",
+          experimental: false,
+          binaryAvailable: true,
+          mcpConfigured: true,
+          fallback: "native search/read",
+        },
+      },
+    } as DoctorReport);
+
+    expect(notes()).toContain(
+      "Code intelligence: serena\n  Binary on PATH, MCP configured\n",
+    );
+  });
+
   it("offers both repairs to a person at a terminal", async () => {
     terminals.add(0).add(1);
 

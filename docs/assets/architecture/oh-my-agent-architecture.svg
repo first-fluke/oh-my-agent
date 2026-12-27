@@ -100,7 +100,7 @@ text {font-family: Arial, "Helvetica Neue", sans-serif; fill:#111111;}
 <rect x="50" y="1205" width="1700" height="125" fill="#F7F7F7" stroke="#555555" stroke-width="1.5"/>
 <path d="M475 1205 V1330 M900 1205 V1330 M1325 1205 V1330" stroke="#999999" stroke-width="1"/>
 <text x="75" y="1241" font-size="25" font-weight="700">Code intelligence</text>
-<text x="75" y="1279" font-size="25">oma-code / Gortex*</text>
+<text x="75" y="1279" font-size="25">oma-code / Serena / Gortex*</text>
 <text x="75" y="1312" font-size="22" fill="#444444">Symbols, uses and errors</text>
 <text x="500" y="1241" font-size="25" font-weight="700">Semantic memory</text>
 <text x="500" y="1279" font-size="25">AgentMemory / Honcho*</text>

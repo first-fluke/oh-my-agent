@@ -1,4 +1,20 @@
-/** The MCP entries that OMA up to version 28 wrote for Serena. */
+import { isDeepStrictEqual } from "node:util";
+
+/** The host starts this separately installed server over stdio. */
+export const SERENA_MCP = {
+  command: "serena",
+  args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
+};
+
+/** Limit automatic approvals to discovery. Serena also offers editing tools. */
+export const SERENA_SEARCH_TOOLS = [
+  "search_for_pattern",
+  "find_file",
+  "list_dir",
+  "get_symbols_overview",
+  "find_symbol",
+  "find_referencing_symbols",
+] as const;
 
 /** The contexts it named. Another one is the user's. */
 const CONTEXT =
@@ -61,12 +77,14 @@ function launcherOptions(argv: string[]): string[] | undefined {
 }
 
 /**
- * True when `entry` starts Serena in a form that OMA has written. One argument
- * of the user's own makes the entry theirs.
+ * Match launchers from before v29. The current stdio command can also live in
+ * another project's global settings. Only provider sync owns its removal.
  */
 export function isOmaSerenaEntry(entry: Record<string, unknown>): boolean {
   // The opencode family keeps the whole command line in `command`.
   const argv = [entry.command, entry.args ?? []].flat();
+  if (isDeepStrictEqual(argv, [SERENA_MCP.command, ...SERENA_MCP.args]))
+    return false;
   if (!argv.every((arg) => typeof arg === "string")) return false;
   const options = launcherOptions(argv);
   if (!options) return false;

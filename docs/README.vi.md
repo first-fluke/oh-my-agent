@@ -345,7 +345,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
 | Role guard | Trong Claude Code và Codex, không cho các vai trò chỉ review hoặc nghiên cứu sửa dự án, và không cho vai trò nào sửa `.agents/` | `role_guard.enabled: false`; không thấy chỉnh sửa qua shell |
 | Secret guard | Chặn `git add` với `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` và các file tương tự | Thêm tiền tố `OMA_SCM_ALLOW_SECRETS=1` vào riêng lệnh đó |
-| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng `oma-code` hoặc Gortex. Lệnh còn làm việc khác vẫn chạy, kèm gợi ý | `providers.code_intelligence_guard: off` |
+| Code-search guard | Chặn tìm kiếm đệ quy native trong dự án để agent dùng `oma-code`, Serena hoặc Gortex. Lệnh còn làm việc khác vẫn chạy, kèm gợi ý | `providers.code_intelligence_guard: off` |
 | Bộ lọc test | Chỉ giữ lại lỗi và phần tóm tắt từ output test, để tốn ít token hơn | `OMA_TEST_FILTER=0` |
 | Bộ nhớ phiên | Khi bạn chuyển hoặc tiếp tục một phiên (hoặc sau compaction), nạp lại các event gần đây của phiên đang hoạt động cùng phần recall từ AgentMemory | Memory provider `none` hoặc `OMA_NO_AGENTMEMORY=1` tắt recall; snapshot event cục bộ vẫn giữ nguyên |
 
@@ -372,7 +372,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 |---|---|---|
 | Tài liệu | Context7 | — |
 | Tìm kiếm web | Tìm kiếm native của runtime | Brave Search |
-| Code intelligence | `oma-code` | Gortex (thử nghiệm) |
+| Code intelligence | `oma-code` | Serena, Gortex (thử nghiệm) |
 | Semantic memory | AgentMemory | Honcho (thử nghiệm), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -621,7 +621,7 @@ Việc lập kế hoạch và chọn bước tiếp theo vẫn thuộc về mode
 - **[Báo cáo benchmark](../benchmarks/README.md)**: các lần build thử bằng oma, Claude Code thuần, superpowers, ECC và oh-my-claudecode trên một prompt, kèm phương pháp, điểm số, ảnh chụp màn hình và các lưu ý
 - **[Agent được hỗ trợ](./SUPPORTED_AGENTS.md)**: ma trận hỗ trợ theo runtime
 - **[Tài liệu chi tiết](./AGENTS_SPEC.md)**: đặc tả kỹ thuật và kiến trúc
-- **[Capability Provider](./capability-providers.md)**: `oma-code`, cùng cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)
+- **[Capability Provider](./capability-providers.md)**: `oma-code`, Serena, cùng cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)
 
 > Gắn sao cho dự án trên GitHub.
 >

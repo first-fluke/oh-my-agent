@@ -219,7 +219,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--vendor <vendors>` | | Create/update a comma-separated vendor list, for example `claude,qwen`. | Existing vendor directories only |
 | `--preset <name>` | | Install preset to re-apply and persist: `all`, `engineer`, `researcher`, or `marketing`. Without it, `oma update` re-reads the saved `preset:` for its new-skill policy and `oma update mcp` re-applies its browser seed when no saved browser selection exists. Legacy skill-only names are not accepted here. | Saved `preset:` (none if unset) |
 
-`oma update mcp` uses the same `--yes`, `--ci`, `--all`, `--vendor`, and `--preset` controls while choosing browser MCP servers. It does not use `--force` or `--with-new-skills`.
+`oma update mcp` uses the same `--yes`, `--ci`, `--all`, `--vendor`, and `--preset` controls while choosing browser MCP servers. It does not use `--force` or `--with-new-skills`. It also syncs the MCP entry for `providers.code_intelligence`.
 
 A saved (or newly passed) role bundle also decides the new-skill policy on `oma update` when `--with-new-skills` is absent: `all` keeps skills added in the release, while the curated bundles (`engineer`, `researcher`, `marketing`) do not. An explicit `--with-new-skills` installs new release skills for any bundle.
 
@@ -749,7 +749,7 @@ This table is generated from `oma describe`. Do not edit it by hand: run `node c
 | `test-smells` | `[files...]` | `--base <ref>`, `--project-root <path>` (default: `.`), `--options <json>`, `--explain [smells...]`, `--json`, `--output <format>` | Find test smells in Vitest, pytest and Dart tests with oma-code |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
 | `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
-| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
+| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers and sync the configured code-intelligence MCP server |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |

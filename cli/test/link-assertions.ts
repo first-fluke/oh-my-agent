@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isSameFile } from "../../.agents/hooks/core/fs-utils.js";
 
 /**
@@ -46,4 +46,14 @@ export function canCreateFileSymlink(): boolean {
     rmSync(dir, { recursive: true, force: true });
   }
   return fileSymlinks;
+}
+
+/** Seed a link as Git checks it out, also on Windows with core.symlinks=false. */
+export function seedFileLink(target: string, path: string): void {
+  if (canCreateFileSymlink()) {
+    symlinkSync(target, path, "file");
+    return;
+  }
+  const text = isAbsolute(target) ? relative(dirname(path), target) : target;
+  writeFileSync(path, text.replaceAll("\\", "/"));
 }

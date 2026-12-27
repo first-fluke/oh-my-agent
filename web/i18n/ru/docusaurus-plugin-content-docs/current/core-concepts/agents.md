@@ -485,10 +485,10 @@ flowchart TD
 - Искать похожие паттерны в других местах
 - Писать отчёт о баге в `.agents/results/bugs/`, если об этом просит пользователь или активный рабочий процесс либо баг уровня CRITICAL/HIGH (шаблон: `resources/bug-report-template.md`)
 
-**Используемые инструменты code intelligence (`oma-code` или Gortex):**
-- `code_symbols` или навигация по символам Gortex: найти функцию
-- `code_references` или анализ влияния Gortex: найти все использования
-- `code_search` или поиск Gortex: найти похожие проблемы
+**Используемые инструменты code intelligence (`oma-code`, Serena или Gortex):**
+- `code_symbols`, `find_symbol` или навигация по символам Gortex: найти функцию
+- `code_references`, `find_referencing_symbols` или анализ влияния Gortex: найти все использования
+- `code_search`, `search_for_pattern` или поиск Gortex: найти похожие проблемы
 
 ---
 

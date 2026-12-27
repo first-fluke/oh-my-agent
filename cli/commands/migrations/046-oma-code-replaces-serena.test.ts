@@ -84,9 +84,50 @@ describe("046-oma-code-replaces-serena", () => {
     );
     expect(note).toMatch(/^oma-code replaces Serena/);
     expect(note).toContain("In other languages agents search the text.");
-    expect(note).toContain("serena start-mcp-server");
+    expect(note).toContain("oma install --code-intelligence serena");
     expect(others).toEqual(["removed a timer"]);
     expect(migrate()).toEqual(["removed a timer"]);
+  });
+
+  it("honors an edit after 046 even if the old version stamp remains", () => {
+    const choice = "providers:\n  code_intelligence: serena\n";
+    write(".agents/skills/_version.json", { version: "28.7.4" });
+    write(CONFIG, choice);
+    expect(migrate()).toHaveLength(1);
+    expect(read(CONFIG)).toContain("code_intelligence: oma-code");
+    write(CONFIG, choice);
+    expect(migrate()).toEqual([]);
+    expect(read(CONFIG)).toBe(choice);
+  });
+
+  it.each(["29.0.0", "29.16.5"])(
+    "keeps a post-046 opt-in and its permissions (installed %s)",
+    (version) => {
+      const choice = "providers:\n  code_intelligence: serena\n";
+      write(".agents/skills/_version.json", { version });
+      write(CONFIG, choice);
+      write(".claude/settings.local.json", {
+        enabledMcpjsonServers: ["serena"],
+      });
+      expect(migrate()).toEqual([]);
+      expect(read(CONFIG)).toBe(choice);
+      expect(read(".claude/settings.local.json")).toContain("serena");
+      expect(state.retireSerena).toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a fresh install's explicit choice even without a version stamp", () => {
+    expect(migrate()).toEqual([]);
+    const config = "providers: {code_intelligence: serena}\n";
+    write(CONFIG, config);
+    expect(
+      migrateSerenaToOmaCode.up(root, {
+        vendors: ["claude"],
+        providerSelected: true,
+      }),
+    ).toEqual([]);
+    expect(migrate()).toEqual([]);
+    expect(read(CONFIG)).toBe(config);
   });
 
   it("saves it also where no provider is named", () => {

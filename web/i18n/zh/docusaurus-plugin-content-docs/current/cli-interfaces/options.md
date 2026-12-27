@@ -206,7 +206,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--vendor <vendors>` | | 创建或更新以逗号分隔列出的供应商，例如 `claude,qwen`。 | 仅限已有的供应商目录 |
 | `--preset <name>` | | 重新应用并保存的安装预设：`all`、`engineer`、`researcher` 或 `marketing`。省略时，`oma update` 会重新读取已保存的 `preset:` 以决定新技能策略，`oma update mcp` 会在未保存浏览器选择时重新应用其初始浏览器设置。此处不接受旧的纯技能名称。 | 已保存的 `preset:`（未设置则无） |
 
-`oma update mcp` 在选择浏览器 MCP 服务器时使用相同的 `--yes`、`--ci`、`--all`、`--vendor` 和 `--preset` 控制项，但不使用 `--force` 或 `--with-new-skills`。
+`oma update mcp` 在选择浏览器 MCP 服务器时使用相同的 `--yes`、`--ci`、`--all`、`--vendor` 和 `--preset` 控制项，但不使用 `--force` 或 `--with-new-skills`。该命令还会同步 `providers.code_intelligence` 对应的 MCP 条目。
 
 当未指定 `--with-new-skills` 时，已保存（或新传入）的角色包同样决定 `oma update` 的新技能策略：`all` 会保留该版本新增的技能，而精选角色包（`engineer`、`researcher`、`marketing`）不会。显式传入 `--with-new-skills` 时，任意角色包都会安装版本新增的技能。
 
@@ -736,7 +736,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `test-smells` | `[files...]` | `--base <ref>`, `--project-root <path>` (default: `.`), `--options <json>`, `--explain [smells...]`, `--json`, `--output <format>` | Find test smells in Vitest, pytest and Dart tests with oma-code |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
 | `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
-| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
+| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers and sync the configured code-intelligence MCP server |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |

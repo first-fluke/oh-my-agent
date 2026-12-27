@@ -485,10 +485,10 @@ flowchart TD
 - 다른 곳에서 유사한 패턴 검색
 - 사용자나 활성 워크플로우가 요청했거나 CRITICAL/HIGH 버그일 때 `.agents/results/bugs/` 아래에 버그 보고서 작성 (양식: `resources/bug-report-template.md`)
 
-**사용하는 코드 인텔리전스 도구 (`oma-code` 또는 Gortex):**
-- `code_symbols` 또는 Gortex 심볼 탐색: 함수 위치 찾기
-- `code_references` 또는 Gortex 영향 분석: 모든 사용처 찾기
-- `code_search` 또는 Gortex 검색: 유사한 문제 찾기
+**사용하는 코드 인텔리전스 도구 (`oma-code`, Serena 또는 Gortex):**
+- `code_symbols`, `find_symbol` 또는 Gortex 심볼 탐색: 함수 위치 찾기
+- `code_references`, `find_referencing_symbols` 또는 Gortex 영향 분석: 모든 사용처 찾기
+- `code_search`, `search_for_pattern` 또는 Gortex 검색: 유사한 문제 찾기
 
 ---
 

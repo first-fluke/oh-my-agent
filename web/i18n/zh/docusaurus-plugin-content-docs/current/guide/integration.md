@@ -165,7 +165,7 @@ oma link
 
 在 Qwen Code 中，生成的 Markdown 定义位于 `.qwen/agents/`。通过 Agent 工具的 `subagent_type` 选择 OMA 角色，例如 `backend-engineer`。在 Qwen Code 中使用 `/agents manage` 查看可用的定义。原生智能体与 CLI 启动使用相同的[结果生命周期](./agent-results-and-resume.md)：`oma agent begin`、`oma agent verify` 和 `oma agent finish`。使用 `model_preset: free` 时，请使用 `oma agent spawn`，这样子进程才能获得网关配置。
 
-Qwen Code 与其他供应商使用相同的 `code-intelligence-primer`。与 Claude Code 一样，它在 `SessionStart` 和 `UserPromptSubmit` 上注册共享的 primer：指引每个会话注入一次，并在上下文压缩后再次注入。primer 遵循已配置的提供商（`oma-code` 或 Gortex），包含延迟加载工具的指引，并在提供商不可用或超时时允许回退到原生搜索。Qwen 不会另外添加代码搜索拦截或提供商结果跟踪。
+Qwen Code 与其他供应商使用相同的 `code-intelligence-primer`。与 Claude Code 一样，它在 `SessionStart` 和 `UserPromptSubmit` 上注册共享的 primer：指引每个会话注入一次，并在上下文压缩后再次注入。primer 遵循已配置的提供商（`oma-code`、Serena 或 Gortex），包含延迟加载工具的指引，并在提供商不可用或超时时允许回退到原生搜索。Qwen 不会另外添加代码搜索拦截或提供商结果跟踪。
 
 更新 CLI 后，运行 `oma link qwen` 重新生成钩子设置和包装脚本，然后启动新的 Qwen 会话。Qwen Code 只有在你批准那份确切配置（`~/.qwen/hookApprovals.json`）之后才会运行项目钩子；`oma link` 会为它写入的钩子记录这份批准，因此首次交互会话和 `qwen -p` 都会运行这些钩子。它从不批准 oma 没有写入的钩子，也从不覆盖你在 Qwen 里做出的拒绝。钩子输出测试验证的是集成契约，并不保证模型会选择哪个工具。
 

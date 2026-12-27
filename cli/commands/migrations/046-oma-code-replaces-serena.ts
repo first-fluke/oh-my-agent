@@ -15,6 +15,7 @@ import { editConfig, openConfig } from "../../utils/config-edit.js";
 import { tildePath } from "../../utils/display-path.js";
 import { claudeStateFile, hostFolder } from "../../utils/host-folder.js";
 import { mergeBase, readJsonForMerge } from "../../utils/merge-read.js";
+import { safeReadJson } from "../../utils/safe-json.js";
 import { atomicWriteFileSync, safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../../vendors/oma-code.js";
@@ -28,20 +29,36 @@ import {
 
 const PROVIDER = ["providers", "code_intelligence"];
 
-/** The saved provider. Said once: afterwards the file names oma-code. */
-function replaceChoice(cwd: string): string[] {
+/**
+ * Version 29 first shipped 046. Migrations run before and after copying assets,
+ * and on every subsequent update. Remember the choice transition separately
+ * for unversioned projects and interrupted upgrades still stamped as v28.
+ */
+const choiceMarker = (cwd: string) =>
+  join(cwd, ".agents", "state", "046-code-provider");
+
+function hasMigratedChoice(cwd: string): boolean {
+  const manifest = safeReadJson<{ version?: string }>(
+    join(cwd, ".agents", "skills", "_version.json"),
+  );
+  const major = Number.parseInt(manifest?.version ?? "", 10);
+  return major >= 29 || existsSync(choiceMarker(cwd));
+}
+
+function replaceChoice(cwd: string, selected = false): string[] {
   const { path, doc } = openConfig(cwd);
-  if (!existsSync(path) || (doc.getIn(PROVIDER) ?? "serena") !== "serena")
-    return [];
-  editConfig(cwd, [[PROVIDER, "oma-code"]]);
+  if (!existsSync(path)) return [];
+  const legacy = !selected && (doc.getIn(PROVIDER) ?? "serena") === "serena";
+  if (legacy) editConfig(cwd, [[PROVIDER, "oma-code"]]);
+  atomicWriteFileSync(choiceMarker(cwd), "29\n");
+  if (!legacy) return [];
   const note = [
     "oma-code replaces Serena (code_intelligence in oma-config.yaml)",
     "New sessions use it. Open sessions keep Serena until they end.",
     "It knows symbols, references and compiler errors in TypeScript,",
     "JavaScript, Python and Dart. In other languages agents search the text.",
-    "To keep Serena, add it to your agent yourself, under another name than",
-    "`serena`. OMA leaves such an entry alone. A command that works for it:",
-    "serena start-mcp-server --context ide --project-from-cwd",
+    "To opt back in, install serena on PATH and run",
+    "`oma install --code-intelligence serena`.",
   ];
   if (serenaPython()?.includes("serena-agent"))
     note.push("Otherwise `uv tool uninstall serena-agent` removes Serena.");
@@ -87,8 +104,7 @@ function removeShortcuts(cwd: string): string[] {
 
 /**
  * OMA let Claude Code use a server named `serena` without asking. That moves to
- * oma-code. Whoever adds a `serena` from now on gets asked, unless the user has
- * one of their own.
+ * oma-code unless Serena is now explicitly selected or user-configured.
  */
 function movePermissions(project: string): string[] {
   const global = safeGetInstallMode() === "global";
@@ -147,6 +163,10 @@ function movePermissions(project: string): string[] {
 export const migrateSerenaToOmaCode: Migration = {
   name: "046-oma-code-replaces-serena",
   up(cwd: string, ctx?: MigrationContext): string[] {
+    const migrated = hasMigratedChoice(cwd);
+    const optedIn =
+      (migrated || ctx?.providerSelected) &&
+      openConfig(cwd).doc.getIn(PROVIDER) === "serena";
     // A project that no longer selects Claude Code can still have OMA's hooks
     // for it, and `.mcp.json` belongs to other hosts as well.
     const changesClaude =
@@ -154,12 +174,14 @@ export const migrateSerenaToOmaCode: Migration = {
         ? allowsVendor(ctx, "claude")
         : !allowsNoVendor(ctx);
     const done = [
-      ...replaceInTemplate(cwd),
+      ...(optedIn ? [] : replaceInTemplate(cwd)),
       ...removeShortcuts(cwd),
-      ...(changesClaude ? movePermissions(cwd) : []),
+      ...(changesClaude && !optedIn ? movePermissions(cwd) : []),
       ...retireSerena(),
     ];
     // Last: a step that failed runs again, and what is said once is not lost.
-    return [...replaceChoice(cwd), ...done];
+    return migrated
+      ? done
+      : [...replaceChoice(cwd, ctx?.providerSelected), ...done];
   },
 };

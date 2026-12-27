@@ -342,7 +342,7 @@ Esses pipelines avisam quando falta uma fonte ou uma chave de vendor, em vez de 
 | Refactor guard | Na parada, sinaliza para o `refactor-engineer` os arquivos editados com mais de 500 linhas | Opt-in: `refactor_guard.enabled` |
 | Role guard | No Claude Code e no Codex, impede que os papéis que só revisam ou pesquisam editem o projeto e que qualquer papel edite `.agents/` | `role_guard.enabled: false`; não vê uma edição feita pelo shell |
 | Secret guard | Bloqueia `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` e arquivos semelhantes | Prefixe só esse comando com `OMA_SCM_ALLOW_SECRETS=1` |
-| Code-search guard | Bloqueia a busca recursiva nativa no projeto para que o agente use `oma-code` ou Gortex. Um comando que também faz outro trabalho é executado, com uma dica | `providers.code_intelligence_guard: off` |
+| Code-search guard | Bloqueia a busca recursiva nativa no projeto para que o agente use `oma-code`, Serena ou Gortex. Um comando que também faz outro trabalho é executado, com uma dica | `providers.code_intelligence_guard: off` |
 | Filtro de testes | Mantém só as falhas e os resumos da saída dos testes, para gastar menos tokens | `OMA_TEST_FILTER=0` |
 | Memória de sessão | Quando você troca ou retoma uma sessão (ou depois de uma compactação), reinjeta os eventos recentes da sessão ativa mais o recall do AgentMemory | O provedor de memória `none` ou `OMA_NO_AGENTMEMORY=1` desliga o recall; o snapshot local de eventos continua |
 
@@ -369,7 +369,7 @@ Esses pipelines avisam quando falta uma fonte ou uma chave de vendor, em vez de 
 |---|---|---|
 | Docs | Context7 | — |
 | Busca na web | Busca nativa do runtime | Brave Search |
-| Code intelligence | `oma-code` | Gortex (experimental) |
+| Code intelligence | `oma-code` | Serena, Gortex (experimental) |
 | Memória semântica | AgentMemory | Honcho (experimental), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -617,7 +617,7 @@ O planejamento e a escolha do próximo passo ficam com o modelo do seu agente; o
 - **[Relatório de Benchmark](../benchmarks/README.md)**: builds de teste com oma, Claude Code puro, superpowers, ECC e oh-my-claudecode em um prompt, com método, pontuações, capturas e ressalvas
 - **[Agentes Suportados](./SUPPORTED_AGENTS.md)**: matriz de suporte entre runtimes
 - **[Documentação Detalhada](./AGENTS_SPEC.md)**: spec técnica e arquitetura
-- **[Provedores de Capacidade](./capability-providers.md)**: `oma-code`, e configuração, roteamento e limites experimentais do Gortex e do Honcho
+- **[Provedores de Capacidade](./capability-providers.md)**: `oma-code`, Serena, e configuração, roteamento e limites experimentais do Gortex e do Honcho
 
 > Marque o projeto com uma estrela no GitHub:
 >

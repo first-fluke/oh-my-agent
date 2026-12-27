@@ -387,7 +387,7 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
 
   // A `tools` list hides MCP tools, and the code-intelligence guard blocks
   // native search in subagents too.
-  it.each(["gortex", "oma-code"])(
+  it.each(["gortex", "oma-code", "serena"])(
     "adds the provider server (%s) to a Claude role that lists its tools",
     (provider) => {
       const targetDir = makeTargetDir(

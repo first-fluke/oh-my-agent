@@ -91,7 +91,7 @@ oma doctor --profile
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | 搜索提供方 ID（小写字母、数字、`_`、`-`），例如 `native` 或 `brave` | `native` |
-| `code_intelligence` | `oma-code`、`gortex` | `oma-code` |
+| `code_intelligence` | `oma-code`、`gortex`、`serena` | `oma-code` |
 | `code_intelligence_guard` | `block`、`off` | `block` |
 | `semantic_memory` | `agentmemory`、`honcho`、`none` | `agentmemory` |
 

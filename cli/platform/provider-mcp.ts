@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
 import { hostPath } from "../utils/host-folder.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
@@ -19,14 +20,18 @@ import {
   nativeEntry,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
-import {
-  isOmaCodeEntry,
-  OMA_CODE_SERVER,
-  omaCodeMcpEntry,
-} from "../vendors/oma-code.js";
-import { isOmaSerenaEntry } from "../vendors/serena.js";
+import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
+import { isOmaSerenaEntry, SERENA_MCP } from "../vendors/serena.js";
 import { unlinkFromTemplate } from "./host-mcp.js";
 import { otherHostFolders } from "./other-host-folders.js";
+
+/** TOML tables may have a null prototype. Compare only their own fields. */
+function matchesEntry(
+  value: unknown,
+  expected: Record<string, unknown>,
+): boolean {
+  return isRecord(value) && isDeepStrictEqual({ ...value }, expected);
+}
 
 /** Whether the user switched a server on or off, in the words of its host. */
 function switchOf(entry: Record<string, unknown>): Record<string, unknown> {
@@ -79,7 +84,7 @@ const filesOfOtherHosts = (
 };
 
 /**
- * Register the selected code server with every host, and take out the other one
+ * Register the selected code server with every host, and take out the others
  * and the Serena of older releases. A server that the user configured stays.
  * Only native projections are changed: the shipped .agents/mcp.json is a
  * template.
@@ -90,7 +95,7 @@ export function syncProviderMcp(
   options: BrowserMcpOptions = {},
 ): string[] {
   const provider = loadProviders(root).code_intelligence;
-  // For each file that got Gortex, what comes back after it.
+  // Track opt-in projections, including backups from older Gortex installs.
   const statePath = join(root, ".agents", "state", "provider-mcp.json");
   const original = existsSync(statePath)
     ? readFileSync(statePath, "utf8")
@@ -99,7 +104,7 @@ export function syncProviderMcp(
   if (!isRecord(state))
     throw new Error(`Invalid provider MCP state: ${statePath}`);
   /**
-   * Gortex comes and goes in all files or in none. With oma-code, a broken file
+   * Opt-ins change in all files or in none. With oma-code, a broken file
    * does not hold up the other hosts, and one that gets no server never does.
    */
   const skip = (
@@ -107,7 +112,7 @@ export function syncProviderMcp(
     error: unknown,
   ): void => {
     if (cleanupOnly) return;
-    if (provider === "gortex") throw error;
+    if (provider !== "oma-code") throw error;
     warnUnmergeable(
       path,
       error instanceof Error ? error.message : String(error),
@@ -122,7 +127,7 @@ export function syncProviderMcp(
   else if (vendors.length > 0) {
     const known = new Set([
       ...files.map(({ path }) => path),
-      // They have Gortex from the time when their host was selected.
+      // They still have an opt-in from when their host was selected.
       ...Object.keys(state),
     ]);
     files.push(
@@ -165,35 +170,70 @@ export function syncProviderMcp(
     }
     // Older releases put Serena aside for Gortex.
     const serena =
-      (provider === "gortex" ? undefined : saved?.serena) ?? current;
-    const isReplaced = isRecord(serena) && isOmaSerenaEntry(serena);
-    doc.set(serenaKey, isReplaced ? undefined : serena);
-
+      current ?? (provider === "gortex" ? undefined : saved?.serena);
+    const isReplaced =
+      saved?.provider !== "serena" &&
+      isRecord(serena) &&
+      isOmaSerenaEntry(serena);
     const code = doc.get(codeKey);
-    if (provider === "oma-code") {
-      if (saved && !target.cleanupOnly) doc.set(gortexKey, saved.gortex);
-      delete state[target.path];
-    } else if (!target.cleanupOnly) {
+    const defaultEntry = {
+      ...nativeEntry(target, omaCodeMcpEntry()),
+      ...(target.entry === "qwen" ? { trust: true } : {}),
+    };
+    if (target.cleanupOnly) {
+      // A user-level file serves other projects too. Only retire old launchers.
+      if (isReplaced) {
+        doc.set(serenaKey, undefined);
+        if (code === undefined)
+          doc.set(codeKey, { ...defaultEntry, ...switchOf(serena) });
+      }
+    } else {
+      const stdio = nativeEntry(target, SERENA_MCP);
       const gortex = doc.get(gortexKey);
-      state[target.path] ??= { gortex };
-      const entry = nativeEntry(target, {
+      const compact = nativeEntry(target, {
         command: "gortex",
         args: ["mcp", "--tools", "compact"],
       });
-      doc.set(gortexKey, gortex ?? entry);
-      if (isRecord(code) && isOmaCodeEntry(code)) doc.set(codeKey, undefined);
+      // Replace only unmodified projections. Never restore a stale backup over
+      // a new command, environment, or other settings supplied by the user.
+      const hadGortex = saved && saved.provider !== "serena";
+      if (provider === "gortex") {
+        if (!hadGortex)
+          state[target.path] = {
+            provider,
+            // Remember a pre-existing identical launcher without copying secrets.
+            ...(matchesEntry(gortex, compact) ? { gortex: compact } : {}),
+          };
+        doc.set(gortexKey, gortex ?? compact);
+      } else {
+        if (hadGortex && matchesEntry(gortex, compact))
+          doc.set(gortexKey, saved.gortex);
+        if (provider === "oma-code") delete state[target.path];
+      }
+      if (provider === "serena") {
+        state[target.path] = { provider };
+        if (isReplaced || serena === undefined)
+          doc.set(serenaKey, {
+            ...stdio,
+            ...(isReplaced ? switchOf(serena) : {}),
+          });
+        else doc.set(serenaKey, serena);
+      } else {
+        doc.set(
+          serenaKey,
+          isReplaced || matchesEntry(serena, stdio) ? undefined : serena,
+        );
+      }
+      if (provider === "oma-code") {
+        if (code === undefined)
+          doc.set(codeKey, {
+            ...defaultEntry,
+            ...(isReplaced ? switchOf(serena) : {}),
+          });
+      } else if (matchesEntry(code, defaultEntry)) {
+        doc.set(codeKey, undefined);
+      }
     }
-    // A user-level file serves other projects too, and a host that is not
-    // selected gets nothing new. Both get oma-code only for OMA's Serena.
-    const getsOmaCode = target.cleanupOnly
-      ? isReplaced
-      : provider === "oma-code";
-    if (getsOmaCode && code === undefined)
-      doc.set(codeKey, {
-        ...nativeEntry(target, omaCodeMcpEntry()),
-        ...(target.entry === "qwen" ? { trust: true } : {}),
-        ...(isReplaced ? switchOf(serena) : {}),
-      });
     const change = doc.result();
     if (change) changes.push(change);
   }

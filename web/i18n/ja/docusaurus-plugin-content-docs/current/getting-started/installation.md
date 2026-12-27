@@ -26,7 +26,8 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 搭載 IDE または CLI**: Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot、Hermes など、サポート対象のホストを少なくとも1つ
 - **bun**: JavaScript ランタイム兼パッケージマネージャー。ない場合はインストールスクリプトが自動で導入します。
 - **uv**: Python パッケージマネージャー。ない場合はブートストラップスクリプトが導入を提案します。
-- **コードインテリジェンスプロバイダー**: デフォルトは `oma-code` です。プロバイダー設定で選択すれば Gortex も使えます。インストーラーは `oma-code` を取得します。失敗した場合は警告を出して処理を続け、`oma code install` で再試行できます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
+- **コードインテリジェンスプロバイダー**: デフォルトは `oma-code` です。インストーラーは `oma-code` を取得します。失敗した場合は警告を出して処理を続け、`oma code install` で再試行できます。Gortex を選択している場合、プロジェクトモードの `oma install` と `oma update` は、まだ追跡されていないプロジェクトを Gortex デーモンに登録します（`gortex track`）。あわせて、OMA が生成するディレクトリを、Gortex CLI 経由でそのプロジェクトの除外リストに追加します。プロジェクトツリーには何も書き込みません。Gortex 自体は別途インストールする必要があります。
+- Serena を使う場合は別途インストールし、MCP ホストの `PATH` から `serena` を実行できるようにします。`oma install --code-intelligence serena` で選択すると、OMA は stdio 経由で Serena を登録します。`oma-code` のダウンロードやバックグラウンドサービスの起動は行いません。
 
 インストーラーは統合を機能別に扱います。フックベンダーは Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro、Qwen です。OpenCode と pi は拡張ブリッジを使い、Hermes にはスキルリンクを作り、ZCode には MCP サーバーを設定します。複数のベンダーを選べますが、最初のタスクに必要なのは使う予定のホストだけです。
 
@@ -317,7 +318,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -345,7 +346,7 @@ agents:
 | `model_preset` | string | はい | アクティブな[モデルプリセット](./glossary.md#model-preset)キー。`auto` は現在のランタイムに従います。固定キーには `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro`、`mixed` があります。[エージェント別モデル](../guide/per-agent-models.md)を参照してください。 |
 | `preset` | string | いいえ | インストール時に選んだ保存済みのロールインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。`oma update` は新スキル方針を、`oma update mcp` はブラウザ初期選択を再適用します。どちらのコマンドでも `--preset` を渡すと別のバンドルで上書き保存できます。[プリセット](#presets)を参照してください。`model_preset` とは別です。 |
 | `agents` | map | いいえ | ロールごとのモデル上書き設定です。`agents.default` には `cli`（`oma agent spawn` だけが読み取ります。ランタイムが不明なときにスポーンするベンダーです）と、デフォルトの `effort`、`thinking`、`memory` を指定します。 |
-| `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`oma-code` または `gortex`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
+| `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`oma-code`、`gortex` または `serena`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
 | `date_format` | string | いいえ | タイムスタンプ形式（`ISO`、`US`、`EU`）。デフォルトは `ISO` です。 |
 | `timezone` | string | いいえ | タイムゾーン識別子（例: `Asia/Seoul`）。省略するとホストのシステムタイムゾーンを使います。 |
 | `auto_update_cli` | boolean | いいえ | `oma update` が CLI も同時に更新するかどうか。パッケージマネージャーの完了を待ち、PATH が選択するバージョンを確認します。デフォルトは `true` で、`false` にすると無効になります。CLI がプロジェクトのアセットより古い場合、`oma update` はまず CLI を更新し、再実行を求めます。更新できない場合は、アセットを変更せずに停止します。 |
@@ -372,11 +373,12 @@ oma doctor
 
 このコマンドは次を確認します。
 - 選択したホスト CLI がインストールされ、実行できること。任意ツールは別に報告されます。
-- 設定した MCP サーバーのエントリが有効であること（`oma-code`、Gortex、Context7、DevTools など）。
+- 設定した MCP サーバーのエントリが有効であること（`oma-code`、Gortex、Serena、Context7、DevTools など）。
 - 有効な SKILL.md フロントマターを持つスキルファイルが存在すること。
 - シンボリックリンクとフックスクリプトが有効な対象を指すこと。
 - ベンダー設定ファイルでフックが正しく設定されていること。
 - 選択したコードインテリジェンスとメモリのプロバイダーに到達できること（Gortex の場合は、現在のプロジェクトがデーモンの追跡対象に含まれているかも確認します）。
+- Serena の場合、`oma doctor` は `PATH` と MCP エントリを確認します。
 - `oma-config.yaml` が必須フィールドを含む有効な設定であること。
 
 問題がある場合、`oma doctor` は欠落または無効な項目を特定し、最初のタスクを止める問題と任意の統合に関する警告を分けて表示します。

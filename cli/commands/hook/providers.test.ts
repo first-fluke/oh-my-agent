@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
 import { runHookDispatch } from "./dispatch.js";
@@ -15,6 +15,7 @@ afterEach(() => {
 it.each([
   ["oma-code", "[OMA CODE PRIMER]"],
   ["gortex", "[OMA GORTEX PRIMER]"],
+  ["serena", "[OMA SERENA PRIMER]"],
 ])(
   "routes prompt hooks for %s without a conflicting primer",
   async (provider, primer) => {
@@ -22,6 +23,11 @@ it.each([
     roots.push(root);
     mkdirSync(join(root, ".agents"));
     vi.stubEnv("OMA_HOME", join(root, "oma-home"));
+    if (provider === "serena") {
+      const program = process.platform === "win32" ? "serena.exe" : "serena";
+      writeFileSync(join(root, program), "", { mode: 0o755 });
+      vi.stubEnv("PATH", root + delimiter + process.env.PATH);
+    }
     placeOmaCode(join(root, "oma-home"));
     writeFileSync(
       join(root, ".agents/oma-config.yaml"),

@@ -34,12 +34,11 @@ export const REMOVED_CONFIG_KEYS: readonly RemovedConfigKey[] = [
   {
     key: "serena",
     replacement:
-      "delete it; `oma-code` took the place of Serena and needs no settings",
+      "delete it and use `providers.code_intelligence: serena` for a separately installed Serena",
   },
   {
     key: "serena_reaper",
-    replacement:
-      "delete it; oma starts no Serena any more, so nothing is left to stop",
+    replacement: "delete it because OMA no longer manages Serena daemons",
   },
 ];
 

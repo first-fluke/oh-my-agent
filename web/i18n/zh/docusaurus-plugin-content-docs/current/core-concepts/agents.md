@@ -485,10 +485,10 @@ flowchart TD
 - 在其他地方搜索相似模式
 - 用户或当前工作流要求时，或 Bug 为 CRITICAL/HIGH 级别时，在 `.agents/results/bugs/` 下编写 Bug 报告（模板：`resources/bug-report-template.md`）
 
-**使用的代码智能工具（`oma-code` 或 Gortex）：**
-- `code_symbols` 或 Gortex 符号导航：定位函数
-- `code_references` 或 Gortex 影响分析：查找所有用法
-- `code_search` 或 Gortex 搜索：查找相似问题
+**使用的代码智能工具（`oma-code`、Serena 或 Gortex）：**
+- `code_symbols`、`find_symbol` 或 Gortex 符号导航：定位函数
+- `code_references`、`find_referencing_symbols` 或 Gortex 影响分析：查找所有用法
+- `code_search`、`search_for_pattern` 或 Gortex 搜索：查找相似问题
 
 ---
 

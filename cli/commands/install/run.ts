@@ -349,6 +349,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     // of one can only be recognized while both are equal.
     const oldEntries = moveToSharedFolder(installRoot).removed;
     let linkResult: ReturnType<typeof link> | null = null;
+    let activeProviders: ReturnType<typeof loadProviders>;
 
     try {
       try {
@@ -381,7 +382,9 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           installPreset: presetName,
         });
 
-        if (loadProviders(installRoot).semantic_memory === "agentmemory") {
+        // Match link's effective selection, including private project overrides.
+        activeProviders = loadProviders(installRoot);
+        if (activeProviders.semantic_memory === "agentmemory") {
           spinner.start("Preparing shared memory...");
           try {
             spinner.stop(
@@ -423,7 +426,10 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           await saveLocalVersion(installRoot, bundledVersion, getInstallMode());
         }
 
-        const postInstallMigrations = runMigrations(installRoot, { vendors });
+        const postInstallMigrations = runMigrations(installRoot, {
+          vendors,
+          providerSelected: true,
+        });
         if (postInstallMigrations.length > 0) {
           p.note(
             postInstallMigrations
@@ -514,7 +520,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       }
 
       // --- Code Intelligence ---
-      if (providerSelection.providers.code_intelligence === "gortex") {
+      if (activeProviders.code_intelligence === "gortex") {
         // A global install's root is $HOME, which is not a codebase. Tracking
         // it would crawl the whole home directory.
         if (getInstallMode() === "global") {
@@ -529,13 +535,13 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             if (gortex.ready) p.log.info(note);
             else p.log.warn(note);
         }
-      } else {
+      } else if (activeProviders.code_intelligence === "oma-code") {
         const { notes } = await setUpOmaCode((message) => p.log.info(message));
         for (const note of notes) p.log.warn(note);
       }
 
       // Recommended global git settings (opt-in; skipped in CI / --yes).
-      reportProviderSetup(providerSelection);
+      reportProviderSetup({ providers: activeProviders });
       await maybeApplyRecommendedGitConfig({ nonInteractive });
 
       // Task 32 — Outro next-steps guidance (T2.7)

@@ -88,6 +88,27 @@ describe("link re-approves the code-intelligence server for Claude Code", () => 
     });
   });
 
+  it("approves the selected Serena server and only its discovery tools", () => {
+    mkdirSync(join(root, ".agents", "hooks"));
+    writeFileSync(
+      join(root, ".agents", "oma-config.yaml"),
+      "vendors: [claude]\nproviders: {code_intelligence: serena}\n",
+    );
+    writeLocal({ disabledMcpjsonServers: ["serena", "oma-code"] });
+    link({ quiet: true });
+    expect(JSON.parse(readFileSync(localSettings, "utf8"))).toEqual({
+      disabledMcpjsonServers: ["oma-code"],
+      enabledMcpjsonServers: ["serena"],
+    });
+    const { permissions } = JSON.parse(
+      readFileSync(join(root, ".claude/settings.json"), "utf8"),
+    );
+    expect(permissions.allow).toContain("mcp__serena__search_for_pattern");
+    expect(permissions.allow).toContain("mcp__serena__find_symbol");
+    expect(permissions.allow).not.toContain("mcp__serena__*");
+    expect(permissions.allow).not.toContain("mcp__oma-code__*");
+  });
+
   it("does not create settings.local.json when Claude has not", () => {
     link({ quiet: true });
 

@@ -7,6 +7,24 @@
 
 `oma-code` is OMA's own program for questions about code. A question starts what it needs and ends it again: no shared server, no index, no cache, no cleanup timer. Its operations are `search`, `files`, `symbols`, `body`, `definition`, `references`, `diagnostics` and `status`.
 
+## Addendum · 2026-12-28 · Serena as an opt-in provider
+
+`oma-code` remains the default. Projects that need symbol navigation in languages
+such as Java, Go, Rust, Kotlin, Swift or Terraform can [select Serena](../capability-providers.md#serena).
+The user installs `serena` on `PATH`. The host starts it over stdio with
+`serena start-mcp-server --context ide --project-from-cwd`. OMA skips the
+`oma-code` download for this choice.
+
+This amends decision 4 below. Migration 046 changes the old template's
+`providers.code_intelligence: serena` to `oma-code` once and retires the
+managed installation. On fresh installs and after that migration, an explicit
+`oma install --code-intelligence serena` or config edit selects Serena and
+subsequent updates keep the choice.
+
+OMA does not install or upgrade Serena, patch Python, run daemons or reapers,
+or route Serena through `oma bridge`. The old settings remain ignored. The
+Dart check still uses `oma-code`, and OMA still reads legacy `.serena/` data.
+
 ## What users lose
 
 | Lost | Who notices it |

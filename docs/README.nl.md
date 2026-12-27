@@ -342,7 +342,7 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 | Refactor-guard | Markeert bij het stoppen bewerkte bestanden van meer dan 500 regels voor `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
 | Rol-guard | Voorkomt in Claude Code en Codex dat rollen die alleen reviewen of onderzoek doen het project bewerken, en dat welke rol dan ook `.agents/` bewerkt | `role_guard.enabled: false`; een wijziging via de shell wordt niet gezien |
 | Secret-guard | Blokkeert `git add` van `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` en vergelijkbare bestanden | Zet `OMA_SCM_ALLOW_SECRETS=1` vóór dat ene commando |
-| Code-search-guard | Blokkeert native recursief zoeken in het project, zodat de agent `oma-code` of Gortex gebruikt. Een commando dat ook ander werk doet wordt wel uitgevoerd, met een hint | `providers.code_intelligence_guard: off` |
+| Code-search-guard | Blokkeert native recursief zoeken in het project, zodat de agent `oma-code`, Serena of Gortex gebruikt. Een commando dat ook ander werk doet wordt wel uitgevoerd, met een hint | `providers.code_intelligence_guard: off` |
 | Testfilter | Houdt alleen fouten en samenvattingen uit de testuitvoer over, zodat er minder tokens worden verbruikt | `OMA_TEST_FILTER=0` |
 | Sessiegeheugen | Wanneer je van sessie wisselt of een sessie hervat (of na compaction), injecteert het opnieuw de recente events van de actieve sessie plus AgentMemory-recall | Geheugenprovider `none` of `OMA_NO_AGENTMEMORY=1` schakelt de recall uit; de lokale event-snapshot blijft |
 
@@ -369,7 +369,7 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 |---|---|---|
 | Docs | Context7 | — |
 | Web zoeken | Runtime-native zoekfunctie | Brave Search |
-| Code-intelligence | `oma-code` | Gortex (experimenteel) |
+| Code-intelligence | `oma-code` | Serena, Gortex (experimenteel) |
 | Semantisch geheugen | AgentMemory | Honcho (experimenteel), none |
 | Browser-MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -617,7 +617,7 @@ Plannen en het kiezen van de volgende stap blijven bij het model van je agent; o
 - **[Benchmarkrapport](../benchmarks/README.md)**: proefbuilds met oma, kale Claude Code, superpowers, ECC en oh-my-claudecode op één prompt, met methode, scores, screenshots en kanttekeningen
 - **[Ondersteunde agents](./SUPPORTED_AGENTS.md)**: ondersteuningsmatrix over runtimes heen
 - **[Uitgebreide documentatie](./AGENTS_SPEC.md)**: technische spec en architectuur
-- **[Capability-providers](./capability-providers.md)**: `oma-code`, en experimentele configuratie, routing en beperkingen van Gortex en Honcho
+- **[Capability-providers](./capability-providers.md)**: `oma-code`, Serena, en experimentele configuratie, routing en beperkingen van Gortex en Honcho
 
 > Geef het project een ster op GitHub.
 >

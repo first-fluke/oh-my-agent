@@ -205,7 +205,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--vendor <vendors>` | | `claude,qwen` のようなカンマ区切りのベンダー一覧を作成または更新します。 | 既存のベンダーディレクトリのみ |
 | `--preset <name>` | | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。省略時、`oma update` は新しいスキルの方針として保存済み `preset:` を再読み込みし、`oma update mcp` は保存済みのブラウザー選択がない場合にそのブラウザー初期値を再適用します。従来のスキル専用名はここでは受け付けません。 | 保存済み `preset:`（なければなし） |
 
-`oma update mcp` はブラウザー MCP サーバーを選択するときも同じ `--yes`、`--ci`、`--all`、`--vendor`、`--preset` 制御を使います。`--force` と `--with-new-skills` は使いません。
+`oma update mcp` はブラウザー MCP サーバーを選択するときも同じ `--yes`、`--ci`、`--all`、`--vendor`、`--preset` 制御を使います。`--force` と `--with-new-skills` は使いません。`providers.code_intelligence` に対応する MCP エントリも同期します。
 
 保存済み（または今回指定した）役割バンドルは、`--with-new-skills` が省略されたときの `oma update` における新しいスキルの方針も決めます。`all` はリリースで追加されたスキルを取り込みますが、厳選されたバンドル（`engineer`、`researcher`、`marketing`）は取り込みません。明示的に `--with-new-skills` を渡すと、どのバンドルでも新しいリリーススキルをインストールします。
 
@@ -735,7 +735,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `test-smells` | `[files...]` | `--base <ref>`, `--project-root <path>` (default: `.`), `--options <json>`, `--explain [smells...]`, `--json`, `--output <format>` | Find test smells in Vitest, pytest and Dart tests with oma-code |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
 | `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
-| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
+| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers and sync the configured code-intelligence MCP server |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |

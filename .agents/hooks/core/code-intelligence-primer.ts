@@ -53,8 +53,11 @@ export function detectCodeIntelligenceProvider(
   config?: HookConfig,
 ): CodeIntelligenceProvider | null {
   const selected = readProvidersValue(config, "code_intelligence");
-  if (selected === "gortex" || selected === "oma-code") return selected;
-  return selected === "serena" ? DEFAULT_CODE_PROVIDER : null;
+  return selected === "oma-code" ||
+    selected === "gortex" ||
+    selected === "serena"
+    ? selected
+    : null;
 }
 
 export type CodeIntelligenceGuardMode = "block" | "off";
@@ -82,12 +85,15 @@ export function detectCodeIntelligenceGuardMode(
 export function primerContext(
   provider: CodeIntelligenceProvider = DEFAULT_CODE_PROVIDER,
 ): string {
-  if (provider === "gortex") {
+  if (provider === "gortex" || provider === "serena") {
+    const label = provider === "gortex" ? "Gortex" : "Serena";
     return [
-      "[OMA GORTEX PRIMER]",
-      "For code work, use Gortex MCP tools for code search, navigation, impact, contracts and edits.",
+      `[OMA ${label.toUpperCase()} PRIMER]`,
+      provider === "gortex"
+        ? "For code work, use Gortex MCP tools for code search, navigation, impact, contracts and edits."
+        : "For code work, use Serena MCP tools. Search text with `search_for_pattern` and navigate with `get_symbols_overview`, `find_symbol` and `find_referencing_symbols`. Use `find_file` or `list_dir` for paths when available, otherwise use `git ls-files`.",
       "A PreToolUse hook guards native Grep, Glob and recursive shell search. Searches confined to ignored paths or paths outside this project are allowed.",
-      "Load deferred tools before use. While Gortex answers, native search is only for paths outside this project or ignored paths. If Gortex MCP tools are absent from this session or time out, do not retry them; list tracked project paths with `git ls-files` and use scoped `Read` or non-recursive single-file `grep -n` reads. When the hook lets a native search of the project through without a hint, that search is fine.",
+      `Load deferred tools before use. While ${label} answers, native search is only for paths outside this project or ignored paths. If ${label} MCP tools are absent from this session or time out, do not retry them. List tracked project paths with \`git ls-files\` and use scoped \`Read\` or non-recursive single-file \`grep -n\` reads. When the hook lets a native search of the project through without a hint, that search is fine.`,
     ].join("\n");
   }
   return [

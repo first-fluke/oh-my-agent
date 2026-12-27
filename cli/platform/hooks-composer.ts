@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostPath } from "../utils/host-folder.js";
+import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
+import { SERENA_SEARCH_TOOLS } from "../vendors/serena.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
 import {
   buildCodexWindowsHookCmd,
@@ -229,6 +231,23 @@ export function installHooksFromVariant(
     }
   }
   if (variant.extra) Object.assign(extra, variant.extra);
+  // The template's wildcard is safe for oma-code, whose tools only read.
+  // Do not extend it to Serena's editing or shell tools.
+  if (variant.vendor === "claude" && Array.isArray(extra.permissions?.allow)) {
+    const provider = loadProviders(
+      global ? sourceDir : targetDir,
+    ).code_intelligence;
+    if (provider !== "oma-code") {
+      const allow = extra.permissions.allow.filter(
+        (rule: unknown) => rule !== "mcp__oma-code__*",
+      );
+      if (provider === "serena")
+        allow.push(
+          ...SERENA_SEARCH_TOOLS.map((tool) => `mcp__serena__${tool}`),
+        );
+      extra.permissions = { ...extra.permissions, allow };
+    }
+  }
 
   // 4. Merge into settings file (or write Grok-native hook file).
   let settingsUpdated = false;

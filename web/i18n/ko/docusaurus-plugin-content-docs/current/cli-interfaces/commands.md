@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | 옵션 | 허용 값 |
 |:-------|:----------------|
 | `--preset <name>` | 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 프리셋(`frontend`, `research`, `fullstack` 등 나머지 [이름이 붙은 스킬 프리셋](../getting-started/installation.md#presets)) 중 하나입니다. 개별 Custom 선택은 대화형 메뉴를 사용합니다. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Honcho API origin (새 연결 기본값: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | Honcho 워크스페이스 ID (새 연결 기본값: `oma`) |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp`는 자체 `--yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` 옵션을 사용합니다. 선택한 프로젝트 범위 벤더에 대해 지원하는 브라우저 MCP 서버(Aside, Chrome DevTools, Firefox DevTools)를 선택합니다.
+`oma update mcp`는 자체 `--yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` 옵션을 사용합니다. 선택한 프로젝트 범위 벤더에 대해 지원하는 브라우저 MCP 서버(Aside, Chrome DevTools, Firefox DevTools)를 선택합니다. `providers.code_intelligence`에 해당하는 MCP 항목도 동기화합니다.
 
 ### uninstall
 
@@ -657,7 +658,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 이상 | 편집 도구가 없는 플랜 모드. 읽기만 하는 명령만 실행됩니다. |
 | `grok` | 1.0.114 이상 | 읽기 전용 샌드박스. 편집 도구도 없습니다. npm의 버전이며, 설치 프로그램으로 설치한 Grok은 이를 `public`으로 표시합니다. |
 
-- MCP 도구는 코드 인텔리전스 프로바이더의 도구 중 읽기만 하는 것만 쓸 수 있습니다. `gortex`에는 그런 도구가 없으므로 이때 리뷰어는 `rg`, `grep`, `find`로 검색합니다.
+- 리뷰어가 쓸 수 있는 MCP 도구는 `oma-code`의 읽기 전용 도구뿐입니다. `gortex` 또는 `serena`를 선택하면 `rg`, `grep`, `find`로 검색합니다.
 - Linux에서 `claude`의 샌드박스에는 `bubblewrap`과 `socat`이, `grok`의 샌드박스에는 `bubblewrap`이 필요합니다. `bubblewrap`이 없으면 Grok은 시작하지 않습니다. Claude Code는 샌드박스가 꺼져 있다고 알린 뒤, 읽기만 하는 명령과 사용자 설정이 허용한 명령만 실행합니다.
 - Windows에서는 `claude`와 `grok`에 이런 샌드박스가 없습니다. 사용자 설정이 허용한 명령은 여전히 파일을 변경할 수 있습니다. OMA는 리뷰를 시작할 때 이를 알립니다.
 - 두 가지 빈틈이 남습니다. 사용자 설정이 `sandbox.excludedCommands`에 적어 두고 규칙으로도 허용한 명령은 Claude Code가 샌드박스 밖에서 실행합니다. Linux에서는 Grok의 명령이 파일 권한을 변경할 수 있습니다.

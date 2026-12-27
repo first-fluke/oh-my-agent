@@ -10,8 +10,7 @@ import { isRecord } from "./type-guards.js";
  */
 export const PROVIDER_CHOICES = {
   docs: ["context7"],
-  // `serena` is what older releases wrote into every project.
-  code_intelligence: ["serena", "gortex", "oma-code"],
+  code_intelligence: ["oma-code", "gortex", "serena"],
   code_intelligence_guard: ["block", "off"],
   semantic_memory: ["agentmemory", "honcho", "none"],
 } as const;
@@ -33,12 +32,10 @@ function isChoice([selector, value]: [string, unknown]): boolean {
 export function withProviderDefaults(
   selected: ProviderSelectors,
 ): CapabilityProviders {
-  const code = selected.code_intelligence;
   return {
     docs: selected.docs ?? "context7",
     web: selected.web ?? "native",
-    code_intelligence:
-      code === undefined || code === "serena" ? DEFAULT_CODE_PROVIDER : code,
+    code_intelligence: selected.code_intelligence ?? DEFAULT_CODE_PROVIDER,
     code_intelligence_guard: selected.code_intelligence_guard ?? "block",
     semantic_memory: selected.semantic_memory ?? "agentmemory",
   };

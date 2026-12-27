@@ -25,7 +25,8 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **AI 驱动的 IDE 或 CLI**：至少安装一个受支持的主机，例如 Claude Code、Codex CLI、Qwen Code、Antigravity CLI（`agy`）、Cursor、OpenCode、Kimi Code CLI、Kiro、CommandCode、pi、GitHub Copilot 或 Hermes
 - **bun**：JavaScript 运行时和包管理器（安装脚本缺少时会自动安装）
 - **uv**：Python 包管理器（引导脚本缺少时会提供安装选项）
-- **代码智能提供商**：`oma-code` 是默认提供商。在提供商配置中选择后也支持 Gortex。安装器会下载 `oma-code`；如果失败，会发出警告并继续，之后可以用 `oma code install` 重试。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
+- **代码智能提供商**：`oma-code` 是默认提供商。安装器会下载 `oma-code`；如果失败，会发出警告并继续，之后可以用 `oma code install` 重试。选择 Gortex 后，项目模式的 `oma install` 和 `oma update` 会在项目尚未被跟踪时，将其注册到 Gortex 守护进程（`gortex track`），并通过 Gortex CLI 把 OMA 生成的目录加入该项目的排除列表；不会向项目目录写入任何内容。Gortex 本身需要单独安装。
+- 如需使用 Serena，请单独安装，确保 MCP 主机能通过 `PATH` 找到 `serena`。运行 `oma install --code-intelligence serena` 即可选择 Serena。OMA 会通过 stdio 注册 Serena，跳过 `oma-code` 下载，也不会启动后台服务。
 
 安装器按能力组织集成。钩子供应商包括 Antigravity、Claude、Codex、CommandCode、Copilot、Cursor、Grok、Kimi、Kiro 和 Qwen；OpenCode 与 pi 使用扩展桥接；Hermes 会获得技能链接；ZCode 会获得 MCP 服务器。你可以选择多个供应商，但第一次任务只需要选择计划使用的主机。
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | 是 | 当前[模型预设](./glossary.md#model-preset)键。`auto` 遵循当前运行时；固定键包括 `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro` 和 `mixed`。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
 | `preset` | string | 否 | 安装时选择并保存的角色安装预设（`all`、`engineer`、`researcher` 或 `marketing`）。`oma update` 会重新应用其新技能策略，`oma update mcp` 会重新应用其浏览器预填选项；向任一命令传入 `--preset` 可覆盖并持久化新的组合包。参见[预设](#presets)。该字段与 `model_preset` 不同。 |
 | `agents` | map | 否 | 按角色覆盖的模型设置；`agents.default` 包含 `cli`（仅由 `oma agent spawn` 读取：运行时未知时要启动的供应商）以及默认的 `effort`、`thinking` 和 `memory`。 |
-| `providers` | map | 否 | 能力提供商：`code_intelligence`（`oma-code` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
+| `providers` | map | 否 | 能力提供商：`code_intelligence`（`oma-code`、`gortex` 或 `serena`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
 | `date_format` | string | 否 | 时间戳格式（`ISO`、`US`、`EU`）。默认值：`ISO`。 |
 | `timezone` | string | 否 | 时区标识符（例如 `Asia/Seoul`）。省略时使用主机系统时区。 |
 | `auto_update_cli` | boolean | 否 | `oma update` 是否同时更新 CLI。该命令会等待包管理器完成，并检查 PATH 选中的版本。默认值：`true`（使用 `false` 退出）。如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并请你再运行一次；若无法更新，则在不更改资源的情况下停止。 |
@@ -371,11 +372,12 @@ oma doctor
 
 此命令会检查：
 - 选定的主机 CLI 已安装且可访问；可选工具会单独报告
-- 已配置的 MCP 服务器条目有效（例如 `oma-code`、Gortex、Context7 或 DevTools）
+- 已配置的 MCP 服务器条目有效（例如 `oma-code`、Gortex、Serena、Context7 或 DevTools）
 - 技能文件存在，且 SKILL.md 的前置元数据有效
 - 符号链接和钩子脚本指向有效目标
 - 供应商设置文件中的钩子配置正确
 - 选定的代码智能和内存提供商可访问（使用 Gortex 时，还会检查当前项目是否在守护进程的跟踪集合中）
+- 选择 Serena 时，`oma doctor` 会检查 `PATH` 和 MCP 条目。
 - `oma-config.yaml` 有效且包含必填字段
 
 如果发现问题，`oma doctor` 会指出缺失或无效的项目，并区分第一次任务的阻塞项与可选集成警告。

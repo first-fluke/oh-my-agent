@@ -85,7 +85,48 @@ it("saves selection and updates recorded vendors without downloading a release",
   expect(loadDevToolsBrowsers(root)).toEqual([]);
   expect(
     JSON.parse(readFileSync(join(root, ".mcp.json"), "utf-8")).mcpServers,
-  ).toEqual({});
+  ).toEqual({ "oma-code": { command: "oma-code", args: ["mcp"] } });
+});
+
+it("switches code providers without fetching a release or starting a server", async () => {
+  prompt.mockResolvedValue([]);
+  for (const provider of [
+    "oma-code",
+    "serena",
+    "gortex",
+    "serena",
+    "oma-code",
+  ]) {
+    writeFileSync(
+      join(root, ".agents/oma-config.yaml"),
+      `vendors: [claude, codex]\nproviders:\n  code_intelligence: ${provider}\n`,
+    );
+    await updateMcp({ yes: true });
+    const claude = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
+    const codex = parse(readFileSync(join(root, ".codex/config.toml"), "utf8"));
+    expect(Object.keys(claude.mcpServers)).toEqual([provider]);
+    expect(codex.mcp_servers).toEqual(claude.mcpServers);
+    expect(claude.mcpServers[provider].command).toBe(provider);
+  }
+});
+
+it("repairs only the selected project's rejected provider", async () => {
+  prompt.mockResolvedValue([]);
+  writeFileSync(
+    join(root, ".agents/oma-config.yaml"),
+    "vendors: [claude]\nproviders: {code_intelligence: serena}\n",
+  );
+  mkdirSync(join(root, ".claude"));
+  const local = join(root, ".claude/settings.local.json");
+  writeFileSync(
+    local,
+    JSON.stringify({ disabledMcpjsonServers: ["serena", "other"] }),
+  );
+  await updateMcp({ yes: true });
+  expect(JSON.parse(readFileSync(local, "utf8"))).toEqual({
+    disabledMcpjsonServers: ["other"],
+    enabledMcpjsonServers: ["serena"],
+  });
 });
 
 it("seeds the browser bundle and persists an explicit install preset", async () => {

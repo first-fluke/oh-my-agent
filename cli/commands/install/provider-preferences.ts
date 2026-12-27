@@ -4,6 +4,7 @@ import { createSearchProviderRegistry } from "../../platform/search-providers.js
 import { editConfig, openConfig } from "../../utils/config-edit.js";
 import { answered } from "../../utils/prompt-answer.js";
 import {
+  type CodeProviderName,
   type HonchoConfig,
   HonchoConfigSchema,
   type ProvidersConfig,
@@ -13,7 +14,7 @@ import {
 
 export type ProviderInstallOptions = {
   webSearch?: string;
-  codeIntelligence?: "oma-code" | "gortex" | "serena";
+  codeIntelligence?: CodeProviderName;
   semanticMemory?: "agentmemory" | "honcho" | "none";
   honchoUrl?: string;
   honchoWorkspace?: string;
@@ -75,6 +76,11 @@ export async function promptProviders(
             value: "gortex" as const,
             label: "Gortex",
             hint: "experimental — requires a separately installed Gortex",
+          },
+          {
+            value: "serena" as const,
+            label: "Serena",
+            hint: "install Serena separately and put `serena` on PATH",
           },
         ],
       }),
@@ -218,6 +224,10 @@ export function reportProviderSetup(selection: ProviderSelection): void {
   if (selection.providers.code_intelligence === "gortex")
     p.log.info(
       "Gortex selected. Install the latest Gortex separately and choose repositories to track; then run `oma doctor`.",
+    );
+  if (selection.providers.code_intelligence === "serena")
+    p.log.info(
+      "Serena selected. Install Serena separately and put `serena` on PATH. Run `oma doctor` to check the binary and MCP configuration.",
     );
   if (selection.providers.semantic_memory === "honcho")
     p.log.info(

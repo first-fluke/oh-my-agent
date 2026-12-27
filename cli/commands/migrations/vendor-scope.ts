@@ -26,6 +26,8 @@ export interface MigrationContext {
    *   (standalone migration runs, tests).
    */
   vendors: readonly CliVendor[] | null;
+  /** Install has already persisted the user's choice, even without a version stamp. */
+  providerSelected?: boolean;
   /** Record a file that requires user action before it can be migrated. */
   reportDeferred?: (message: string) => void;
 }

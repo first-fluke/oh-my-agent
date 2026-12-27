@@ -66,7 +66,7 @@ function catalogEntry(target: BrowserMcpTarget, server: unknown): unknown {
 }
 
 /** Servers that provider-mcp.ts registers. Older templates name Serena. */
-const CODE_SERVERS = [OMA_CODE_SERVER, "serena"];
+const CODE_SERVERS = [OMA_CODE_SERVER, "serena", "gortex"];
 
 /**
  * Old releases linked Cursor's file to the template. Such a link goes away

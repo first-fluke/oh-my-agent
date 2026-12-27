@@ -344,7 +344,7 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 | Garde refactor | À l'arrêt, signale à `refactor-engineer` les fichiers modifiés de plus de 500 lignes | Opt-in : `refactor_guard.enabled` |
 | Garde des rôles | Dans Claude Code et Codex, empêche les rôles qui ne font que relire ou rechercher de modifier le projet, et tous les rôles de modifier `.agents/` | `role_guard.enabled: false` ; une modification faite par le shell n'est pas vue |
 | Garde secrets | Bloque `git add` de `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` et fichiers similaires | Préfixe cette seule commande par `OMA_SCM_ALLOW_SECRETS=1` |
-| Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise `oma-code` ou Gortex. Une commande qui fait aussi autre chose s'exécute, avec un indice | `providers.code_intelligence_guard: off` |
+| Garde recherche de code | Bloque la recherche récursive native dans le projet pour que l'agent utilise `oma-code`, Serena ou Gortex. Une commande qui fait aussi autre chose s'exécute, avec un indice | `providers.code_intelligence_guard: off` |
 | Filtre de tests | Ne garde que les échecs et les résumés de la sortie des tests, pour dépenser moins de tokens | `OMA_TEST_FILTER=0` |
 | Mémoire de session | Quand tu changes de session ou en reprends une (ou après une compaction), réinjecte les événements récents de la session active, plus le rappel AgentMemory | Le fournisseur de mémoire `none` ou `OMA_NO_AGENTMEMORY=1` désactive le rappel ; le snapshot local des événements reste |
 
@@ -371,7 +371,7 @@ Ces pipelines signalent une source ou une clé vendor manquante au lieu de renvo
 |---|---|---|
 | Docs | Context7 | — |
 | Recherche Web | Recherche native du runtime | Brave Search |
-| Intelligence de code | `oma-code` | Gortex (expérimental) |
+| Intelligence de code | `oma-code` | Serena, Gortex (expérimental) |
 | Mémoire sémantique | AgentMemory | Honcho (expérimental), none |
 | MCP navigateur | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -619,7 +619,7 @@ La planification et le choix de la prochaine étape restent au modèle de ton ag
 - **[Rapport de benchmark](../benchmarks/README.md)** : builds d'essai avec oma, Claude Code seul, superpowers, ECC et oh-my-claudecode sur un prompt, avec méthode, scores, captures et limites
 - **[Agents supportés](./SUPPORTED_AGENTS.md)** : matrice de support entre runtimes
 - **[Documentation détaillée](./AGENTS_SPEC.md)** : spec technique et architecture
-- **[Fournisseurs de capacités](./capability-providers.md)** : `oma-code`, ainsi que configuration, routage et limites expérimentaux de Gortex et Honcho
+- **[Fournisseurs de capacités](./capability-providers.md)** : `oma-code`, Serena, ainsi que configuration, routage et limites expérimentaux de Gortex et Honcho
 
 > Ajouter une étoile au projet sur GitHub :
 >
