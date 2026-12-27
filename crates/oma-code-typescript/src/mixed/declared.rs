@@ -18,7 +18,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use super::attributes::{Attribute, attributes, name_of};
 use super::page::{behind, word_of_svelte};
 use super::tags::{Tags, Taker};
-use super::{outside, pieces, tag};
+use super::{Reach, outside, pieces, scripts, tag};
 use crate::pinned::{Kind, Part};
 use crate::role::Role;
 use crate::statements::{Reader, Token};
@@ -48,6 +48,11 @@ const DECLARING: [Kind; 19] = [
     Kind::VARIABLE_DECLARATION,
 ];
 
+/// Does this give something its name, whatever it is and wherever that comes from?
+pub fn gives_name(node: Node) -> bool {
+    NAMING.contains(&node.kind())
+}
+
 /// What gives a name to a value, a type or both, wherever that comes from.
 const NAMING: [Kind; 17] = [
     Kind::BINDING_ELEMENT,
@@ -69,7 +74,11 @@ const NAMING: [Kind; 17] = [
     Kind::VARIABLE_DECLARATION,
 ];
 
-/// Those of them that only say where it comes from.
+/// Does it only say where something comes from?
+fn is_import(node: Node) -> bool {
+    IMPORTS.contains(&node.kind())
+}
+
 const IMPORTS: [Kind; 4] = [
     Kind::IMPORT_CLAUSE,
     Kind::IMPORT_EQUALS_DECLARATION,
@@ -104,6 +113,8 @@ const DEEP: usize = 9;
 /// What a page declares, for the names in one of its modules.
 pub struct Declared<'t> {
     kind: &'t str,
+    path: &'t ProjectPath,
+    text: &'t str,
     module: &'t Tree,
     /// Can a declaration be missing in the trees, or be another one? That is so with a mistake.
     is_broken: bool,
@@ -122,47 +133,60 @@ pub struct Declared<'t> {
 }
 
 impl<'t> Declared<'t> {
-    /// `script`: the module of the page that has its scripts. It can be the same one.
+    /// The same where nobody asks for a name in a tag.
+    pub fn of(path: &'t ProjectPath, text: &'t str, script: &'t Tree, module: &'t Tree) -> Self {
+        let reach = Reach {
+            elements: false,
+            by_value: true,
+            everyone: false,
+        };
+        let tags = Tags::new(path, text, reach);
+        Self::new(path, text, tags, &BTreeSet::new(), script, module)
+    }
+
+    /// `script`: the module of the page that has its scripts. It can be the same one. `settled`: where a name in a tag is a
+    /// prop that a component declares itself.
     pub fn new(
         path: &'t ProjectPath,
         text: &'t str,
         tags: Tags,
+        settled: &BTreeSet<usize>,
         script: &'t Tree,
         module: &'t Tree,
     ) -> Self {
         let kind = path.extension().unwrap_or_default();
         let mut page = Self {
             kind,
+            path,
+            text,
             module,
             is_broken: script.root().has_mistake() || module.root().has_mistake(),
             tags: Vec::new(),
             props: Vec::new(),
             named: HashMap::default(),
-            others: BTreeSet::new(),
+            others: given_in_tags(path, text),
             tested: HashSet::default(),
         };
         let is_svelte = kind == "svelte";
         for part in pieces(path, text) {
-            let piece = &text[part.clone()];
-            if piece.starts_with('<') {
-                page.tags.push(name_of(text, part.start));
-                let head = part.start..tag(text, part.start, is_svelte);
-                let is_taken = tags.taker(head.clone()) == Taker::Somebody;
-                for Attribute { name, value } in attributes(text, head, is_svelte) {
-                    let called = &text[name.clone()];
-                    let value = value.map_or("", |value| &text[value]);
-                    page.others.extend(words(naming(called, value)));
-                    if is_taken && !called.starts_with("{...") {
-                        page.tags.push(name);
-                    }
-                }
-            } else if let Some(inside) = piece.strip_prefix('{').filter(|_| is_svelte) {
-                page.others.extend(words(naming_in_block(inside)));
+            if !text[part.clone()].starts_with('<') {
+                continue;
             }
+            page.tags.push(name_of(text, part.start));
+            let head = part.start..tag(text, part.start, is_svelte);
+            if tags.taker(head.clone()) != Taker::Somebody {
+                continue;
+            }
+            let names = attributes(text, head, is_svelte).map(|one| one.name);
+            let names = names.filter(|name| {
+                let is_settled = settled.range(name.clone()).next().is_some();
+                !is_settled && !text[name.clone()].starts_with("{...")
+            });
+            page.tags.extend(names);
         }
         for node in module.root().below() {
             let name = node.child(Part::Name);
-            if NAMING.contains(&node.kind()) && name.is_word() {
+            if gives_name(node) && name.is_word() {
                 page.named.entry(name.text()).or_default().push(node);
             }
             page.tested.extend(tested(node).filter_map(way));
@@ -183,6 +207,19 @@ impl<'t> Declared<'t> {
         }
         let name = self.module.name_at(end);
         !name.is_missing() && self.says(name)
+    }
+
+    /// Is a name in the template of a page of Vue a prop that the page declares itself? That one counts before what a tool
+    /// like Nuxt brings in, which only stands in for what the component does not have. Its script knows no props by name.
+    pub fn is_prop(&self, at: usize, end: u32) -> bool {
+        let name = self.module.name_at(end);
+        let is_variable = match Role::of(name) {
+            Role::Name => true,
+            Role::Key(_) => name.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT,
+            _ => false,
+        };
+        let is_in_script = || scripts(self.path, self.text).any(|part| part.contains(&at));
+        is_variable && !self.is_broken && self.has_prop(&name.text()) && !is_in_script()
     }
 
     fn says(&self, name: Node) -> bool {
@@ -239,21 +276,69 @@ impl<'t> Declared<'t> {
         }
     }
 
-    /// Does the page of Vue declare a prop with this name?
+    /// Does this component say itself that it has a prop with this name?
+    pub fn declares(&self, prop: &str) -> bool {
+        !self.is_broken
+            && match self.kind {
+                "vue" => is_whole(self.module.root()) && self.has_prop(prop),
+                "svelte" => self.exports(prop),
+                "astro" => self.declared("Props", prop, DEEP) == Some(true),
+                _ => false,
+            }
+    }
+
+    /// `export let total` and `let { total }: { total: number } = $props()` in a component of Svelte.
+    fn exports(&self, prop: &str) -> bool {
+        // `interface $$Props extends Cart` says more than the variables do, and so does a comment with a type.
+        let says_more = ["$$Props", "@type", "@props", "@satisfies"];
+        if says_more.iter().any(|word| self.text.contains(word)) {
+            return false;
+        }
+        exports(self.path, self.text, prop)
+            || self.module.root().below().any(|one| {
+                if one.kind() != Kind::VARIABLE_DECLARATION {
+                    return false;
+                }
+                let type_ = one.child(Part::Type);
+                let call = one.child(Part::Initializer);
+                if call.child(Part::Expression).text() != "$props" {
+                    return false;
+                }
+                if !type_.is_missing() {
+                    return self.is_own(type_, prop);
+                }
+                // Without a type the pattern says which ones there are.
+                one.child(Part::Name).children().any(|one| {
+                    let key = one.child(Part::PropertyName);
+                    let key = if key.is_missing() {
+                        one.child(Part::Name)
+                    } else {
+                        key
+                    };
+                    key.text() == prop && one.child(Part::DotDotDotToken).is_missing()
+                })
+            })
+    }
+
+    /// Does the page of Vue declare a prop with this name, and nobody else can have declared it, too?
     fn has_prop(&self, name: &str) -> bool {
-        self.props.iter().any(|one| {
+        let all = self.props.iter().map(|one| {
             let first = given(*one).next();
             match &*one.child(Part::Expression).text() {
                 "defineProps" => {
-                    let mut types = one.child(Part::TypeArguments).children();
-                    types.any(|type_| self.is_own(type_, name))
-                        || first.is_some_and(|all| lists(all, name))
+                    let types = one.child(Part::TypeArguments).children();
+                    let types = types.map(|type_| self.member(type_, name, DEEP));
+                    any(types.chain(first.map(|all| lists(all, name))))
                 }
-                // `const sum = defineModel("total")`
-                "defineModel" => first.is_some_and(|one| one.is_quoted() && one.text() == name),
+                // `const sum = defineModel("total")`, and `defineModel()` is the prop `modelValue`.
+                "defineModel" => match first.filter(|one| one.is_quoted()) {
+                    Some(one) => Some(one.text() == name),
+                    None => Some(name == "modelValue"),
+                },
                 _ => lists(one.child(Part::Initializer), name),
             }
-        })
+        });
+        any(all) == Some(true)
     }
 
     /// Has this value a member with this name because the page itself declares it?
@@ -335,7 +420,7 @@ impl<'t> Declared<'t> {
     /// Does the page import something by this name? With `export = cart` that can be a member of `cart`.
     fn is_imported(&self, name: &str) -> bool {
         let mut named = self.named.get(name).into_iter().flatten();
-        named.any(|one| IMPORTS.contains(&one.kind()))
+        named.any(|one| is_import(*one))
     }
 
     /// Is it a function of Vue? An app can have another one that is called the same.
@@ -405,6 +490,26 @@ impl<'t> Declared<'t> {
     }
 }
 
+/// The words with which the tags and blocks of a page declare something: `row` in `v-for="row in rows"` and in
+/// `{#each rows as row}`.
+pub fn given_in_tags<'t>(path: &ProjectPath, text: &'t str) -> BTreeSet<&'t str> {
+    let is_svelte = path.extension() == Some("svelte");
+    let mut out = BTreeSet::new();
+    for part in pieces(path, text) {
+        let piece = &text[part.clone()];
+        if piece.starts_with('<') {
+            let head = part.start..tag(text, part.start, is_svelte);
+            for Attribute { name, value } in attributes(text, head, is_svelte) {
+                let value = value.map_or("", |value| &text[value]);
+                out.extend(words(naming(&text[name], value)));
+            }
+        } else if let Some(inside) = piece.strip_prefix('{').filter(|_| is_svelte) {
+            out.extend(words(naming_in_block(inside)));
+        }
+    }
+    out
+}
+
 /// The part of an attribute that has the names of what it declares: `row` in `v-for="row in rows"` and in `let:row`.
 fn naming<'t>(attribute: &'t str, value: &'t str) -> &'t str {
     match attribute {
@@ -433,6 +538,7 @@ fn naming_in_block(inside: &str) -> &str {
     }
 }
 
+/// The words in a text, without its comments and quoted texts.
 fn words(text: &str) -> impl Iterator<Item = &str> {
     let mut read = Reader { text, at: 0 };
     let tokens = std::iter::from_fn(move || Some(read.token()));
@@ -504,27 +610,102 @@ fn given(call: Node) -> impl Iterator<Item = Node> {
 
 /// Is it `props: { total: Number }` in the object that a page of Vue exports as its component?
 fn is_props(entry: Node) -> bool {
-    let object = entry.parent();
-    let of = match object.parent().kind() {
-        // `export default defineComponent({ … })`
-        Kind::CALL_EXPRESSION => object.parent().parent(),
-        _ => object.parent(),
-    };
-    entry.child(Part::Name).text() == "props" && of.kind() == Kind::EXPORT_ASSIGNMENT
+    is_option(entry, "props")
 }
 
-/// Is this one of the props in `{ total: Number }` or `["total"]`?
-fn lists(props: Node, name: &str) -> bool {
-    match props.kind() {
-        Kind::AS_EXPRESSION => lists(props.child(Part::Expression), name),
-        Kind::ARRAY_LITERAL_EXPRESSION => props
-            .children()
-            .any(|one| one.is_quoted() && one.text() == name),
-        Kind::OBJECT_LITERAL_EXPRESSION => props
-            .children()
-            .any(|one| one.child(Part::Name).text() == name),
-        _ => false,
-    }
+/// Is it the entry with this name in that object, or in the one that `defineOptions` gets?
+pub fn is_option(entry: Node, name: &str) -> bool {
+    let object = entry.parent();
+    let call = object.parent();
+    // `export default defineComponent({ … })`. Behind a function an object says less than its parameters do.
+    let is_given = call.kind() == Kind::CALL_EXPRESSION && given(call).next() == Some(object);
+    let of = if is_given { call.parent() } else { call };
+    let is_own = of.kind() == Kind::EXPORT_ASSIGNMENT
+        || is_given && call.child(Part::Expression).text() == "defineOptions";
+    is_own && entry.child(Part::Name).text() == name
+}
+
+/// Does the script of a page of Vue say itself all that its component has? Others say more with `mixins: [shared]`, with
+/// `extends: Base` and with `export default mixins(Shared).extend({ … })`, and a class has what it extends.
+pub fn is_whole(script: Node) -> bool {
+    let is_base = |one: Node| {
+        ["extends", "mixins"]
+            .iter()
+            .any(|name| is_option(one, name))
+    };
+    let mut statements = script.children();
+    !script.below().any(is_base)
+        && statements.all(|one| {
+            let mut words = one.child(Part::Modifiers).children();
+            let value = one.child(Part::Expression);
+            match one.kind() {
+                Kind::EXPORT_ASSIGNMENT if value.kind() == Kind::CALL_EXPRESSION => {
+                    let maker = value.child(Part::Expression);
+                    let is_vue = maker.child(Part::Expression).text() == "Vue";
+                    let object = given(value).next();
+                    (is_vue || MAKERS.contains(&&*maker.text()))
+                        && object.is_none_or(|object| !object.children().any(is_spread))
+                }
+                Kind::EXPORT_ASSIGNMENT => {
+                    value.kind() == Kind::OBJECT_LITERAL_EXPRESSION
+                        && !value.children().any(is_spread)
+                }
+                _ => !words.any(|word| word.kind() == Kind::DEFAULT_KEYWORD),
+            }
+        })
+}
+
+/// These give back the component that they get.
+const MAKERS: [&str; 2] = ["defineComponent", "defineNuxtComponent"];
+
+/// Does the script that Svelte runs for each component have `export let total`?
+fn exports(path: &ProjectPath, text: &str, prop: &str) -> bool {
+    let mut scripts = scripts(path, text).filter_map(|part| {
+        let begin = tag(text, part.start, true);
+        let mut words = attributes(text, part.start..begin, true).map(|one| &text[one.name]);
+        // What the script for all of them exports is no prop.
+        let is_shared = words.any(|word| ["context", "module"].contains(&word));
+        (!is_shared).then_some(Reader {
+            text: &text[..part.end],
+            at: begin,
+        })
+    });
+    scripts.any(|mut read| {
+        let mut before = [Token::End; 2];
+        loop {
+            let token = read.token();
+            if token == Token::End {
+                return false;
+            }
+            if before == [Token::Word("export"), Token::Word("let")] && token == Token::Word(prop) {
+                return true;
+            }
+            before = [before[1], token];
+        }
+    })
+}
+
+/// Is this one of the props in `{ total: Number }` or `["total"]`? With `...others` nobody knows which of them counts.
+fn lists(props: Node, name: &str) -> Option<bool> {
+    let entries = props.children();
+    // Nobody can read `[key]: Number` and `[key]`.
+    let names: Vec<_> = match props.kind() {
+        Kind::AS_EXPRESSION => return lists(props.child(Part::Expression), name),
+        _ if props.children().any(is_spread) => return None,
+        Kind::ARRAY_LITERAL_EXPRESSION => entries
+            .map(|one| one.is_quoted().then(|| one.text()))
+            .collect(),
+        Kind::OBJECT_LITERAL_EXPRESSION => entries
+            .map(|one| Some(one.child(Part::Name).text()).filter(|key| !key.is_empty()))
+            .collect(),
+        _ => return None,
+    };
+    let has = names.iter().flatten().any(|one| one == name);
+    (has || names.iter().all(Option::is_some)).then_some(has)
+}
+
+fn is_spread(one: Node) -> bool {
+    [Kind::SPREAD_ASSIGNMENT, Kind::SPREAD_ELEMENT].contains(&one.kind())
 }
 
 /// Is it `null` or `undefined`, which have no members?
@@ -538,7 +719,7 @@ fn any(mut types: impl Iterator<Item = Option<bool>>) -> Option<bool> {
 }
 
 /// What an interface or a class extends or implements.
-fn bases(of: Node) -> impl Iterator<Item = Node> {
+pub fn bases(of: Node) -> impl Iterator<Item = Node> {
     let clauses = of.children();
     let clauses = clauses.filter(|one| one.kind() == Kind::HERITAGE_CLAUSE);
     clauses.flat_map(Node::children)
@@ -562,7 +743,7 @@ fn has_member(braces: Node, name: &str) -> Option<bool> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use oma_code_core::SourceText;
 
@@ -589,7 +770,7 @@ mod tests {
         let mut found = BTreeSet::new();
         for (module, tree) in read.iter().zip(&trees) {
             let tags = Tags::new(&path, &text, reach);
-            let page = Declared::new(&path, &text, tags, &trees[0], tree);
+            let page = Declared::new(&path, &text, tags, &BTreeSet::new(), &trees[0], tree);
             let places = module.places.iter();
             let places = places.map(|place| (source.from_utf16(place.start), place.end));
             found.extend(
@@ -632,6 +813,8 @@ mod tests {
             "defineProps({ °total: Number, cart: { type: Object } })",
             "defineProps([\"total\"])",
             "const sum = defineModel<number>(\"total\")",
+            "const sum = defineModel<number>(\"total\")\ndefineProps<{ name: string }>()",
+            "defineProps({ °total: Number, [name]: String })",
         ] {
             vue(script, template);
         }
@@ -649,7 +832,11 @@ mod tests {
             "type Props = { [name: string]: number }\ndefineProps<Props & { °total: number }>()",
             "type Props = Props\ndefineProps<Props>()",
             "defineProps({ ...all })",
+            "defineProps({ [name]: Number })",
+            "defineProps([name])",
             "defineProps(all)",
+            // The type can have it as well.
+            "const sum = defineModel<number>(\"total\")\nconst props = defineProps<Cart>()\nprops.total;",
             "interface Row { °total: number }",
         ] {
             vue(script, &template.replace('°', ""));
@@ -877,6 +1064,170 @@ mod tests {
             ),
         ] {
             check(path, text);
+        }
+    }
+
+    /// Does this component say itself that it has the prop?
+    #[track_caller]
+    fn declares(path: &str, text: &str, prop: &str) -> bool {
+        let (path, source) = (ProjectPath::new(path).unwrap(), SourceText::new(text));
+        let reach = Reach {
+            elements: false,
+            by_value: true,
+            everyone: false,
+        };
+        let names = BTreeMap::new();
+        let read = modules(&path, &source, &names, reach).unwrap();
+        let script = &read.modules[0];
+        let script = tree(script.path.as_str(), &script.text);
+        let page = Declared::of(&path, text, &script, &script);
+        page.declares(prop)
+    }
+
+    #[test]
+    fn props_that_a_component_of_vue_declares() {
+        for script in [
+            "defineProps<{ total: number }>();",
+            "interface Row { total?: number } interface Props extends Row { a: 1 } defineProps<Props>();",
+            "withDefaults(defineProps<{ total?: number }>(), { total: 1 });",
+            "defineProps([\"total\"]);",
+            "const a = defineModel<number>(\"total\"); defineProps<{ a: 1 }>();",
+        ] {
+            let text = format!("<script setup lang=\"ts\">{script}</script>");
+            assert!(declares("Row.vue", &text, "total"), "{script}");
+            assert!(!declares("Row.vue", &text, "sum"), "{script}");
+        }
+        for script in [
+            "defineProps<Cart>();",
+            "defineProps<Cart & { total: number }>();",
+            "const a = defineModel<number>(\"total\"); defineProps<Cart>();",
+            "interface Props extends Cart { total: number } defineProps<Props>();",
+            "defineProps({ ...all, total: Number });",
+            "defineProps<{ total: number }>(); defineOptions({ mixins: [shared] });",
+            "const total = 1;",
+            "defineProps<{ total: number }>(); const = {",
+        ] {
+            let text = format!("<script setup lang=\"ts\">{script}</script>");
+            assert!(!declares("Row.vue", &text, "total"), "{script}");
+        }
+        for (script, expected) in [
+            ("export default { props: { total: Number } };", true),
+            (
+                "export default defineComponent({ props: [\"total\"] });",
+                true,
+            ),
+            (
+                "export default Vue.extend({ props: { total: Number } });",
+                true,
+            ),
+            (
+                "export default { props: { total: Number }, mixins: [shared] };",
+                false,
+            ),
+            (
+                "export default defineComponent({ extends: Base, props: { total: Number } });",
+                false,
+            ),
+            (
+                "export default mixins(shared).extend({ props: { total: Number } });",
+                false,
+            ),
+            (
+                "export default { props: { total: Number }, ...shared };",
+                false,
+            ),
+            (
+                "export default defineComponent((props: Cart) => () => 1, { props: [\"total\"] });",
+                false,
+            ),
+            ("const row = { props: { total: Number } };", false),
+        ] {
+            let text = format!("<script lang=\"ts\">{script}</script>");
+            assert_eq!(declares("Row.vue", &text, "total"), expected, "{script}");
+        }
+        let model = "<script setup>const a = defineModel();</script>";
+        assert!(declares("Row.vue", model, "modelValue"));
+        assert!(!declares("Row.vue", model, "total"));
+    }
+
+    #[test]
+    fn props_that_other_components_declare() {
+        for (path, text, expected) in [
+            (
+                "a.svelte",
+                "<script lang=\"ts\">let { total }: { total: number } = $props();</script>",
+                true,
+            ),
+            (
+                "a.svelte",
+                "<script>let { total: sum = 1, ...rest } = $props();</script>",
+                true,
+            ),
+            ("a.svelte", "<script>export let total = 1;</script>", true),
+            (
+                "a.svelte",
+                "<script lang=\"ts\">interface Props { total: 1 } let props: Props = $props();</script>",
+                true,
+            ),
+            (
+                "a.svelte",
+                "<script>let { ...total } = $props();</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script>let { sum: total } = $props();</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script lang=\"ts\">let { total }: Cart = $props();</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script lang=\"ts\">interface $$Props extends Cart {} export let total;</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script>/** @type {import('./cart').Cart} */ let { total } = $props();</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script context=\"module\">export let total = 1;</script>",
+                false,
+            ),
+            (
+                "a.svelte",
+                "<script module>export let total = 1;</script>",
+                false,
+            ),
+            ("a.svelte", "<script>let total = 1;</script>", false),
+            (
+                "a.astro",
+                "---\ninterface Props { total: number }\n---\n<p>1</p>",
+                true,
+            ),
+            (
+                "a.astro",
+                "---\ntype Props = Omit<{ total: number }, \"a\">;\n---\n<p>1</p>",
+                true,
+            ),
+            (
+                "a.astro",
+                "---\ntype Props = Cart;\nconst { total } = Astro.props;\n---\n<p>1</p>",
+                false,
+            ),
+            (
+                "a.astro",
+                "---\nconst { total } = Astro.props;\n---\n<p>1</p>",
+                false,
+            ),
+            ("a.mdx", "export const total = 1\n\n{props.total}\n", false),
+        ] {
+            assert_eq!(declares(path, text, "total"), expected, "{text}");
         }
     }
 

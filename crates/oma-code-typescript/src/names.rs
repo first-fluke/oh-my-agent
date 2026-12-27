@@ -21,6 +21,7 @@ use crate::graph::{Graph, Modules, given_in, is_mixed};
 use crate::mixed::other_names;
 use crate::statements::{ALL, DEFAULT, Loaded, Passed, Statements, defaults_in, goes_on};
 
+mod registered;
 mod supplied;
 
 /// Who can use a declaration?
@@ -376,6 +377,7 @@ impl Finder<'_> {
         names.speaking.extend(sight.speaking.iter().cloned());
         names.files.extend(sight.with_name(names, None)?);
         self.supply_values(names, &sight.reach);
+        self.register(names, &sight.reach);
         names.holders = sight.reach;
         Ok(())
     }

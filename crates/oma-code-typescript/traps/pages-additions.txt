@@ -1,0 +1,194 @@
+=== package.json
+{ "name": "additions" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true,
+    "paths": { "~/*": ["./src/*"] }
+  }
+}
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+=== src/size.ts
+export interface Size { height: number } // is:Size/height
+export declare const size: Size;
+=== src/named.ts
+export interface Named { label: string } // is:Named/label
+=== src/line.ts
+export interface Line { count: number } // is:Line/count
+=== src/row.ts
+export interface Row { width: number } // is:Row/width
+=== types/shared.d.ts
+export {};
+declare global { type Shared = import("../src/cart").Cart; }
+=== types/more.d.ts
+type More = Partial<Shared> & { note: string };
+=== types/cart.d.ts
+// Two names that hold for everyone lead from here to `Cart`, and nothing is imported.
+export {};
+declare module "vue" { interface HTMLAttributes extends More {} }
+=== types/size.d.ts
+export {};
+type Sized = (typeof import("../src/size"))["size"];
+declare module "vue" { interface HTMLAttributes extends Sized {} }
+=== types/shop.d.ts
+export { Named } from "../src/named";
+export as namespace Shop;
+=== types/named.d.ts
+export {};
+declare module "vue" { interface HTMLAttributes extends Shop.Named {} }
+=== src/way1.ts
+export interface Way1 { way1: number } // is:Way1/way1
+=== src/way2.ts
+export interface Way2 { way2: number } // is:Way2/way2
+=== src/way3.ts
+export interface Way3 { way3: number } // is:Way3/way3
+=== src/way4.ts
+export interface Way4 { way4: number } // is:Way4/way4
+=== src/way5.ts
+export interface Way5 { way5: number } // is:Way5/way5
+=== src/way6.ts
+export interface Way6 { way6: number } // is:Way6/way6
+=== src/way7.ts
+export interface Way7 { way7: number } // is:Way7/way7
+=== src/way8.ts
+export interface Way8 { way8: number } // is:Way8/way8
+=== src/way9.ts
+export interface Way9 { way9: number } // is:Way9/way9
+=== src/way10.ts
+export interface Way10 { way10: number } // is:Way10/way10
+=== src/way11.ts
+export interface Way11 { way11: number } // is:Way11/way11
+=== src/way12.ts
+export interface Way12 { way12: number } // is:Way12/way12
+=== src/way13.ts
+export interface Way13 { way13: number } // is:Way13/way13
+=== src/way14.ts
+export interface Way14 { way14: number } // is:Way14/way14
+=== types/way1.d.ts
+export {};
+declare global {
+  // So Nuxt writes the types of an app.
+  export type { Way1 } from "../src/way1";
+}
+=== types/way2.d.ts
+type By2<T = import("../src/way2").Way2> = T & { note: string };
+=== types/way3.d.ts
+interface Shop3 { row: import("../src/way3").Way3 }
+type By3<T> = T extends { row: infer R } ? R : never;
+=== types/way4.d.ts
+declare function make4(): import("../src/way4").Way4;
+=== types/way5.d.ts
+declare const Base5: new () => import("../src/way5").Way5;
+declare class By5 extends Base5 {}
+=== types/way6.d.ts
+declare namespace Shop6 { type Row = import("../src/way6").Way6; }
+=== types/alias6.d.ts
+// No path stands here, so this is no module.
+import By6 = Shop6.Row;
+=== types/way7.d.ts
+export {};
+declare global { type Shared7 = import("../src/way7").Way7; }
+=== src/passing.ts
+export type Passed = Shared7;
+export type { Taken as By8 } from "./taking";
+=== types/way8.d.ts
+interface Shop8 { row: import("../src/way8").Way8 }
+=== src/taking.ts
+export type Taken = Shop8["row"];
+=== types/way9.d.ts
+export {};
+declare module "shop-kit" { interface Row9 extends Shared9 {} }
+=== types/shared9.d.ts
+type Shared9 = import("../src/way9").Way9;
+interface Shop10 { row: import("../src/way10").Way10 }
+=== types/way11.d.ts
+type By11 = import("../src/way11").Way11;
+=== types/way12.d.ts
+declare namespace Shop12 { type By12 = import("../src/way12").Way12; }
+=== types/way13.d.ts
+type Shared13 = import("../src/way13").Way13;
+=== src/shop13.ts
+export namespace Shop13 { export interface Row extends Shared13 {} }
+=== types/way14.d.ts
+declare module "way-kit" { export * from "~/way14"; }
+=== types/circle.d.ts
+export {};
+declare global {
+  // The package is not there, and here nothing else has this name.
+  export type { Circle } from "shop-kit";
+}
+=== types/ways.d.ts
+import type { Passed, By8 } from "../src/passing";
+import type { Row9 as By9, RowOf } from "shop-kit";
+import type { Shop13 } from "../src/shop13";
+import type { Way14 } from "way-kit";
+// Neither one is what stands behind an `extends`: one is a value, and the other one is not in `Shop12`.
+declare const By11: number;
+interface By12 { note: string }
+declare module "vue" {
+  interface HTMLAttributes extends Way1 {}
+  interface HTMLAttributes extends By2 {}
+  interface HTMLAttributes extends By3<Shop3> {}
+  interface HTMLAttributes extends ReturnType<typeof make4> {}
+  interface HTMLAttributes extends By5 {}
+  interface HTMLAttributes extends By6 {}
+  interface HTMLAttributes extends Passed {}
+  interface HTMLAttributes extends By8 {}
+  interface HTMLAttributes extends By9 {}
+  interface HTMLAttributes extends RowOf<Shop10> {}
+  interface HTMLAttributes extends By11 {}
+  interface HTMLAttributes extends Shop12.By12 {}
+  interface HTMLAttributes extends Shop13.Row {}
+  interface HTMLAttributes extends Way14 {}
+  interface HTMLAttributes extends Circle {}
+}
+=== types/worker.d.ts
+// A tool has written this. It has a member with the type of the question, and what is extended here has not.
+interface Base { line: import("../src/line").Line }
+declare namespace Cloud {
+  interface Props { main: typeof import("../src/line") }
+  interface Env extends Base {}
+}
+declare const Cloud: Cloud;
+interface Env extends Base {}
+interface HTMLElement extends Env {}
+interface Texts extends Record<keyof Env, { [Key in keyof Base]: Base[Key] }> {}
+type Strings<T extends Record<string, unknown>> = { [Key in keyof T]: T[Key] extends string ? T[Key] : string };
+interface Process extends Strings<Pick<Cloud.Env, "line">> {}
+interface Message { from: string }
+interface Mail extends Message {}
+declare module "cloud:mail" {
+  let _Message: { new (line: import("../src/line").Line): Message };
+  export { _Message as Message };
+}
+=== modules/shop.ts
+// Only who imports this one has its members.
+import type { Row } from "../src/row";
+export interface Options extends Partial<Row> { wide?: boolean }
+declare module "@nuxt/schema" { interface NuxtConfig { shop?: Options } }
+=== src/components/ShopRow.vue
+<script setup lang="ts">
+defineProps<{ total: number; height: number; label: string; count: number; width: number }>();
+</script>
+=== src/Page.vue
+<template>
+  <p :total="1" :height="1" label="a" /> <!-- open:Cart/total open:Size/height open:Named/label -->
+  <ShopRow :total="1" :height="1" label="a" /> <!-- open:Cart/total open:Size/height open:Named/label -->
+  <p :way1="1" /> <!-- open:Way1/way1 -->
+  <p :way2="1" /> <!-- open:Way2/way2 -->
+  <p :way3="1" /> <!-- open:Way3/way3 -->
+  <p :way4="1" /> <!-- open:Way4/way4 -->
+  <p :way5="1" /> <!-- open:Way5/way5 -->
+  <p :way6="1" /> <!-- open:Way6/way6 -->
+  <p :way7="1" /> <!-- open:Way7/way7 -->
+  <p :way8="1" /> <!-- open:Way8/way8 -->
+  <p :way9="1" /> <!-- open:Way9/way9 -->
+  <p :way10="1" /> <!-- open:Way10/way10 -->
+  <p :way11="1" /> <!-- open:Way11/way11 -->
+  <p :way12="1" /> <!-- open:Way12/way12 -->
+  <p :way13="1" /> <!-- open:Way13/way13 -->
+  <p :way14="1" /> <!-- open:Way14/way14 -->
+  <p :count="1" :width="1" />
+  <ShopRow :count="1" :width="1" />
+</template>

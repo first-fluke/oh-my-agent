@@ -137,6 +137,47 @@ export default { setup: () => ({ sum: useCart() }) };
 <template lang="pug">
 p= useCart() // open:useCart
 </template>
+=== apps/shop/types.ts
+export interface Shown { close: () => void }
+=== apps/shop/pages/prop.vue
+<script setup lang="ts">
+defineProps<{ close: () => void; sum: number }>();
+const shut = () => close(); // open:close
+</script>
+<template>
+  <b @click="close()" :title="{ close }.close" />
+  <CartItem :close /> <!-- open:Item -->
+  {{ close }} {{ $props.close }}
+</template>
+=== apps/shop/pages/listed.vue
+<script>
+export default { props: { close: Function } };
+</script>
+<template>
+  <b @click="close()" />
+</template>
+=== apps/shop/pages/model.vue
+<script setup lang="ts">
+const shown = defineModel<() => void>("close");
+</script>
+<template>
+  <b @click="close()" />
+</template>
+=== apps/shop/pages/prop-elsewhere.vue
+<script setup lang="ts">
+import type { Shown } from "../types";
+defineProps<Shown>();
+</script>
+<template>
+  <b @click="close()" /> <!-- open:close -->
+</template>
+=== apps/shop/pages/another-prop.vue
+<script setup lang="ts">
+defineProps<{ sum: number }>();
+</script>
+<template>
+  <b @click="close()" /> <!-- open:close -->
+</template>
 === apps/shop/lib/order.ts
 export const sumUp = () => 1; // is:sumUp
 === apps/shop/composables/orders.ts

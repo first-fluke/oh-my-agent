@@ -13,6 +13,7 @@ use crate::references::is_end_of_text;
 use crate::statements::{DEFAULT, Reader, Token, defaults_in};
 
 mod attributes;
+mod called;
 mod declared;
 mod markdown;
 mod module;
@@ -21,9 +22,10 @@ mod tags;
 
 pub use attributes::can_run;
 use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
-pub use declared::Declared;
+pub use called::{Given, Said, calls_itself, flat, own_name, sayings};
+pub use declared::{Declared, bases, given_in_tags, gives_name, is_option, is_whole};
 pub use module::Modules;
-pub use tags::{Tags, extends, is_of_elements};
+pub use tags::{ANY, Tags, components, extends, is_of_elements};
 
 /// Who knows the symbol of a question without an import.
 #[derive(Debug, Clone, Copy)]
@@ -50,6 +52,18 @@ pub fn modules<'n>(
         "astro" | "mdx" | "svelte" => page::page(path, source, names, reach),
         _ => None,
     }
+}
+
+/// The scripts of such a file.
+fn scripts(path: &ProjectPath, text: &str) -> impl Iterator<Item = Range<usize>> {
+    let pieces = pieces(path, text).into_iter();
+    pieces.filter(move |part| text[part.start..].starts_with("<script"))
+}
+
+/// Has the template of this page of Vue all that its script declares and imports? That is so with `<script setup>`.
+pub fn has_setup(path: &ProjectPath, text: &str) -> bool {
+    let mut heads = scripts(path, text).map(|part| part.start..tag(text, part.start, false));
+    heads.any(|head| attributes(text, head, false).any(|one| &text[one.name] == "setup"))
 }
 
 /// Where one of these names stands in code, and which one it is.

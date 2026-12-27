@@ -875,6 +875,27 @@ fn references_beside_the_tags_of_pages() {
     check(include_str!("../traps/pages-elements.txt"), false);
 }
 
+/// What the repository gives to a type of a package, an element or a component of that package can take. All names between
+/// that type and the one of the question count, and not that a file has both.
+#[test]
+fn references_beside_additions_for_pages() {
+    check(include_str!("../traps/pages-additions.txt"), false);
+}
+
+/// A component that declares the prop `total` itself takes no member of a type from elsewhere. That counts when every
+/// component that the tag can mean does it.
+#[test]
+fn references_beside_the_components_of_pages() {
+    check(include_str!("../traps/pages-props.txt"), false);
+}
+
+/// Nobody imports these components: a tool finds them in the folders of an app, or a script registers them for all pages.
+#[test]
+fn references_beside_the_called_components_of_pages() {
+    check(include_str!("../traps/pages-called.txt"), false);
+    check(include_str!("../traps/pages-registered.txt"), false);
+}
+
 /// In SvelteKit a page gets what the `load` beside it returns, and those of the layouts above. Its types say no more.
 #[test]
 fn references_in_the_files_of_a_route() {

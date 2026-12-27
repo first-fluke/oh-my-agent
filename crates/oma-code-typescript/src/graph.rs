@@ -1551,15 +1551,14 @@ impl<'q> Graph<'q> {
         self.declared.get(name).map_or(&[], Vec::as_slice)
     }
 
-    /// The names of all that these files declare, each with its files.
-    pub fn declaring(&self) -> impl Iterator<Item = (&str, &[ProjectPath])> {
-        let all = self.declared.iter();
-        all.map(|(name, files)| (name.as_str(), files.as_slice()))
-    }
-
     /// Does this file declare something for files that do not import it?
     pub fn speaks_for_everyone(&self, file: &ProjectPath) -> bool {
         self.for_everyone.contains(file)
+    }
+
+    /// All files that do.
+    pub fn for_everyone(&self) -> &BTreeSet<ProjectPath> {
+        &self.for_everyone
     }
 
     /// The files that could not be read.
@@ -2370,7 +2369,8 @@ pub fn is_module(path: &str, text: &str) -> bool {
             Token::Sign('{') => depth += 1,
             Token::Sign('}') => depth = depth.saturating_sub(1),
             Token::Word("import" | "export") if depth == 0 && !is_member => {
-                if ahead.token() != Token::Sign('(') {
+                let is_call = ahead.clone().token() == Token::Sign('(');
+                if !is_call && !(token == Token::Word("import") && is_alias(ahead)) {
                     return true;
                 }
             }
@@ -2391,6 +2391,18 @@ pub fn is_module(path: &str, text: &str) -> bool {
         }
         before = (before.1, token);
     }
+}
+
+/// Does `Row = Shop.Row` come next? Behind `import` that only gives another name to something.
+fn is_alias(mut read: Reader) -> bool {
+    let mut next = [read.token(), read.token(), read.token()];
+    if next[0] == Token::Word("type") && next[1] != Token::Sign('=') {
+        next = [next[1], next[2], read.token()];
+    }
+    let [Token::Word(_), Token::Sign('='), Token::Word(from)] = next else {
+        return false;
+    };
+    from != "require"
 }
 
 /// Does `= 1` or `.name = 1` come next? `is_whole`: also the first, as behind `module.exports`.
@@ -2635,6 +2647,14 @@ mod tests {
             ("a.ts", "namespace A { export const b = 1 }", true),
             ("a.ts", "const a = 1;\nexport { a }", false),
             ("a.ts", "const a = import('x')", true),
+            ("a.ts", "import A = B.C;", true),
+            ("a.ts", "import type A = B.C;", true),
+            ("a.ts", "import A = require('x')", false),
+            ("a.ts", "import type A = require('x')", false),
+            ("a.ts", "import type A from 'x'", false),
+            ("a.ts", "import type from 'x'", false),
+            ("a.ts", "export import A = B.C;", false),
+            ("a.ts", "export type A = B;", false),
             ("a.ts", "export {}; declare global { }", true),
             ("a.ts", "export {}; declare module 'x' { }", true),
             ("a.ts", "export {}; declare module /* y */ 'x' { }", true),

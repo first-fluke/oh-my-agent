@@ -11,10 +11,11 @@ use std::ops::Range;
 
 use oma_code_core::{Open, ProjectPath, SourceText, Why};
 
+use super::components::Components;
 use super::{Around, Search};
 use crate::doubt::{is_element, is_of_element};
 use crate::engine::Failure;
-use crate::graph::{Graph, is_mixed};
+use crate::graph::is_mixed;
 use crate::judge::Places;
 use crate::mixed::{self, Declared, Reach, Tags};
 use crate::names::Names;
@@ -41,9 +42,21 @@ pub(super) struct Pages<'n> {
     pub left: BTreeSet<(&'n ProjectPath, usize)>,
     /// The same in files that nobody can read as modules.
     pub unread: BTreeSet<(&'n ProjectPath, usize)>,
+    /// Names that a component takes.
+    pub given: Vec<Prop<'n>>,
 }
 
-impl Search<'_> {
+/// A name that a component takes, like `total` in `<Cart total="1">`.
+pub(super) struct Prop<'n> {
+    page: &'n ProjectPath,
+    at: usize,
+    /// How the tag is called.
+    tag: String,
+    /// The name of the question that stands here. It can be written in another way.
+    name: String,
+}
+
+impl<'q> Search<'q> {
     /// Writes these files as modules, for the next project that has them.
     pub(super) fn write_pages<'n>(
         &self,
@@ -59,6 +72,7 @@ impl Search<'_> {
             runs: BTreeMap::new(),
             left: BTreeSet::new(),
             unread: BTreeSet::new(),
+            given: Vec::new(),
         };
         for file in files {
             let text = self.texts.text(file);
@@ -72,6 +86,15 @@ impl Search<'_> {
                 pages.unread.extend(found.keys().map(|at| (file, *at)));
                 continue;
             };
+            if reach.by_value && !reach.elements {
+                let given = Tags::new(file, text.as_str(), reach).given(&found);
+                pages.given.extend(given.into_iter().map(|(at, tag)| Prop {
+                    page: file,
+                    at,
+                    tag: tag.to_owned(),
+                    name: found[&at].to_owned(),
+                }));
+            }
             pages.left.extend(read.left.iter().map(|at| (file, *at)));
             pages.runs.insert(file, read.runs);
             for module in read.modules {
@@ -96,7 +119,7 @@ impl Search<'_> {
     pub(super) fn pages(
         &self,
         compiler: &mut Compiler,
-        around: Around,
+        around: Around<'q>,
         names: &Names,
         subject: &Subject,
     ) -> Result<Vec<Open>, Failure> {
@@ -106,14 +129,40 @@ impl Search<'_> {
             return Ok(Vec::new());
         }
         let by_value = subject.is_member || names.as_property;
+        let extending = match by_value {
+            true => self.extending(compiler, around.graph, names, subject)?,
+            false => None,
+        };
         let reach = Reach {
-            elements: by_value && self.has_elements(compiler, around.graph, names, subject)?,
+            elements: by_value
+                && (around.graph.has_elements()
+                    || extending.as_deref().is_some_and(mixed::is_of_elements)
+                    || self.is_of_elements(compiler, subject)?),
             by_value,
             everyone: names.for_everyone,
         };
         let files = files.into_iter();
         let pages = self.write_pages(compiler, files.clone(), names, reach);
+        // Where a component declares the prop itself, its name in the tag is this prop. What a package declares is no member
+        // from here, unless a file of the repository gives it to a type there.
+        let is_own = !subject.adds && extending.is_none();
+        let mut components = Components::new(self, around, is_own);
+        let mut own: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
+        for one in &pages.given {
+            let Some(script) = pages.scripts.get(one.page) else {
+                continue;
+            };
+            let script = compiler.tree_of(script)?;
+            if components.declare(compiler, one.page, &script.tree, &one.tag, &one.name)? {
+                own.entry(one.page).or_default().insert(one.at);
+            }
+        }
+        let is_own = |(page, at): &(&ProjectPath, usize)| {
+            let own = own.get(*page);
+            own.is_some_and(|own| own.contains(at))
+        };
         let mut open = pages.left;
+        open.retain(|place| !is_own(place));
         open.extend(pages.unread);
         for file in files {
             let text = self.texts.text(file);
@@ -127,18 +176,33 @@ impl Search<'_> {
                 let text = self.texts.text(home);
                 let is_read = is_read(&file.tree);
                 let runs = |node: Node| reach.everyone && is_run(&text, node, &pages.runs[home]);
-                let named = places
-                    .iter()
-                    .filter(|place| !is_read || can_be_code(&file.tree, place, reach, &runs));
-                let named = named.map(|place| (text.from_utf16(place.start), place.end));
-                let mut named: Vec<_> = named.collect();
+                let script = match &pages.scripts[home] {
+                    script if script == module => file.clone(),
+                    script => compiler.tree_of(script)?,
+                };
+                let mut named = Vec::new();
+                for place in places {
+                    if is_read && !can_be_code(&file.tree, place, reach, &runs) {
+                        continue;
+                    }
+                    // `{one && <Cart total={1} />}`. In a script of Vue such a tag is a variable of that script.
+                    let name = file.tree.name_at(place.end);
+                    let tag = tag_around(name).filter(|_| {
+                        let is_read = is_read && !file.tree.has_mistake_in(0..place.end);
+                        is_read && !reach.elements && home.extension() != Some("vue")
+                    });
+                    if let Some(tag) = tag
+                        && components.declare(compiler, home, &script.tree, &tag, &name.text())?
+                    {
+                        continue;
+                    }
+                    named.push((text.from_utf16(place.start), place.end));
+                }
                 if subject.is_member && !named.is_empty() {
-                    let script = match &pages.scripts[home] {
-                        script if script == module => file.clone(),
-                        script => compiler.tree_of(script)?,
-                    };
-                    let tags = Tags::new(home, text.as_str(), reach);
-                    let page = Declared::new(home, text.as_str(), tags, &script.tree, &file.tree);
+                    let (tags, none) = (Tags::new(home, text.as_str(), reach), BTreeSet::new());
+                    let own = own.get(home).unwrap_or(&none);
+                    let (script, module) = (&script.tree, &file.tree);
+                    let page = Declared::new(home, text.as_str(), tags, own, script, module);
                     named.retain(|(at, end)| !page.has(*at, *end));
                 }
                 open.extend(named.into_iter().map(|(at, _)| (home, at)));
@@ -153,26 +217,13 @@ impl Search<'_> {
 }
 
 impl Search<'_> {
-    /// Can a member be something that an element of the browser takes, like the `title` of `<p title="1">`? The types
-    /// of the framework say what it takes. So the member has to belong to one of these, or a file of the repository gives
-    /// them the members of another type: `declare module "vue" { interface HTMLAttributes extends Cart {} }`.
-    fn has_elements(
-        &self,
-        compiler: &Compiler,
-        graph: &Graph,
-        names: &Names,
-        subject: &Subject,
-    ) -> Result<bool, Failure> {
+    /// Is it something that an element of the browser takes, like the `title` of `<p title="1">`? The types of the framework
+    /// say what it takes, so the member has to belong to one of these.
+    fn is_of_elements(&self, compiler: &Compiler, subject: &Subject) -> Result<bool, Failure> {
         let declared = compiler.tree_of(&subject.file)?;
         let name = declared.tree.name_at(subject.end);
         let mut around = name.above().map(|of| of.child(Part::Name).text());
-        let is_one = around.any(|of| mixed::is_of_elements(&of));
-        let gives = |(name, files): (&str, &[ProjectPath])| {
-            let extends = |file| mixed::extends(self.texts.text(file).as_str(), name);
-            mixed::is_of_elements(name) && files.iter().any(extends)
-        };
-        let is_wide = names.for_everyone;
-        Ok(is_one || graph.has_elements() || is_wide && graph.declaring().any(gives))
+        Ok(around.any(|of| mixed::is_of_elements(&of)))
     }
 }
 
@@ -204,6 +255,14 @@ fn can_be_code(tree: &Tree, place: &Range<u32>, reach: Reach, runs: &dyn Fn(Node
         return is_script(tag);
     }
     !text.is_missing() && runs(text)
+}
+
+/// The tag in an expression that has an attribute with this name.
+fn tag_around(name: Node) -> Option<String> {
+    match Role::of(name) {
+        Role::Attribute(all) => Some(all.parent().child(Part::TagName).text().into_owned()),
+        _ => None,
+    }
 }
 
 /// Are these the attributes of an element that only the browser knows, and not one with a class of its own?

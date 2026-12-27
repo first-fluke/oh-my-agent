@@ -1,0 +1,72 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "jsx": "preserve"
+  }
+}
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+}
+=== src/components/Box.vue
+<script setup lang="ts">
+import type { Cart } from "../cart";
+defineProps<Cart>();
+</script>
+=== src/components/Own.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/main.ts
+// Every component of the folder is there in all pages, each by a name that nobody reads here.
+declare const app: any;
+const all = import.meta.glob("./components/*.vue", { eager: true });
+for (const [path, one] of Object.entries(all)) app.component(called(path), (one as any).default);
+declare function called(path: string): string;
+=== src/Page.vue
+<template>
+  <Box total="1"></Box> <!-- open:Cart/total -->
+  <Own total="1"></Own> <!-- open:Cart/total -->
+  <p total="1"></p>
+</template>
+=== src/Imported.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+import Own from "./components/Own.vue";
+</script>
+<template>
+  <Own total="1"></Own>
+  <Box total="1"></Box> <!-- open:Cart/total -->
+</template>
+=== src/Row.tsx
+import type { Cart } from "./cart";
+export const Row = (props: Cart) => <b>{props.total}</b>; // use:Cart/total
+export const Other = (props: { total: number }) => <b>{props.total}</b>;
+=== src/shown.ts
+// Whoever shows the pages gives them these components.
+import { Row } from "./Row";
+export const shown = { Row, h1: Row };
+=== src/mdx-components.tsx
+import { shown } from "./shown";
+export const useMDXComponents = (components: any) => ({ ...components, ...shown });
+=== src/page.mdx
+# Title
+
+<Row total={1}>a</Row> {/* open:Cart/total */}
+
+{[1].map((one) => <Row total={one} />)} {/* open:Cart/total */}
+
+<b total={1}>a</b>
+=== src/other.mdx
+export const Own = (props) => <b>{props.total}</b>
+
+# Nothing here can have a cart
+
+<Own total={1}>a</Own>
+
+<Nobody total={1}>a</Nobody>
+=== src/Plain.vue
+<template><p total="1"></p></template>
