@@ -1,9 +1,11 @@
 /**
- * Which code files of a project have changed since the last look. Git keeps their
- * state in an index and objects of our own, so one look costs one `git status`,
- * and nothing in the repository changes.
+ * Which code files of a project have changed since the last look. A copy of Git's
+ * index has the state of the beginning, and beside it lies what has changed since
+ * then, as the agent knows it. So one look costs one `git status`, and nothing in
+ * the repository changes.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -16,25 +18,37 @@ import {
 import { join, resolve } from "node:path";
 import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
 import { COMPILED_FILE } from "../../io/oma-code.js";
-import { toPosixPath } from "../../utils/fs-utils.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
+import { atomicWriteFileSync } from "../../utils/safe-write.js";
 
 /** Nobody looks at a larger file. */
 export const MAX_FILE_BYTES = 1024 * 1024;
 /** Texts are kept of so many files that change at once. Each one is a file to write. */
 const MAX_TEXTS = 50;
-const FILES = [
-  // `COMPILED_FILE` in the words of Git.
-  "*.[jt]s",
-  "*.[cm][jt]s",
-  "*.[jt]sx",
-  "*.py",
-  "*.pyi",
-  "*.dart",
-  // Compilers leave folders like `.venv` out, too. OMA has its own files there.
-  ":(exclude,glob)**/.*/**",
-];
+/** So long a Git that was too slow may go on without us. */
+const LATE_MS = 60_000;
+/** Compilers leave folders like `.venv` out, too. OMA has its own files there. */
+const HIDDEN_FOLDER = /(?:^|\/)\.[^/]*\//;
 /** A new file, a changed one with its blob, or one in a merge: their lines in `git status`. */
 const CHANGED = /^(?:\? |1 .[^.] (?:\S+ ){5}(\S+) |u .. (?:\S+ ){8})(.+)$/s;
+const STATUS = [
+  // A split index would write a part of ours into the repository.
+  "-c",
+  "core.splitIndex=false",
+  // Git can keep in our index which new files a folder has, until the time of the
+  // folder changes. On macOS that saves most of a look. Git for Windows takes these
+  // times from a list that is behind, and misses new files.
+  "-c",
+  `core.untrackedCache=${process.platform === "darwin"}`,
+  // With the option for the same, Git does not use what it has kept.
+  "-c",
+  "status.showUntrackedFiles=all",
+  "status",
+  "--porcelain=v2",
+  "-z",
+  "--no-renames",
+  "--ignore-submodules=all",
+];
 
 export interface ChangedFile {
   /** From the folder of the project, with `/`. */
@@ -43,18 +57,19 @@ export interface ChangedFile {
   before: string | null;
 }
 
-interface Found {
-  path: string;
-  /** What Git calls its text at the last look. */
-  blob?: string;
-  isGone: boolean;
-}
+/** The state of a file without its text. Null when there is no file. */
+type Stamp = string | null;
 
 export class CodeLook {
   private readonly index: string;
-  private readonly objects: string;
+  /** What has changed since the beginning, as `[path, stamp]`. The first look writes it last. */
+  private readonly known: string;
+  /** Has the texts of these files. */
+  private readonly texts: string;
   /** Has the way from the root of the repository to the project. */
   private readonly place: string;
+  /** Names the Git that goes on without us. */
+  private readonly late: string;
 
   /**
    * `timeoutMs` is for the whole hook. A look gets a sixth of it, because the
@@ -66,106 +81,172 @@ export class CodeLook {
     private readonly timeoutMs: number,
   ) {
     this.index = join(folder, "index");
-    this.objects = join(folder, "objects");
+    this.known = join(folder, "known.json");
+    this.texts = join(folder, "texts");
     this.place = join(folder, "place");
+    this.late = join(folder, "late.json");
   }
 
-  /** False before the first look, which has nothing to compare with. */
+  /** False until the first look is done. Before that there is nothing to compare with. */
   get hasBegun(): boolean {
-    return existsSync(this.place);
+    return existsSync(this.known);
   }
 
-  /** The first look. What nobody has committed yet is no change for the next one. */
+  /**
+   * The first look. What nobody has committed yet is no change for the next one.
+   * When Git is too slow, another call goes on here.
+   */
   begin(): void {
-    rmSync(this.folder, { recursive: true, force: true });
-    const paths = ["--git-path", "index", "--git-path", "objects"];
-    const [place = "", index = "", objects = ""] = this.git(
-      ["rev-parse", "--show-prefix", ...paths],
-      { env: process.env },
-    )
-      .toString()
-      .split("\n");
-    mkdirSync(join(this.objects, "info"), { recursive: true, mode: 0o700 });
-    // There Git finds what is not in our objects.
-    writeFileSync(
-      join(this.objects, "info", "alternates"),
-      `${toPosixPath(resolve(this.project, objects))}\n`,
-    );
-    // Nobody has written one before the first `git add`.
-    const theirs = resolve(this.project, index);
-    if (existsSync(theirs)) copyFileSync(theirs, this.index);
-    this.note(this.find(place).map(({ path }) => path));
-    // Last, because it says that all is there.
-    writeFileSync(this.place, place);
+    if (this.hasBegun || !existsSync(this.place)) this.start();
+    const blobs = this.find(this.timeoutMs / 3);
+    if (blobs) this.note([...blobs.keys()]);
   }
 
-  /** What has changed since the last look. The next one does not name it again. */
+  /**
+   * What has changed since the last look. The next one does not name it again.
+   * When Git is too slow, that is nothing, and the next one names it.
+   */
   changes(): ChangedFile[] {
-    const place = readFileSync(this.place, "utf8");
-    const files = this.find(place, this.timeoutMs / 6);
-    const some = files.slice(0, MAX_TEXTS);
-    const texts = this.texts(some.flatMap(({ blob }) => blob ?? []));
-    this.note(files.map(({ path }) => path));
-    return some.flatMap(({ path, blob, isGone }) => {
-      const before = blob ? texts.get(blob) : null;
-      return isGone || before === undefined ? [] : [{ path, before }];
+    const blobs = this.find(this.timeoutMs / 6);
+    if (!blobs) return [];
+    const known = this.readKnown();
+    // Git does not name a file that is again as it was at the beginning.
+    const paths = new Set([...blobs.keys(), ...known.keys()]);
+    const changed = [...paths].sort().filter((path) => {
+      const stamp = this.stamp(path);
+      return stamp !== undefined && stamp !== known.get(path);
     });
+    if (changed.length === 0) return [];
+
+    const some = changed.slice(0, MAX_TEXTS);
+    const inGit = this.textsInGit(
+      some.flatMap((path) => (known.has(path) ? [] : (blobs.get(path) ?? []))),
+    );
+    const files = some.flatMap((path): ChangedFile[] => {
+      const blob = blobs.get(path);
+      const before = known.has(path)
+        ? known.get(path) && readText(this.copy(path))
+        : blob
+          ? inGit.get(blob)
+          : null;
+      const now = readText(join(this.project, path));
+      // Nobody has kept its text, it is gone, or only its time is new.
+      return before === undefined || now === undefined || now === before
+        ? []
+        : [{ path, before }];
+    });
+    // After a `git checkout` the index of the repository knows them all already.
+    if (changed.length > MAX_TEXTS) this.begin();
+    else this.note(changed);
+    return files;
   }
 
   /** The next look has nothing to say about these files as they are now. */
   note(paths: string[]): void {
-    const update = (some: string[], ...options: string[]) => {
-      if (some.length === 0) return;
-      // Left behind by a call that took too long. Nobody else writes our index.
-      rmSync(`${this.index}.lock`, { force: true });
-      this.git(
-        [
-          "update-index",
-          ...options,
-          "--add",
-          "--remove",
-          "--replace",
-          "-z",
-          "--stdin",
-        ],
-        { input: some.join("\0") },
-      );
-    };
-    update(paths.slice(0, MAX_TEXTS));
-    update(paths.slice(MAX_TEXTS), "--info-only");
+    const known = this.readKnown();
+    for (const [i, path] of paths.entries()) {
+      const stamp = this.stamp(path);
+      if (stamp === undefined) continue;
+      known.set(path, stamp);
+      const text = i < MAX_TEXTS && readText(join(this.project, path));
+      if (typeof text === "string") writeFileSync(this.copy(path), text);
+      else rmSync(this.copy(path), { force: true });
+    }
+    atomicWriteFileSync(this.known, JSON.stringify([...known]));
   }
 
-  private find(place: string, limit?: number): Found[] {
-    const status = this.git(
-      [
-        "status",
-        "--porcelain=v2",
-        "-z",
-        "--untracked-files=all",
-        "--no-renames",
-        "--ignore-submodules=all",
-        "--",
-        ...FILES,
-      ],
-      { limit },
-    );
-    return status
+  /** Makes our folder anew. */
+  private start(): void {
+    rmSync(this.folder, { recursive: true, force: true });
+    const [place = "", index = ""] = this.git(
+      ["rev-parse", "--show-prefix", "--git-path", "index"],
+      { env: process.env },
+    )
       .toString()
-      .split("\0")
-      .flatMap((line) => {
+      .split("\n");
+    mkdirSync(this.texts, { recursive: true, mode: 0o700 });
+    // Nobody has written one before the first `git add`.
+    const theirs = resolve(this.project, index);
+    if (existsSync(theirs)) copyFileSync(theirs, this.index);
+    writeFileSync(this.place, place);
+  }
+
+  /**
+   * The code files that are not as at the beginning, with what Git calls their
+   * texts there. Undefined when Git needs more time than the agent has. Then it
+   * goes on without us: what it reads now is at hand for the next look.
+   */
+  private find(limit: number): Map<string, string | undefined> | undefined {
+    const late = existsSync(this.late)
+      ? (JSON.parse(readFileSync(this.late, "utf8")) as LateGit)
+      : undefined;
+    if (late && Date.now() - late.at < LATE_MS && isProcessAlive(late.pid))
+      return undefined;
+    // Left behind by a call that took too long. Nobody else writes our index.
+    rmSync(`${this.index}.lock`, { force: true });
+    const place = readFileSync(this.place, "utf8");
+    // Without the patterns of our files: Git would compare every path with them.
+    const args = place ? [...STATUS, "--", "."] : STATUS;
+    const found = new Map<string, string | undefined>();
+    try {
+      for (const line of this.git(args, { limit }).toString().split("\0")) {
         const [, blob, name = ""] = CHANGED.exec(line) ?? [];
         const path = name.slice(place.length);
-        if (!COMPILED_FILE.test(path) || !isRefactorableFile(path)) return [];
-        const stat = lstatSync(join(this.project, path), {
-          throwIfNoEntry: false,
-        });
-        if (stat && (!stat.isFile() || stat.size > MAX_FILE_BYTES)) return [];
-        return [{ path, blob, isGone: !stat }];
-      });
+        if (
+          COMPILED_FILE.test(path) &&
+          !HIDDEN_FOLDER.test(path) &&
+          isRefactorableFile(path)
+        )
+          found.set(path, blob);
+      }
+    } catch (error) {
+      // Twice in a row, and Git is too slow for this repository.
+      if (late || (error as NodeJS.ErrnoException).code !== "ETIMEDOUT")
+        throw error;
+      this.goOn(args);
+      return undefined;
+    }
+    rmSync(this.late, { force: true });
+    return found;
   }
 
-  /** The texts of these blobs, without those of which nothing was kept. */
-  private texts(blobs: string[]): Map<string, string> {
+  private goOn(args: string[]): void {
+    const git = spawn("git", args, {
+      cwd: this.project,
+      // Without that, Windows would end it together with us.
+      detached: true,
+      env: this.env,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    git.on("error", () => {});
+    git.unref();
+    const late: LateGit = { pid: git.pid, at: Date.now() };
+    atomicWriteFileSync(this.late, JSON.stringify(late));
+  }
+
+  /** Undefined when nobody looks at such a file. */
+  private stamp(path: string): Stamp | undefined {
+    const stat = ifThere(() => lstatSync(join(this.project, path)));
+    if (!stat) return null;
+    if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return undefined;
+    return `${stat.size} ${stat.mtimeMs} ${stat.ctimeMs}`;
+  }
+
+  private readKnown(): Map<string, Stamp> {
+    return new Map(
+      this.hasBegun
+        ? (JSON.parse(readFileSync(this.known, "utf8")) as [string, Stamp][])
+        : [],
+    );
+  }
+
+  private copy(path: string): string {
+    return join(this.texts, createHash("sha256").update(path).digest("hex"));
+  }
+
+  /** The texts of these blobs, without those that the repository does not have. */
+  private textsInGit(blobs: string[]): Map<string, string> {
     const texts = new Map<string, string>();
     if (blobs.length === 0) return texts;
     const all = this.git(["cat-file", "--batch"], {
@@ -184,23 +265,21 @@ export class CodeLook {
     return texts;
   }
 
+  private get env(): NodeJS.ProcessEnv {
+    return {
+      ...process.env,
+      GIT_INDEX_FILE: this.index,
+      // What is missing in a partial clone is not worth a call to a server.
+      GIT_NO_LAZY_FETCH: "1",
+    };
+  }
+
   /** Throws when Git fails or takes too long. */
   private git(
     args: string[],
-    {
-      input = "",
-      limit = this.timeoutMs / 3,
-      env = {
-        ...process.env,
-        GIT_INDEX_FILE: this.index,
-        GIT_OBJECT_DIRECTORY: this.objects,
-        // What is missing in a partial clone is not worth a call to a server.
-        GIT_NO_LAZY_FETCH: "1",
-      } as NodeJS.ProcessEnv,
-    } = {},
+    { input = "", limit = this.timeoutMs / 3, env = this.env } = {},
   ): Buffer {
-    // A split index would write a part of ours into the repository.
-    return execFileSync("git", ["-c", "core.splitIndex=false", ...args], {
+    return execFileSync("git", args, {
       cwd: this.project,
       env,
       input,
@@ -209,5 +288,24 @@ export class CodeLook {
       timeout: Math.ceil(limit),
       windowsHide: true,
     });
+  }
+}
+
+interface LateGit {
+  pid?: number;
+  at: number;
+}
+
+const readText = (path: string) => ifThere(() => readFileSync(path, "utf8"));
+
+/** Undefined when there is no such file. */
+function ifThere<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    // The second one says that a folder on the way to it is a file now.
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw error;
   }
 }
