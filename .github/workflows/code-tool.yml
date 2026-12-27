@@ -8,11 +8,13 @@ on:
     paths:
       - crates/**
       - .github/scripts/fetch-ruff.sh
+      - .github/scripts/keep-salsa.sh
       - .github/workflows/code-tool.yml
   pull_request:
     paths:
       - crates/**
       - .github/scripts/fetch-ruff.sh
+      - .github/scripts/keep-salsa.sh
       - .github/workflows/code-tool.yml
   workflow_dispatch:
 
@@ -81,6 +83,9 @@ jobs:
       - name: Fetch the sources of ty
         run: ../.github/scripts/fetch-ruff.sh
 
+      - name: Keep what the cache has of ty
+        run: ../.github/scripts/keep-salsa.sh
+
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
@@ -113,6 +118,24 @@ jobs:
           done
           if [ "$failed$said" ] || ! git diff --exit-code third-party-licenses.txt; then
             echo "::error::Make the file again, as in crates/README.md. In crates/oma-code: cargo-about $arguments"
+            exit 1
+          fi
+
+      # It is a published crate with a small change, and nobody edits it by hand.
+      - name: The copy of salsa
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git diff --quiet HEAD^1 HEAD -- \
+            vendor ../.github/workflows/code-tool.yml
+          then
+            echo "Nothing has changed that it depends on."
+            exit
+          fi
+          vendor/salsa.sh
+          if [ "$(git status --porcelain vendor)" ]; then
+            git status --short vendor
+            git diff vendor
+            echo "::error::This is not what crates/vendor/salsa.sh makes. Change salsa.patch beside it, and run it."
             exit 1
           fi
 

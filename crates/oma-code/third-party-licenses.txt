@@ -4759,6 +4759,7 @@ DEALINGS IN THE SOFTWARE.
 ================================================================================
 MIT License
 
+salsa 0.29.0: https://crates.io/crates/salsa/0.29.0
 anyhow 1.0.105: https://crates.io/crates/anyhow/1.0.105
 camino 1.2.6: https://crates.io/crates/camino/1.2.6
 displaydoc 0.2.7: https://crates.io/crates/displaydoc/0.2.7
@@ -4777,7 +4778,6 @@ rustix 1.1.7: https://crates.io/crates/rustix/1.1.7
 rustversion 1.0.23: https://crates.io/crates/rustversion/1.0.23
 salsa-macro-rules 0.29.0: https://crates.io/crates/salsa-macro-rules/0.29.0
 salsa-macros 0.29.0: https://crates.io/crates/salsa-macros/0.29.0
-salsa 0.29.0: https://crates.io/crates/salsa/0.29.0
 serde 1.0.230: https://crates.io/crates/serde/1.0.230
 serde_core 1.0.230: https://crates.io/crates/serde_core/1.0.230
 serde_derive 1.0.230: https://crates.io/crates/serde_derive/1.0.230

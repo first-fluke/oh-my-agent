@@ -112,6 +112,9 @@ jobs:
       - name: Fetch the sources of ty
         run: .github/scripts/fetch-ruff.sh
 
+      - name: Keep what the cache has of ty
+        run: .github/scripts/keep-salsa.sh
+
       - name: Build
         working-directory: crates
         run: cargo build --locked --package oma-code

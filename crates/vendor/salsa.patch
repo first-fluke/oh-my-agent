@@ -1,0 +1,23 @@
+--- a/src/sync.rs
++++ b/src/sync.rs
+@@ -17,6 +17,8 @@
+         std::thread::available_parallelism()
+             .map(usize::from)
+             .unwrap_or(1)
++            // Changed for oma-code: every table has room of its own for each thread, and a question hardly fills one.
++            .min(2)
+     })
+ }
+ 
+--- a/src/table.rs
++++ b/src/table.rs
+@@ -16,7 +16,8 @@
+ 
+ pub(crate) mod memo;
+ 
+-const PAGE_LEN_BITS: usize = 7;
++// Changed for oma-code: it was 7. Most kinds of values have only a few, and each kind has at least one page.
++const PAGE_LEN_BITS: usize = 5;
+ const PAGE_LEN_MASK: usize = PAGE_LEN - 1;
+ const PAGE_LEN: usize = 1 << PAGE_LEN_BITS;
+ const _: () = assert!(PAGE_LEN <= u32::MAX as usize);
