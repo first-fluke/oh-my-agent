@@ -1,4 +1,4 @@
-//! Files with certain names, for a question that does not need all files.
+//! What a question about a few files knows of the others, without a look into every folder.
 //!
 //! Each package of a project has a file with its settings, like `pyproject.toml`, and a question about one file has to know
 //! where all of them lie. To look into every folder for that costs more than the rest of such a question. But what somebody
@@ -8,115 +8,243 @@
 use std::collections::HashSet;
 use std::iter;
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::files::ShortWalk;
 use crate::git::{self, Paths, Repository};
 use crate::{Context, Found, ProjectPath, Refusal};
 
-/// The files that Git tracks in a repository.
-struct Tracked {
-    /// What leads to it from the top of the outermost one: nothing, or like `vendor/own/`.
-    begin: String,
-    /// In the order of their paths, which begin in this repository.
+/// What Git tracks in a project, see [`Context::index`].
+#[derive(Debug, Default)]
+pub struct Index {
+    /// The paths in the project, in their order.
     files: Paths,
+    /// The repositories that these are from, by what leads there from the top of the outermost one: nothing, or like
+    /// `vendor/own/`.
+    begins: Vec<String>,
 }
 
-impl Tracked {
-    /// Reads the index of a repository, and those of the submodules in it that lie below the `root` of the project. Nothing
-    /// when nobody can read one of them.
-    fn read(
+impl Index {
+    pub(crate) fn of(context: &Context) -> Option<Self> {
+        let walk = ShortWalk::new(context);
+        let (repository, top, root) = walk.repository()?;
+        let mut index = Self::default();
+        index.add(repository, String::new(), (top, root))?;
+        Some(index.sorted())
+    }
+
+    /// The same with the repositories around these files of which the outermost one knows nothing.
+    pub(crate) fn with_those_around(
+        self: Arc<Self>,
+        context: &Context,
+        near: &[ProjectPath],
+    ) -> Option<Arc<Self>> {
+        let folders: HashSet<_> = near.iter().flat_map(|path| above(path.as_str())).collect();
+        let inner = folders.iter().filter(|folder| !folder.is_empty());
+        let mut inner = inner.map(|folder| context.root().path().join(folder).join(".git"));
+        if !inner.any(|git| git.exists()) {
+            return Some(self);
+        }
+        // When a rule ignores its folder, it is no part of the project.
+        let walk = ShortWalk::new(context);
+        let (_, top, root) = walk.repository()?;
+        let (_, mut inner) = walk
+            .files(|folder| folders.contains(&folder[root.len()..]))
+            .ok()?;
+        inner.retain(|(begin, _)| !self.begins.contains(begin));
+        if inner.is_empty() {
+            return Some(self);
+        }
+        let mut index = Self {
+            files: Paths::with_capacity(self.files.len(), self.files.size()),
+            begins: self.begins.clone(),
+        };
+        index.files.append(&self.files);
+        for (begin, repository) in inner {
+            index.add(&repository, begin, (top, root))?;
+        }
+        Some(Arc::new(index.sorted()))
+    }
+
+    /// Adds what a repository tracks, as far as it lies below the `root` of the project, and the same for its submodules.
+    /// Nothing when nobody can read one of them.
+    fn add(
+        &mut self,
         repository: &Repository,
         begin: String,
         (top, root): (&Path, &str),
-    ) -> Option<Vec<Self>> {
+    ) -> Option<()> {
+        // The outermost one can begin above the project. Each other one lies in it.
+        let (above, front) = match begin.strip_prefix(root) {
+            Some(front) => ("", front),
+            None => (root, ""),
+        };
         let git::Tracked {
             files, submodules, ..
         } = repository.tracked(None)?;
+        if front.is_empty() && above.is_empty() && self.files.len() == 0 {
+            self.files = files;
+        } else {
+            for path in files.iter().filter_map(|path| path.strip_prefix(above)) {
+                if front.is_empty() {
+                    self.files.push(path);
+                } else {
+                    self.files.push(&format!("{front}{path}"));
+                }
+            }
+        }
         let submodules = submodules.iter().map(|path| format!("{begin}{path}/"));
         let submodules: Vec<_> = submodules.filter(|it| it.starts_with(root)).collect();
-        let mut all = vec![Self { begin, files }];
+        self.begins.push(begin);
         for begin in submodules {
             // One that nobody has checked out is an empty folder.
             if let Some(inner) = Repository::at(&top.join(&begin)) {
-                all.extend(Self::read(&inner, begin, (top, root))?);
+                self.add(&inner, begin, (top, root))?;
             }
         }
-        Some(all)
+        Some(())
     }
 
-    /// Does it track something in this folder? The path begins at the top of the outermost repository and ends with a slash.
-    fn has_in(&self, folder: &str) -> bool {
-        let Some(folder) = folder.strip_prefix(&*self.begin) else {
-            // The repository itself can lie in there.
-            return self.begin.starts_with(folder);
+    /// A single index is already sorted. In a project with submodules one index follows another.
+    fn sorted(self) -> Self {
+        if self.begins.len() == 1 || self.paths().is_sorted_by(|one, other| one < other) {
+            return self;
+        }
+        let mut paths: Vec<_> = self.files.iter().collect();
+        paths.sort_unstable();
+        paths.dedup();
+        let mut files = Paths::with_capacity(paths.len(), self.files.size());
+        for path in paths {
+            files.push(path);
+        }
+        Self {
+            files,
+            begins: self.begins,
+        }
+    }
+
+    /// The files, in the order of their paths. Some can be gone from the disk.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.files.iter()
+    }
+
+    /// Is this one of them?
+    pub fn has(&self, path: &str) -> bool {
+        let number = self.files.find(|it| it < path);
+        self.files.get(number) == Some(path)
+    }
+
+    /// Those that lie somewhere in this folder.
+    pub fn inside(&self, folder: &str) -> impl Iterator<Item = &str> {
+        let begin = match folder {
+            "" => String::new(),
+            _ => format!("{folder}/"),
         };
-        let first = self.files.find(|path| path < folder);
-        let first = self.files.get(first);
-        first.is_some_and(|path| path.starts_with(folder))
+        let first = self.files.find(|path| path < begin.as_str());
+        let paths = self.files.iter().skip(first);
+        paths.take_while(move |path| path.starts_with(&begin))
     }
 }
 
-/// See [`Context::named`]. Nothing when only the list of all files can tell it: the project belongs to no repository, or
-/// nobody can read what Git tracks.
+/// See [`Context::named`]. Nothing when only the list of all files can tell it.
 pub(crate) fn named(
     context: &Context,
     names: &[&str],
     near: &[ProjectPath],
 ) -> Result<Option<Found<Vec<ProjectPath>>>, Refusal> {
-    let walk = ShortWalk::new(context);
-    let Some((repository, top, root)) = walk.repository() else {
+    let Some(index) = context.index(near) else {
         return Ok(None);
     };
-    let Some(tracked) = Tracked::read(repository, String::new(), (top, root)) else {
-        return Ok(None);
-    };
-    let has_name = |path: &&str| {
-        let folders = names.iter().filter_map(|name| path.strip_suffix(name));
-        let mut folders = folders.map(|folder| folder.is_empty() || folder.ends_with('/'));
-        folders.any(|is_whole| is_whole)
-    };
-    let with_name = |tracked: &Tracked| {
-        let paths = tracked.files.iter().filter(has_name);
-        let paths = paths.map(|path| format!("{}{path}", tracked.begin));
-        paths.collect::<Vec<_>>()
-    };
-    let mut known: HashSet<_> = tracked.iter().flat_map(with_name).collect();
-    known.retain(|path| path.starts_with(root));
-
-    let near = near.iter().map(|path| format!("{root}{}", path.as_str()));
-    let near: Vec<_> = near.collect();
+    let has_name = |path: &str| names.contains(&path.rsplit('/').next().unwrap_or(path));
+    let known = index.paths().filter(|path| has_name(path));
+    let known: HashSet<_> = known.collect();
     let packages = known.iter().filter_map(|path| outer(path));
     let packages: HashSet<_> = packages.collect();
-    let around = near.iter().flat_map(|path| above(path));
+    let around = near.iter().flat_map(|path| above(path.as_str()));
     let around = around.chain(packages.iter().flat_map(|folder| above(folder)));
     let around: HashSet<_> = around.collect();
     let beside: HashSet<_> = packages.iter().filter_map(|it| outer(it)).collect();
     let goes_into = |folder: &str| {
-        let inside = format!("{folder}/");
         let is_new = |name: &&str| {
-            let file = format!("{inside}{name}");
-            !known.contains(&file) && top.join(&file).is_file()
+            let file = format!("{folder}/{name}");
+            !known.contains(&*file) && context.root().path().join(&file).is_file()
         };
         around.contains(folder)
-            || !tracked.iter().any(|tracked| tracked.has_in(&inside))
+            || index.inside(folder).next().is_none()
             || outer(folder).is_some_and(|it| beside.contains(it)) && names.iter().any(is_new)
     };
-    let (found, repositories) = walk.files(goes_into)?;
+    look(context, &index, &known, goes_into, has_name)
+}
+
+/// See [`Context::files_in`], and [`named`].
+pub(crate) fn files_in(
+    context: &Context,
+    folder: &str,
+) -> Result<Option<Found<Vec<ProjectPath>>>, Refusal> {
+    let Some(index) = context.index(&[]) else {
+        return Ok(None);
+    };
+    let tracked = index.inside(folder).collect();
+    let is_in = |path: &str| above(path).any(|above| above == folder);
+    let goes_into =
+        |path: &str| path == folder || is_in(path) || above(folder).any(|it| it == path);
+    look(context, &index, &tracked, goes_into, is_in)
+}
+
+/// See [`Context::lists`], and [`named`].
+pub(crate) fn lists(context: &Context, path: &str) -> Result<Option<bool>, Refusal> {
+    let Some(index) = context.index(&[]) else {
+        return Ok(None);
+    };
+    if !context.root().path().join(path).is_file() {
+        return Ok(Some(false));
+    }
+    if index.has(path) {
+        // The disk can spell it differently or a link can have taken its place.
+        let here = context
+            .root()
+            .locate(path)
+            .is_ok_and(|it| it.as_str() == path);
+        return Ok(Some(here));
+    }
+    let above: HashSet<_> = above(path).collect();
+    let goes_into = |folder: &str| above.contains(folder);
+    let found = look(context, &index, &HashSet::new(), goes_into, |it| it == path)?;
+    Ok(found.map(|found| match found {
+        Found::Complete(found) => !found.items().is_empty(),
+        Found::Incomplete(found) => !found.items().is_empty(),
+    }))
+}
+
+/// The files for which `is_it` holds in the folders that `goes_into` takes, together with these that Git tracks. It can track
+/// some that a rule ignores.
+fn look(
+    context: &Context,
+    index: &Index,
+    tracked: &HashSet<&str>,
+    goes_into: impl Fn(&str) -> bool + Sync,
+    is_it: impl Fn(&str) -> bool,
+) -> Result<Option<Found<Vec<ProjectPath>>>, Refusal> {
+    let walk = ShortWalk::new(context);
+    let Some((_, top, root)) = walk.repository() else {
+        return Ok(None);
+    };
+    let (found, repositories) = walk.files(|folder| goes_into(&folder[root.len()..]))?;
+    let mut inner = Index::default();
     for (begin, repository) in repositories {
-        if tracked.iter().all(|tracked| tracked.begin != begin) {
-            // The one around it does not know this one, and it can track what a rule ignores.
-            let Some(inner) = Tracked::read(&repository, begin, (top, root)) else {
-                return Ok(None);
-            };
-            known.extend(inner.iter().flat_map(with_name));
+        // The one around it knows nothing of this one.
+        let is_new = !index.begins.contains(&begin);
+        if is_new && inner.add(&repository, begin, (top, root)).is_none() {
+            return Ok(None);
         }
     }
     Ok(Some(found.map(|mut files| {
-        files.retain(|path| names.contains(&path.name()));
+        files.retain(|path| is_it(path.as_str()));
         let lower = |path: &ProjectPath| path.as_str().to_lowercase();
         let spelled: HashSet<_> = files.iter().map(lower).collect();
         let walked: HashSet<_> = files.iter().cloned().collect();
-        let tracked = known.iter().map(|path| &path[root.len()..]);
+        let tracked = tracked.iter().copied();
+        let tracked = tracked.chain(inner.paths().filter(|path| is_it(path)));
         let tracked = tracked.map(ProjectPath::of_disk).filter(|path| {
             // It can be deleted. And where the system does not care about upper and lower case, the disk can have another
             // spelling than Git: then the walk has come by a new folder, and has found the file under that one.
@@ -132,6 +260,7 @@ pub(crate) fn named(
         });
         files.extend(tracked);
         files.sort_unstable();
+        files.dedup();
         files
     })))
 }
@@ -179,6 +308,23 @@ mod tests {
     fn listed(context: &Context) -> Vec<String> {
         context.listed().unwrap();
         shown(context.named(&NAMES, &[]))
+    }
+
+    /// Each folder and each of these files is asked for alone, and the list of all files has to say the same.
+    fn check_alone(project: &Project, files: &[&str]) {
+        let (alone, all) = (project.context(), project.context());
+        all.listed().unwrap();
+        let folders: HashSet<_> = files.iter().flat_map(|path| above(path)).collect();
+        for folder in folders.into_iter().filter(|folder| !folder.is_empty()) {
+            let found = files_in(&alone, folder).map(|found| found.expect("nobody needs the list"));
+            let expected = all.files_in(&ProjectPath::of_disk(folder));
+            assert_eq!(shown(found), shown(expected), "{folder}");
+        }
+        for path in files {
+            let expected = all.lists(&ProjectPath::of_disk(path)).unwrap();
+            assert_eq!(lists(&alone, path).unwrap(), Some(expected), "{path}");
+        }
+        assert!(!alone.is_listed());
     }
 
     #[test]
@@ -233,6 +379,23 @@ mod tests {
         near.push("tools/setup.py");
         let asked = ["libs/deep/far/d.py", "tools/new.py"];
         assert_eq!(find(&context, &asked), near);
+        check_alone(
+            &project,
+            &[
+                "apps/api/node_modules/a/p.toml",
+                "apps/api/src/a.py",
+                "apps/gone/p.toml",
+                "apps/new/p.toml",
+                "apps/old/setup.py",
+                "gen/new/p.toml",
+                "gen/tracked/p.toml",
+                "libs/deep/new/a/p.toml",
+                "new/a/b/none.py",
+                "new/a/b/setup.py",
+                "node_modules/a/p.toml",
+                "tools/setup.py",
+            ],
+        );
         assert_eq!(listed(&context), near);
         // Now somebody has listed all files.
         assert_eq!(shown(context.named(&NAMES, &[])), near);
@@ -248,6 +411,12 @@ mod tests {
         std::fs::rename(path("moved"), path("apps")).unwrap();
         assert_eq!(find(&project.context(), &[]), ["apps/Api/p.toml"]);
         assert_eq!(listed(&project.context()), ["apps/Api/p.toml"]);
+        let context = project.context();
+        for file in ["apps/Api/p.toml", "Apps/Api/p.toml"] {
+            let path = ProjectPath::new(file).unwrap();
+            assert_eq!(context.lists(&path).unwrap(), file.starts_with("apps/"));
+        }
+        assert!(!context.is_listed());
     }
 
     #[test]
@@ -294,6 +463,32 @@ mod tests {
         found.retain(|path| path != "vendor/own/b/setup.py" && path != "vendor/own/new/setup.py");
         assert_eq!(found, expected);
         assert_eq!(listed(&project.context()).len(), expected.len() + 2);
+        let mut files = expected.to_vec();
+        files.extend([
+            "unknown/gen/other/p.toml",
+            "unknown/deep/d.py",
+            "vendor/own/gen/p.toml",
+        ]);
+        files.extend([
+            "vendor/own/b/setup.py",
+            "vendor/own/new/setup.py",
+            "trees/two/a.py",
+        ]);
+        check_alone(&project, &files);
+        // The outer one knows nothing of a repository that nobody has added to it.
+        let known = |near: &[&str]| project.context().index(&paths(near)).unwrap();
+        let added = [
+            "a.py",
+            "vendor/own/.gitignore",
+            "vendor/own/b/c.py",
+            "vendor/own/p.toml",
+        ];
+        assert_eq!(Vec::from_iter(known(&["a.py"]).paths()), added);
+        let index = known(&["unknown/deep/d.py"]);
+        assert!(index.has("unknown/gen/p.toml") && index.has("vendor/own/b/c.py"));
+        assert!(!index.has("unknown/p.toml") && !index.has("unknown/gen"));
+        let inside: Vec<_> = index.inside("unknown").collect();
+        assert_eq!(inside, ["unknown/deep/d.py", "unknown/gen/p.toml"]);
     }
 
     #[test]
@@ -319,6 +514,15 @@ mod tests {
         assert_eq!(listed(&context("app")), expected);
         // The rule that ignores it says nothing about what is in it.
         assert_eq!(find(&context("work"), &[]), ["d/p.toml"]);
+        let app = context("app");
+        let index = app.index(&[]).unwrap();
+        assert_eq!(Vec::from_iter(index.paths()), ["a/p.toml", "b/c.py"]);
+        let found = |folder: &str| shown(files_in(&app, folder).map(Option::unwrap));
+        assert_eq!(found("b"), ["b/c.py", "b/p.toml"]);
+        assert_eq!(found("lib"), [""; 0]);
+        for (path, is_there) in [("new/p.toml", true), ("a/p.toml", true), ("p.toml", false)] {
+            assert_eq!(lists(&app, path).unwrap(), Some(is_there), "{path}");
+        }
     }
 
     #[test]
@@ -327,10 +531,16 @@ mod tests {
         let project = Project::new(&files);
         let context = project.context();
         assert_eq!(named(&context, &NAMES, &[]).unwrap(), None);
+        assert_eq!(files_in(&context, "b").unwrap(), None);
+        assert_eq!(lists(&context, "b/c.py").unwrap(), None);
         assert_eq!(
             shown(context.named(&NAMES, &[])),
             ["a/p.toml", "b/setup.py"]
         );
+        let folder = ProjectPath::of_disk("b");
+        assert_eq!(shown(context.files_in(&folder)), ["b/c.py", "b/setup.py"]);
+        assert!(context.lists(&ProjectPath::of_disk("b/c.py")).unwrap());
+        assert!(!context.lists(&ProjectPath::of_disk("b/d.py")).unwrap());
         // A new repository tracks nothing.
         git(&project, "", "init -q");
         assert_eq!(find(&project.context(), &[]), ["a/p.toml", "b/setup.py"]);
@@ -380,6 +590,7 @@ mod tests {
             later.iter().for_each(|file| project.write(file, ""));
             let asked = files[pick(files.len())].as_str();
             let context = project.context();
+            check_alone(&project, &Vec::from_iter(files.iter().map(String::as_str)));
             let (found, all) = (find(&context, &[asked]), listed(&context));
             let tracked = git(&project, "", "ls-files");
             let tracked: Vec<_> = tracked.lines().collect();

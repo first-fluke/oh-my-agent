@@ -90,8 +90,8 @@ fn has(files: &Files, package: &[&str], name: &str) -> Result<bool, Refusal> {
         return Ok(false);
     }
     let mut is_there = false;
-    for folder in files.tree()?.around(package, name) {
-        for file in files.folders.files_of(folder) {
+    for folder in files.around(package, name)? {
+        for file in files.folders.files_of(&folder) {
             if is_taken(&*files.tokens(&file)?, package, name) {
                 return Ok(false);
             }

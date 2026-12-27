@@ -140,7 +140,13 @@ pub fn states(files: &Files, places: &[Place]) -> Result<Vec<State>, Refusal> {
 }
 
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-    let states = states(&Files::new(context), places)?;
+    let asked: Vec<_> = places.iter().map(|place| place.path.clone()).collect();
+    declared(&Files::about(context, &asked), places)
+}
+
+pub fn declared(files: &Files, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+    let context = files.context;
+    let states = states(files, places)?;
     let mut open = Vec::new();
     let mut found = Vec::with_capacity(places.len());
     let read = places.iter().map(|place| &place.path);
