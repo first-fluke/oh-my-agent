@@ -20,7 +20,7 @@ use crate::config::Config;
 use crate::disk::join;
 use crate::own::without_file_ending;
 use crate::program::{Came, Project};
-use crate::statements::{Reader, Token};
+use crate::statements::{Reader, Statements, Token};
 use crate::ways::Followed;
 
 mod census;
@@ -238,7 +238,7 @@ impl Having {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ambient {
     /// Files that declare something for everyone, ask for such files with `/// <reference`, or have only
-    /// declarations.
+    /// declarations. With them come the modules that pass on what they say.
     pub files: BTreeSet<ProjectPath>,
     /// Those of them that declare something for everyone.
     pub speaking: BTreeSet<ProjectPath>,
@@ -863,13 +863,55 @@ impl Graph<'_> {
         };
         let files: BTreeSet<_> = self.ambient.iter().filter(is_there).collect();
         let speaking = files.iter().filter(|file| self.speaks_for_everyone(file));
+        let passing = files.iter().filter_map(|file| self.passing().get(*file));
+        let passing = passing.flatten().map(|number| &self.files[*number]);
         let ambient = Rc::new(Ambient {
             speaking: speaking.copied().cloned().collect(),
-            files: files.into_iter().cloned().collect(),
+            files: files
+                .iter()
+                .copied()
+                .chain(passing.filter(is_there))
+                .cloned()
+                .collect(),
         });
         let mut around = self.around.borrow_mut();
         around.insert(project, ambient.clone());
         Ok(ambient)
+    }
+
+    /// The modules that only pass on what a file adds to them, by that file: `declare module "./index" { interface Cart { total:
+    /// number } }`, and `./index` has `export { Cart } from "./cart"`. The compiler does not load a module because of that. But
+    /// where the project has it, every `Cart` gets more, also for those who import it from `./cart`.
+    fn passing(&self) -> &HashMap<ProjectPath, Vec<usize>> {
+        self.passing.get_or_init(|| {
+            let of = |(file, keys): (&ProjectPath, &Vec<String>)| {
+                let modules = keys.iter().filter_map(|key| self.known.get(key));
+                let modules = modules.flat_map(|named| &named.files);
+                let modules = modules.map(|(_, number)| *number);
+                let modules: Vec<_> = modules
+                    .filter(|module| self.passes_on(*module, file))
+                    .collect();
+                (!modules.is_empty()).then(|| (file.clone(), modules))
+            };
+            self.described.iter().filter_map(of).collect()
+        })
+    }
+
+    /// Does a module have something from elsewhere to which this file can add?
+    fn passes_on(&self, module: usize, file: &ProjectPath) -> bool {
+        let text = self.context.read(&self.files[module]).ok();
+        let Statements {
+            imports,
+            exports,
+            stars,
+            ..
+        } = text.map_or_else(Statements::default, |text| Statements::read(text.as_str()));
+        let is_added = |name: &str| self.adding_to(name).contains(file);
+        let is_brought = |name: &str| imports.iter().any(|import| import.here == name);
+        let mut exports = exports.iter();
+        !stars.is_empty()
+            || exports
+                .any(|one| is_added(&one.here) && (one.from.is_some() || is_brought(&one.there)))
     }
 
     /// The import paths that the compiler finds in a file, but for those in its comments.

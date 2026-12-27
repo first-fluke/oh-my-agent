@@ -1302,3 +1302,27 @@ declare function pick<T>(of: T): T;
 declare const far: Record<"full" | "empty", Cart>;
 const near = pick<Record<^"full" | "empty", Cart>>(far);
 near.~full;
+##### a member behind a type that gets more by way of a module which only passes it on
+lists all files
+loads the project
+=== register.ts
+export interface Register {}
+=== index.ts
+export { Register } from "./register";
+=== more.ts
+export {};
+declare module "./index" { interface Register { rich: true } }
+=== rich.ts
+export interface Rich { ^total: number }
+=== plain.ts
+export interface Plain { total: number }
+=== b.ts
+import type { Register } from "./register";
+import type { Rich } from "./rich";
+import type { Plain } from "./plain";
+export interface Shelf { box: Register extends { rich: true } ? Rich : Plain }
+export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
+=== a.ts
+import { get, type Shelf } from "./b";
+declare const shelf: Shelf;
+get(shelf, "box").~total;
