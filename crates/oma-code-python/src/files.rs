@@ -8,24 +8,32 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
+use oma_code_core::{Context, Found, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use toml::Table;
 
 use crate::mentions::module_path;
+use crate::near::Near;
 use crate::search_path::{self, Changing};
 use crate::submodules::Further;
 use crate::tokens::{Kind, LOADERS, Tokens, in_name};
 
 pub struct Files<'c> {
     pub context: &'c Context,
+    /// Only for a question that needs nothing but what a few files need. Then nobody lists the whole project.
+    near: Option<Rc<Near<'c>>>,
+    /// The files that say how packages are built, and in how many folders the question was about files when somebody has
+    /// looked for them.
+    settings: RefCell<Option<(usize, Rc<[ProjectPath]>)>>,
     tokens: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
     imports: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
-    tree: OnceCell<Tree>,
-    /// The files that can be imported, by the last part of their names.
-    modules: OnceCell<HashMap<String, Vec<ProjectPath>>>,
+    tree: OnceCell<Rc<Tree>>,
+    /// The files that can be imported: those of the whole project, and those of which a question about a few files knows
+    /// without a list.
+    modules: OnceCell<Modules>,
+    near_modules: OnceCell<Modules>,
     /// Those that can change where Python looks for modules. Somebody has to read all files for that.
     pub changing: OnceCell<Changing>,
     own_names: OnceCell<HashSet<String>>,
@@ -59,8 +67,6 @@ pub struct Tree {
     modules: HashMap<String, Module>,
     /// The folders that have a module with this name.
     folders: HashMap<String, Vec<String>>,
-    /// The files that say how packages are built.
-    settings: Vec<ProjectPath>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,7 +80,7 @@ pub enum Module {
 }
 
 /// The endings of files that can be imported.
-const ENDINGS: [&str; 2] = ["py", "pyi"];
+pub const ENDINGS: [&str; 2] = ["py", "pyi"];
 /// The files that say that a folder is a package.
 pub const PACKAGE: [&str; 3] = ["pyproject.toml", "setup.py", "setup.cfg"];
 /// Those that say it to `ty`.
@@ -106,16 +112,11 @@ pub fn module_at(path: &Path) -> Option<Module> {
 }
 
 impl Tree {
-    fn new(files: &[ProjectPath]) -> Self {
+    /// Of all files of a project, or of those that count.
+    pub fn new<'f>(files: impl Iterator<Item = &'f str>) -> Self {
         let mut tree = Self::default();
-        for path in files {
-            if ["pyproject.toml", "setup.cfg", "setup.py"].contains(&path.name()) {
-                tree.settings.push(path.clone());
-            }
-            if Language::of(path) != Some(Language::Python) {
-                continue;
-            }
-            let (path, _) = path.as_str().rsplit_once('.').unwrap_or_default();
+        for path in files.filter(|path| is_code(path)) {
+            let (path, _) = path.rsplit_once('.').unwrap_or_default();
             if path == "__init__" {
                 tree.add("", Module::Package);
             } else if let Some(folder) = path.strip_suffix("/__init__") {
@@ -168,6 +169,16 @@ impl Tree {
         let folders = self.folders.get(name).into_iter().flatten();
         let folders = folders.filter(move |folder| Path::new(folder).ends_with(&package));
         folders.map(String::as_str)
+    }
+
+    /// The folders that are called like a package `a.b`, wherever they lie.
+    fn called(&self, package: &[&str]) -> Vec<String> {
+        let Some((name, above)) = package.split_last() else {
+            return vec![];
+        };
+        let folders = self.around(above, name).map(|folder| inside(folder, name));
+        let is_file = |path: &String| self.modules.get(path) == Some(&Module::File);
+        folders.filter(|path| !is_file(path)).collect()
     }
 
     /// Where the search for `a.b` in this folder ends: at the first file or package, also when there is no
@@ -289,6 +300,23 @@ impl<'c> Folders<'c> {
         }
         let folder = self.context.root().absolute(folder);
         names.iter().any(|name| folder.join(name).is_file())
+    }
+
+    /// The folders called like a package `a.b` to which somebody has come already, because an import leads there.
+    fn called(&self, package: &[&str]) -> Vec<String> {
+        let package = package.join("/");
+        let known = self.known.borrow();
+        let known = known.keys();
+        let known = known.filter(|path| Path::new(path).ends_with(&package));
+        known.cloned().collect()
+    }
+
+    /// The folders to which somebody has come already that have something with this name.
+    fn having(&self, name: &str) -> Vec<ProjectPath> {
+        let known = self.known.borrow();
+        let known = known.iter().filter(|(_, folder)| folder.has(name));
+        let paths = known.flat_map(|(path, _)| ProjectPath::new(path));
+        paths.collect()
     }
 
     /// Is this a folder without an `__init__.py`? Then it has no file of its own.
@@ -538,6 +566,48 @@ impl<'c> Folders<'c> {
     }
 }
 
+/// Files that can be imported, by the last part of their names.
+struct Modules(HashMap<String, Vec<ProjectPath>>);
+
+impl Modules {
+    fn new(files: Vec<ProjectPath>) -> Self {
+        let mut modules = HashMap::<_, Vec<_>>::default();
+        for file in files.into_iter().filter(|file| is_code(file.as_str())) {
+            let name = module_path(&file).rsplit('/').next().unwrap_or_default();
+            modules.entry(name.to_owned()).or_default().push(file);
+        }
+        Self(modules)
+    }
+
+    /// Those that are this whole module for a folder, and that folder.
+    fn having(&self, module: &[&str]) -> impl Iterator<Item = (ProjectPath, &ProjectPath)> {
+        let Self(modules) = self;
+        let files = module.last().and_then(|name| modules.get(*name));
+        let module = module.join("/");
+        files.into_iter().flatten().filter_map(move |file| {
+            let folder = module_path(file).strip_suffix(&module)?;
+            let is_whole = folder.is_empty() || folder.ends_with('/');
+            let folder = ProjectPath::new(folder).ok().filter(|_| is_whole)?;
+            Some((folder, file))
+        })
+    }
+}
+
+/// Can an import find this file, by its ending?
+pub fn is_code(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(stem, ending)| {
+        !stem.is_empty() && !stem.ends_with('/') && ENDINGS.contains(&ending)
+    })
+}
+
+/// The files. A folder that cannot be listed is named by the search for the name of the question.
+pub fn items(files: Found<Vec<ProjectPath>>) -> Vec<ProjectPath> {
+    match files {
+        Found::Complete(all) => all.into_items(),
+        Found::Incomplete(some) => some.into_items(),
+    }
+}
+
 /// The path of what has this name in a folder.
 pub fn inside(folder: &str, name: &str) -> String {
     let mut path = String::with_capacity(folder.len() + 1 + name.len());
@@ -564,15 +634,35 @@ impl<'c> Files<'c> {
     pub fn new(context: &'c Context) -> Self {
         Self {
             context,
+            near: None,
+            settings: RefCell::default(),
             tokens: RefCell::default(),
             imports: RefCell::default(),
             tables: RefCell::default(),
             tree: OnceCell::new(),
             modules: OnceCell::new(),
+            near_modules: OnceCell::new(),
             changing: OnceCell::new(),
             own_names: OnceCell::new(),
             further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
+        }
+    }
+
+    /// For a question that needs nothing but what these files need. In a repository nobody lists the whole project for it.
+    pub fn about(context: &'c Context, asked: &[ProjectPath]) -> Self {
+        let files = Self::new(context);
+        let near = Near::new(context, files.folders.clone(), asked);
+        Self {
+            near: near.map(Rc::new),
+            ..files
+        }
+    }
+
+    /// The question is about these files as well.
+    pub fn add(&self, asked: &[ProjectPath]) {
+        if let Some(near) = &self.near {
+            near.add(asked);
         }
     }
 
@@ -592,6 +682,7 @@ impl<'c> Files<'c> {
     /// The same project where some files have other texts.
     pub fn with<'t>(&self, texts: impl Iterator<Item = (&'t ProjectPath, &'t str)>) -> Self {
         let mut files = Self::new(self.context);
+        files.near.clone_from(&self.near);
         files.folders = Rc::clone(&self.folders);
         for (path, text) in texts {
             files.keep(path, Tokens::of(text));
@@ -667,13 +758,40 @@ impl<'c> Files<'c> {
 
     /// All files of the project.
     pub fn all(&self) -> Result<Vec<ProjectPath>, Refusal> {
-        // A folder that cannot be listed is named by the search for the name of the question.
-        let mut all = match self.context.unignored_files()? {
-            Found::Complete(all) => all.into_items(),
-            Found::Incomplete(some) => some.into_items(),
-        };
+        let mut all = items(self.context.unignored_files()?);
         all.extend(self.folders.gone.iter().cloned());
         Ok(all)
+    }
+
+    /// The files with Python in this folder.
+    pub fn code_in(&self, folder: &ProjectPath) -> Result<Vec<ProjectPath>, Refusal> {
+        let mut files = match &self.near {
+            Some(_) => items(self.context.files_in(folder)?),
+            None => self.all()?,
+        };
+        files.retain(|path| path.is_within(folder) && is_code(path.as_str()));
+        Ok(files)
+    }
+
+    /// Every file that can say how a package is built.
+    pub fn settings(&self) -> Result<Rc<[ProjectPath]>, Refusal> {
+        let count = self.near.as_ref().map_or(0, |near| near.count());
+        if let Some((known, settings)) = &*self.settings.borrow()
+            && *known == count
+        {
+            return Ok(settings.clone());
+        }
+        let settings = match &self.near {
+            Some(near) => near.settings()?,
+            None => {
+                let mut all = self.all()?;
+                all.retain(|path| PACKAGE.contains(&path.name()));
+                all
+            }
+        };
+        let settings: Rc<[_]> = settings.into();
+        self.settings.replace(Some((count, settings.clone())));
+        Ok(settings)
     }
 
     /// Does the import that this token belongs to lead out of the project? What it names is nowhere in it then.
@@ -686,8 +804,7 @@ impl<'c> Files<'c> {
         let named = named.map_or(&[][..], |(parts, _)| parts);
         let parts = import.module.iter().chain(named);
         let parts: Vec<_> = parts.map(|part| tokens.text(*part)).collect();
-        let tree = self.tree()?;
-        if parts.is_empty() || tree.has(&parts) || tree.has_end_of(&parts) {
+        if parts.is_empty() || self.has(&parts)? || self.has_end_of(&parts)? {
             return Ok(false);
         }
         Ok(!self.is_made_here(&parts)?)
@@ -695,8 +812,56 @@ impl<'c> Files<'c> {
 
     /// Can the project have a module with this whole name? Where `a/b.py` is, it does not have `a.c`.
     pub fn can_have(&self, module: &[&str]) -> Result<bool, Refusal> {
-        let tree = self.tree()?;
-        Ok(tree.has_whole(module) || tree.has_end_of(module) || self.is_made_here(module)?)
+        let has_whole = match &self.near {
+            None => self.tree()?.has_whole(module),
+            Some(near) => {
+                let is_there = |folder: &_| Ok(near.module(&joined(folder, module))?.is_some());
+                self.any_with(module, is_there)?
+            }
+        };
+        Ok(has_whole || self.has_end_of(module)? || self.is_made_here(module)?)
+    }
+
+    /// Can `a.b` be something in the project, wherever it lies?
+    fn has(&self, parts: &[&str]) -> Result<bool, Refusal> {
+        match &self.near {
+            None => Ok(self.tree()?.has(parts)),
+            Some(near) => self.any_with(parts, |folder| Ok(near.end(folder, parts)?.is_some())),
+        }
+    }
+
+    /// Is it so for a folder of the project that can have an `a`, when nobody lists all files? What stands in the tree can be
+    /// gone then, and it does not have what nobody has added to Git. But the search for an import has come by that.
+    fn any_with(
+        &self,
+        parts: &[&str],
+        is_it: impl Fn(&ProjectPath) -> Result<bool, Refusal>,
+    ) -> Result<bool, Refusal> {
+        let Some(name) = parts.first() else {
+            return Ok(false);
+        };
+        let known = self.tree()?.folders.get(*name).into_iter().flatten();
+        let mut folders: BTreeSet<_> = known.flat_map(|path| ProjectPath::new(path)).collect();
+        folders.extend(self.folders.having(name));
+        for folder in &folders {
+            if is_it(folder)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// See [`Tree::has_end_of`].
+    fn has_end_of(&self, parts: &[&str]) -> Result<bool, Refusal> {
+        let Some(near) = &self.near else {
+            return Ok(self.tree()?.has_end_of(parts));
+        };
+        for begin in 1..parts.len() {
+            if near.end(&ProjectPath::root(), &parts[begin..])? > Some(Module::Folder) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Does a module belong to a package that is made here, by its name? Its files can lie in a folder with another one.
@@ -713,8 +878,7 @@ impl<'c> Files<'c> {
             return Ok(known);
         }
         let mut names = HashSet::default();
-        let tree = self.tree()?;
-        for path in &tree.settings {
+        for path in &*self.settings()? {
             let Ok(text) = self.context.read(path) else {
                 continue;
             };
@@ -748,7 +912,11 @@ impl<'c> Files<'c> {
                 }
             }
         }
-        if tree.modules.get("") == Some(&Module::Package) {
+        let root = match &self.near {
+            Some(near) => near.module("")?,
+            None => self.tree()?.modules.get("").copied(),
+        };
+        if root == Some(Module::Package) {
             let folder = self.context.root().path().file_name();
             names.extend(folder.map(|name| name.to_string_lossy().to_lowercase()));
         }
@@ -796,8 +964,40 @@ impl<'c> Files<'c> {
         if let Some(known) = self.tree.get() {
             return Ok(known);
         }
-        let tree = Tree::new(&self.all()?);
+        let tree = match &self.near {
+            Some(near) => near.tree(),
+            None => Rc::new(Tree::new(self.all()?.iter().map(ProjectPath::as_str))),
+        };
         Ok(self.tree.get_or_init(|| tree))
+    }
+
+    /// Where the search for `a.b` in a folder ends, see [`Tree::end`].
+    pub fn end(&self, folder: &ProjectPath, parts: &[&str]) -> Result<Option<Module>, Refusal> {
+        match &self.near {
+            Some(near) => near.end(folder, parts),
+            None => Ok(self.tree()?.end(folder, parts)),
+        }
+    }
+
+    /// The folders of a package `a.b` that have a module with this name, wherever they lie.
+    pub fn around(&self, package: &[&str], name: &str) -> Result<Vec<String>, Refusal> {
+        let tree = self.tree()?;
+        let Some(near) = &self.near else {
+            return Ok(tree.around(package, name).map(str::to_owned).collect());
+        };
+        // Somebody can have written the module just now, or the whole package.
+        let mut folders = tree.called(package);
+        folders.extend(self.folders.called(package));
+        folders.extend(near.called(package));
+        folders.sort_unstable();
+        folders.dedup();
+        let mut around = Vec::new();
+        for folder in folders {
+            if near.module(&inside(&folder, name))?.is_some() {
+                around.push(folder);
+            }
+        }
+        Ok(around)
     }
 
     /// Has anybody listed the files of the project? That takes longer than most definitions.
@@ -808,24 +1008,28 @@ impl<'c> Files<'c> {
     /// The folders in which the project has a file or a package for this whole module, wherever they lie. This costs much
     /// less than the tree.
     pub fn with_module(&self, module: &[&str]) -> Vec<ProjectPath> {
-        let modules = self.modules.get_or_init(|| {
-            let mut modules = HashMap::<_, Vec<_>>::default();
-            let mut files = self.all().unwrap_or_default();
-            files.retain(|file| Language::of(file) == Some(Language::Python));
-            for file in files {
-                let name = module_path(&file).rsplit('/').next().unwrap_or_default();
-                modules.entry(name.to_owned()).or_default().push(file);
-            }
-            modules
-        });
-        let files = module.last().and_then(|name| modules.get(*name));
-        let folders = files.into_iter().flatten().filter_map(|file| {
-            let folder = module_path(file).strip_suffix(&*module.join("/"))?;
-            let is_whole = folder.is_empty() || folder.ends_with('/');
-            ProjectPath::new(folder).ok().filter(|_| is_whole)
-        });
+        let new = || Modules::new(self.all().unwrap_or_default());
+        let having = self.modules.get_or_init(new).having(module);
         // A module can have a stub beside it.
-        let folders: BTreeSet<_> = folders.collect();
+        let folders: BTreeSet<_> = having.map(|(folder, _)| folder).collect();
+        folders.into_iter().collect()
+    }
+
+    /// The same without a list of all files, when the question can do without. Then one that nobody has added to Git is only
+    /// found in the folders `asked`.
+    pub fn with_known_module(&self, module: &[&str], asked: &[&ProjectPath]) -> Vec<ProjectPath> {
+        let Some(near) = &self.near else {
+            return self.with_module(module);
+        };
+        let modules = self.near_modules.get_or_init(|| Modules::new(near.code()));
+        let is_there = |file: &ProjectPath| self.context.root().absolute(file).is_file();
+        let known = modules.having(module).filter(|(_, file)| is_there(file));
+        let has = |folder: &&&ProjectPath| {
+            let module = near.module(&joined(folder, module));
+            matches!(module, Ok(Some(Module::File | Module::Package)))
+        };
+        let asked = asked.iter().filter(has).map(|folder| (*folder).clone());
+        let folders: BTreeSet<_> = known.map(|(folder, _)| folder).chain(asked).collect();
         folders.into_iter().collect()
     }
 

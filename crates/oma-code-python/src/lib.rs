@@ -27,6 +27,7 @@ mod meaning;
 mod mentions;
 mod missing;
 mod named;
+mod near;
 mod origins;
 mod quoted;
 #[cfg(test)]
@@ -88,6 +89,11 @@ impl Engine for Python {
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         definition::definition(context, places)
+    }
+
+    fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        // A search for uses needs every package, even when it begins at a use.
+        definition::declared(&files::Files::new(context), places)
     }
 
     fn means_file(

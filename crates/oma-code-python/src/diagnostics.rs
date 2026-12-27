@@ -19,7 +19,7 @@ use crate::ty::{Finding, Said, Ty};
 use crate::walk::Unsure;
 
 pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
-    let files = Files::new(context);
+    let files = Files::about(context, &first.files);
     let mut check = Check {
         files: &files,
         environments: Environments::new(&files),
@@ -80,6 +80,7 @@ impl<'q> Check<'q> {
             }
         }
         self.texts.extend(texts);
+        self.files.add(&look.files);
         let texts = self.texts.iter();
         let view = self
             .files

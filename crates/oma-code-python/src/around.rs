@@ -17,7 +17,7 @@ use std::rc::Rc;
 use std::sync::LazyLock;
 use std::{iter, slice};
 
-use oma_code_core::{Language, ProjectPath, Why};
+use oma_code_core::{ProjectPath, Why};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::environment::{End, Installed, layout};
@@ -1102,13 +1102,10 @@ impl<'f> Around<'f> {
         let mut taken = Taken::default();
         let folders = &self.files.folders;
         let listed = folders.listed(folder.as_str());
-        let Ok(files) = self.files.all() else {
+        let Ok(files) = self.files.code_in(folder) else {
             taken.is_begin = true;
             return taken;
         };
-        let files = files
-            .into_iter()
-            .filter(|file| file.is_within(folder) && Language::of(file) == Some(Language::Python));
         for file in files {
             let Ok(tokens) = self.files.imports(&file) else {
                 taken.is_begin = true;
@@ -1704,8 +1701,7 @@ impl<'f> Around<'f> {
         module: &[&str],
     ) -> Option<Vec<Near>> {
         let around = self.surroundings(path);
-        let having = || {
-            let having = self.files.with_module(module);
+        let counts = |having: Vec<ProjectPath>| {
             let is_near = |folder: &ProjectPath| {
                 let mut near = around.near.iter().map(|near| &near.folder);
                 near.any(|near| near == folder) || self.seen.0.contains(folder)
@@ -1730,7 +1726,8 @@ impl<'f> Around<'f> {
             return None;
         }
         // Without a list of all files somebody has to give a reason to make one.
-        let known = self.files.is_listed().then(having);
+        let known = self.files.is_listed();
+        let known = known.then(|| counts(self.files.with_module(module)));
         if known == Some(None) {
             return None;
         }
@@ -1748,8 +1745,21 @@ impl<'f> Around<'f> {
         }
         // The settings always say which folder it is, so nobody has to look for others.
         let having = match known {
+            Some(known) => known?,
             None if !is_changed => vec![],
-            known => known.unwrap_or_else(having)?,
+            None => {
+                let changes = [&front, &behind, &settings].into_iter().flatten();
+                let given: Option<Vec<_>> = changes.map(|change| change.folder.as_ref()).collect();
+                counts(match given {
+                    Some(mut asked) => {
+                        asked.extend(around.near.iter().map(|near| &near.folder));
+                        asked.extend(&self.seen.0);
+                        self.files.with_known_module(module, &asked)
+                    }
+                    // One of them can be any folder.
+                    None => self.files.with_module(module),
+                })?
+            }
         };
         let mut all = Vec::<Near>::new();
         // Each new one has a level of its own.

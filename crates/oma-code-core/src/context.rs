@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 use crate::files::{self, Listed};
 use crate::guard;
 use crate::limits::Bounds;
-use crate::named;
+use crate::named::{self, Index};
 use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
 use crate::{
@@ -88,6 +88,7 @@ pub struct Context {
     later: Later,
     listed: Arc<OnceLock<Result<Listed, Refusal>>>,
     ignored: OnceLock<Result<Vec<ProjectPath>, Refusal>>,
+    index: OnceLock<Option<Arc<Index>>>,
     texts: Arc<Texts>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
 }
@@ -228,6 +229,7 @@ impl Context {
             later: Later::default(),
             listed: Arc::default(),
             ignored: OnceLock::new(),
+            index: OnceLock::new(),
             texts: Arc::new(Texts {
                 kept: Store::new(),
                 packs: OnceLock::new(),
@@ -431,6 +433,14 @@ impl Context {
         Ok(Found::new(listed.files.clone(), listed.open.clone()))
     }
 
+    /// What Git tracks in the project, for a question that needs no list of all files. That costs a small part of such a list,
+    /// and only once for a question. A repository that lies in another one, which knows nothing of it, counts only when one of
+    /// the files `near` lies in it. Nothing without a repository, or when nobody can read its index.
+    pub fn index(&self, near: &[ProjectPath]) -> Option<Arc<Index>> {
+        let index = self.index.get_or_init(|| Index::of(self).map(Arc::new));
+        index.clone()?.with_those_around(self, near)
+    }
+
     /// Those of [`unignored_files`](Self::unignored_files) that have one of these names, for a question about the files `near`.
     /// Nobody looks into every folder for that, as long as nobody needs the list for something else.
     ///
@@ -441,15 +451,51 @@ impl Context {
     /// # Errors
     /// The question is over.
     pub fn named(&self, names: &[&str], near: &[ProjectPath]) -> Answer<Vec<ProjectPath>> {
-        if self.listed.get().is_none()
+        if !self.is_listed()
             && let Some(found) = named::named(self, names, near)?
         {
             return Ok(found);
         }
+        self.of_list(|path| names.contains(&path.name()))
+    }
+
+    /// Those of [`unignored_files`](Self::unignored_files) that lie in this folder. Nobody looks into others for that, as long
+    /// as nobody needs the list for something else.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn files_in(&self, folder: &ProjectPath) -> Answer<Vec<ProjectPath>> {
+        if !self.is_listed()
+            && !folder.is_root()
+            && let Some(found) = named::files_in(self, folder.as_str())?
+        {
+            return Ok(found);
+        }
+        self.of_list(|path| path.is_within(folder))
+    }
+
+    /// Is this one of [`unignored_files`](Self::unignored_files)? Nobody makes the list only for that.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn lists(&self, path: &ProjectPath) -> Result<bool, Refusal> {
+        if !self.is_listed()
+            && let Some(is_listed) = named::lists(self, path.as_str())?
+        {
+            return Ok(is_listed);
+        }
+        Ok(self.listed()?.files.binary_search(path).is_ok())
+    }
+
+    /// Has something in this question needed the list of all files so far? For a small question that is most of its time.
+    pub fn is_listed(&self) -> bool {
+        self.listed.get().is_some()
+    }
+
+    fn of_list(&self, is_it: impl Fn(&ProjectPath) -> bool) -> Answer<Vec<ProjectPath>> {
         let listed = self.listed()?;
-        let files = listed.files.iter();
-        let files = files.filter(|path| names.contains(&path.name())).cloned();
-        Ok(Found::new(files.collect(), listed.open.clone()))
+        let files = listed.files.iter().filter(|path| is_it(path));
+        Ok(Found::new(files.cloned().collect(), listed.open.clone()))
     }
 
     /// Is this one of the files in [`files`](Self::files) that Git ignores?

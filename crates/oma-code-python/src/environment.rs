@@ -4,6 +4,7 @@
 use std::borrow::Borrow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeSet;
+use std::collections::hash_map::Entry;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -342,13 +343,19 @@ struct Package {
     sources: Vec<ProjectPath>,
 }
 
+/// The packages of the project, and the files that say where they are.
+struct Packages {
+    settings: Rc<[ProjectPath]>,
+    all: Rc<[Package]>,
+}
+
 /// All environments that a question has to do with.
 pub struct Environments<'f> {
     files: &'f Files<'f>,
     variable: fn(&str) -> Option<OsString>,
     active: OnceCell<Option<Rc<Installed>>>,
     beside: RefCell<HashMap<PathBuf, Option<Rc<Installed>>>>,
-    packages: OnceCell<Vec<Package>>,
+    packages: RefCell<Option<Packages>>,
     about: About,
     /// Files in which nothing is asked but what the names of the question mean.
     plain: HashSet<ProjectPath>,
@@ -445,7 +452,7 @@ impl<'f> Environments<'f> {
             variable,
             active: OnceCell::new(),
             beside: RefCell::default(),
-            packages: OnceCell::new(),
+            packages: RefCell::default(),
             about: About::default(),
             plain: HashSet::default(),
             used: RefCell::default(),
@@ -714,8 +721,9 @@ impl<'f> Environments<'f> {
         files: impl Iterator<Item = &'p ProjectPath>,
         roots: &[ProjectPath],
     ) -> Result<Vec<ProjectPath>, Refusal> {
+        let packages = self.packages()?;
         let (mut sources, mut flat) = (Vec::new(), Vec::new());
-        for package in self.packages()? {
+        for package in &*packages {
             for source in &package.sources {
                 if *source != package.folder {
                     sources.push(source.clone());
@@ -728,51 +736,78 @@ impl<'f> Environments<'f> {
         if flat.is_empty() {
             return Ok(sources);
         }
-        let tree = self.files.tree()?;
+        // Many files import the same.
+        let mut known = HashMap::default();
         for path in files {
             let Ok(tokens) = view.tokens(path) else {
                 continue;
             };
             let imports = tokens.imports().iter().filter(|import| import.dots == 0);
             for (module, _) in imports.flat_map(|import| tokens.modules(import)) {
-                if !tree.has(&module) {
-                    continue;
-                }
-                let known = roots.iter().map(|root| tree.end(root, &module)).max();
-                let known = known.flatten();
-                if known > Some(Module::Folder) {
-                    continue;
-                }
-                // The folder `core` around a package `core` is no package yet.
-                let mut owners = flat.iter().filter(|flat| tree.end(flat, &module) > known);
-                if let (Some(owner), None) = (owners.next(), owners.next())
-                    && !(known.is_none() && path.is_within(owner))
+                let (is_nowhere, owner) = match known.entry(module.join(".")) {
+                    Entry::Occupied(known) => *known.get(),
+                    Entry::Vacant(new) => *new.insert(self.owner(&module, roots, &flat)?),
+                };
+                if let Some(owner) = owner
+                    && !(is_nowhere && path.is_within(owner))
                     && !sources.contains(owner)
                 {
-                    sources.push((*owner).clone());
+                    sources.push(owner.clone());
                 }
             }
         }
         Ok(sources)
     }
 
-    fn packages(&self) -> Result<&[Package], Refusal> {
-        if let Some(known) = self.packages.get() {
-            return Ok(known);
+    /// Whether these roots have nothing for a module, and the only one of these packages that has more for it than they have.
+    fn owner<'p>(
+        &self,
+        module: &[&str],
+        roots: &[ProjectPath],
+        packages: &[&'p ProjectPath],
+    ) -> Result<(bool, Option<&'p ProjectPath>), Refusal> {
+        let mut known = None;
+        for root in roots {
+            known = known.max(self.files.end(root, module)?);
+        }
+        let mut owners = Vec::new();
+        if known <= Some(Module::Folder) {
+            for package in packages {
+                // The folder `core` around a package `core` is no package yet.
+                if self.files.end(package, module)? > known {
+                    owners.push(*package);
+                }
+            }
+        }
+        let owner = match owners[..] {
+            [owner] => Some(owner),
+            _ => None,
+        };
+        Ok((known.is_none(), owner))
+    }
+
+    fn packages(&self) -> Result<Rc<[Package]>, Refusal> {
+        let settings = self.files.settings()?;
+        if let Some(known) = &*self.packages.borrow()
+            && Rc::ptr_eq(&known.settings, &settings)
+        {
+            return Ok(known.all.clone());
         }
         let mut packages = Vec::<Package>::new();
-        for path in self.files.all()? {
-            let is_package = match path.name() {
-                "pyproject.toml" | "setup.cfg" | "setup.py" => self.is_package(&path),
-                _ => false,
-            };
+        for path in &*settings {
             let folder = path.folder();
-            if is_package && packages.last().is_none_or(|last| last.folder != folder) {
+            if self.is_package(path) && packages.last().is_none_or(|last| last.folder != folder) {
                 let sources = layout(self.files, &folder);
                 packages.push(Package { folder, sources });
             }
         }
-        Ok(self.packages.get_or_init(|| packages))
+        let all: Rc<[_]> = packages.into();
+        let known = Packages {
+            settings,
+            all: all.clone(),
+        };
+        self.packages.replace(Some(known));
+        Ok(all)
     }
 
     /// Does this file say how its folder is built?

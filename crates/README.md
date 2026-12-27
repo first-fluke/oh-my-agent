@@ -55,6 +55,8 @@ A language fills the trait `Engine` with `references`, `definition`, `diagnostic
 | `files()` | All files of the project. Also `*.d.ts` and `tsconfig.json` that Git ignores; `is_ignored(path)` tells |
 | `unignored_files()` | The same without these. Nobody has to look into folders that Git ignores, and what was built can be most of a project |
 | `named(names, near)` | The files with one of these names, like every `pyproject.toml`, for a question about the files `near`. Nobody looks into every folder for them: Git's index has what somebody has added, and the others are looked for where they can matter |
+| `files_in(folder)`, `lists(path)` | The files in one folder, and whether a single file belongs to the project. Nobody looks into the other folders for that |
+| `index(near)` | The paths in Git's index, for a small part of what a list of all files costs. Some of them can be gone from the disk |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
 | `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |
 | `files_with(language, names)` | The files in which one of the names stands, and which |
@@ -558,6 +560,10 @@ of them would cost more than the rest of the answer:
   packages behind it are searched only when a name is missing.
 - `definition` in Python: the member of the lower class when a value can belong to a class or to one made from it.
   `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` leads to that of `Cart`.
+- `definition` and `diagnostics` in Python: a new `pyproject.toml`, `setup.cfg` or `setup.py` that nobody has added to Git,
+  when it lies in a folder that Git knows already and that is neither above a file of the question nor above or beside
+  another package. These questions do not list all files, so nobody comes by it. Then an import from another package does
+  not find the modules of this one, until somebody adds the file.
 - Everything about an import in Python: what other files than [these](#which-module-an-import-means-in-python) have done
   to `sys.path` before, such as a program that puts a folder in front and then imports this file, or a file that an
   imported one imports. A `PYTHONPATH` that a Makefile or a container sets is one more, and so is an `--import-mode` that

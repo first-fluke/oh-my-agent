@@ -42,6 +42,7 @@ pub use item::{
     Severity, Shown, Status, Symbol, SymbolKind, Use, UseKind,
 };
 pub use limits::Limits;
+pub use named::Index;
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
 pub use process::{OwnWork, Process, Started, spawn};
 pub use question::{Operation, Question};
