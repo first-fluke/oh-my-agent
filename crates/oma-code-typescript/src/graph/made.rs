@@ -10,10 +10,9 @@ use std::rc::Rc;
 use oma_code_core::{Context, Language, ProjectPath, parallel};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{Front, Graph, Seen, Sort, Sought, Written, key, quoted};
+use super::{File, Front, Graph, Paths, Seen, Sought, Written, key, quoted};
 use crate::config::Built;
 use crate::disk::{folder, is_installed, join};
-use crate::own::without_file_ending;
 use crate::statements::{ALL, DEFAULT, Statements, declared, taken_from};
 
 /// What a build makes, and others import it.
@@ -100,18 +99,24 @@ impl Graph<'_> {
     /// checks that next says so.
     pub(super) fn add_made(
         &self,
-        files: &mut Vec<(ProjectPath, Seen)>,
+        files: &mut Vec<File>,
+        paths: &mut Paths,
     ) -> (BTreeSet<ProjectPath>, Sources) {
         let sought = Sought::new(self.name.as_deref());
-        let (mut made, mut asked) = (BTreeSet::new(), HashSet::default());
+        let mut made = BTreeSet::new();
+        // By the number of a path: does it lead beside the files of the list, and only a text can say where?
+        let mut missing = Vec::new();
         let (mut sources, mut offers) = (Sources::default(), Offers::default());
         let mut begin = 0;
         while begin < files.len() && self.context.check().is_ok() {
             // The absolute paths to which imports lead beside the files of the list.
             let mut beside = BTreeSet::new();
+            for (written, _) in paths.all().skip(missing.len()) {
+                missing.push(self.leads_beside(written, &mut beside));
+            }
             let new = files[begin..].iter();
-            let new = new.filter(|(_, seen)| self.lead_beside(seen, &mut asked, &mut beside));
-            let new: Vec<_> = new.map(|(path, _)| path).collect();
+            let new = new.filter(|file| file.imports.iter().any(|(at, ..)| missing[*at]));
+            let new: Vec<_> = new.map(|file| &file.path).collect();
             self.find_sources(&new, &mut beside, (&mut sources, &mut offers));
             let new = beside.iter().filter_map(|at| self.made_at(at));
             let new: BTreeSet<_> = new.filter(|file| !made.contains(file)).collect();
@@ -125,47 +130,39 @@ impl Graph<'_> {
                 // One that nobody can read is as good as none.
                 if let Some(seen) = seen {
                     made.insert(file.clone());
-                    files.push((file, seen));
+                    files.push(File::new(file, seen, paths));
                 }
             }
         }
-        files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
+        files.sort_unstable_by(|one, other| one.path.cmp(&other.path));
         (made, sources)
     }
 
-    /// Where the imports of a file lead beside the files of the list. Is a relative one among them? What it means stands
-    /// only in the text.
-    fn lead_beside(
-        &self,
-        seen: &Seen,
-        asked: &mut HashSet<String>,
-        beside: &mut BTreeSet<String>,
-    ) -> bool {
-        let is_missing = |path: &str| !self.known.contains_key(path) && !self.is_plain(path);
-        let leads_nowhere = |path: &String| {
-            let inside = self.disk.inside(path);
-            inside.is_none_or(|path| is_missing(&key(path.as_str())))
+    /// Adds where an import path leads beside the files of the list. Does it lead there, and is it a relative one? What that
+    /// means stands only in the text.
+    fn leads_beside(&self, written: &Written, beside: &mut BTreeSet<String>) -> bool {
+        let is_missing = |path: &str| {
+            let path = key(path);
+            !self.known.contains_key(&path) && !self.is_plain(&path)
         };
-        let imports = seen.paths.iter().filter(|(_, sort, _)| *sort > Sort::Text);
-        let mut has_missing = false;
-        for (written, ..) in imports {
-            match written {
-                // What is built is no better than nothing, when its source is known.
-                Written::Relative(path) => has_missing |= !self.is_there(path),
-                Written::Other(spec) if asked.insert(without_file_ending(spec).to_owned()) => {
-                    let spec = without_file_ending(spec);
-                    let by_config = self.aliases.targets(spec);
-                    let by_config = by_config
-                        .iter()
-                        .map(|(_, path)| join(self.disk.root(), path));
-                    let own = self.own.leads(spec);
-                    let leads = by_config.chain(own.iter().cloned());
-                    beside.extend(leads.filter(leads_nowhere));
-                }
-                _ => {}
+        match written {
+            // What is built is no better than nothing, when its source is known.
+            Written::Relative(path) => return !self.is_there(path),
+            Written::Other(spec) => {
+                let by_config = self.aliases.targets(spec);
+                let by_config = by_config.iter().map(|(_, path)| path);
+                let by_config = by_config.filter(|path| is_missing(path));
+                beside.extend(by_config.map(|path| join(self.disk.root(), path)));
+                let own = self.own.leads(spec);
+                let own = own.iter().filter(|path| {
+                    let inside = self.disk.inside(path);
+                    inside.is_none_or(|path| is_missing(path.as_str()))
+                });
+                beside.extend(own.cloned());
             }
+            _ => {}
         }
-        has_missing
+        false
     }
 
     /// The sources of what these files import by relative paths and only a build makes. Where none is known, the path goes
