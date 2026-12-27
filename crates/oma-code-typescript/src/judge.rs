@@ -1034,7 +1034,7 @@ impl<'q> Judge<'q> {
             let undeclared = is_undeclared.then_some(place);
             return Ok(Verdict::undeclared(undeclared.into_iter().collect()));
         };
-        if self.is_foreign(file, of, &name.text())? {
+        if self.is_out_of_sight(file, Some(why)) || self.is_foreign(file, of, &name.text())? {
             return Ok(Verdict::Other);
         }
         let message = "the type of what stands in front of the name is not known";
@@ -1203,6 +1203,7 @@ impl<'q> Judge<'q> {
             _ => name.missing(),
         };
         let why = match why {
+            Some(why) if self.is_out_of_sight(file, is_taken.then_some(why)) => None,
             Some(_) if self.is_foreign(file, value, &text)? => None,
             why => why,
         };
@@ -1628,6 +1629,26 @@ impl<'q> Judge<'q> {
             self.subject.is_member && !graph.is_meant_here(path, from) || ways.is_elsewhere(&import)
         };
         Some(graph.is_known(path, from) || !is_elsewhere() || self.leads_from(file, path)?)
+    }
+
+    /// Can nothing in this file have the type to which the member belongs? A type gets into a file only by its imports, at
+    /// whatever depth, or by what holds for everyone. A package that is not there knows nothing of this repository, so
+    /// what comes from it has the type only when the file has given it one. That is enough for a key of an object, where
+    /// only the expected type counts. But a value of which somebody has written `any` can be everything.
+    fn is_out_of_sight(&self, file: &File, value: Option<Why>) -> bool {
+        let typed = self.names.typed.as_ref();
+        let is_seen = |typed: &BTreeSet<ProjectPath>| {
+            file.path.as_ref().is_none_or(|path| {
+                typed.contains(path)
+                    || self.names.supplied.contains(path)
+                    || crate::graph::is_mixed(path)
+                    || path.name().starts_with('+')
+            })
+        };
+        self.subject.is_member
+            && !self.names.for_everyone
+            && value.is_none_or(|why| why == Why::Missing)
+            && typed.is_some_and(|typed| !is_seen(typed))
     }
 
     /// Does `thing.a.b` come from a package, or from a global name that nobody here declares? Such a thing
