@@ -6,7 +6,7 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use oma_code_memory::free_mb;
+use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Map, Value, json};
 use tsrs_ast::{Diagnostic, SourceFile};
 use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
@@ -585,8 +586,8 @@ impl<'q> Compiler<'q> {
             exact: given.is_exact(),
             given,
             library: bundled::lib_path(),
-            paths: HashMap::new(),
-            outside: HashMap::new(),
+            paths: HashMap::default(),
+            outside: HashMap::default(),
             programs: Vec::new(),
             count: 0,
             hidden: Vec::new(),
@@ -648,7 +649,7 @@ impl<'q> Compiler<'q> {
             }
         }
 
-        let mut written = HashMap::new();
+        let mut written = HashMap::default();
         let mut configs = Vec::new();
         for project in &projects {
             let (path, text) = self.config(level, project, &mut written);
@@ -711,7 +712,7 @@ impl<'q> Compiler<'q> {
     /// and guests.
     #[cfg(test)]
     pub fn open(&mut self, projects: Vec<Project>) -> Result<(), Failure> {
-        let mut written = HashMap::new();
+        let mut written = HashMap::default();
         let paths = projects.iter().map(|project| {
             let config = project.config.as_deref().expect("it has one");
             if project.options.is_empty() && project.guests.is_empty() {

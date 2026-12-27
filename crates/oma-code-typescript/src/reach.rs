@@ -11,11 +11,12 @@ mod tour;
 pub use finder::Finder;
 pub use tour::Tour;
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::rc::Rc;
 
 use oma_code_core::{Context, Refusal, parallel_while};
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::config::Config;
 use crate::disk::{Disk, bare, folder, join};
@@ -55,8 +56,8 @@ impl<'q> Reach<'q> {
             context,
             ways,
             finder: Finder::new(disk, ways, config),
-            known: HashSet::new(),
-            asked: HashSet::new(),
+            known: HashSet::default(),
+            asked: HashSet::default(),
             edge: Vec::new(),
             speaking: Vec::new(),
             adding: Vec::new(),

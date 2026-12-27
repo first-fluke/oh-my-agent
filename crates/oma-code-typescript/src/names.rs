@@ -7,12 +7,13 @@
 //! that has the file.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::config::Configs;
 use crate::filled::Filled;
@@ -180,7 +181,7 @@ impl Names {
     pub fn alone(file: &ProjectPath, name: &str) -> Self {
         Self {
             public: BTreeSet::from([name.to_owned()]),
-            local: HashMap::new(),
+            local: HashMap::default(),
             through: Modules::default(),
             files: BTreeSet::from([file.clone()]),
             supplied: BTreeSet::new(),
@@ -188,11 +189,11 @@ impl Names {
             as_property: false,
             holders: BTreeSet::new(),
             behind_lost: BTreeSet::new(),
-            loads: HashMap::new(),
-            foreign: HashMap::new(),
+            loads: HashMap::default(),
+            foreign: HashMap::default(),
             for_everyone: false,
             speaking: BTreeSet::new(),
-            apart: Apart::new(),
+            apart: Apart::default(),
             open: Vec::new(),
             gaps: Gaps::new(),
             hiding: BTreeSet::new(),
@@ -323,7 +324,7 @@ impl Finder<'_> {
 
     /// See [`Names::apart`]. `gaps` gets the configs because of which it is not certain.
     fn apart(&self, names: &Names, gaps: &mut Gaps) -> Result<Apart, Refusal> {
-        let mut apart = Apart::new();
+        let mut apart = Apart::default();
         let modules = names.through.files().iter();
         for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
             let certain = Told::new(self, vec![module.clone()], true)?;
@@ -565,7 +566,7 @@ impl Finder<'_> {
         declared: (&ProjectPath, &str),
     ) -> HashMap<ProjectPath, Vec<Load>> {
         let itself = self.itself(names, defaults, declared);
-        let mut found = HashMap::new();
+        let mut found = HashMap::default();
         for file in importers {
             let statements = self.texts.statements(file);
             let loads = statements.loads.iter();

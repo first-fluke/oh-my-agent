@@ -48,10 +48,11 @@ pub use behind::Behind;
 pub use look::{WITHOUT_DECLARATION, called, holds_for_everyone, is_const, parameters, plain};
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use oma_code_core::Refusal;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::program::{Checker, Handle, Project, Type};
 use crate::ways::{Import, Ways};
@@ -336,8 +337,8 @@ impl<'q> Walk<'q> {
             sums: Sums::default(),
             branches: BTreeSet::new(),
             types: Branches::default(),
-            shapes: HashMap::new(),
-            parts: HashMap::new(),
+            shapes: HashMap::default(),
+            parts: HashMap::default(),
             typed: RefCell::default(),
             most: MOST_STEPS,
             most_outside: MOST_STEPS,
@@ -459,7 +460,7 @@ impl<'q> Walk<'q> {
 
     /// Those of these steps at which nobody has looked, each once. Branches are put aside.
     fn unseen(&mut self, steps: Vec<usize>) -> Vec<usize> {
-        let mut added = HashSet::new();
+        let mut added = HashSet::default();
         let mut layer = Vec::new();
         for step in steps {
             let one = &*self.steps.all()[step];

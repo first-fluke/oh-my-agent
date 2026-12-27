@@ -6,11 +6,12 @@
 //! to say. This only decides what it gets to see.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Language, ProjectPath, SourceText, Word};
+use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Map, Value};
 
 use crate::config::{Built, Config, Configs, Paths};
@@ -493,7 +494,7 @@ impl<'w, 'q> Trail<'w, 'q> {
         Self {
             ways,
             is_loose,
-            opened: HashMap::new(),
+            opened: HashMap::default(),
             way: Way::default(),
         }
     }

@@ -3,8 +3,9 @@
 
 mod kinds;
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
+
+use rustc_hash::FxHashMap as HashMap;
 
 pub use kinds::VERSION;
 pub use kinds::{checks, symbols, types};

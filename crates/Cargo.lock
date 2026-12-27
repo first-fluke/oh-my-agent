@@ -1054,6 +1054,7 @@ dependencies = [
  "oma-code-core",
  "oma-code-memory",
  "oma-code-syntax",
+ "rustc-hash",
  "serde",
  "serde_json",
  "tsrs_ast",

@@ -6,11 +6,12 @@
 
 use std::cell::{OnceCell, RefCell};
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
 
 use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Map, Value, json};
 
 use crate::defaults::OF_NODE;
@@ -436,7 +437,7 @@ impl<'d> Configs<'d> {
     }
 
     fn opened_among(&self, files: &[ProjectPath]) -> HashMap<String, String> {
-        let mut opened = HashMap::new();
+        let mut opened = HashMap::default();
         for name in OPENED.iter().rev() {
             let is_it = |path: &&ProjectPath| match self.exact {
                 true => path.name() == *name,
@@ -800,7 +801,7 @@ impl<'d> Configs<'d> {
                 .filter_map(|text| Pattern::new(&text, includes))
                 .collect()
         };
-        let mut files = HashMap::new();
+        let mut files = HashMap::default();
         for file in written.files.unwrap_or_default() {
             let place = files.len();
             let file = self.spelling(&absolute(&file, home));

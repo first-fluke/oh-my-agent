@@ -7,7 +7,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
@@ -17,6 +17,7 @@ use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
     Word,
 };
+use rustc_hash::FxHashSet as HashSet;
 use serde_json::{Map, Value};
 
 use crate::alone::{MISTAKE, Past};
@@ -1010,7 +1011,7 @@ impl<'q> Search<'q> {
             places.any(|places| places.contains(place))
         };
         // And several projects can have the same place.
-        let mut named = HashSet::new();
+        let mut named = HashSet::default();
         let mut is_new = |doubt: &Doubt| named.insert((doubt.file.clone(), doubt.place.start));
         known
             .doubts

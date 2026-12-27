@@ -3,10 +3,11 @@
 //! The compiler compares what stands for `T` with a cart, and nobody writes down what that is. It can be each type
 //! on the way that has everything a cart has.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::Refusal;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::look::{TYPES, VALUES};
 use super::{Seen, Step, Walk};
@@ -51,7 +52,7 @@ struct All<'a> {
 
 impl<'a> All<'a> {
     fn new(all: &'a [Rc<Asks>]) -> Self {
-        let mut by_name: HashMap<_, Vec<_>> = HashMap::new();
+        let mut by_name: HashMap<_, Vec<_>> = HashMap::default();
         for (number, one) in all.iter().enumerate() {
             for name in &one.names {
                 by_name.entry(name.as_str()).or_default().push(number);
@@ -256,7 +257,7 @@ fn own<E>(
     mut layer: Vec<Type>,
     mut apart: impl FnMut(&[Type]) -> Result<Vec<Option<Vec<Type>>>, E>,
 ) -> Result<Vec<Type>, E> {
-    let (mut found, mut seen) = (Vec::new(), HashSet::new());
+    let (mut found, mut seen) = (Vec::new(), HashSet::default());
     while !layer.is_empty() {
         layer.retain(|one| seen.insert(one.clone()));
         let mut next = Vec::new();

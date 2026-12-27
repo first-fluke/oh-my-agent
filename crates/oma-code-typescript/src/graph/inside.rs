@@ -9,10 +9,11 @@
 //! the one from the file that it has read first.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, key};
 use crate::config::Config;
@@ -315,7 +316,7 @@ impl Graph<'_> {
         }
         arranged.extend(left);
         // What two projects import is in the list twice.
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         arranged.retain(|file| seen.insert(*file));
         arranged.into_iter().cloned().collect()
     }
@@ -788,7 +789,7 @@ impl<'f, 'q> Follower<'f, 'q> {
             config,
             takes_all: false,
             by_config: Default::default(),
-            others: HashMap::new(),
+            others: HashMap::default(),
         }
     }
 

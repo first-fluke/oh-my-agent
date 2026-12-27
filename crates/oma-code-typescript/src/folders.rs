@@ -3,11 +3,11 @@
 //! Whoever looks for a module asks for many names in the same few folders, and the compiler does so for every import.
 //! So a folder is listed as soon as it has been asked a few times, and from then on its list answers.
 
-use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
+use rustc_hash::FxHashMap as HashMap;
 use tsrs_vfs::{FS, osvfs};
 
 use crate::disk::{folder, is_absolute, is_below, join, name};
@@ -144,10 +144,10 @@ fn list(folder: &str) -> Option<Names> {
         Ok(entries) => entries,
         Err(error) => {
             let is_nothing = matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory);
-            return is_nothing.then(Names::new);
+            return is_nothing.then(Names::default);
         }
     };
-    let mut names = Names::new();
+    let mut names = Names::default();
     for entry in entries {
         let entry = entry.ok()?;
         let name = entry.file_name().to_string_lossy().into_owned();

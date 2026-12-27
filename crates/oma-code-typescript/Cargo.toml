@@ -12,6 +12,7 @@ publish.workspace = true
 memchr.workspace = true
 oma-code-core.workspace = true
 oma-code-memory.workspace = true
+rustc-hash = "2.1"
 serde_json.workspace = true
 tsrs_ast.workspace = true
 tsrs_astnav.workspace = true

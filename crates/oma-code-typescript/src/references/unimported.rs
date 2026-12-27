@@ -4,9 +4,9 @@
 //! or imports itself, once that is written as a module. All others are open.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 
 use oma_code_core::{Open, ProjectPath, Refusal, Why};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::Search;
 use crate::doubt::is_element;
@@ -208,7 +208,7 @@ fn is_word(file: &File, begin: u32, cache: &RefCell<HashMap<String, HashSet<u32>
 /// UTF-16 starting offsets of every identifier word in `text`, skipping comments and string literals while descending
 /// into `${…}` expressions inside template literals.
 fn word_starts(text: &str) -> HashSet<u32> {
-    let mut words = HashSet::new();
+    let mut words = HashSet::default();
     let bytes = text.as_bytes();
     let mut at = 0usize;
     let mut utf16 = 0u32;

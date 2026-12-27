@@ -3,9 +3,10 @@
 //! Most places lead to the same types in the end, and these lead to each other. So everything is added up once for
 //! all steps, and not for each place. Steps that lead to each other have the same behind them: they are a ring.
 
-use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
+
+use rustc_hash::FxHashMap as HashMap;
 
 use super::{Choice, Kept, Lack, Ordered, Step};
 use crate::program::Checker;
@@ -22,7 +23,7 @@ impl<T: ?Sized> Default for Numbered<T> {
     fn default() -> Self {
         Self {
             all: Vec::new(),
-            numbers: HashMap::new(),
+            numbers: HashMap::default(),
         }
     }
 }

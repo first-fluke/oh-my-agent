@@ -7,10 +7,11 @@
 //! the way, or something that the walk does not follow.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::{Language, ProjectPath, Refusal, Why, Word};
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::doubt::MOVED;
 use crate::engine::Failure;
@@ -340,7 +341,7 @@ impl<'q> Narrow<'_, 'q> {
         let files: Vec<_> = groups.values().flat_map(Places::keys).cloned().collect();
         let leading = graph.loading(files.iter().cloned())?;
         let mut asked = self.asked.borrow_mut();
-        let (mut parts, mut seen) = (Vec::new(), HashSet::new());
+        let (mut parts, mut seen) = (Vec::new(), HashSet::default());
         for config in graph.projects(&files, &leading)? {
             let has = |file: &ProjectPath| graph.surely_has(Some(&config), true, file);
             if !has(home)? {
