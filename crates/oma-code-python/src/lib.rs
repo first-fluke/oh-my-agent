@@ -25,6 +25,7 @@ mod influence;
 mod meaning;
 mod mentions;
 mod missing;
+mod named;
 mod origins;
 mod quoted;
 #[cfg(test)]
@@ -74,6 +75,14 @@ impl Engine for Python {
 
     fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         references::references(context, symbol)
+    }
+
+    fn lists_uses_of_files(&self) -> bool {
+        true
+    }
+
+    fn references_of_files(&self, context: &Context, files: &[ProjectPath]) -> Answer<Vec<Use>> {
+        references::uses_of_files(context, files)
     }
 
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {

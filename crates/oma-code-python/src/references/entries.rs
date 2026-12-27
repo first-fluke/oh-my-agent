@@ -1,19 +1,22 @@
 //! What the settings of a package name by its whole path. `shop = "shop.cart:total"` under `[project.scripts]` starts a
-//! program there, and no file with Python has to mention it.
+//! program there, and no file with Python has to mention it. A file is named by commands as well, like `-p shop.cart` for
+//! pytest.
 
 use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::{
-    Found, Language, Open, Place, ProjectPath, Refusal, SourceText, Use, UseKind, Why, Word,
+    Found, Language, Open, Place, Position, ProjectPath, Refusal, SourceText, Use, UseKind, Why,
+    Word,
 };
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use super::alone::{Judge, Verdict};
 use crate::environment::{Environments, ROUNDS, layout};
-use crate::files::{Files, Module, PACKAGE, joined};
+use crate::files::{Files, Module, PACKAGE, PYTEST, joined};
 use crate::mentions::{Asked, Mentions, Scope};
+use crate::named::Named;
 use crate::origins::{Origin, Origins};
 use crate::tokens::{Kind, Tokens, in_name};
 
@@ -69,13 +72,14 @@ pub fn uses(
 ) -> Result<(Vec<Use>, Vec<Open>), Refusal> {
     let (mut uses, mut open) = (Vec::new(), Vec::new());
     let can_be = match &asked.scope {
-        Scope::Module => true,
+        Scope::Module | Scope::File(_) => true,
         Scope::Member(owner) => !owner.is_dictionary,
         Scope::Parameter | Scope::Local => false,
     };
     if !can_be {
         return Ok((uses, open));
     }
+    let is_file = matches!(asked.scope, Scope::File(_));
     let words = mentions.names.iter();
     let words: Vec<_> = words
         .map(|name| Word::new(name, Language::Python))
@@ -83,11 +87,11 @@ pub fn uses(
     let look = |path: &ProjectPath, text: &SourceText| {
         let text = text.as_str();
         let has_name = words.iter().any(|word| word.is_in(text));
-        let entries = has_name.then(|| entries(path, text));
-        entries.filter(|entries| !entries.is_empty())
+        let entries = has_name.then(|| entries(path, text, is_file));
+        entries.filter(|entries| is_file || !entries.is_empty())
     };
     let mut all = files.all()?;
-    all.retain(|path| PACKAGE.contains(&path.name()));
+    all.retain(|path| PACKAGE.contains(&path.name()) || is_file && PYTEST.contains(&path.name()));
     let found = match files.context.scan_files(all, look, |_| true)? {
         Found::Complete(found) => found.into_items(),
         Found::Incomplete(some) => {
@@ -96,6 +100,11 @@ pub fn uses(
         }
     };
     let (paths, entries): (Vec<_>, Vec<_>) = found.into_iter().unzip();
+    let named = Named::new(files, asked);
+    let as_text = |path: &ProjectPath, at: Position| {
+        let message = "the name is given as text".to_owned();
+        Open::at(path.clone(), at, Why::Text, message)
+    };
     let (step, _) = ROUNDS[0];
     for alike in environments.alike(files, &paths, &ProjectPath::root(), step)? {
         let origins = Origins::new(files, Rc::clone(&alike.around));
@@ -105,14 +114,22 @@ pub fn uses(
             let source = files.context.read(path)?;
             let text = source.as_str();
             let own = layout(files, &path.folder());
+            // The texts of `setup.py` are looked at like those of every file with Python.
+            if !path.name().ends_with(".py") {
+                let places = named.in_settings(text).into_iter();
+                open.extend(places.map(|at| as_text(path, source.position(at))));
+            }
             for entry in &entries[number] {
                 let (names, module) = (entry.names(text), entry.module(text));
                 let parts: Vec<_> = names.iter().map(|(_, name)| *name).collect();
                 for (count, (offset, name)) in names.iter().enumerate() {
-                    // A path begins with a module, and nobody asks for one.
-                    let is_module =
-                        count == 0 || entry.is_start && module.is_none_or(|module| count < module);
-                    if is_module || !mentions.names.contains(*name) {
+                    // Only a file can be one of the modules with which a path begins.
+                    let is_module = entry.is_start && module.is_none_or(|module| count < module);
+                    let can_be = match is_file {
+                        true => is_module || !entry.is_start,
+                        false => count > 0 && !is_module,
+                    };
+                    if !can_be || !mentions.names.contains(*name) {
                         continue;
                     }
                     let verdict = match module.filter(|_| entry.is_start) {
@@ -122,11 +139,12 @@ pub fn uses(
                                 let kind = files.folders.module(folder, &parts[..module]);
                                 kind > Some(Module::Folder)
                             });
-                            let there = there.next().map(|folder| joined(folder, &parts[..module]));
+                            let led = if is_file { count + 1 } else { module };
+                            let there = there.next().map(|folder| joined(folder, &parts[..led]));
                             let ways = |parts: &[&str]| match &there {
                                 Some(there) => {
                                     let there = Origin::Module(there.clone());
-                                    Some(vec![origins.further(there, parts, module)])
+                                    Some(vec![origins.further(there, parts, led)])
                                 }
                                 None => origins.in_path(path, parts),
                             };
@@ -135,17 +153,16 @@ pub fn uses(
                         None => judge.in_settings(path, &parts, count),
                     };
                     let at = source.position(*offset);
-                    let path = path.clone();
                     match verdict {
-                        Verdict::Use => uses.push(Use {
-                            place: Place { path, at },
-                            kind: UseKind::Text,
-                        }),
-                        Verdict::Other => {}
-                        Verdict::Text | Verdict::Unclear => {
-                            let message = "the name is given as text".to_owned();
-                            open.push(Open::at(path, at, Why::Text, message));
+                        Verdict::Use => {
+                            let path = path.clone();
+                            uses.push(Use {
+                                place: Place { path, at },
+                                kind: UseKind::Text,
+                            });
                         }
+                        Verdict::Other => {}
+                        Verdict::Text | Verdict::Unclear => open.push(as_text(path, at)),
                     }
                 }
             }
@@ -154,24 +171,54 @@ pub fn uses(
     Ok((uses, open))
 }
 
-/// All whole paths in a file.
-fn entries(path: &ProjectPath, text: &str) -> Vec<Entry> {
-    let mut all = Vec::new();
+/// All whole paths in a file, also those in its commands when somebody asks for these.
+fn entries(path: &ProjectPath, text: &str, has_commands: bool) -> Vec<Entry> {
+    let mut all = Entries {
+        text,
+        has_commands,
+        all: vec![],
+    };
     match path.name() {
-        "pyproject.toml" => {
+        "setup.py" => in_texts(&Tokens::of(text), &mut all.all),
+        name if name.ends_with(".toml") => {
             // What stands behind a mistake counts as well.
             let (table, _) = DeTable::parse_recoverable(text);
             let table = Spanned::new(table.span(), DeValue::Table(table.into_inner()));
-            in_table(text, &[], &table, &mut all);
+            in_table(&[], &table, &mut all);
         }
-        "setup.cfg" => in_sections(text, &mut all),
-        _ => in_texts(&Tokens::of(text), &mut all),
+        _ => in_sections(&mut all),
     }
-    all
+    all.all
+}
+
+/// The whole paths in a text.
+struct Entries<'t> {
+    text: &'t str,
+    /// Does each word of a value count, like `shop.cart` in `python -m shop.cart`?
+    has_commands: bool,
+    all: Vec<Entry>,
+}
+
+impl Entries<'_> {
+    fn add(&mut self, value: Range<usize>, is_start: bool) {
+        let whole = Entry::new(self.text, value.clone(), is_start);
+        if whole.is_some() || !self.has_commands {
+            self.all.extend(whole);
+            return;
+        }
+        let is_end = |c: char| !in_name(c) && !matches!(c, '.' | ':');
+        let mut begin = value.start;
+        for word in self.text[value].split_inclusive(is_end) {
+            let path = word.trim_end_matches(|c| is_end(c) || c == '.' || c == ':');
+            let path = begin..begin + path.len();
+            self.all.extend(Entry::new(self.text, path, false));
+            begin += word.len();
+        }
+    }
 }
 
 /// Those in a value of `pyproject.toml` that stands under these keys.
-fn in_table(text: &str, above: &[&str], value: &Spanned<DeValue>, all: &mut Vec<Entry>) {
+fn in_table(above: &[&str], value: &Spanned<DeValue>, all: &mut Entries) {
     let is_start = matches!(
         above,
         ["project", "scripts" | "gui-scripts", _]
@@ -187,16 +234,16 @@ fn in_table(text: &str, above: &[&str], value: &Spanned<DeValue>, all: &mut Vec<
             && kind.is_some_and(|kind| kind.get_ref().as_str() == Some("file"))
     };
     match value.get_ref() {
-        DeValue::String(_) => all.extend(Entry::new(text, value.span(), is_start)),
+        DeValue::String(_) => all.add(value.span(), is_start),
         DeValue::Array(values) => {
             for value in values.iter() {
-                in_table(text, above, value, all);
+                in_table(above, value, all);
             }
         }
         DeValue::Table(table) if !is_file(table) => {
             for (key, value) in table {
-                all.extend(Entry::new(text, key.span(), false));
-                in_table(text, &[above, &[key.get_ref()]].concat(), value, all);
+                all.all.extend(Entry::new(all.text, key.span(), false));
+                in_table(&[above, &[key.get_ref()]].concat(), value, all);
             }
         }
         _ => {}
@@ -205,9 +252,9 @@ fn in_table(text: &str, above: &[&str], value: &Spanned<DeValue>, all: &mut Vec<
 
 /// Those in `setup.cfg`. Under `[options.entry_points]`, and with pbr under `[entry_points]`, each line is one: `shop =
 /// shop.cart:total`.
-fn in_sections(text: &str, all: &mut Vec<Entry>) {
+fn in_sections(all: &mut Entries) {
     let (mut is_start, mut end) = (false, 0);
-    for line in text.split_inclusive('\n') {
+    for line in all.text.split_inclusive('\n') {
         let begin = end;
         end += line.len();
         if let Some(name) = line.strip_prefix('[') {
@@ -227,7 +274,7 @@ fn in_sections(text: &str, all: &mut Vec<Entry>) {
             let path = path.map_or(piece, |(_, path)| path).trim_start();
             let path = path.strip_prefix("attr:").unwrap_or(path);
             at += piece.len();
-            all.extend(Entry::new(text, at - path.len()..at, is_start));
+            all.add(at - path.len()..at, is_start);
             at += 1;
         }
     }

@@ -15,6 +15,8 @@ pub const LOADERS: [&str; 3] = ["import_module", "importorskip", "__import__"];
 const MOST: usize = 10_000;
 /// So many names and brackets lead from one to the next at most.
 const DEEPEST: usize = 50;
+/// What a file calls itself and its package. Only its place tells which names these are.
+pub const OWN: [&str; 2] = ["__name__", "__package__"];
 
 /// A call of one of the [`LOADERS`], which is as good as an import.
 #[derive(Debug)]
@@ -22,8 +24,19 @@ pub struct Load {
     /// The first token of the argument with the name of the module, or the next one when it has none, like `f"cart"`.
     pub argument: usize,
     /// The names that this can be, as far as the file says it. For `import_module("cart" if is_new else "basket")` these are
-    /// two, and for `import_module(NAME)` each one that the file gives to `NAME`.
+    /// two, and for `import_module(NAME)` each one that the file gives to `NAME`. One can begin with one of the [`OWN`]:
+    /// `__package__.cart` lies in the package of the file, and `__package__..cart` in the one around that.
     pub modules: Vec<String>,
+    /// The texts that these names are made of, wherever they stand.
+    pub texts: BTreeSet<usize>,
+}
+
+impl Load {
+    /// Where the argument with the name stands, from the sign in front of it to the one behind it.
+    pub fn range(&self, tokens: &Tokens) -> Option<Range<usize>> {
+        let end = tokens.end_of_part(self.argument, &[",", ")"])?;
+        Some(tokens.range(self.argument - 1).end..tokens.range(end).start)
+    }
 }
 
 impl Tokens {
@@ -75,6 +88,7 @@ impl Tokens {
                 given: &given,
                 open: Vec::new(),
                 left: 0,
+                seen: BTreeSet::new(),
             };
             let brackets = (0..self.len()).filter(is_call);
             let all = brackets.filter_map(|bracket| self.load(bracket, &mut texts));
@@ -82,21 +96,69 @@ impl Tokens {
         })
     }
 
+    /// Does this text say which module a call of one of the [`LOADERS`] gets, or a plugin of pytest is?
+    pub fn names_module(&self, token: usize) -> bool {
+        let is_argument = |load: &Load| {
+            let end = self.end_of_part(load.argument, &[",", ")"]);
+            let argument = load.argument..end.unwrap_or_default();
+            load.texts.contains(&token) || argument.contains(&token)
+        };
+        self.is(self.statement(token), "pytest_plugins") || self.loaded().iter().any(is_argument)
+    }
+
     /// The call with this bracket. Nothing when it has no end.
     fn load(&self, bracket: usize, texts: &mut Texts) -> Option<Load> {
-        let mut inside = bracket + 1..self.end_of_part(bracket + 1, &[")"])?;
-        let named = inside.find(|at| {
-            matches!(self.text(*at), "name" | "modname")
-                && self.is(at + 1, "=")
-                && self.bracket(*at) == Some(bracket)
-        });
-        let argument = named.map_or(bracket + 1, |name| name + 2);
-        let end = self.end_of_part(argument, &[",", ")"])?;
-        texts.left = MOST;
-        let modules = texts.of(self.range(argument - 1).end..self.range(end).start);
+        let end = self.end_of_part(bracket + 1, &[")"])?;
+        // `name="cart"`, or the one with this number.
+        let find = |names: &[&str], number: usize| {
+            let is_name = |at: &usize| {
+                names.contains(&self.text(*at))
+                    && self.is(at + 1, "=")
+                    && self.bracket(*at) == Some(bracket)
+            };
+            let named = (bracket + 1..end).find(is_name).map(|name| name + 2);
+            named.or_else(|| {
+                let next = |part: &usize| Some(self.end_of_part(*part, &[","])? + 1);
+                iter::successors(Some(bracket + 1), next).nth(number)
+            })
+        };
+        let whole = |argument: usize| {
+            let end = self.end_of_part(argument, &[",", ")"])?;
+            Some(self.range(argument - 1).end..self.range(end).start)
+        };
+        let mut read = |argument: usize| {
+            texts.left = MOST;
+            Some(texts.of(whole(argument)?))
+        };
+        let argument = find(&["name", "modname"], 0)?;
+        let mut modules = read(argument)?;
+        // `__import__("cart", globals(), locals(), ["total"], 1)`
+        let level = find(&["level"], 4).and_then(whole);
+        let level = level.map(|level| self.source.as_str()[level].trim().parse::<usize>());
+        if !matches!(level, None | Some(Ok(0))) {
+            let dots = level.and_then(Result::ok);
+            let dots = dots.filter(|dots| *dots <= DEEPEST);
+            let dots = dots.map(|dots| ".".repeat(dots));
+            let modules_of = |dots: String| {
+                let all = modules.iter().map(|name| dots.clone() + name);
+                all.filter_map(|name| in_package(&name, OWN[1])).collect()
+            };
+            modules = dots.map(modules_of).unwrap_or_default();
+        } else if modules.iter().any(|name| name.starts_with('.')) {
+            let package = find(&["package"], 1).and_then(read);
+            let package = package.unwrap_or_default();
+            let pairs = modules
+                .iter()
+                .flat_map(|name| package.iter().map(move |package| (name, package)));
+            let pairs = pairs.take(MOST);
+            modules = pairs
+                .filter_map(|(name, package)| in_package(name, package))
+                .collect();
+        }
         Some(Load {
             argument,
             modules: modules.into_iter().collect(),
+            texts: mem::take(&mut texts.seen),
         })
     }
 
@@ -184,6 +246,22 @@ impl Tokens {
     }
 }
 
+/// The whole name of `..cart` when it is named in this package. `importlib` puts them together in the same way.
+fn in_package(name: &str, package: &str) -> Option<String> {
+    let rest = name.trim_start_matches('.');
+    let above = match name.len() - rest.len() {
+        0 => return Some(name.to_owned()),
+        _ if OWN.contains(&package) => return Some(format!("{package}{name}")),
+        dots => dots - 1,
+    };
+    let mut packages = iter::successors(Some(package), |inner| Some(inner.rsplit_once('.')?.0));
+    let package = packages.nth(above)?;
+    Some(match rest {
+        "" => package.to_owned(),
+        rest => format!("{package}.{rest}"),
+    })
+}
+
 /// Where the values stand that a file gives to its names.
 type Given<'t> = HashMap<&'t str, Vec<Range<usize>>>;
 
@@ -196,6 +274,8 @@ struct Texts<'t> {
     open: Vec<usize>,
     /// So much can still be read.
     left: usize,
+    /// All texts that have been read for the call.
+    seen: BTreeSet<usize>,
 }
 
 impl<'t> Texts<'t> {
@@ -235,7 +315,13 @@ impl<'t> Texts<'t> {
     fn one(&mut self, all: &Range<usize>) -> BTreeSet<String> {
         let tokens = self.tokens;
         if let Some(name) = tokens.only_name(all) {
-            return self.named(tokens.text(name));
+            let is_alone = name == tokens.from(all.start);
+            let name = tokens.text(name);
+            if !OWN.contains(&name) {
+                return self.named(name);
+            }
+            // `shop.__name__` is that of something else.
+            return is_alone.then(|| name.to_owned()).into_iter().collect();
         }
         if let Some(inside) = tokens.unwrapped(all) {
             return self.of(inside);
@@ -300,6 +386,7 @@ impl<'t> Texts<'t> {
         if let Some(token) = tokens.at(begin) {
             let is_text = tokens.kind(token) == Some(Kind::Text) && !tokens.is_bytes(token);
             let text = is_text.then(|| &source[tokens.content(token)])?;
+            self.seen.insert(token);
             return Some((plain(text)?, tokens.range(token).end));
         }
         // One like `f"{SHOP}.cart"` is no token. Only the code in its braces has some.
@@ -396,6 +483,32 @@ mod tests {
             ("'the cart'", ""),
             ("'cart', 'basket'", "cart"),
             ("*['cart']", ""),
+            // A name with a dot in front lies in a package.
+            ("'.cart', 'shop'", "shop.cart"),
+            ("'.cart', package=SHOP", "shop.cart"),
+            ("package='shop', name='.cart'", "shop.cart"),
+            ("'..cart', 'shop.inner'", "shop.cart"),
+            ("'...cart', 'shop.inner'", ""),
+            ("'.', 'shop'", "shop"),
+            ("'.cart' if far else 'cart', 'shop'", "cart shop.cart"),
+            ("'.cart'", ""),
+            ("'.cart', far", ""),
+            // Only the place of the file tells what it is called.
+            ("'.cart', __package__", "__package__.cart"),
+            ("'..cart', __name__", "__name__..cart"),
+            ("'.cart', shop.__name__", ""),
+            ("f'{__name__}.cart'", "__name__.cart"),
+            ("__package__ + '.cart'", "__package__.cart"),
+            ("shop.__name__ + '.cart'", ""),
+            // Also with a number for the dots
+            ("'cart', globals(), locals(), [], 0", "cart"),
+            (
+                "'cart', globals(), locals(), ['far'], 1",
+                "__package__.cart",
+            ),
+            ("'cart', globals(), level=2", "__package__..cart"),
+            ("'cart', globals(), level=far", ""),
+            ("'cart', globals(), level=1000000000000", ""),
         ] {
             let text = format!("SHOP = 'shop'\nimport_module({argument})\n");
             assert_eq!(modules(&text), all, "{argument}");
@@ -442,6 +555,28 @@ mod tests {
         ] {
             let text = format!("{values}\nimport_module(NAME)\n");
             assert_eq!(modules(&text), all, "{values}");
+        }
+    }
+
+    /// These are all that somebody has to change when the module gets another name.
+    #[test]
+    fn the_texts_of_a_name() {
+        for (text, all) in [
+            ("import_module('cart')", "'cart'"),
+            ("import_module('.cart', 'shop', 'far')", "'.cart' 'shop'"),
+            ("NAME = 'cart'; FAR = 'far'\nimport_module(NAME)", "'cart'"),
+            ("SHOP = 'shop'\nimport_module(f'{SHOP}.cart')", "'shop'"),
+            (
+                "ONE = 'cart'\nTWO = ONE if 'far' else 'basket'\nimport_module('shop.' + TWO)",
+                "'cart' 'basket' 'shop.'",
+            ),
+        ] {
+            let tokens = Tokens::of(text);
+            let [load] = tokens.loaded() else {
+                panic!("{text}")
+            };
+            let texts: Vec<_> = load.texts.iter().map(|token| tokens.text(*token)).collect();
+            assert_eq!(texts.join(" "), all, "{text}");
         }
     }
 

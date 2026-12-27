@@ -55,7 +55,7 @@ pub fn in_paths(
 
 impl Judge<'_, '_, '_> {
     /// What a name in such a text means. Most of them have nothing to do with the project.
-    fn elsewhere(&self, read: &Read, mention: &Mention) -> Verdict {
+    pub(super) fn elsewhere(&self, read: &Read, mention: &Mention) -> Verdict {
         let Some((parts, count)) = names_around(read, mention) else {
             return Verdict::Other;
         };
@@ -63,9 +63,18 @@ impl Judge<'_, '_, '_> {
             return Verdict::Other;
         }
         let ways = |parts: &[&str]| self.origins.in_path(&read.path, parts);
-        let is_followed = self.is_followed(read, mention.token);
-        match self.on_path(&parts, count, ways) {
-            Some(Verdict::Use) if self.uses_path(read, mention.token) => return Verdict::Use,
+        let is_file = matches!(self.asked.scope, Reach::File(_));
+        // `import_module("shop.cart")`
+        let is_loaded = is_file && read.tokens.names_module(mention.token);
+        let is_followed = is_loaded || self.is_followed(read, mention.token);
+        let known = self.on_path(&parts, count, ways);
+        match known {
+            Some(Verdict::Use) if is_loaded || self.uses_path(read, mention.token) => {
+                return Verdict::Use;
+            }
+            _ if is_file && !is_followed && !self.goes_on(known, &parts, count) => {
+                return Verdict::Other;
+            }
             // Nobody knows who reads the text.
             Some(Verdict::Use) => return Verdict::Text,
             Some(_) if is_followed => return Verdict::Other,
@@ -73,7 +82,7 @@ impl Judge<'_, '_, '_> {
         }
         // Then nobody knows either what stands in front of it.
         let front = match self.asked.scope {
-            Reach::Module => &parts[..=count],
+            Reach::Module | Reach::File(_) => &parts[..=count],
             _ => &parts[..count],
         };
         let mut ways = ways(front).into_iter().flatten();
@@ -103,7 +112,7 @@ impl Judge<'_, '_, '_> {
         count: usize,
     ) -> Option<Verdict> {
         let known = match &self.asked.scope {
-            Reach::Module => {
+            Reach::Module | Reach::File(_) => {
                 let names = &parts[led..=count];
                 let (origin, led) = self.through(origin, names)?;
                 match &origin {

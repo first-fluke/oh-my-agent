@@ -7,6 +7,7 @@ mod bodies;
 mod entries;
 mod traps;
 mod unreachable;
+mod whole;
 
 use std::array;
 use std::collections::BTreeSet;

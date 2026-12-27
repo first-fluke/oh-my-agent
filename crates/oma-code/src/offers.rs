@@ -155,7 +155,9 @@ pub const OFFERS: &[Offer] = &[
         title: "Find uses",
         help: "Finds every use of a symbol in the project, also under another name, and nothing that is only \
                called the same. Each says what happens there: read, write, call, type, import and so on. Uses in files \
-               that Git ignores are left out. Give the file that declares it and its name, or any place where it stands",
+               that Git ignores are left out. Give the file that declares it and its name, or any place where it stands. \
+               In Python a path alone, like `shop/cart.py` or `shop/__init__.py`, asks about the file as a whole: every \
+               import of it, and every use of a name that stands for it",
         fields: &[
             PATH,
             field("name", Kind::Text, NAME),

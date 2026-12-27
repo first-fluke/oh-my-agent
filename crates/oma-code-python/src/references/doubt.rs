@@ -364,7 +364,7 @@ impl Search<'_> {
                 }
                 // It belongs to a module, and this is none. But it can stand for one.
                 Scope::Module => can_be(Whose::Any),
-                Scope::Parameter | Scope::Local => true,
+                Scope::File(_) | Scope::Parameter | Scope::Local => true,
             };
             if is_open {
                 still.push(left);

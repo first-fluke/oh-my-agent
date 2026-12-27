@@ -197,6 +197,8 @@ pub struct Folders<'c> {
     installed: RefCell<HashMap<PathBuf, Option<Module>>>,
     /// Which packages say that others with their name belong to them.
     shared: RefCell<HashMap<Where, bool>>,
+    /// These files count as if they were there.
+    gone: Vec<ProjectPath>,
 }
 
 /// What an import can find in one of them.
@@ -252,6 +254,7 @@ impl<'c> Folders<'c> {
             known: RefCell::default(),
             installed: RefCell::default(),
             shared: RefCell::default(),
+            gone: vec![],
         }
     }
 
@@ -285,6 +288,12 @@ impl<'c> Folders<'c> {
         }
         let folder = self.context.root().absolute(folder);
         names.iter().any(|name| folder.join(name).is_file())
+    }
+
+    /// Is this a folder without an `__init__.py`? Then it has no file of its own.
+    pub fn is_plain(&self, path: &str) -> bool {
+        let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+        !name.is_empty() && self.at(folder, name) == Some(Module::Folder)
     }
 
     /// The files of the module at this path without an ending: `a.py` or `a/__init__.py`, and the same with `.pyi`.
@@ -499,6 +508,28 @@ impl<'c> Folders<'c> {
                 folder.folders.insert(name.to_owned(), OnceCell::new());
             }
         }
+        for gone in &self.gone {
+            let inner = match path {
+                "" => Some(gone.as_str()),
+                _ => gone
+                    .as_str()
+                    .strip_prefix(path)
+                    .and_then(|inner| inner.strip_prefix('/')),
+            };
+            match inner.map(|inner| inner.split_once('/').ok_or(inner)) {
+                Some(Ok((name, _))) => {
+                    folder.folders.entry(name.to_owned()).or_default();
+                }
+                Some(Err(name)) => {
+                    if let Some((name, ending)) = name.rsplit_once('.')
+                        && let Some(ending) = ENDINGS.iter().position(|known| *known == ending)
+                    {
+                        folder.files.entry(name.to_owned()).or_default()[ending] = true;
+                    }
+                }
+                None => {}
+            }
+        }
         let folder = Rc::new(folder);
         let mut known = self.known.borrow_mut();
         known.insert(path.to_owned(), folder.clone());
@@ -541,6 +572,19 @@ impl<'c> Files<'c> {
             own_names: OnceCell::new(),
             further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
+        }
+    }
+
+    /// The same as if the project still had each of these files.
+    pub fn having(context: &'c Context, files: &[ProjectPath]) -> Self {
+        let is_gone = |path: &&ProjectPath| !context.root().absolute(path).exists();
+        let folders = Folders {
+            gone: files.iter().filter(is_gone).cloned().collect(),
+            ..Folders::new(context)
+        };
+        Self {
+            folders: Rc::new(folders),
+            ..Self::new(context)
         }
     }
 
@@ -623,10 +667,12 @@ impl<'c> Files<'c> {
     /// All files of the project.
     pub fn all(&self) -> Result<Vec<ProjectPath>, Refusal> {
         // A folder that cannot be listed is named by the search for the name of the question.
-        Ok(match self.context.unignored_files()? {
+        let mut all = match self.context.unignored_files()? {
             Found::Complete(all) => all.into_items(),
             Found::Incomplete(some) => some.into_items(),
-        })
+        };
+        all.extend(self.folders.gone.iter().cloned());
+        Ok(all)
     }
 
     /// Does the import that this token belongs to lead out of the project? What it names is nowhere in it then.

@@ -1,7 +1,8 @@
 //! Names that lead somewhere without `ty`, because the text alone tells it.
 
-use oma_code_core::{ProjectPath, Refusal};
+use oma_code_core::{ProjectPath, Refusal, Why};
 
+use super::State;
 use crate::environment::{Environments, ROUNDS};
 use crate::files::Files;
 use crate::origins::{Origin, Origins, Read};
@@ -10,13 +11,13 @@ use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
 use crate::values::{Values, is_plain};
 
-/// Where the names at these places lead. An empty list asks `ty` to decide.
+/// What the names at these places mean. An empty state asks `ty` to decide.
 pub fn told(
     files: &Files,
     environments: &Environments,
     spots: &[&Spot],
-) -> Result<Vec<Vec<Target>>, Refusal> {
-    let mut told = vec![vec![]; spots.len()];
+) -> Result<Vec<State>, Refusal> {
+    let mut told: Vec<_> = spots.iter().map(|_| State::default()).collect();
     #[cfg(test)]
     if crate::random::full_search() {
         return Ok(told);
@@ -33,12 +34,44 @@ pub fn told(
                 continue;
             };
             for at in here {
-                told[*at] =
-                    targets(files, &origins, &values, &read, spots[*at].offset).unwrap_or_default();
+                let offset = spots[*at].offset;
+                let state = &mut told[*at];
+                if let Some(targets) = targets(files, &origins, &values, &read, offset) {
+                    state.targets = targets;
+                } else if let Some(folder) = folder(files, &origins, &read, offset) {
+                    let message = format!(
+                        "{folder} is a folder without `__init__.py`, so no file stands for this name"
+                    );
+                    state.open = Some((Why::Missing, message));
+                }
             }
         }
     }
     Ok(told)
+}
+
+/// The plain folder that a name stands for.
+fn folder(files: &Files, origins: &Origins, read: &Read, offset: usize) -> Option<String> {
+    let tokens = &read.tokens;
+    let token = tokens.at(offset)?;
+    if tokens.kind(token)? == Kind::Name {
+        return origins.folder(read, token);
+    }
+    let origin = in_type(origins, read, token, offset)?;
+    match origin {
+        Origin::Module(there) if files.folders.is_plain(&there) => Some(there),
+        _ => None,
+    }
+}
+
+/// What a name in a type between quotes stands for.
+fn in_type(origins: &Origins, read: &Read, token: usize, offset: usize) -> Option<Origin> {
+    if !origins.is_type(read, token)? {
+        return None;
+    }
+    let before = &read.tokens.source().as_str()[..offset];
+    let begin = before.trim_end_matches(in_name).len();
+    Some(origins.in_type(read, token, begin))
 }
 
 fn targets(
@@ -56,11 +89,7 @@ fn targets(
     }
     let origin = match tokens.kind(token)? {
         Kind::Name => origins.at(read, token),
-        Kind::Text if origins.is_type(read, token)? => {
-            let before = &tokens.source().as_str()[..offset];
-            let begin = before.trim_end_matches(in_name).len();
-            origins.in_type(read, token, begin)
-        }
+        Kind::Text => in_type(origins, read, token, offset)?,
         _ => return None,
     };
     let several = |there: &Read, places: &[usize]| {

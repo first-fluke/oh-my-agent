@@ -11,6 +11,7 @@ mod entries;
 mod kind;
 #[cfg(test)]
 mod tests;
+mod whole;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::mem;
@@ -21,6 +22,7 @@ use oma_code_core::{
 };
 
 use self::classes::Classes;
+pub use self::whole::uses as uses_of_files;
 use crate::attributes::by_own;
 use crate::decorators;
 use crate::definition::{UNREACHED, nowhere};

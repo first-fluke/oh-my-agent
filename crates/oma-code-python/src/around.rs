@@ -25,7 +25,7 @@ use crate::influence::KEYWORDS;
 use crate::search_path::{self, Change, Changing, Mode, Place, When};
 use crate::settings::Folders;
 use crate::setup::Step;
-use crate::tokens::{Import, Load, Tokens};
+use crate::tokens::{Import, Load, OWN, Tokens};
 
 pub struct Around<'f> {
     pub files: &'f Files<'f>,
@@ -212,6 +212,13 @@ impl Lead {
     pub fn name(&self) -> Option<Vec<&str>> {
         let parts = self.module.iter().map(String::as_str);
         (self.dots == 0).then(|| parts.collect())
+    }
+
+    /// What is meant and each package above it that the import names, by their paths without an ending.
+    pub fn named(&self) -> Vec<String> {
+        let named = iter::successors(self.meant.as_deref(), |path| Some(path.rsplit_once('/')?.0));
+        let named = named.take(self.module.len().max(1));
+        named.map(str::to_owned).collect()
     }
 
     /// The folder that has to come first, so that `ty` finds what is meant.
@@ -486,11 +493,33 @@ impl<'f> Around<'f> {
     /// The same for a call like `import_module("shop.cart")`.
     pub fn loaded(&self, path: &ProjectPath, tokens: &Tokens, load: &Load) -> Leads {
         let place = (path, Some(tokens.range(load.argument).start));
-        let modules = load.modules.iter();
-        let modules = modules.map(|module| module.split('.').collect::<Vec<_>>());
-        let modules = modules.filter(|module| module.iter().all(|name| is_name(name)));
-        let leads = modules.flat_map(|module| self.follow(place, (0, false), &module, &[]));
+        let modules = load.modules.iter().filter_map(|module| {
+            let (first, rest) = module.split_once('.').unwrap_or((module, ""));
+            let (dots, name) = if OWN.contains(&first) {
+                let name = rest.trim_start_matches('.');
+                // `shop.cart` is the name of `shop/cart.py`, and nothing lies in that.
+                let is_module = first == "__name__" && !path.name().starts_with("__init__.");
+                let dots = 1 + rest.len() - name.len() - usize::from(is_module);
+                (Some(dots).filter(|dots| *dots > 0)?, name)
+            } else {
+                (0, module.as_str())
+            };
+            let is_there = dots == 0 || !name.is_empty();
+            let names: Vec<_> = name.split('.').filter(|_| is_there).collect();
+            let is_whole = names.iter().all(|name| is_name(name));
+            is_whole.then_some((dots, names))
+        });
+        let leads =
+            modules.flat_map(|(dots, names)| self.follow(place, (dots, false), &names, &[]));
         Rc::new(leads.collect())
+    }
+
+    /// Does it lead to an installed package? Nothing of the project has the name for this file then.
+    pub fn is_installed_one(&self, lead: &Lead) -> bool {
+        let module: Vec<_> = lead.module.iter().map(String::as_str).collect();
+        lead.dots == 0
+            && matches!((&lead.way, &lead.meant), (Way::Open, None))
+            && self.installed(&module) == Some(End::There)
     }
 
     /// Why an import can lead elsewhere when these folders come first, or what is missing to know what it gives.
@@ -750,7 +779,7 @@ impl<'f> Around<'f> {
             // `import a.b` gives `a`, and `b` through it.
             let is_alone = names.is_empty() && !star;
             let above = iter::successors(meant.as_deref(), |path| Some(path.rsplit_once('/')?.0));
-            let above = above.take(if is_alone { module.len() } else { 1 });
+            let above = above.take(if is_alone { module.len().max(1) } else { 1 });
             let mut files: Vec<_> = above.flat_map(|path| self.files_of(path)).collect();
             let inside = meant.iter().flat_map(|there| {
                 let names = names.iter();
@@ -1382,6 +1411,29 @@ impl<'f> Around<'f> {
         let folders = &self.files.folders;
         near.chain(seen)
             .any(|folder| folders.at(folder.as_str(), name) > Some(Module::Folder))
+    }
+
+    /// The folder without an `__init__.py` that an import names, with so many dots in front. Nothing when a file or an
+    /// installed package can be meant.
+    pub fn plain_folder(&self, path: &ProjectPath, dots: usize, names: &[&str]) -> Option<String> {
+        let folders = &self.files.folders;
+        let find =
+            |folder: &ProjectPath| Some((folders.module(folder, names)?, joined(folder, names)));
+        let mut ends = if dots > 0 {
+            let folder = (1..dots).fold(path.folder(), |folder, _| folder.folder());
+            Vec::from_iter(find(&folder))
+        } else {
+            let around = self.surroundings(path);
+            let near = around.near.iter().map(|near| &near.folder);
+            let seen = self.named(names[0]).iter();
+            let seen = seen.map(|place| &self.seen.0[*place]);
+            let ends = near.chain(seen).filter_map(find);
+            ends.collect()
+        };
+        ends.sort_by_key(|(kind, _)| *kind);
+        let is_plain = ends.last()?.0 == Module::Folder;
+        let is_installed = || dots == 0 && self.installed(names).is_some();
+        (is_plain && !is_installed()).then(|| ends.swap_remove(0).1)
     }
 
     /// Can this file import something with this name from the project?
