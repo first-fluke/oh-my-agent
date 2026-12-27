@@ -34,7 +34,28 @@ pub fn with_graph(text: &str, check: impl FnOnce(&Disk, &Graph)) {
     let scanned = scan(&context, None).unwrap();
     let graph = Graph::new(&context, &disk, &own, &configs, scanned);
     check(&disk, &graph);
+    assert_eq!(graph.differences(), [""; 0], "{text}");
     context.finish();
+}
+
+impl Graph<'_> {
+    /// Where a project alone has other files than together with all others.
+    pub fn differences(&self) -> Vec<String> {
+        let census = Census::new(self).unwrap();
+        let mut found = Vec::new();
+        for config in self.configs.projects() {
+            let order = self.order(Some(&config), true).unwrap();
+            let project = census.number(&config).unwrap();
+            for (number, file) in self.files.iter().enumerate() {
+                let alone = [order.has(number), order.surely_has(number)];
+                let together = [false, true].map(|is_sure| census.has(project, number, is_sure));
+                if alone != together {
+                    found.push(format!("{config}: {file} {alone:?}, but {together:?}"));
+                }
+            }
+        }
+        found
+    }
 }
 
 /// Asks for the files of all projects, and the compiler, too.
@@ -184,6 +205,78 @@ fn imports_after_other_projects() {
             }
         });
     }
+}
+
+/// Alone each project has the same files as together with all others.
+#[test]
+fn projects_alone_and_together() {
+    let mut random = Random(5);
+    let (mut some, mut open) = (0, 0);
+    for _ in 0..100 {
+        with_graph(&projects_at_random(&mut random), |_, graph| {
+            let census = Census::new(graph).unwrap();
+            for (number, _) in graph.files.iter().enumerate() {
+                let [all, sure] =
+                    [false, true].map(|is_sure| census.having(number, is_sure).count());
+                some += sure;
+                open += all - sure;
+            }
+        });
+    }
+    // Both kinds have to be there.
+    assert!(some > 1000 && open > 100, "{some} {open}");
+}
+
+/// Who asks for many projects gets them in one pass, and otherwise each of them is asked.
+#[test]
+fn many_projects_with_a_file() {
+    let mut text = String::from(
+        r#"
+=== shared/cart.ts
+import "./total";
+=== shared/total.ts
+export {};
+=== alone/tsconfig.json
+{}
+=== alone/own.ts
+export {};
+"#,
+    );
+    let count = 70;
+    for app in 0..count {
+        writeln!(text, "=== apps/a{app}/tsconfig.json\n{{}}").unwrap();
+        writeln!(
+            text,
+            "=== apps/a{app}/main.ts\nimport \"../../shared/cart\";"
+        )
+        .unwrap();
+    }
+    with_graph(&text, |disk, graph| {
+        let config = |folder: &str| -> Rc<str> {
+            let config = ProjectPath::new(&format!("{folder}/tsconfig.json"));
+            disk.full(&config.unwrap()).into()
+        };
+        let projects = |file: &str| {
+            let file = ProjectPath::new(file).unwrap();
+            let leading = graph.loading([file.clone()]).unwrap();
+            graph.projects(&[file], &leading, true).unwrap()
+        };
+        let own = |at: &str| BTreeSet::from([config(at)]);
+        assert_eq!(projects("apps/a1/main.ts"), own("apps/a1"));
+        assert!(graph.census.borrow().is_none());
+        let all: BTreeSet<_> = (0..count)
+            .map(|app| config(&format!("apps/a{app}")))
+            .collect();
+        assert_eq!(projects("shared/total.ts"), all);
+        assert!(graph.census.borrow().is_some());
+        assert_eq!(projects("alone/own.ts"), own("alone"));
+        assert_eq!(projects("apps/a69/main.ts"), own("apps/a69"));
+        let total = ProjectPath::new("shared/total.ts").unwrap();
+        for (some, expected) in [(&all, all.first()), (&own("alone"), None)] {
+            let found = graph.one_with(some, &total, true).unwrap();
+            assert_eq!(found.as_ref(), expected);
+        }
+    });
 }
 
 /// Every way to import something, and what only looks like one. A name with `no` in it is not in the project.
@@ -539,7 +632,7 @@ import { total } from "../a/subject";
         };
         assert!(before.contains(&(graph.files.binary_search(&last).unwrap(), edge)));
         graph.release_traversals();
-        assert!(graph.orders.borrow().is_empty());
+        assert!(graph.orders.borrow().known.is_empty());
         assert!(graph.near.borrow().is_empty());
         assert_eq!(graph.read_by(Some(&config)).unwrap(), all);
         assert_eq!(graph.around(&other).unwrap(), ambient);

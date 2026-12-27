@@ -39,7 +39,7 @@ mod routes;
 
 use climb::{Above, Around, Climb, Guesses};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
-use inside::{Order, Projects, Runs, Shared};
+use inside::{Census, Orders, Projects, Runs, Shared};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};
@@ -547,7 +547,9 @@ pub struct Graph<'q> {
     /// By folder, see [`meant`](Self::meant).
     meant: RefCell<HashMap<String, ByPath>>,
     /// How the compiler reads the files of a project, once somebody has asked for that project.
-    orders: Projects<Rc<Order>>,
+    orders: RefCell<Orders>,
+    /// The same for all projects, once somebody has asked for many of them.
+    census: RefCell<Option<Rc<Census>>>,
     /// Where import paths lead.
     shared: Shared,
     /// Where the files of each folder are in `files`, once somebody has asked for it.
@@ -629,7 +631,8 @@ impl<'q> Graph<'q> {
             large: OnceCell::new(),
             leads: RefCell::default(),
             meant: RefCell::default(),
-            orders: Projects::default(),
+            orders: RefCell::default(),
+            census: RefCell::default(),
             shared: Shared::default(),
             runs: OnceCell::new(),
             around: Projects::default(),

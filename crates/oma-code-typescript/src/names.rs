@@ -1000,12 +1000,16 @@ type Home = (Option<Rc<str>>, bool);
 struct Told<'f> {
     finder: &'f Finder<'f>,
     files: Vec<ProjectPath>,
+    /// All files that can lead to one of these.
+    leading: BTreeSet<ProjectPath>,
     /// The configs of all projects that have one of these files.
     projects: BTreeSet<Rc<str>>,
-    /// The nearest configs of all files that can lead to one of them; nothing stands for no config.
-    near: BTreeSet<Option<Rc<str>>>,
+    /// The nearest configs of those that lead there, once somebody has asked for them; nothing stands for no config.
+    near: OnceCell<BTreeSet<Option<Rc<str>>>>,
     /// Does it not count what a project only can have, because nobody can read its config?
     is_certain: bool,
+    /// By a config, whether the files around it that are no part of its project have one of them.
+    beside: RefCell<HashMap<Option<Rc<str>>, bool>>,
 }
 
 impl<'f> Told<'f> {
@@ -1014,21 +1018,17 @@ impl<'f> Told<'f> {
         files: Vec<ProjectPath>,
         is_certain: bool,
     ) -> Result<Self, Refusal> {
-        let Finder { graph, configs, .. } = finder;
+        let graph = finder.graph;
         let leading = graph.loading(files.iter().cloned())?;
-        let mut told = Self {
+        Ok(Self {
             finder,
-            projects: BTreeSet::new(),
-            near: leading.iter().map(|file| configs.of(file)).collect(),
+            projects: graph.projects(&files, &leading, is_certain)?,
             files,
+            leading,
+            near: OnceCell::new(),
             is_certain,
-        };
-        for config in graph.projects(&told.files, &leading)? {
-            if told.is_told(Some(&config), true)? {
-                told.projects.insert(config);
-            }
-        }
-        Ok(told)
+            beside: RefCell::default(),
+        })
     }
 
     fn is_in(
@@ -1044,14 +1044,21 @@ impl<'f> Told<'f> {
         }
     }
 
-    /// Does this project have one of the files?
-    fn is_told(&self, config: Option<&str>, is_part: bool) -> Result<bool, Refusal> {
+    /// Do the files around this config have one of the files when they are no part of its project?
+    fn is_told_beside(&self, own: Option<&Rc<str>>) -> Result<bool, Refusal> {
+        let own = own.cloned();
+        if let Some(known) = self.beside.borrow().get(&own) {
+            return Ok(*known);
+        }
+        let mut is_told = false;
         for file in &self.files {
-            if self.is_in(config, is_part, file)? {
-                return Ok(true);
+            if self.is_in(own.as_deref(), false, file)? {
+                is_told = true;
+                break;
             }
         }
-        Ok(false)
+        self.beside.borrow_mut().insert(own, is_told);
+        Ok(is_told)
     }
 
     /// A project that has this file and one of those. The compiler cannot say so later, because it is given both.
@@ -1067,16 +1074,16 @@ impl<'f> Told<'f> {
         }
         // A file can be in several, like one that a config at the root lists together with those of all
         // packages.
-        for config in &self.projects {
-            if self.is_in(Some(config), true, file)? {
-                return Ok(Some((Some(config.clone()), true)));
-            }
+        let graph = self.finder.graph;
+        if let Some(config) = graph.one_with(&self.projects, file, self.is_certain)? {
+            return Ok(Some((Some(config), true)));
         }
         // A file that is no part of its project sees also others that are none.
         let own_path = own.as_deref();
-        let has_both = self.near.contains(&own)
+        let near = || self.leading.iter().map(|file| configs.of(file)).collect();
+        let has_both = self.near.get_or_init(near).contains(&own)
             && !self.is_in(own_path, true, file)?
-            && self.is_told(own_path, false)?;
+            && self.is_told_beside(own.as_ref())?;
         Ok(has_both.then_some((own, false)))
     }
 }

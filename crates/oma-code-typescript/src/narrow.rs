@@ -351,7 +351,7 @@ impl<'q> Narrow<'_, 'q> {
         let leading = graph.loading(files.iter().cloned())?;
         let mut asked = self.asked.borrow_mut();
         let (mut parts, mut seen) = (Vec::new(), HashSet::default());
-        for config in graph.projects(&files, &leading)? {
+        for config in graph.projects(&files, &leading, false)? {
             let has = |file: &ProjectPath| graph.surely_has(Some(&config), true, file);
             if !has(home)? {
                 continue;

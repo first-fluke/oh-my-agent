@@ -148,10 +148,11 @@ impl<'q> Complete<'q> {
                 }
             }
         }
+        found.extend(graph.differences());
         // Not all projects are looked at to find those of a file.
         for file in graph.files() {
             let leading = graph.loading([file.clone()]).unwrap();
-            let projects = graph.projects(std::slice::from_ref(file), &leading);
+            let projects = graph.projects(std::slice::from_ref(file), &leading, false);
             let projects = projects.unwrap();
             for config in configs.projects() {
                 let has = graph.has(Some(&config), true, file).unwrap();
