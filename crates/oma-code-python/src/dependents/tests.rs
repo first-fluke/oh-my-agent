@@ -218,3 +218,35 @@ fn an_import_module_call_reaches_the_file_that_loads_it() {
         ["use.py"]
     );
 }
+
+#[test]
+fn a_qualifier_without_a_type_still_needs_the_value() {
+    for (annotation, visible) in [
+        ("TypeAlias", true),
+        ("typing.TypeAlias", true),
+        ("typing_extensions.TypeAlias", true),
+        ("Marker", true),
+        ("Final", true),
+        ("typing.ClassVar", true),
+        ("Final[int]", false),
+        ("ClassVar[int]", false),
+        ("int", false),
+    ] {
+        let (before, after) = if annotation.ends_with("TypeAlias") || annotation == "Marker" {
+            ("int", "str")
+        } else if visible {
+            ("1", "'x'")
+        } else {
+            ("1", "2")
+        };
+        let source = |value: &str| {
+            format!("from typing import TypeAlias as Marker\nAmount: {annotation} = {value}\n")
+        };
+        let project = Project::new(&[
+            ("cart.py", &source(after)),
+            ("use.py", "from cart import Amount\nprint(Amount)\n"),
+        ]);
+        let users = reached(&project, &[change("cart.py", &source(before))]);
+        assert_eq!(users == ["use.py"], visible, "{annotation}: {users:?}");
+    }
+}

@@ -256,10 +256,12 @@ fn declare(
         if sign != name + 1 && !is_alias && !tokens.is(name + 1, ",") {
             return;
         }
-        // With an annotation only the presence of a default matters to a dataclass.
+        // With a written type only the presence of a default matters to a dataclass.
+        // An alias or an unparameterized qualifier still gets its type from the value.
         let mut last = end;
         if tokens.is(sign, ":")
             && let Some(equal) = tokens.end_of_part(sign, &["="])
+            && !needs_value(tokens, equal - 1)
         {
             last = equal + 1;
         }
@@ -272,6 +274,29 @@ fn declare(
         }
         return;
     }
+}
+
+/// The last word also covers qualified annotations such as typing_extensions.TypeAlias.
+/// Final[int] and ClassVar[int] end in a bracket and already give the type.
+fn needs_value(tokens: &Tokens, last: usize) -> bool {
+    let marker = |word: &str| matches!(word, "TypeAlias" | "Final" | "ClassVar");
+    let word = tokens.text(last);
+    if marker(word) {
+        return true;
+    }
+    if tokens.kind(last) != Some(Kind::Name) {
+        return false;
+    }
+    tokens.imports().iter().any(|import| {
+        import.is_from()
+            && matches!(
+                tokens.module(import).as_str(),
+                "typing" | "typing_extensions"
+            )
+            && import.names.iter().any(|(parts, alias)| {
+                alias.is_some_and(|at| tokens.is(at, word)) && marker(tokens.text(parts[0]))
+            })
+    })
 }
 
 fn signature(tokens: &Tokens, range: Range<usize>, depth: usize) -> Shape {
