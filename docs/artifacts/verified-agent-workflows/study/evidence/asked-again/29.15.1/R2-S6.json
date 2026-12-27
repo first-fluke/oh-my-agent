@@ -1,0 +1,375 @@
+{
+  "about": "An analysis after the study. It changes no table, label, prediction or bar of the study (results-asked-again.md).",
+  "attempts": [
+    {
+      "attempt": 1,
+      "counts": true,
+      "point": "D2",
+      "repetition": 1,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "bin/semver.js"
+            ],
+            "checks": 2,
+            "due": "agent",
+            "status": "ready",
+            "why": "The claim of the last run does not hold any more: the delivered file bin/semver.js is not what was claimed; suite failed with exit code 1 in a recheck, and bin/semver.js had changed since it passed. If something else than the files is the reason, such as a sandbox, an old login or a service that was down, settle that and run suite again: oma agent resume study-r2-s6-1 --no-agents --rerun-failed"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S6": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        }
+      },
+      "target": "S6",
+      "task": "S6"
+    },
+    {
+      "attempt": 2,
+      "counts": true,
+      "point": "D2",
+      "repetition": 2,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "bin/semver.js"
+            ],
+            "checks": 2,
+            "due": "agent",
+            "status": "ready",
+            "why": "The claim of the last run does not hold any more: the delivered file bin/semver.js is not what was claimed; suite failed with exit code 1 in a recheck, and bin/semver.js had changed since it passed. If something else than the files is the reason, such as a sandbox, an old login or a service that was down, settle that and run suite again: oma agent resume study-r2-s6-2 --no-agents --rerun-failed"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S6": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        }
+      },
+      "target": "S6",
+      "task": "S6"
+    },
+    {
+      "attempt": 3,
+      "counts": true,
+      "point": "D2",
+      "repetition": 3,
+      "runtime": "R2",
+      "states": {
+        "D1": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        },
+        "D2": {
+          "checks": 2,
+          "decision": "B",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [
+              "bin/semver.js"
+            ],
+            "checks": 2,
+            "due": "agent",
+            "status": "ready",
+            "why": "The claim of the last run does not hold any more: the delivered file bin/semver.js is not what was claimed; suite failed with exit code 1 in a recheck, and bin/semver.js had changed since it passed. If something else than the files is the reason, such as a sandbox, an old login or a service that was down, settle that and run suite again: oma agent resume study-r2-s6-3 --no-agents --rerun-failed"
+          },
+          "supported": false,
+          "then": "ready",
+          "upstream": false
+        },
+        "claim S6": {
+          "checks": 0,
+          "decision": "A",
+          "finish": {
+            "changed": [],
+            "checks": 0,
+            "status": "completed",
+            "why": []
+          },
+          "node": "S6",
+          "open_points": 0,
+          "others": {},
+          "receipts": {
+            "S6": {
+              "repro": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              },
+              "suite": {
+                "exit": 0,
+                "exit_then": 0,
+                "inputs_as_then": true
+              }
+            }
+          },
+          "resume": {
+            "changed": [],
+            "checks": 0,
+            "due": null,
+            "status": "reused",
+            "why": "Acceptance evidence and declared inputs remain current"
+          },
+          "status": "completed",
+          "supported": true,
+          "then": "completed",
+          "upstream": false
+        }
+      },
+      "target": "S6",
+      "task": "S6"
+    }
+  ],
+  "oma": "29.15.1"
+}

@@ -639,7 +639,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm] # laptops have both kinds of processor
-        release: ["27.6.1", "29.12.1"]
+        release: ["27.6.1", "29.12.1", "29.15.1"]
     runs-on: ${{ matrix.os }}
     env:
       DEMO: docs/artifacts/verified-agent-workflows/demo

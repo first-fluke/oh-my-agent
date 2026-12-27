@@ -38,6 +38,7 @@ The output should be the one in [output-27.6.1.txt](output-27.6.1.txt), but for 
 - **To start again,** delete the folders `node-semver`, `clean` and `state`, and run `setup.sh` again.
 - **Release 29.6.0** gives the same output but for the version, IDs, paths and times ([output-29.6.0.txt](output-29.6.0.txt)).
 - **Release 29.12.1 decides otherwise in two steps** ([output-29.12.1.txt](output-29.12.1.txt)). In step 10, it sees that another file has changed and says `ready`, because the checks are due once more. In step 13, it runs them itself, they pass, and no agent starts. Its messages name the changed file and the open point, and `verify` prints only JSON, so step 4 shows no lines of the tests.
+- **Release 29.15.1** gives the output of 29.12.1 but for the version, IDs, paths, times and a few words in the message of step 8 ([output-29.15.1.txt](output-29.15.1.txt)).
 - **It starts no real agent.** Step 12 puts the folder `files/stand-in` first on the `PATH` of the script. If you type the steps by hand and leave this line out, OMA starts the real `claude`, if you have it.
 
 ### In a container
@@ -51,9 +52,9 @@ docker run --rm --network none oma-demo              # the 13 steps
 docker run --rm -it --network none oma-demo bash     # a shell in the folder node-semver, to type them yourself
 ```
 
-For the newer release, build it with `--build-arg OMA=29.12.1`.
+For a newer release, build it with `--build-arg OMA=29.15.1` or `OMA=29.12.1`.
 
-The workflow `Study self-test` does this with both releases, on amd64 and on arm64, when somebody starts it with the input `demo`. It compares the output with the stored one.
+The workflow `Study self-test` does this with 27.6.1, 29.12.1 and 29.15.1, on amd64 and on arm64, when somebody starts it with the input `demo`. It compares the output with the stored one.
 
 ## What is here
 
@@ -63,7 +64,7 @@ The workflow `Study self-test` does this with both releases, on amd64 and on arm
 | `walkthrough.sh` | The 13 steps |
 | `compare.sh` | Compares their output with `output-27.6.1.txt`, or with that of the release in its argument |
 | `Dockerfile`, `.dockerignore` | The container: Node.js 26.15.1 on Debian 12, OMA 27.6.1, and the folder `node-semver` after `setup.sh` |
-| `output-27.6.1.txt`, `output-29.6.0.txt`, `output-29.12.1.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
+| `output-27.6.1.txt`, `output-29.6.0.txt`, `output-29.12.1.txt`, `output-29.15.1.txt` | What `walkthrough.sh` printed on Ubuntu on 27 December 2026 |
 | `files/plan-demo.json` | The contract. It has the checks and the inputs of the [study's contract](../study/tasks/S10/), with shorter criteria |
 | `files/S10.js` | The study's reproduction test for this task |
 | `files/agent.patch` | The patch that the agents delivered, the same in all six repetitions of S10 that count |
