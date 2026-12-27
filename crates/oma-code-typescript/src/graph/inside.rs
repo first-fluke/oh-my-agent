@@ -10,13 +10,12 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{Graph, Sort, Written, can_have_tags, is_mixed, is_script, key};
+use super::{Graph, Sort, Written, can_have_tags, is_mixed, is_script};
 use crate::config::Config;
 use crate::disk::join;
 use crate::own::without_file_ending;
@@ -24,12 +23,14 @@ use crate::statements::{Reader, Token};
 use crate::ways::Followed;
 
 mod census;
+mod listing;
 mod resolver;
 mod rivals;
 mod runs;
 
 pub use census::Census;
 use census::FEW;
+pub use listing::Listing;
 pub use resolver::Shared;
 use resolver::{Import, Resolver};
 pub use rivals::{Rivals, can_count};
@@ -691,42 +692,11 @@ impl Graph<'_> {
 
     /// Does a project begin with one of these files? Hardly any does, and that is quick to see.
     fn begins(&self, config: &str, leading: &[usize]) -> bool {
-        let is_listed = |number: &usize| self.lists(config, *number);
-        let mut area = self.area(config).into_iter();
-        let is_there = area.any(|run| {
-            let from = leading.partition_point(|number| *number < run.start);
-            let inside = leading[from..].iter();
-            inside
-                .take_while(|number| **number < run.end)
-                .any(is_listed)
-        });
-        is_there || {
+        self.lists_one(config, leading) || {
             let named = Follower::new(self, Some(config), true).types();
             let mut named = named.iter();
             named.any(|number| leading.binary_search(number).is_ok())
         }
-    }
-
-    /// Does a config list the file with this number?
-    fn lists(&self, config: &str, number: usize) -> bool {
-        self.configs
-            .contains(config, &self.disk.full(&self.files[number]))
-    }
-
-    /// The numbers of the files among which are all that a config lists, see [`Configs::area`].
-    ///
-    /// [`Configs::area`]: crate::config::Configs::area
-    fn area(&self, config: &str) -> Vec<Range<usize>> {
-        let area = self.configs.area(config);
-        let runs = self.runs();
-        let folders = area.folders.iter().flat_map(|folder| runs.of(folder));
-        let named = area
-            .files
-            .iter()
-            .filter_map(|file| self.known.get(&key(file)));
-        let named = named.flat_map(|named| &named.files);
-        let named = named.map(|(_, number)| *number..number + 1);
-        runs::joined(folders.cloned().chain(named).collect())
     }
 
     pub fn runs(&self) -> &Runs {
@@ -966,7 +936,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         }
         if !self.is_part {
             let path = self.path.as_deref();
-            let is_near = |number: &usize| graph.configs.has(path, &graph.files[*number]);
+            let is_near = |file: &usize| graph.configs.of(&graph.files[*file]).as_deref() == path;
             later.extend((0..graph.files.len()).rev().filter(is_near));
         }
         // Nobody can say where imports in some files lead.
@@ -1061,12 +1031,7 @@ impl<'f, 'q> Follower<'f, 'q> {
 
     /// The files that the config lists, in its order.
     fn listed(&self) -> Vec<usize> {
-        let graph = self.graph;
-        let listed = self.path.as_deref().map(|path| {
-            let area = graph.area(path).into_iter().flatten();
-            let files = area.map(|number| (number, &graph.files[number]));
-            graph.configs.listed(path, files)
-        });
+        let listed = self.path.as_deref().map(|path| self.graph.listed(path));
         listed.unwrap_or_default()
     }
 

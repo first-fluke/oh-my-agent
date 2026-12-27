@@ -4,6 +4,7 @@
 //! repository can have more than a thousand of them, and each has a good part of all files. So here they go through the
 //! repository together: a file hands the projects that have it on to whatever it imports, until nothing changes any more.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use oma_code_core::Refusal;
@@ -222,20 +223,26 @@ impl<'f, 'q> Pass<'f, 'q> {
             unsure: HashMap::default(),
             keys: Vec::new(),
         };
+        // The projects that list the same files, with one of their configs.
+        let mut listings = BTreeMap::new();
         let mut types = Vec::new();
         for (project, path) in configs.iter().enumerate() {
             graph.check()?;
             let own = only(project, width);
-            for file in graph.area(path).into_iter().flatten() {
-                if graph.lists(path, file) {
-                    pass.join(file, &own);
-                }
-            }
+            let same = listings.entry(graph.configs.read(path).choice());
+            let (_, projects) = same.or_insert_with(|| (path, vec![0; width]));
+            add(projects, &own);
             let follower = Follower::new(graph, Some(&**path), true);
             types.extend(follower.types().into_iter().map(|file| (file, project)));
             let kind = pass.kind(follower.resolver);
             add(&mut pass.kinds[kind].projects, &own);
             pass.kind_of.push(kind);
+        }
+        for (path, projects) in listings.into_values() {
+            graph.check()?;
+            for file in graph.listing(path).files() {
+                pass.join(*file, &projects);
+            }
         }
         pass.guests = pass.guests(configs)?;
         for (file, project) in types {
