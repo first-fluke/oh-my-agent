@@ -1,0 +1,30 @@
+=== package.json
+{"name":"shop"}
+=== tsconfig.json
+{"compilerOptions":{"strict":true,"module":"esnext","moduleResolution":"bundler","target":"es2022","types":[],"noEmit":true}}
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export interface Invoice { total: number }
+=== src/Cart.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+const props = defineProps<Cart>();
+const label = props.total; // use:Cart/total
+</script>
+=== src/Other.vue
+<script setup lang="ts">
+import type { Invoice } from "./cart";
+defineProps<Invoice>();
+</script>
+=== src/Host.vue
+<script setup lang="ts">
+import Cart from "./Cart.vue";
+import Other from "./Other.vue";
+const total = 1;
+</script>
+<template>
+  <Cart :total="1" /> <!-- use:Cart/total -->
+  <Cart :total /> <!-- use:Cart/total -->
+  <Other :total="1" /> <!-- open:Cart/total -->
+  <Remote :total="1" /> <!-- open:Cart/total -->
+</template>

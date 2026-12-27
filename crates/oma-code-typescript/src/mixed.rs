@@ -24,6 +24,7 @@ use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, nam
 pub use called::{Given, Said, calls_itself, flat, own_name, sayings};
 pub use declared::{
     Declared, bases, framework, given_in_tags, gives_name, has_twice, is_option, is_whole,
+    props_type,
 };
 pub use module::{Modules, TAIL};
 pub use page::render;

@@ -307,6 +307,24 @@ impl<'q> Components<'q> {
         Ok(found.into_iter().collect())
     }
 
+    /// A tag must name an import. A filename or a runtime registration alone does not bind it in the template.
+    pub fn single(&self, page: &ProjectPath, script: &Tree, tag: &str) -> Option<&ProjectPath> {
+        let names = [tag.to_owned(), joined(tag, false), joined(tag, true)];
+        let imports = named(script.root(), &names);
+        let [one] = imports.as_slice() else {
+            return None;
+        };
+        if !matches!(one.kind(), Kind::IMPORT_CLAUSE | Kind::IMPORT_SPECIFIER)
+            || path(*one).is_none_or(|path| path == ALL)
+        {
+            return None;
+        }
+        let [component] = self.meant.get(&(page.clone(), tag.to_owned()))?.as_slice() else {
+            return None;
+        };
+        Some(component)
+    }
+
     /// Does this component say itself that it has the prop?
     fn has(&mut self, component: &ProjectPath, prop: &str) -> bool {
         let key = (component.clone(), prop.to_owned());
