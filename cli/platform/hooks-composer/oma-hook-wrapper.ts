@@ -7,6 +7,8 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { OMA_CODE_VERSION } from "../../../.agents/hooks/core/oma-code.js";
+import { hasHookCommand } from "../../utils/oma-code-hook.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "./hook-command.js";
 
@@ -67,6 +69,43 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
   "invariant cannot run. Install oh-my-agent (npm install -g oh-my-agent) " +
   "or set OMA_BIN to the oma executable, then retry.";
 
+/** Only the recognized npm shim gives us Node and the CLI as separate
+ * arguments. Never try an unversioned executable from PATH or an override.
+ * The marker contains one version number, never a command or a path.
+ */
+const HOOK_FRONT = `    __oma_try_hook() {
+      case "$2 $4" in
+        'claude PreToolUse'|'claude PostToolUse'|'codex PreToolUse'|'codex PostToolUse') ;;
+        *) return ;;
+      esac
+      [ "$1" = --vendor ] && [ "$3" = --event ] && [ -z "\${OMA_CODE_BIN:-}" ] || return
+      __oma_home=\${OMA_HOME:-\${USERPROFILE:-$HOME}/.oma}
+      case "$__oma_home" in
+        /*|[A-Za-z]:[/\\\\]*) ;;
+        *) return ;;
+      esac
+      __oma_versions="$__oma_home/tools/oma-code"
+      [ -f "$__oma_versions/hook-v1" ] || return
+      IFS= read -r __oma_version < "$__oma_versions/hook-v1" || return
+      case "$__oma_version" in
+        0.3.*) case "\${__oma_version#0.3.}" in ''|*[!0-9]*|0*|[1-3]) return ;; esac ;;
+        *) return ;;
+      esac
+      __oma_code="$__oma_versions/$__oma_version/oma-code"
+      [ -x "$__oma_code" ] || return
+      __oma_runtime="$__oma_node"
+      if [ "$__oma_runtime" = node ]; then
+        [ "\${BASH_VERSINFO:-0}" -ge 4 ] && hash node && eval '__oma_runtime="\${BASH_CMDS[node]:-}"'
+        [ "$__oma_runtime" != node ] || __oma_runtime="$(command -v node)"
+      fi
+      [ -n "$__oma_runtime" ] || return
+      "$__oma_code" hook "$__oma_runtime" "$__oma_cli" hook run "$@" && exit 0
+      # Only an unsupported command or a failed start leaves stdin intact.
+      case $? in 2|126|127) return ;; *) exit 0 ;; esac
+    }
+    [ "$#" -ge 4 ] && __oma_try_hook "$@"
+`;
+
 /**
  * Generate the oma-hook wrapper shell script for a given vendor.
  *
@@ -90,7 +129,8 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  *
  * An agent waits for it at every tool call, and on Windows each process takes
  * 10 to 20 ms before it does anything. So it is plain `sh`, which needs no `env`
- * in its first line, and it starts nothing but oma.
+ * in its first line. An installed oma-code can handle quiet tool events
+ * itself and starts Node with the original bytes for everything else.
  *
  * On Windows npm's `oma` is a shell script that runs `dirname`, `sed`,
  * `uname` and `cygpath` before Node. When `$__oma_bin` is actually that npm
@@ -103,7 +143,10 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  * Passes `"$@"` verbatim so `--vendor`, `--event`, `--matcher` args that
  * the settings entry emits reach `oma hook run` unchanged (no shell injection).
  */
-export function generateOmaHookWrapper(omaHome?: string): string {
+export function generateOmaHookWrapper(
+  omaHome?: string,
+  codeVersion = OMA_CODE_VERSION,
+): string {
   // A multi-statement script that exits 0 except for the declared-invariant
   // deny — a non-zero hook exit (e.g. a stale oma without the `hook` command)
   // can disrupt the vendor agent.
@@ -184,7 +227,7 @@ if [ -n "$__oma_bin" ]; then
   esac
   # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
   if [ -n "$__oma_node" ]; then
-    "$__oma_node" "$__oma_cli" hook run "$@" || true
+${hasHookCommand(codeVersion) ? HOOK_FRONT : ""}    "$__oma_node" "$__oma_cli" hook run "$@" || true
   else
     "$__oma_bin" hook run "$@" || true
   fi
@@ -231,6 +274,8 @@ exit 0
  * OMA-generated copies and never removes user-modified scripts.
  */
 const HISTORICAL_OMA_WRAPPER_HASHES: ReadonlySet<string> = new Set([
+  // 2f9e0e48d - sh wrapper before the oma-code hook command
+  "63f6c53c79f5a03f1d681c2c592dbc05f4a606c0df1a2930a09cfe226d56b2c2",
   // 47df82bf7 — Windows npm shim shortcut v2, the last one for bash
   "c92bb865a1ebd8c5e9f37ad41586d869b2d00a8798b0762e4d86bff2af4257ec",
   // 8c0596fde — Windows npm shim shortcut v1

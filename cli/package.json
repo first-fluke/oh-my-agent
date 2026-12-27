@@ -3,6 +3,7 @@
   "version": "29.16.4",
   "description": "Agent skills and specialist teams for Claude Code, Codex, Cursor and other coding agents. Load one skill or install domain presets, project hooks and parallel workflows with test gates.",
   "type": "module",
+  "omaHookProtocol": 1,
   "bin": {
     "oh-my-agent": "./bin/cli.js",
     "oma": "./bin/cli.js",
