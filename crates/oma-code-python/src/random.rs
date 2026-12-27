@@ -176,7 +176,11 @@ impl Counts {
                     continue;
                 }
                 let description = format!("only {side} found {}", line(context, place));
-                self.difference(&description, whole.as_deref());
+                let sibling = || explain::sibling(context, question, place);
+                let reason = whole
+                    .clone()
+                    .or_else(|| sibling().filter(|_| side == "usual"));
+                self.difference(&description, reason.as_deref());
             }
             for open in &one.1 {
                 if other

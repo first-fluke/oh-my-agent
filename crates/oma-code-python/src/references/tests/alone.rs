@@ -292,7 +292,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 class Base:
-    total = 1  # is:Base/total
+    total = 1  # is:Base/total use:Cart/total use:Bag/total
     size: int  # is:Base/size
 
     @property
@@ -301,9 +301,12 @@ class Base:
     @price.setter  # use:Base/price
     def price(self, given): self.size = given  # use:Base/size
 
+class Bag(Base):
+    total = 3  # is:Bag/total use:Base/total
+
 class Cart(Base):
-    total = 2  # is:Cart/total
-    more = total  # use:Cart/total
+    total = 2  # is:Cart/total use:Base/total
+    more = total  # use:Cart/total use:Base/total
 
     def __init__(self, owner: 'Owner'):
         self.owner = owner  # is:Cart/owner
@@ -311,13 +314,13 @@ class Cart(Base):
         super().total, super().price  # use:Base/total use:Base/price
 
     def join(self, other: Cart, more: Optional['Cart'] = None) -> Cart:  # is:Cart/join
-        self.total = other.total + more.total  # use:Cart/total
-        self.owner.total, self.next.total, self.join().total  # use:Cart/total use:Owner/total use:Cart/owner use:Cart/next use:Cart/join
-        return lambda: self.total  # use:Cart/total
+        self.total = other.total + more.total  # use:Cart/total use:Base/total
+        self.owner.total, self.next.total, self.join().total  # use:Cart/total use:Base/total use:Owner/total use:Cart/owner use:Cart/next use:Cart/join
+        return lambda: self.total  # use:Cart/total use:Base/total
 
     @classmethod
     def make(cls) -> Cart:  # is:Cart/make
-        return cls(cls.total)  # use:Cart/total
+        return cls(cls.total)  # use:Cart/total use:Base/total
 
 @dataclass
 class Owner:
@@ -331,14 +334,14 @@ import cart
 from cart import Base, Cart, Owner
 
 made = Cart.make()  # use:Cart/make
-made.total, made.price, cart.Cart.total  # use:Cart/total use:Base/price
+made.total, made.price, cart.Cart.total  # use:Cart/total use:Base/total use:Base/price
 first: Base
-first.total, first.size  # use:Base/total use:Base/size
-getattr(made, 'total')  # use:Cart/total
+first.total, first.size  # use:Base/total use:Cart/total use:Bag/total use:Base/size
+getattr(made, 'total')  # use:Cart/total use:Base/total
 Owner(total=1).total, Owner.total  # use:Owner/total
 
 def given(one: cart.Cart, two: type[Cart], *more: Cart, **others):
-    one.total, two.total, Cart(others['total']).total  # use:Cart/total
+    one.total, two.total, Cart(others['total']).total  # use:Cart/total use:Base/total
     for total in range(one.size): total  # use:Base/size
 ",
         ),
@@ -351,31 +354,33 @@ fn a_member_after_narrowing_or_descriptor_access() {
         "app.py",
         r"
 class Cart:
-    size = 1  # is:Cart/size
+    size = 1  # is:Cart/size use:Big/size use:Small/size
 class Big(Cart):
-    size = 2  # is:Big/size
+    size = 2  # is:Big/size use:Cart/size
+class Small(Cart):
+    size = 4  # is:Small/size use:Cart/size
 
 def show(cart: Cart, carts: list[Cart], by_name: dict[str, Cart]):
-    print(cart.size)  # use:Cart/size
+    print(cart.size)  # use:Cart/size use:Big/size use:Small/size
     if Big is type(cart):
-        print(cart.size)  # use:Big/size
+        print(cart.size)  # use:Big/size use:Cart/size
     if cart.__class__ is Big:
-        print(cart.size)  # use:Big/size
+        print(cart.size)  # use:Big/size use:Cart/size
     if Big is cart.__class__:
-        print(cart.size)  # use:Big/size
+        print(cart.size)  # use:Big/size use:Cart/size
     if isinstance(carts[0], Big):
-        print(carts[0].size)  # use:Big/size
+        print(carts[0].size)  # use:Big/size use:Cart/size
     if isinstance(by_name['a'], Big):
-        print(by_name['a'].size)  # use:Big/size
+        print(by_name['a'].size)  # use:Big/size use:Cart/size
     carts[0] = Big()
-    print(carts[0].size)  # use:Big/size
+    print(carts[0].size)  # use:Big/size use:Cart/size
 
 class Descriptor:
     size = 3
     def __get__(self, instance, owner) -> Big: return Big()
 class Order:
     cart = Descriptor()
-print(Order().cart.size)  # use:Big/size
+print(Order().cart.size)  # use:Big/size use:Cart/size
 ",
     )]);
 }
@@ -601,9 +606,10 @@ fn told(project: &Project, name: &str) -> Option<crate::references::alone::Told>
     let files = Files::new(&context);
     let outline = super::Outline::of(&context, &path("shop.py")).unwrap();
     let symbol = outline.one(name, None).unwrap();
-    let asked = Asked::new(&files, symbol).unwrap();
-    let mentions = Mentions::find(&files, &asked).unwrap();
-    let alike = Environments::new(&files)
+    let mut asked = Asked::new(&files, symbol).unwrap();
+    let environments = Environments::new(&files);
+    let mentions = Mentions::find(&files, &mut asked, &environments).unwrap();
+    let alike = environments
         .alike(&files, &mentions.files, &ProjectPath::root(), ROUNDS[0].0)
         .unwrap();
     alone::told(&files, &asked, &mentions, &alike)
@@ -1353,14 +1359,14 @@ fn a_qualified_member_with_an_imported_alias_for_patch() {
     check(&[
         (
             "shop.py",
-            "class Cart:\n    size = 1  # is:Cart/size\nclass Basket(Cart): size = 2\n",
+            "class Cart:\n    size = 1  # is:Cart/size use:Basket/size\nclass Basket(Cart): size = 2  # is:Basket/size use:Cart/size\n",
         ),
         (
             "app.py",
             r"
 from unittest.mock import patch as replace
 replace('shop.Cart.size')  # use:Cart/size
-replace('shop.Basket.size')
+replace('shop.Basket.size')  # use:Basket/size use:Cart/size
 ",
         ),
     ]);
@@ -1396,12 +1402,14 @@ fn a_check_in_the_loop_cannot_narrow_its_iterable() {
         "cart.py",
         r"
 class Cart:
-    size = 1  # is:Cart/size
+    size = 1  # is:Cart/size use:Big/size use:Small/size
 class Big(Cart):
-    size = 2  # is:Big/size
+    size = 2  # is:Big/size use:Cart/size
+class Small(Cart):
+    size = 3  # is:Small/size use:Cart/size
 
 def show(cart: Cart):
-    for i in range(cart.size):  # use:Cart/size
+    for i in range(cart.size):  # use:Cart/size use:Big/size use:Small/size
         if isinstance(cart, Big): return i
 ",
     )]);

@@ -790,7 +790,7 @@ impl Tokens {
     }
 
     /// The class in whose body a token stands, and in none of its methods.
-    fn body(&self, token: usize) -> Option<usize> {
+    pub fn body(&self, token: usize) -> Option<usize> {
         let own = self.statement(token);
         // `class Held: total = 1`
         let is_behind = (own..token).any(|at| self.is(at, ":") && self.bracket(at).is_none());
@@ -895,6 +895,12 @@ impl Tokens {
     /// What stands in the brackets behind a class, from its own name: `Base` of `class Cart(shop.Base[int], total=1)`.
     /// Nothing stands for what has no name, like the result of a call.
     pub fn bases(&self, class: usize) -> Vec<Option<usize>> {
+        let bases = self.made_from(class).into_iter();
+        bases.map(|base| self.name_of(&base)).collect()
+    }
+
+    /// The same with all that belongs to each of them: `shop.Base[int]`.
+    pub fn made_from(&self, class: usize) -> Vec<Range<usize>> {
         let mut head =
             (class + 1..self.len()).take_while(|token| self.kind(*token) != Some(Kind::End));
         let is_open = |at: &usize| self.is(*at, "(") && self.declared("class", *at) == Some(class);
@@ -909,15 +915,20 @@ impl Tokens {
             }
             let is_other = self.is(begin + 1, "=") || self.is(begin, "**");
             if begin < end && !is_other {
-                let types = Some(end - 1).filter(|last| self.is(*last, "]"));
-                let types = types.and_then(|last| self.bracket(last));
-                let chain = self.chain(types.unwrap_or(end));
-                let is_name = chain.last() == Some(&begin);
-                bases.push(is_name.then(|| chain[0]));
+                bases.push(begin..end);
             }
             begin = end + 1;
         }
         bases
+    }
+
+    /// The name of a class that stands there with nothing but modules in front of it and types behind it: `Base` of
+    /// `shop.Base[int]`.
+    pub fn name_of(&self, all: &Range<usize>) -> Option<usize> {
+        let types = Some(all.end - 1).filter(|last| self.is(*last, "]"));
+        let types = types.and_then(|last| self.bracket(last));
+        let chain = self.chain(types.unwrap_or(all.end));
+        (chain.last() == Some(&all.start)).then(|| chain[0])
     }
 
     /// What stands between the name of a class and the colon: `[T](Base[T])`.

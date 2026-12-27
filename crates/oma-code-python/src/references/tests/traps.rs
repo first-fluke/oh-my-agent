@@ -54,7 +54,7 @@ def loose(cart):
 
 
 class Sub(Cart):  # use:Cart
-    def close(self) -> "Cart":  # use:Cart
+    def close(self) -> "Cart":  # use:Cart/close use:Cart
         return super().close()  # use:Cart/close
 "#,
         ),
@@ -409,13 +409,13 @@ def decorated() -> None: ...
 
 
 class Loud(Meter):
-    unit = "dB"
+    unit = "dB"  # use:Meter/unit
 
     def raise_(self) -> None:
         super().raise_()
         for self.level in range(3):  # use:Meter/level
             pass
-        with open("x") as self.unit:
+        with open("x") as self.unit:  # use:Meter/unit
             pass
 
 

@@ -7,7 +7,6 @@ use oma_code_core::{Flag, Refusal, SourceText, SymbolKind};
 use oma_code_syntax::Outline;
 
 use super::Search;
-use crate::mentions::Scope;
 use crate::ty::{Spot, Target, Ty, Type};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,15 +28,21 @@ pub(super) enum Whose {
 pub(super) enum Way {
     /// `cart.total`, and `case Cart(total=1)` as well.
     Attribute,
+    /// `getattr(Cart, "total")`, which means that of `Cart` and never that of a class below it.
+    OfClass,
     /// `Cart(total=1)`, and `partial(Cart, total=1)` as well.
     Call,
+    /// The same for `cls(total=1)`, which can make an object of a class below this one.
+    AnyCall,
 }
 
 /// What a class says itself about the asked name.
 #[derive(Debug, Clone, Copy, Default)]
 struct Own {
-    /// It is the class of the asked member.
+    /// It is the class of the asked member, or of one that overrides it.
     is_owner: bool,
+    /// It is the class of one that the asked member overrides.
+    is_above: bool,
     /// The name is declared in its body. This hides what the classes above it have.
     declares: bool,
     /// Only a method sets it. An object has one attribute with this name, so it is the inherited one if there is any.
@@ -89,14 +94,14 @@ impl Search<'_> {
         let (mut is_set, mut answers_to_all) = (false, false);
         for class in &line.classes {
             let own = self.own(class)?;
-            if way == Way::Call && own.has_constructor {
+            if matches!(way, Way::Call | Way::AnyCall) && own.has_constructor {
                 return Ok(if own.takes {
                     Whose::Other
                 } else {
                     Whose::Unknown
                 });
             }
-            if own.is_owner {
+            if own.is_owner || own.is_above && matches!(way, Way::Attribute | Way::AnyCall) {
                 return Ok(Whose::Ours);
             }
             if own.declares {
@@ -204,8 +209,9 @@ impl Search<'_> {
         let mut own = Own::default();
         let tokens = self.files.tokens(&class.path)?;
         let name = tokens.at(class.offset);
-        if let Scope::Member(owner) = &self.asked.scope {
-            own.is_owner = owner.is(&Target::Inside(class.clone()));
+        if self.asked.is_member() {
+            own.is_owner = self.asked.owns(class);
+            own.is_above = self.asked.kin.above.classes.contains(class);
             let mut functions = tokens.with_parameter(&self.asked.name);
             own.takes = functions.any(|(function, _)| {
                 is_constructor(tokens.text(function))

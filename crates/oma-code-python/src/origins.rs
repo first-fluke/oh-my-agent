@@ -454,6 +454,17 @@ impl<'f> Origins<'f> {
         modules.collect()
     }
 
+    /// The files of the module that an import takes its names from. None when they are not in the project, or when nobody
+    /// can tell which ones are meant.
+    pub fn sources(&self, read: &Read, import: &Import) -> Vec<ProjectPath> {
+        let module = import.module.iter().map(|part| read.tokens.text(*part));
+        let module: Vec<_> = module.collect();
+        let leads = self.around.leads(&read.path, &read.tokens, import);
+        let lead = leads.iter().find(|lead| lead.is(&module));
+        let there = lead.and_then(|lead| lead.end().ok().flatten());
+        there.map_or(vec![], |there| self.files.folders.files_of(there))
+    }
+
     /// The module that is meant by an import.
     fn led(&self, read: &Read, token: usize, lead: &Lead) -> Origin {
         let Ok(end) = lead.end() else {

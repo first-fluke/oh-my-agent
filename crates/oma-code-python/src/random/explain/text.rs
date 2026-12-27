@@ -75,6 +75,24 @@ impl<'t> Named<'t> {
         })
     }
 
+    /// Does a class of the project stand in front of the part of the question?
+    pub fn is_of_class(&self, files: &Files, path: &ProjectPath) -> Option<bool> {
+        let front = Self {
+            parts: self.parts[..self.asked].to_vec(),
+            asked: self.asked.checked_sub(1)?,
+            ..*self
+        };
+        let led = front.led(files, path)?;
+        let is_class = |place: &Target| match place {
+            Target::Inside(Spot { path, offset }) => {
+                let tokens = files.tokens(path).ok()?;
+                Some(tokens.before(tokens.at(*offset)?) == "class")
+            }
+            Target::Module(_) | Target::Outside(..) => None,
+        };
+        Some(led.places.iter().any(|place| is_class(place) == Some(true)))
+    }
+
     /// Where `ty` says that the path leads, up to the part of the question.
     pub fn led(&self, files: &Files, path: &ProjectPath) -> Option<Led> {
         let (parts, asked) = (&self.parts, self.asked);
@@ -123,9 +141,15 @@ impl<'t> Named<'t> {
             });
         };
         let mut places = own[module].clone();
-        // Which of two files with one name counts is what the usual answer can have wrong as well.
+        // Which of two files with one name counts is what the usual answer can have wrong as well. One that does not have the
+        // rest of the module is none of them.
         let front = &parts[..module.max(1)];
-        if self.is_followed && homes(files, front)?.len() > usize::from(!is_far(&places)) {
+        let is_only_far =
+            is_far(&places) && is_nowhere(files, &parts[..self.modules]) == Some(true);
+        if self.is_followed
+            && !is_only_far
+            && homes(files, front)?.len() > usize::from(!is_far(&places))
+        {
             return None;
         }
         let said = format!("{named} leads to {}", shown(files, &places));
@@ -185,9 +209,9 @@ pub fn declared(
     ty.write(path, Arc::new(SourceText::new(text))).ok()?;
     let all = ty.definitions(names).ok()?.into_iter();
     let mut all = all.collect::<Result<Vec<_>, _>>().ok()?;
-    for places in &mut all {
+    for (places, name) in all.iter_mut().zip(names) {
         // An import that finds nothing leads to itself.
-        places.retain(|place| !matches!(place, Target::Inside(spot) if names.contains(spot)));
+        places.retain(|place| !matches!(place, Target::Inside(spot) if spot == name));
     }
     Some(all)
 }
@@ -197,7 +221,7 @@ pub fn declared(
 fn homes(files: &Files, module: &[&str]) -> Option<Vec<String>> {
     let (name, package) = module.split_last()?;
     let homes = files.tree().ok()?.around(package, name);
-    let homes = homes.map(|home| inside(home, &module.join("/")));
+    let homes = homes.map(|home| inside(home, name));
     Some(
         homes
             .filter(|home| !files.folders.files_of(home).is_empty())

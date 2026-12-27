@@ -22,6 +22,7 @@ mod environment;
 mod files;
 mod fixtures;
 mod influence;
+mod kin;
 mod meaning;
 mod mentions;
 mod missing;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::kin::Kin;
 use crate::mentions::Scope;
 
 /// What happens to the name in front of the only `$` of a text. What begins with a capital letter is a class.
@@ -9,6 +10,7 @@ fn kind_of(text: &str, fixture: Option<&str>) -> UseKind {
         name: name.unwrap().to_owned(),
         declared: Vec::new(),
         scope: Scope::Module,
+        kin: Kin::default(),
         is_class: name.unwrap().starts_with(char::is_uppercase),
         is_function: false,
         fixture: fixture.map(str::to_owned),

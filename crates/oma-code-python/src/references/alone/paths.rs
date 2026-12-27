@@ -130,11 +130,11 @@ impl Judge<'_, '_, '_> {
                     _ => self.of(&origin),
                 }
             }
-            Reach::Member(owner) => {
+            Reach::Member(_) => {
                 // The name can be that of a module.
                 let names = parts.get(led..count)?;
                 let (origin, led) = self.through(origin, names)?;
-                match self.is_of_path(&origin, &names[led..], parts[count], owner) {
+                match self.is_of_path(&origin, &names[led..], parts[count]) {
                     Some(true) => Verdict::Use,
                     Some(false) => Verdict::Other,
                     None => Verdict::Unclear,

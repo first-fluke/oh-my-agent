@@ -5,17 +5,19 @@ mod elsewhere;
 mod tests;
 mod text;
 
+use std::cell::LazyCell;
 use std::collections::BTreeSet;
 
-use oma_code_core::{Context, Declaration, Location, Open, ProjectPath, Why};
+use oma_code_core::{Context, Declaration, Location, Open, ProjectPath, Symbol, Why};
 
 use self::elsewhere::elsewhere;
-use self::text::{Led, Named};
+use self::text::{Led, Named, declared};
 use super::{Question, ResultSet};
 use crate::environment::{Environments, ROUNDS};
 use crate::files::Files;
 use crate::fixtures::patches;
-use crate::mentions::{Asked, Scope};
+use crate::kin;
+use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
 use crate::origins::{Origin, Origins, Read};
 use crate::tokens::{Kind, Role};
 use crate::ty::{Spot, Target};
@@ -32,14 +34,20 @@ pub(super) fn reason(
     };
     let at = open.at?;
     let files = Files::new(context);
-    let asked = Asked::new(&files, symbol).ok()?;
+    let asked = with_kin(&files, symbol)?;
     let origins = origins(&files, &open.path)?;
     let read = origins.read(&open.path)?;
     let tokens = &read.tokens;
     let offset = tokens.source().offset(at)?;
     let token = tokens.at(offset)?;
-    let is_asked =
-        |place: &Target| matches!(place, Target::Inside(spot) if asked.declared.contains(spot));
+    let is_exact =
+        LazyCell::new(|| is_exact(&files, &origins, &read, &Spot::new(&open.path, offset)));
+    let is_asked = |place: &Target| match place {
+        Target::Inside(spot) => {
+            asked.declares(spot) || asked.kin.above.places.contains(spot) && !*is_exact
+        }
+        _ => false,
+    };
     let settled = |led: Led| (led.places.iter().any(is_asked) == found).then_some(led.said);
     match (open.why, found) {
         (Why::Untyped, false)
@@ -88,6 +96,66 @@ pub(super) fn reason(
     }
 }
 
+/// What is asked about, with the members that belong to it.
+fn with_kin(files: &Files, symbol: &Symbol) -> Option<Asked> {
+    let mut asked = Asked::new(files, symbol).ok()?;
+    if asked.is_member() {
+        Mentions::find(files, &mut asked, &Environments::new(files)).ok()?;
+    }
+    Some(asked)
+}
+
+/// Does this place mean the member of one class, and never that of a class below it?
+fn is_exact(files: &Files, origins: &Origins, read: &Read, spot: &Spot) -> bool {
+    let tokens = &read.tokens;
+    let token = tokens.at(spot.offset).unwrap_or_default();
+    let look = match tokens.kind(token) {
+        Some(Kind::Text) => Look::Member,
+        _ => Look::Name,
+    };
+    let spot = spot.clone();
+    let mention = Mention { spot, token, look };
+    let is_in_path = || Named::new(tokens, &mention.spot)?.is_of_class(files, &read.path);
+    kin::is_exact(origins, read, &mention) || look == Look::Member && is_in_path() == Some(true)
+}
+
+/// The usual answer goes by the type that a value is declared with, and `ty` by the value. When `ty` leads to a member that
+/// overrides the same one as the asked member does, that is the whole difference.
+pub(super) fn sibling(
+    context: &Context,
+    question: &Question,
+    found: &Declaration,
+) -> Option<String> {
+    let (Question::References(symbol), Location::Project(path)) = (question, &found.path) else {
+        return None;
+    };
+    let files = Files::new(context);
+    let asked = with_kin(&files, symbol)?;
+    let tokens = files.tokens(path).ok()?;
+    let spot = Spot::new(path, tokens.source().offset(found.at)?);
+    let text = tokens.source().as_str().to_owned();
+    let led = declared(&files, path, text, &[spot])?.pop()?;
+    let is_sibling = |place: &Target| {
+        let Target::Inside(spot) = place else {
+            return None;
+        };
+        let tokens = files.tokens(&spot.path).ok()?;
+        let token = tokens.at(spot.offset)?;
+        let class = tokens.range(tokens.class_around(token)?).start;
+        let origins = origins(&files, &spot.path)?;
+        let line = Values::new(&origins).ancestors(&Spot::new(&spot.path, class));
+        let is_same = line.iter().any(|one| asked.kin.above.classes.contains(one));
+        Some(is_same && tokens.is(token, &asked.name))
+    };
+    let are_all = !led.is_empty() && led.iter().all(|one| is_sibling(one) == Some(true));
+    are_all.then(|| {
+        let shown = text::shown(&files, &led);
+        format!(
+            "ty knows the value, which has the member at {shown}, and both override the same one"
+        )
+    })
+}
+
 fn origins<'f>(files: &'f Files<'f>, path: &ProjectPath) -> Option<Origins<'f>> {
     let paths = std::slice::from_ref(path);
     let groups = Environments::new(files)
@@ -102,24 +170,25 @@ fn receiver(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Opti
         return Some("super() has members of classes, and no names of a module".to_owned());
     }
     let values = Values::new(origins);
+    let is_of_kin = |class: &Spot| asked.owns(class) || asked.kin.above.classes.contains(class);
     match (values.before(read, token - 1)?, &asked.scope) {
         (Value::Foreign(name), Scope::Module) if !name.starts_with("builtins.") => {
             return Some(format!(
                 "the receiver is {name}, imported from outside the project"
             ));
         }
-        (Value::Object(class), Scope::Member(owner)) if !owner.declared().contains(&class) => {
+        (Value::Object(class), Scope::Member(_)) if !is_of_kin(&class) => {
             let there = origins.read(&class.path)?;
             let at = there.tokens.at(class.offset)?;
             let name = there.tokens.text(at);
             let object = Value::Object(class.clone());
-            if values.is_of(&object, &asked.name, |at| owner.declared().contains(at))? {
+            if values.is_of(&object, &asked.name, is_of_kin)? {
                 return None;
             }
             let member = values
                 .declaration(&object, &asked.name)
                 .or_else(|| values.assignment(&class, &asked.name))?;
-            if !asked.declared.contains(&member) {
+            if !asked.declares(&member) && !asked.kin.above.places.contains(&member) {
                 let assignment = origins.read(&member.path)?;
                 let line = assignment.tokens.source().position(member.offset);
                 return Some(format!(
@@ -145,8 +214,8 @@ fn parameter(
     let values = Values::new(origins);
     let inspected = values.inspected(read, called);
     if let Some(Value::Class(class)) = &inspected
-        && let Scope::Member(owner) = &asked.scope
-        && values.is_set_by(read, called, name, |at| owner.declared().contains(at))? == found
+        && asked.is_member()
+        && values.is_set_by(read, called, name, |at| asked.owns(at))? == found
     {
         let there = origins.read(&class.path)?;
         let at = there.tokens.source().position(class.offset);
