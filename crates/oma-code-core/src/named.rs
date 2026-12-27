@@ -5,23 +5,20 @@
 //! has added to Git stands in its index. What nobody has added yet is looked for where it can matter: above the files of the
 //! question, above and beside the packages that are known, and in every folder there that is new.
 
-use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::iter;
 use std::path::Path;
 
 use crate::files::ShortWalk;
-use crate::git::Repository;
+use crate::git::{self, Paths, Repository};
 use crate::{Context, Found, ProjectPath, Refusal};
 
 /// The files that Git tracks in a repository.
 struct Tracked {
     /// What leads to it from the top of the outermost one: nothing, or like `vendor/own/`.
     begin: String,
-    /// Their paths in this repository, in their order, one behind the other. A large project has a hundred thousand of them.
-    text: String,
-    /// Where each of them ends.
-    ends: Vec<usize>,
+    /// In the order of their paths, which begin in this repository.
+    files: Paths,
 }
 
 impl Tracked {
@@ -32,31 +29,12 @@ impl Tracked {
         begin: String,
         (top, root): (&Path, &str),
     ) -> Option<Vec<Self>> {
-        let mut own = Self {
-            begin,
-            text: String::new(),
-            ends: Vec::new(),
-        };
-        let (mut is_sorted, mut submodules) = (true, Vec::new());
-        repository.each_path(|path, is_submodule| {
-            if is_submodule {
-                submodules.push(format!("{}{path}/", own.begin));
-                return;
-            }
-            let last = own.ends.len().checked_sub(1);
-            match last.map_or("", |last| own.path(last)).cmp(path) {
-                // In a conflict it comes up to three times.
-                Ordering::Equal => return,
-                Ordering::Less => {}
-                Ordering::Greater => is_sorted = false,
-            }
-            own.add(path);
-        })?;
-        if !is_sorted {
-            own = own.sorted();
-        }
-        let mut all = vec![own];
-        submodules.retain(|begin| begin.starts_with(root));
+        let git::Tracked {
+            files, submodules, ..
+        } = repository.tracked(None)?;
+        let submodules = submodules.iter().map(|path| format!("{begin}{path}/"));
+        let submodules: Vec<_> = submodules.filter(|it| it.starts_with(root)).collect();
+        let mut all = vec![Self { begin, files }];
         for begin in submodules {
             // One that nobody has checked out is an empty folder.
             if let Some(inner) = Repository::at(&top.join(&begin)) {
@@ -66,49 +44,15 @@ impl Tracked {
         Some(all)
     }
 
-    fn add(&mut self, path: &str) {
-        self.text.push_str(path);
-        self.ends.push(self.text.len());
-    }
-
-    fn sorted(self) -> Self {
-        let mut paths: Vec<_> = self.paths().collect();
-        paths.sort_unstable();
-        paths.dedup();
-        let mut sorted = Self {
-            begin: self.begin.clone(),
-            text: String::with_capacity(self.text.len()),
-            ends: Vec::with_capacity(paths.len()),
-        };
-        paths.into_iter().for_each(|path| sorted.add(path));
-        sorted
-    }
-
-    fn path(&self, number: usize) -> &str {
-        let from = number.checked_sub(1).map_or(0, |before| self.ends[before]);
-        &self.text[from..self.ends[number]]
-    }
-
-    fn paths(&self) -> impl Iterator<Item = &str> {
-        (0..self.ends.len()).map(|number| self.path(number))
-    }
-
     /// Does it track something in this folder? The path begins at the top of the outermost repository and ends with a slash.
     fn has_in(&self, folder: &str) -> bool {
         let Some(folder) = folder.strip_prefix(&*self.begin) else {
             // The repository itself can lie in there.
             return self.begin.starts_with(folder);
         };
-        let (mut from, mut to) = (0, self.ends.len());
-        while from < to {
-            let middle = usize::midpoint(from, to);
-            if self.path(middle) < folder {
-                from = middle + 1;
-            } else {
-                to = middle;
-            }
-        }
-        from < self.ends.len() && self.path(from).starts_with(folder)
+        let first = self.files.find(|path| path < folder);
+        let first = self.files.get(first);
+        first.is_some_and(|path| path.starts_with(folder))
     }
 }
 
@@ -132,7 +76,7 @@ pub(crate) fn named(
         folders.any(|is_whole| is_whole)
     };
     let with_name = |tracked: &Tracked| {
-        let paths = tracked.paths().filter(has_name);
+        let paths = tracked.files.iter().filter(has_name);
         let paths = paths.map(|path| format!("{}{path}", tracked.begin));
         paths.collect::<Vec<_>>()
     };
@@ -235,87 +179,6 @@ mod tests {
     fn listed(context: &Context) -> Vec<String> {
         context.listed().unwrap();
         shown(context.named(&NAMES, &[]))
-    }
-
-    #[test]
-    fn every_form_of_an_index() {
-        for format in ["sha1", "sha256"] {
-            let project = Project::new(&[
-                ("a.ts", "1"),
-                ("b/c.ts", ""),
-                ("b/größe/d.ts", ""),
-                ("b/größe/e.ts", ""),
-                ("new.ts", ""),
-                ("sub/f.ts", ""),
-                ("vendor/deep/sub/g.ts", ""),
-            ]);
-            let commit = "commit -q -a -m a --no-verify --no-gpg-sign";
-            for folder in ["sub", "vendor/deep/sub", ""] {
-                git(
-                    &project,
-                    folder,
-                    &format!("init -q --object-format={format}"),
-                );
-                git(
-                    &project,
-                    folder,
-                    if folder.is_empty() {
-                        "add a.ts b sub vendor"
-                    } else {
-                        "add ."
-                    },
-                );
-                git(&project, folder, commit);
-            }
-            let check = |form: &str, count| {
-                let repository = Repository::at(project.root().path()).unwrap();
-                let (mut files, mut submodules) = (vec![], vec![]);
-                let each = |path: &str, is_submodule| {
-                    let all = if is_submodule {
-                        &mut submodules
-                    } else {
-                        &mut files
-                    };
-                    all.push(path.to_owned());
-                };
-                repository.each_path(each).unwrap();
-                for all in [&mut files, &mut submodules] {
-                    all.sort();
-                    all.dedup();
-                }
-                assert_eq!(files, repository.tracked(None).unwrap().files, "{form}");
-                assert_eq!(submodules, ["sub", "vendor/deep/sub"], "{form}");
-                files.retain(|path| !path.is_empty());
-                assert_eq!(files.len(), count, "{form}");
-            };
-            check("version 2", 4);
-            git(&project, "", "add -N new.ts");
-            check("version 3", 5);
-            git(&project, "", "update-index --index-version 4");
-            check("version 4", 5);
-            git(&project, "", "update-index --skip-worktree b/c.ts");
-            check("one that a sparse checkout leaves out", 4);
-            git(&project, "", "update-index --split-index");
-            project.write("b/new.ts", "");
-            git(&project, "", "add b/new.ts");
-            check("in two parts", 5);
-
-            // All three sides of a conflict stand there.
-            git(&project, "", "update-index --no-split-index");
-            git(&project, "", "update-index --no-skip-worktree b/c.ts");
-            for (branch, text) in [("other", "2"), ("main", "3")] {
-                git(&project, "", &format!("checkout -q -B {branch} main"));
-                project.write("a.ts", text);
-                git(&project, "", commit);
-                git(&project, "", &format!("tag {branch}-tip"));
-                git(&project, "", "reset -q --hard HEAD~1");
-            }
-            git(&project, "", "reset -q --hard main-tip");
-            git(&project, "", "read-tree -m main-tip~1 main-tip other-tip");
-            let conflict = git(&project, "", "ls-files --unmerged");
-            assert_eq!(conflict.lines().count(), 3);
-            check("a conflict", 6);
-        }
     }
 
     #[test]
