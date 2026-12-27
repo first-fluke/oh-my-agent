@@ -107,6 +107,31 @@ describe("errors after a shell command", () => {
     expect(await use(change("after"), tool)).toContain("error 2322");
   });
 
+  it("does not look after a command that only reads", async () => {
+    const asked = answeringOmaCode(folder, { diagnostics: complete });
+    const reading = { command: "cat cart.ts | head -5" };
+    // This is the first look, which the next ones compare with.
+    await call("pre_tool", "Bash", reading);
+
+    expect(await use(change("after"), "Bash", reading)).toBeNull();
+    expect(asked()).toEqual([]);
+    expect(await use()).toContain("error 2322");
+  });
+
+  it("looks after each command where the shell can be PowerShell", async () => {
+    answeringOmaCode(folder, { diagnostics: complete });
+    const reading = { command: "cat cart.ts" };
+    await use();
+    expect(await use(change("after"), "PowerShell", reading)).toContain(
+      "error 2322",
+    );
+
+    ctx = { ...ctx, vendor: "qwen", sid: "other" };
+    await use();
+    const told = await use(change("later"), "run_shell_command", reading);
+    expect(told !== null).toBe(process.platform === "win32");
+  });
+
   it("asks nothing about what was there before the first command", async () => {
     const asked = answeringOmaCode(folder, { diagnostics: complete });
     change("after")();

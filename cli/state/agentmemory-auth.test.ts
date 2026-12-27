@@ -235,7 +235,7 @@ describe("AgentMemory bearer auth against a secret-enforcing daemon", () => {
     const facts = await withSelectedHookMemory(
       scope.projectDir,
       () => recallFacts("hooks authenticate", 5, scope.projectDir),
-      "agentmemory",
+      async () => "agentmemory",
     );
     expect(facts.map((f) => f.text)).toEqual(["Decision: hooks authenticate."]);
     expect(authHeaders).toEqual([`Bearer ${SECRET}`]);

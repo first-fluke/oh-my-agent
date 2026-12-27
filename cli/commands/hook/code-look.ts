@@ -60,6 +60,13 @@ export interface ChangedFile {
 /** The state of a file without its text. Null when there is no file. */
 type Stamp = string | null;
 
+const knownFile = (folder: string) => join(folder, "known.json");
+
+/** False until the first look is done. Before that there is nothing to compare with. */
+export function hasBegun(folder: string): boolean {
+  return existsSync(knownFile(folder));
+}
+
 export class CodeLook {
   private readonly index: string;
   /** What has changed since the beginning, as `[path, stamp]`. The first look writes it last. */
@@ -81,15 +88,14 @@ export class CodeLook {
     private readonly timeoutMs: number,
   ) {
     this.index = join(folder, "index");
-    this.known = join(folder, "known.json");
+    this.known = knownFile(folder);
     this.texts = join(folder, "texts");
     this.place = join(folder, "place");
     this.late = join(folder, "late.json");
   }
 
-  /** False until the first look is done. Before that there is nothing to compare with. */
   get hasBegun(): boolean {
-    return existsSync(this.known);
+    return hasBegun(this.folder);
   }
 
   /**

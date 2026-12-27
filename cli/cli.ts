@@ -110,9 +110,8 @@ async function registerFullCli(): Promise<void> {
 
 // Fast path: `oma hook …` runs on every event of an agent, so only the hook
 // slice is registered; any other argv shape (including `oma -g hook`) falls
-// through to the full CLI. The published bin entry goes further and loads the
-// bundle of cli-hook.ts for it (scripts/write-bin-entry.mjs); this branch is
-// for a run of the sources.
+// through to the full CLI. The published bin entry goes further and asks the
+// bundle of cli-hook.ts first (scripts/write-bin-entry.mjs).
 // `oma bridge` gets the same treatment for memory rather than latency: it is a
 // long-lived stdio proxy that every MCP client session keeps (codex keeps
 // several), so the full tree would stay resident in each one all session.

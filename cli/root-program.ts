@@ -12,11 +12,7 @@ import { installPipeSafeConsole } from "./utils/pipe-safe-console.js";
 
 export const VERSION = pkg.version;
 
-/**
- * The root of `oma`: name, version, global options and help. Both entries, the
- * full CLI (cli.ts) and the one of the hooks (cli-hook.ts), build it here and
- * register their commands on it.
- */
+/** The root of `oma`: name, version, global options and help. */
 export function createRootProgram(): Command {
   installPipeSafeConsole();
 

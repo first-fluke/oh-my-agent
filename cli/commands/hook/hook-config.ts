@@ -6,10 +6,8 @@ import {
   ConfigLayerError,
   loadConfigLayers,
 } from "../../utils/config-layers.js";
-import {
-  ProvidersSchema,
-  type SemanticMemoryProviderName,
-} from "../../utils/providers.js";
+import { readProviders } from "../../utils/provider-choices.js";
+import type { SemanticMemoryProviderName } from "../../utils/providers.js";
 import type { HookConfig } from "./types.js";
 
 export interface ResolvedHookConfig {
@@ -22,7 +20,7 @@ export interface ResolvedHookConfig {
    */
   config?: HookConfig;
   /** Semantic memory provider selected by the same load. */
-  memory: SemanticMemoryProviderName;
+  memory: () => Promise<SemanticMemoryProviderName>;
 }
 
 /**
@@ -43,20 +41,20 @@ export function resolveHookConfig(projectRoot: string): ResolvedHookConfig {
       `[oma hook] warn: config unavailable (${message}) — hooks use built-in defaults\n`,
     );
     const local = error instanceof ConfigLayerError && error.local;
-    return { memory: local ? "none" : "agentmemory" };
+    return { memory: async () => (local ? "none" : "agentmemory") };
   }
 
-  const providers = ProvidersSchema.safeParse(
-    layers.config.providers === undefined ? {} : layers.config.providers,
-  );
-  if (!providers.success) {
-    process.stderr.write(
-      "[oma hook] warn: invalid providers config — semantic memory disabled for this hook run\n",
-    );
-  }
-  const memory = providers.success
-    ? (providers.data.semantic_memory ?? "agentmemory")
-    : "none";
+  const { providers, diagnostic_feedback, role_guard } = layers.config;
+  const memory = async () => {
+    try {
+      return (await readProviders(providers)).semantic_memory;
+    } catch {
+      process.stderr.write(
+        "[oma hook] warn: invalid providers config — semantic memory disabled for this hook run\n",
+      );
+      return "none";
+    }
+  };
 
   const source = layers.sources.shared ?? layers.sources.local;
   const ownsConfig =
@@ -64,16 +62,11 @@ export function resolveHookConfig(projectRoot: string): ResolvedHookConfig {
     resolve(dirname(source)) === resolve(join(projectRoot, ".agents"));
   if (ownsConfig) return { config: layers.config as HookConfig, memory };
   const config: HookConfig = {};
-  if (layers.config.providers !== undefined) {
-    // Retain invalid explicit choices so consumers can disable their feature,
-    // rather than mistake a rejected selection for an omitted default.
-    config.providers = providers.success
-      ? providers.data
-      : layers.config.providers;
-  }
-  if (layers.config.diagnostic_feedback !== undefined)
-    config.diagnostic_feedback = layers.config.diagnostic_feedback;
-  if (layers.config.role_guard !== undefined)
-    config.role_guard = layers.config.role_guard;
+  // An invalid choice stays, so that consumers can disable their feature,
+  // rather than mistake a rejected selection for an omitted default.
+  if (providers !== undefined) config.providers = providers;
+  if (diagnostic_feedback !== undefined)
+    config.diagnostic_feedback = diagnostic_feedback;
+  if (role_guard !== undefined) config.role_guard = role_guard;
   return Object.keys(config).length ? { config, memory } : { memory };
 }

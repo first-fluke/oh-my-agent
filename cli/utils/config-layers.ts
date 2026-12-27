@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { parseDocument } from "yaml";
 import { stripRemovedConfigKeys } from "../platform/agent-config/removed-keys.js";
 import type { OmaConfig } from "../platform/agent-config/types.js";
 import { omaPaths } from "./oma-home.js";
@@ -37,6 +36,9 @@ function readConfig(file: string, local: boolean): Record<string, unknown> {
   } catch {
     throw new ConfigLayerError(`Cannot read config at ${file}`, local);
   }
+  // Loaded here, because most hooks end before they need the config. Keep
+  // `require`, as in io/http.ts.
+  const { parseDocument } = require("yaml") as typeof import("yaml");
   const doc = parseDocument(content, { prettyErrors: false });
   const error = doc.errors[0];
   if (error) {

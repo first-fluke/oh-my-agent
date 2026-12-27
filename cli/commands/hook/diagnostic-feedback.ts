@@ -10,15 +10,21 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
+import { onlyReads } from "../../../.agents/hooks/core/reading-command.js";
 import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
 import { profileDir } from "../../../.agents/hooks/core/session-storage.js";
 import { SHELL_TOOLS } from "../../../.agents/hooks/core/skill-route.js";
 import { askOmaCode, COMPILED_FILE } from "../../io/oma-code.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
 import { acquireOwnedDirectoryLock } from "../../utils/owned-directory-lock.js";
-import { resolveProviders } from "../../utils/providers.js";
+import { readProviders } from "../../utils/provider-choices.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
-import { type ChangedFile, CodeLook, MAX_FILE_BYTES } from "./code-look.js";
+import {
+  type ChangedFile,
+  CodeLook,
+  hasBegun,
+  MAX_FILE_BYTES,
+} from "./code-look.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
 
 /**
@@ -111,19 +117,19 @@ function bool(value: unknown): boolean | undefined {
 }
 
 /** An invalid explicit selection is no provider, and not the default one either. */
-function usesOmaCode(ctx: HandlerCtx): boolean {
+async function usesOmaCode(ctx: HandlerCtx): Promise<boolean> {
   try {
-    const { code_intelligence } = resolveProviders(ctx.config?.providers);
+    const { code_intelligence } = await readProviders(ctx.config?.providers);
     return code_intelligence === "oma-code";
   } catch {
     return false;
   }
 }
 
-export function diagnosticFeedbackOptions(
+export async function diagnosticFeedbackOptions(
   ctx: HandlerCtx,
   env: NodeJS.ProcessEnv = process.env,
-): { enabled: boolean; timeoutMs: number } {
+): Promise<{ enabled: boolean; timeoutMs: number }> {
   const block = record(ctx.config?.diagnostic_feedback)
     ? ctx.config.diagnostic_feedback
     : {};
@@ -138,8 +144,8 @@ export function diagnosticFeedbackOptions(
     enabled:
       enabled !== false &&
       native !== true &&
-      usesOmaCode(ctx) &&
-      (enabled === true || TERMINAL_HOSTS.has(ctx.vendor)),
+      (enabled === true || TERMINAL_HOSTS.has(ctx.vendor)) &&
+      (await usesOmaCode(ctx)),
     timeoutMs: Number.isFinite(timeout)
       ? Math.max(100, Math.min(10_000, timeout))
       : DEFAULT_TIMEOUT_MS,
@@ -237,6 +243,8 @@ function feedback(
   };
 }
 
+type ToolInput = HookInput & { kind: "pre_tool" | "post_tool" };
+
 /** One call of the hook, around an edit or a shell command. It holds a lock until `release`. */
 interface HookCall {
   isBefore: boolean;
@@ -259,15 +267,16 @@ interface HookCall {
 /** The state of all sessions. It has texts of the code, so it is not in the project. */
 const statesDir = () => join(profileDir(), "diagnostic-feedback");
 
-function beginCall(input: HookInput, ctx: HandlerCtx): HookCall | null {
+async function beginCall(
+  input: HookInput,
+  ctx: HandlerCtx,
+): Promise<HookCall | null> {
   if (input.kind !== "pre_tool" && input.kind !== "post_tool") return null;
   const isBefore = input.kind === "pre_tool";
   const tool = input.toolName.toLowerCase();
   const isEdit = EDIT_TOOLS.has(tool);
   if (!isEdit && !SHELL_TOOLS.has(tool)) return null;
-  const options = diagnosticFeedbackOptions(ctx);
-  if (!options.enabled || !ctx.sid || !findOmaCode()) return null;
-  const signal = AbortSignal.timeout(options.timeoutMs);
+  if (!ctx.sid || !findOmaCode()) return null;
   const root = realpathSync(ctx.cwd);
   const paths = isEdit ? editedFiles(root, input) : undefined;
   if (paths?.length === 0) return null;
@@ -275,6 +284,14 @@ function beginCall(input: HookInput, ctx: HandlerCtx): HookCall | null {
     statesDir(),
     hash([root, ctx.vendor, ctx.sid].join("\0")),
   );
+  const lookDir = join(stateDir, "look");
+  // Before a command there is only the first look to do, and after one that
+  // only reads as well. Most calls end here.
+  if (!isEdit && (isBefore || changesNoFile(input, ctx)) && hasBegun(lookDir))
+    return null;
+  const options = await diagnosticFeedbackOptions(ctx);
+  if (!options.enabled) return null;
+  const signal = AbortSignal.timeout(options.timeoutMs);
   const lock = acquireOwnedDirectoryLock(`${stateDir}.lock`);
   if (!lock.ok) return null;
   const statePath = (path: string) => join(stateDir, `${hash(path)}.json`);
@@ -299,7 +316,7 @@ function beginCall(input: HookInput, ctx: HandlerCtx): HookCall | null {
     statePath,
     look: isCooling("look")
       ? undefined
-      : new CodeLook(root, join(stateDir, "look"), options.timeoutMs),
+      : new CodeLook(root, lookDir, options.timeoutMs),
     coolDown(what) {
       atomicWriteFileSync(
         cooldownPath(what),
@@ -310,9 +327,22 @@ function beginCall(input: HookInput, ctx: HandlerCtx): HookCall | null {
   };
 }
 
+/** False also for a command that nobody here understands. */
+function changesNoFile(
+  { toolName, toolInput }: ToolInput,
+  { vendor }: HandlerCtx,
+): boolean {
+  const command = toolInput.command ?? toolInput.CommandLine;
+  // Most hosts take PowerShell on Windows, and it reads a line in its own way.
+  const isPosixShell =
+    toolName !== "PowerShell" &&
+    (process.platform !== "win32" || vendor === "claude");
+  return isPosixShell && typeof command === "string" && onlyReads(command);
+}
+
 function editedFiles(
   root: string,
-  { toolName, toolInput, cwd }: HookInput & { kind: "pre_tool" | "post_tool" },
+  { toolName, toolInput, cwd }: ToolInput,
 ): string[] {
   const paths = resolveEditedPaths(toolName, toolInput)
     .slice(0, MAX_FILES)
@@ -433,7 +463,7 @@ export async function run(
 ): Promise<HandlerResult | null> {
   let call: HookCall | null = null;
   try {
-    call = beginCall(input, ctx);
+    call = await beginCall(input, ctx);
     if (!call) return null;
     const { root, paths, signal } = call;
     const changes = paths ? changedByEdit(call, paths) : changedByCommand(call);

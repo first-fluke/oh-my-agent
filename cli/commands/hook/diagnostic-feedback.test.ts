@@ -14,7 +14,7 @@ import { diagnosticFeedbackOptions, run } from "./diagnostic-feedback.js";
 import { resolveHookConfig } from "./hook-config.js";
 import type { HandlerCtx } from "./types.js";
 
-it("respects local config overrides and environment limits", () => {
+it("respects local config overrides and environment limits", async () => {
   const root = mkdtempSync(join(tmpdir(), "oma-diagnostic-feedback-"));
   try {
     vi.stubEnv("OMA_HOME", join(root, "empty-global"));
@@ -33,12 +33,12 @@ it("respects local config overrides and environment limits", () => {
       sid: "session",
       config: resolveHookConfig(root).config,
     };
-    expect(diagnosticFeedbackOptions(local)).toEqual({
+    expect(await diagnosticFeedbackOptions(local)).toEqual({
       enabled: false,
       timeoutMs: 500,
     });
     expect(
-      diagnosticFeedbackOptions(local, {
+      await diagnosticFeedbackOptions(local, {
         OMA_DIAGNOSTIC_FEEDBACK: "true",
         OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS: "99999",
       }),

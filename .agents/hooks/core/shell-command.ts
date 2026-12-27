@@ -14,8 +14,12 @@ export interface ShellCall {
   reads: boolean;
   /** Its output goes to a file. */
   writes: boolean;
+  /** So do its errors: `2> log.txt`. */
+  writesErrors?: boolean;
   /** The text of its block. */
   block?: string;
+  /** Shells differ on its words: `$'it\'s'`, `*(e:'b':)`, a quote without end. */
+  unclear?: boolean;
 }
 
 /** `>`, `2>&`, `<<` and so on. `<(…)` is part of a word. */
@@ -47,7 +51,8 @@ class Reader {
     let pipeline: ShellCall[] = [];
     let call = newCall();
     const endCall = () => {
-      if (call.words.length > 0 || call.group || call.writes)
+      const { words, group, writes, writesErrors } = call;
+      if (words.length > 0 || group || writes || writesErrors)
         pipeline.push(call);
       call = newCall();
     };
@@ -98,7 +103,9 @@ class Reader {
     if (sign === "<<" || sign === "<<-")
       this.blocks.push({ call, end: target });
     if (sign.startsWith("<")) call.reads = true;
-    else if (from !== "2" && !NO_FILE.test(target)) call.writes = true;
+    if (/^<(?!>)/.test(sign) || NO_FILE.test(target)) return;
+    if (from === "2") call.writesErrors = true;
+    else call.writes = true;
   }
 
   private readBlocks(): void {
@@ -119,11 +126,13 @@ class Reader {
     let word = "";
     for (;;) {
       const [char = "", next = ""] = this.text.slice(this.at, this.at + 2);
+      if (char + next === "$'" || (char === "(" && word)) call.unclear = true;
       if (char === "\\") {
         if (next !== "\n") word += next;
         this.at += 2;
       } else if (char === "'") {
         const end = this.text.indexOf("'", this.at + 1);
+        if (end < 0) call.unclear = true;
         const stop = end < 0 ? this.text.length : end;
         word += this.text.slice(this.at + 1, stop);
         this.at = stop + 1;
@@ -152,7 +161,7 @@ class Reader {
       const [char = "", next = ""] = this.text.slice(this.at, this.at + 2);
       if (char === '"') {
         this.at++;
-        break;
+        return text;
       }
       if (char === "`" || (char === "$" && next === "(")) {
         text += this.inner(call);
@@ -164,6 +173,7 @@ class Reader {
         this.at++;
       }
     }
+    call.unclear = true;
     return text;
   }
 

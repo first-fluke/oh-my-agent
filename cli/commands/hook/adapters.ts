@@ -16,6 +16,18 @@ import type { HookInput, Vendor } from "./types.js";
 
 type Payload = Record<string, unknown>;
 
+let last: { raw: string; payload: unknown } | undefined;
+
+/**
+ * What a host has sent, or an empty payload for nothing. Throws when it is no
+ * JSON. It can have a whole file in it, and each step of a hook asks for it.
+ */
+export function parsePayload(raw: string): unknown {
+  if (last?.raw !== raw)
+    last = { raw, payload: raw.trim() ? JSON.parse(raw) : {} };
+  return last.payload;
+}
+
 /** Copilot runs the core handlers as Claude; its input and output differ. */
 export function coreHookVendor(vendor: Vendor): CoreVendor {
   return vendor === "copilot" ? "claude" : vendor;
@@ -108,7 +120,7 @@ function resolveCwd(vendor: Vendor, payload: Payload): string {
 /** The project folder that a raw payload or the environment names, or "". */
 export function extractCwd(vendor: Vendor, raw: string): string {
   try {
-    return resolveCwd(vendor, raw.trim() ? (JSON.parse(raw) as Payload) : {});
+    return resolveCwd(vendor, parsePayload(raw) as Payload);
   } catch {
     return "";
   }
@@ -192,13 +204,11 @@ export function normalizeInput(
   const kind = nativeEventToKind(vendor, nativeEvent);
   if (!kind) return null;
 
-  let payload: Payload = {};
-  if (raw.trim()) {
-    try {
-      payload = JSON.parse(raw) as Payload;
-    } catch {
-      return null;
-    }
+  let payload: Payload;
+  try {
+    payload = parsePayload(raw) as Payload;
+  } catch {
+    return null;
   }
   const cwd = resolveCwd(vendor, payload);
   const agy = vendor === "antigravity" && isAgyInput(payload);
@@ -303,10 +313,9 @@ export function extractSessionId(
 ): string | undefined {
   const fallback =
     vendor === "qoder" ? process.env.QODER_SESSION_ID || undefined : undefined;
-  if (!raw.trim()) return fallback;
   let payload: Payload;
   try {
-    payload = JSON.parse(raw) as Payload;
+    payload = parsePayload(raw) as Payload;
   } catch {
     return fallback;
   }

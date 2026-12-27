@@ -4,12 +4,15 @@ import {
   DEFAULT_CODE_PROVIDER,
 } from "../../.agents/hooks/core/code-provider.js";
 import { loadOmaConfig } from "./config.js";
+import {
+  PROVIDER_CHOICES,
+  SEARCH_PROVIDER_ID,
+  withProviderDefaults,
+} from "./provider-choices.js";
 
 export { DEFAULT_CODE_PROVIDER };
 
-export const SearchProviderIdSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9_-]{0,63}$/);
+export const SearchProviderIdSchema = z.string().regex(SEARCH_PROVIDER_ID);
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const VAULT_KEY = /^[A-Za-z0-9._-]{1,64}$/;
@@ -97,18 +100,19 @@ export type LlmProviderConfig = z.infer<typeof LlmProviderSchema>;
 
 const CapabilityProvidersSchema = z
   .object({
-    docs: z.literal("context7").optional(),
+    docs: z.literal(PROVIDER_CHOICES.docs).optional(),
     web: SearchProviderIdSchema.optional(),
-    // `serena` is what older releases wrote into every project.
-    code_intelligence: z.enum(["serena", "gortex", "oma-code"]).optional(),
+    code_intelligence: z.enum(PROVIDER_CHOICES.code_intelligence).optional(),
     /**
      * PreToolUse guard (`code-intelligence-guard` hook) that denies native
      * Grep/Glob and shell commands that only search the project while a
      * code-intelligence provider is configured. `off` keeps the advisory primer
      * only.
      */
-    code_intelligence_guard: z.enum(["block", "off"]).optional(),
-    semantic_memory: z.enum(["agentmemory", "honcho", "none"]).optional(),
+    code_intelligence_guard: z
+      .enum(PROVIDER_CHOICES.code_intelligence_guard)
+      .optional(),
+    semantic_memory: z.enum(PROVIDER_CHOICES.semantic_memory).optional(),
   })
   .strict();
 
@@ -136,10 +140,12 @@ export type ProvidersConfig = z.infer<typeof CapabilityProvidersSchema> & {
     LlmProviderConfig | BraveConfig | HonchoConfig | string | undefined
   >;
 export type CodeProviderName = CodeIntelligenceProvider;
+/** The capability selectors only, as a project has them. */
+export type ProviderSelectors = z.infer<typeof CapabilityProvidersSchema>;
 /** The capability selectors only, each with a value. */
-export type CapabilityProviders = Required<
-  z.infer<typeof CapabilityProvidersSchema>
-> & { code_intelligence: CodeProviderName };
+export type CapabilityProviders = Required<ProviderSelectors> & {
+  code_intelligence: CodeProviderName;
+};
 export type SemanticMemoryProviderName = "agentmemory" | "honcho" | "none";
 
 /** The LLM provider objects under `providers:`, without the reserved keys. */
@@ -161,16 +167,7 @@ export function llmProviderEntries(
 
 /** Apply shared defaults, rejecting an invalid explicit provider selection. */
 export function resolveProviders(value: unknown = {}): CapabilityProviders {
-  const raw = ProvidersSchema.parse(value);
-  const code = raw.code_intelligence;
-  return {
-    docs: raw.docs ?? "context7",
-    web: raw.web ?? "native",
-    code_intelligence:
-      code === undefined || code === "serena" ? DEFAULT_CODE_PROVIDER : code,
-    code_intelligence_guard: raw.code_intelligence_guard ?? "block",
-    semantic_memory: raw.semantic_memory ?? "agentmemory",
-  };
+  return withProviderDefaults(ProvidersSchema.parse(value));
 }
 
 /** Reject an invalid explicit choice instead of silently enabling another provider. */

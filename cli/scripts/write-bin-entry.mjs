@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the published bin entry `bin/cli.js`: a tiny loader that turns on
-// Node's on-disk compile cache, then imports one of two bundles: `cli-hook.js`
-// for `oma hook …`, `cli-main.js` for everything else.
+// Node's on-disk compile cache, then asks the bundle `cli-hook.js` whether it is
+// a hook of a host, and imports `cli-main.js` for everything else.
 // Every event of an agent spawns `oma hook run`, and reading the
 // multi-megabyte bundle of the whole CLI dominated that latency. The cache
 // only covers modules loaded after it is enabled, which is why the bundles sit
@@ -28,13 +28,11 @@ try {
   // The cache only speeds up startup; never fail the CLI over it.
 }
 
-// "oma hook probe" is a report for a person and needs the whole CLI.
-const [, , command, subcommand] = process.argv;
-await import(
-  command === "hook" && subcommand !== "probe"
-    ? "./${HOOK_BUNDLE_FILE}"
-    : "./${BUNDLE_FILE}"
-);
+const [, , command, ...words] = process.argv;
+const { runInstalledHook } =
+  command === "hook" ? await import("./${HOOK_BUNDLE_FILE}") : {};
+// What a person asks, such as "oma hook probe", is for the whole CLI.
+if (!(await runInstalledHook?.(words))) await import("./${BUNDLE_FILE}");
 `;
 
 export function writeBinEntry(
