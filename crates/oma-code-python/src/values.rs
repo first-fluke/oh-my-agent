@@ -3,6 +3,7 @@
 //! In a method `self` is an object of the class around it, `Cart()` gives a `Cart`, and a type can stand beside a variable, a
 //! parameter or a function. Where the way of the program decides what a value is, nothing is told.
 
+mod given;
 mod members;
 mod natures;
 mod parents;
@@ -87,6 +88,20 @@ const ENTERED: [&str; 2] = [
     "contextlib.asynccontextmanager",
     "contextlib.contextmanager",
 ];
+
+/// The method that this is the first parameter of, and whether it stands for the class and not for an object of it. Nothing
+/// for every other parameter.
+fn receives_class(tokens: &Tokens, name: usize) -> Option<(usize, bool)> {
+    let open = tokens.bracket(name)?;
+    let function = tokens.function(open)?;
+    let has = |name: &str| tokens.decorators(function).any(|at| tokens.is(at, name));
+    if name != open + 1 || has("staticmethod") {
+        return None;
+    }
+    let of_class = ["__class_getitem__", "__init_subclass__", "__new__"];
+    let is_class = has("classmethod") || of_class.contains(&tokens.text(function));
+    Some((function, is_class))
+}
 
 /// Does this decorator leave what a function takes and gives as the text says it?
 pub fn is_plain(decorator: &str) -> bool {
@@ -480,18 +495,12 @@ impl<'o, 'f> Values<'o, 'f> {
             let itself = class.map(Value::Object);
             return self.typed(read, types.start, text, itself.as_ref());
         }
-        let has = |name: &str| tokens.decorators(function).any(|at| tokens.is(at, name));
-        if name != open + 1 || has("staticmethod") {
-            return None;
-        }
-        let of_class = ["__class_getitem__", "__init_subclass__", "__new__"];
-        Some(
-            if has("classmethod") || of_class.contains(&tokens.text(function)) {
-                Value::Class(class?)
-            } else {
-                Value::Object(class?)
-            },
-        )
+        let (_, is_class) = receives_class(tokens, name)?;
+        Some(if is_class {
+            Value::Class(class?)
+        } else {
+            Value::Object(class?)
+        })
     }
 
     /// What an expression gives when nothing but names, dots, calls and simple values stand in it. All that `a or b` and

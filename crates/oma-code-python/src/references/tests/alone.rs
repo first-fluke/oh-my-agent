@@ -55,8 +55,8 @@ class Order:
 def make(total, /, **more): return Cart(**more)
 def add(size=1/2, /, total=0): ...
 
-make(1, total=2)  # open:Cart/total
-Order(1, total=2)  # open:Cart/total
+make(1, total=2)  # use:Cart/total
+Order(1, total=2)  # use:Cart/total
 partial(make, 1, total=2)  # open:Cart/total
 signature(make).bind(1, total=2)  # open:Cart/total
 add(1, total=2), partial(add, 1, total=2)
@@ -272,10 +272,309 @@ fn a_keyword_does_not_get_into_a_lambda() {
 class Cart:
     def __init__(self, one=lambda a, total: a, **more):
         self.total = 1  # is:Cart/total
-Cart(total=1)  # open:Cart/total
+class Box:
+    def __init__(self, one=lambda a, total: a, **more):
+        self.total = more  # is:Box/total
+Cart(total=1)
+Box(total=1)  # open:Cart/total open:Box/total
 
 def add(size, one=lambda a, /: a): ...  # is:size
 add(size=1)  # use:size
+",
+    )]);
+}
+
+/// What no parameter takes, a function can hand on.
+#[test]
+fn a_keyword_that_a_function_hands_on() {
+    check(&[
+        (
+            "shop.py",
+            r"
+class Cart:
+    total: int = 0  # is:Cart/total
+
+class Order:
+    def __init__(self, total): ...
+",
+        ),
+        (
+            "make.py",
+            r"
+import shop
+from shop import Cart, Order
+
+def cart(**rest): return Cart(**rest)
+def order(name, **rest): return Order(**rest)
+def far(**rest): return shop.Cart(1, **rest)
+def either(name, **rest):
+    if name:
+        return order(name, **rest)
+    return cart(size=1, **rest)
+def later(**rest):
+    def run(): return cart(**rest)
+    return lambda: run()
+def again(count, **rest):
+    return again(count - 1, **rest) if count else order(count, **rest)
+async def wait(**rest): return cart(**rest)
+def shadow(**rest):
+    def inner(**rest): return rest
+    return cart(**rest)
+def look(**rest):
+    if 'size' not in rest and not rest or any(one in rest for one in ('name', 'owner')):
+        rest['size'] = rest.pop('length', None)
+    rest.setdefault('owner', rest.get('name'))
+    rest.update(name='')
+    print(rest)
+    if rest:
+        raise TypeError(f'{len(rest)} are too many: {rest!r}')
+",
+        ),
+        (
+            "app.py",
+            r"
+import make
+from make import cart, order as other
+cart(total=1), make.cart(total=1)  # use:Cart/total
+make.far(total=1)  # use:Cart/total
+make.either('', total=1)  # use:Cart/total
+make.later(total=1)()()  # use:Cart/total
+make.wait(total=1)  # use:Cart/total
+make.shadow(total=1)  # use:Cart/total
+other('', total=1)
+make.again(2, total=1)
+make.look(total=1)
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_keyword_in_a_dictionary_that_anybody_can_read() {
+    use std::fmt::Write as _;
+
+    let mut text = "from far import show, wrap\nfrom typing import Unpack\n".to_owned();
+    text += "class Cart:\n    total: int = 0  # is:Cart/total\n";
+    for (number, line) in [
+        "return rest",
+        "return dict(rest)",
+        "return [name for name in rest]",
+        "return {name: 1 for name, _ in rest.items()}",
+        "return rest['total']",
+        "return rest.get(name)",
+        "return rest.pop('total')",
+        "return rest.get('to\\x74al')",
+        "return show(**rest)",
+        "return Cart, {**rest}",
+        "rest.pop('total', None); return Cart(**rest)",
+        "rest.pop(name); return Cart(**rest)",
+        "rest.update(name); return Cart(**rest)",
+        "rest.update(**name); return Cart(**rest)",
+        "return rest.get('to' 'tal')",
+        "show(rest); return Cart(**rest)",
+        "rest = show(); return print(rest)",
+        "del rest",
+        "return locals()",
+        "return rest or None",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let call = format!("make{number}(name='', total=1)  # open:Cart/total");
+        writeln!(text, "def make{number}(name, **rest): {line}\n{call}").unwrap();
+    }
+    text += r"
+@wrap
+def wrapped(**rest): ...
+def listed(**rest: Unpack[Cart]): pass
+from typing import Unpack as Packed
+def alias(**rest: Packed[Cart]): pass
+def local(**rest):
+    class Small(Cart, **rest): ...
+wrapped(total=1)  # open:Cart/total
+listed(total=1)  # open:Cart/total
+alias(total=1)  # open:Cart/total
+local(total=1)  # open:Cart/total
+";
+    super::check(&[("shop.py", &text)]);
+}
+
+/// For `cls` and `super()` the class counts that is made, and not the one around the method.
+#[test]
+fn a_keyword_that_goes_through_the_methods_of_a_class() {
+    check(&[(
+        "shop.py",
+        r"
+class Top:
+    total: int = 0  # is:Top/total
+class Left(Top):
+    def __init__(self, **rest): super().__init__(**rest)
+class Right(Top):
+    def __init__(self, total): ...
+class Both(Left, Right): ...
+
+class Cart:
+    total: int = 0  # is:Cart/total use:Large/total
+    @classmethod
+    def make(cls, **rest): return cls(**rest)
+    @classmethod
+    def more(cls, **rest): return cls.make(**rest)
+    @staticmethod
+    def top(**rest): return Left(**rest)
+class Small(Cart):
+    def __init__(self, total): ...
+class Large(Cart):
+    total: int = 1  # is:Large/total use:Cart/total
+
+Left(total=1)  # use:Top/total
+Both(total=1)
+Cart.make(total=1)  # use:Cart/total
+Cart.more(total=1)  # use:Cart/total
+Cart.top(total=1)  # use:Top/total
+Small.make(total=1)
+Small.more(total=1)
+Large.make(total=1)  # use:Cart/total use:Large/total
+",
+    )]);
+}
+
+/// Only the first parameter of a method is its class or its object, and what stands above a class can run before it.
+#[test]
+fn a_keyword_that_a_method_hands_to_something_else() {
+    super::check(&[(
+        "shop.py",
+        r"
+class Cart:
+    total: int = 0  # is:Cart/total
+    @staticmethod
+    def other(cls, **rest): return cls(**rest)
+    @classmethod
+    def changed(cls, kind, **rest):
+        cls = kind
+        return cls(**rest)
+Cart.other(dict, total=1), Cart.changed(dict, total=1)  # open:Cart/total
+
+class Called:
+    size: int = 0  # is:Called/size
+    def __init__(self, **rest): self(**rest)
+    def __call__(self, **rest): self.size = rest  # use:Called/size
+Called(size=1)  # open:Called/size
+
+class Kind(type):
+    def __call__(cls, **rest): return super().__call__()
+class Made(metaclass=Kind):
+    count: int = 0  # is:Made/count
+    def __init__(self, **rest): pass
+    @classmethod
+    def make(cls, **rest): return cls(**rest)
+Made(count=1)  # open:Made/count
+Made.make(count=1)  # open:Made/count
+",
+    )]);
+}
+
+/// What an object or a variable stands for can be a class below, with methods of its own.
+#[test]
+fn a_keyword_for_a_method_of_an_object() {
+    super::check(&[(
+        "shop.py",
+        r"
+class Cart:
+    total: int = 0  # is:Cart/total
+    def __init__(self, **rest): pass
+    def show(self, **rest): pass
+    @classmethod
+    def make(cls, **rest): pass
+class Small(Cart):
+    def __init__(self, **rest): self.total = rest  # use:Cart/total
+    def show(self, **rest): self.total = rest  # use:Cart/total
+    @classmethod
+    def make(cls, **rest): return Small(**rest)
+
+def run(cart: Cart, kind: type[Cart]):
+    cart.show(total=1)  # open:Cart/total
+    cart.make(total=1)  # open:Cart/total
+    kind.make(total=1)  # open:Cart/total
+    kind(total=1)  # open:Cart/total
+Cart(total=1)
+Cart.make(total=1)
+Cart.show(Small(), total=1)  # open:Cart/total
+Small(total=1)  # open:Cart/total
+",
+    )]);
+}
+
+/// These write the names in a text, or compare them with their own.
+#[test]
+fn a_keyword_for_a_function_of_python_that_takes_any() {
+    super::check(&[(
+        "test_shop.py",
+        r"
+from importlib.metadata import entry_points
+from string import Template
+from types import SimpleNamespace
+from unittest import TestCase
+
+class Cart:
+    total: int = 0  # is:Cart/total
+
+class TestShop(TestCase):
+    def test_total(self):
+        with self.subTest(total=1): ...
+        '{total}'.format(total=1), Template('$total').substitute(total=1)
+        entry_points(total=1).select(total=2)
+        SimpleNamespace(total=1)  # open:Cart/total
+        self.addCleanup(Cart, total=1)  # open:Cart/total
+
+def format(**names): return names
+class TestOther:
+    def subTest(self, **names): return Cart(**names)
+    def test_total(self):
+        self.subTest(total=1), format(total=1)  # open:Cart/total
+",
+    )]);
+}
+
+/// `ty` looks for the uses of a parameter, and does not follow what a function hands on.
+#[test]
+fn a_parameter_that_gets_what_another_function_takes() {
+    super::check(&[(
+        "shop.py",
+        r"
+from far import wrap
+
+def price(total): return 1  # is:total
+def other(total): ...
+@wrap
+def wrapped(total): ...  # is:total@wrapped
+
+def make(**rest): return price(**rest)
+def makes(**rest): return other(**rest)
+def look(**rest): print(rest)
+def give(**rest): return rest
+def wraps(**rest): return wrapped(**rest)
+
+make(total=1)  # use:total
+makes(total=1)
+look(total=1)
+give(total=1)  # open:total open:total@wrapped
+wraps(total=1)  # open:total open:total@wrapped
+",
+    )]);
+}
+
+/// A forwarded keyword still belongs to the inherited parameter, even when a subclass has an attribute with the same name.
+#[test]
+fn a_keyword_handed_to_an_inherited_constructor() {
+    super::check(&[(
+        "shop.py",
+        r"
+class Base:
+    def __init__(self, total): ...  # is:total
+class Cart(Base):
+    total: int = 0  # is:Cart/total
+def make(**rest): return Cart(**rest)
+make(total=1)  # use:total
 ",
     )]);
 }

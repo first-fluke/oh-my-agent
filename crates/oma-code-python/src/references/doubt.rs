@@ -2,6 +2,7 @@
 //! What stands around them can tell more.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Arc;
 
 use oma_code_core::{ProjectPath, Refusal, SourceText, Why};
@@ -16,6 +17,18 @@ use crate::meaning::write_behind;
 use crate::mentions::{Asked, Look, Mention, Scope};
 use crate::tokens::{Kind, Role, Tokens, name_at};
 use crate::ty::{Spot, Target, Ty, Type};
+
+/// Functions of Python that take arguments with any names, by their modules. They write the names in a text, or compare them
+/// with their own.
+const SHOWS_NAMES: [(&str, &str); 7] = [
+    ("builtins", "format"),
+    ("importlib.metadata", "entry_points"),
+    ("importlib.metadata", "select"),
+    ("string", "format"),
+    ("string", "safe_substitute"),
+    ("string", "substitute"),
+    ("unittest.case", "subTest"),
+];
 
 /// What nobody knows yet, and the value whose type can tell it: `cart` in `cart.total`.
 type Doubt = (Left, Option<Spot>);
@@ -149,7 +162,10 @@ impl Search<'_> {
                 let message = format!("`{called}` takes the names of all fields");
                 let value = subject(&tokens, &mention);
                 kept.push((Left::new(mention, Why::Text, message), value));
-            } else if whose != Whose::Other && !(is_outside && in_pattern) {
+            } else if whose != Whose::Other
+                && !(is_outside && in_pattern)
+                && !shows_names(called, &led)
+            {
                 let (why, mut message) = unknown(&tokens, mention.spot.offset);
                 if !led.is_empty() {
                     let name = tokens.text(mention.token);
@@ -915,10 +931,26 @@ fn hidden_module(asked: &Asked, led: &[Target]) -> Option<String> {
     if (at.line(), at.column()) != (1, 1) {
         return None;
     }
+    standard(path).filter(|module| asked.hidden_by(module))
+}
+
+/// The module of Python that this stub is for.
+fn standard(path: &Path) -> Option<String> {
     let stem = path.strip_prefix("stdlib").ok()?.with_extension("");
     let name = stem.to_str()?.replace(['/', '\\'], ".");
     let module = name.strip_suffix(".__init__").unwrap_or(&name);
-    asked.hidden_by(module).then(|| module.to_owned())
+    Some(module.to_owned())
+}
+
+/// Is this a function of Python that only shows the names of its arguments, as `subTest(total=1)` does?
+fn shows_names(called: &str, led: &[Target]) -> bool {
+    let is_one = |target: &Target| match target {
+        Target::Outside(path, _) => {
+            standard(path).is_some_and(|module| SHOWS_NAMES.contains(&(module.as_str(), called)))
+        }
+        Target::Inside(_) | Target::Module(_) => false,
+    };
+    !led.is_empty() && led.iter().all(is_one)
 }
 
 fn class_around(tokens: &Tokens, path: &ProjectPath, token: usize) -> Option<Spot> {

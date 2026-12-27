@@ -173,56 +173,9 @@ impl Values<'_, '_> {
         Some(*callable)
     }
 
-    /// Does a call set this member of the owner by the name of an argument, as in `Cart(total=1)`? Nothing when nobody can tell.
-    pub fn is_set_by(
-        &self,
-        read: &Read,
-        called: usize,
-        name: &str,
-        is_owner: impl Fn(&Spot) -> bool,
-    ) -> Option<bool> {
-        // It can also be one of all the others that a function takes.
-        let takes = |read: &Read, function: usize| {
-            let parameter = read.tokens.taking(function, name);
-            parameter.map(|_| false)
-        };
-        let callable = self
-            .inspected(read, called)
-            .or_else(|| self.named(read, called))?;
-        let class = match callable {
-            Value::Function(function, _) => {
-                let there = self.origins.read(&function.path)?;
-                return takes(&there, there.tokens.at(function.offset)?);
-            }
-            Value::Class(class) => class,
-            _ => return None,
-        };
-        let line = self.line(&class)?;
-        for one in line.iter() {
-            let Base::Own(one) = one else {
-                return None;
-            };
-            for constructor in ["__init__", "__new__"] {
-                let own = self.own(one, constructor)?;
-                if !own.declared.is_empty() {
-                    // More than one when it has several signatures
-                    let read = self.origins.read(&one.path)?;
-                    return own.declared.iter().find_map(|at| takes(&read, *at));
-                }
-            }
-            if is_owner(one) {
-                return Some(self.hands_on(&class, name) != Some(true));
-            }
-            if !self.own(one, name)?.declared.is_empty() {
-                return Some(false);
-            }
-        }
-        None
-    }
-
     /// Does a keyword in a call of this class lead to a parameter of its constructor, which can be that of a class above it?
     /// Nothing when one of these classes can make another constructor.
-    fn hands_on(&self, class: &Spot, name: &str) -> Option<bool> {
+    pub(super) fn hands_on(&self, class: &Spot, name: &str) -> Option<bool> {
         if !self.makes_itself(class) {
             return None;
         }
@@ -321,7 +274,7 @@ impl Values<'_, '_> {
     }
 
     /// Does this class bring a constructor that takes the names with a type in its body? Nothing when nobody can tell.
-    fn has_fields(&self, class: &Spot) -> Option<bool> {
+    pub(super) fn has_fields(&self, class: &Spot) -> Option<bool> {
         let read = self.origins.read(&class.path)?;
         let name = read.tokens.at(class.offset)?;
         let decorators = self.decorators(&read, name)?;
