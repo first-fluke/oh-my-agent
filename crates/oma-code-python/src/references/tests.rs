@@ -1498,7 +1498,7 @@ fn a_module_with_a_stub() {
             ),
             (
                 stub,
-                "class Cart:\n    total: int\n    def close(self) -> Cart: ...  # use:Cart@code\n",
+                "class Cart:\n    total: int  # use:Cart/total@code\n    def close(self) -> Cart: ...  # use:Cart@code use:Cart/close@code\n",
             ),
             (
                 "app.py",

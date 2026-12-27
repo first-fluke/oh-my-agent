@@ -299,7 +299,7 @@ class Base:
     def price(self): return self.size  # is:Base/price use:Base/size
 
     @price.setter  # use:Base/price
-    def price(self, given): self.size = given  # use:Base/size
+    def price(self, given): self.size = given  # use:Base/size use:Base/price
 
 class Bag(Base):
     total = 3  # is:Bag/total use:Base/total
