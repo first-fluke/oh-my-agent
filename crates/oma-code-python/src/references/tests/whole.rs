@@ -180,6 +180,54 @@ fn a_name_that_is_handed_on() {
     check(&["shop/cart.py"], &files);
 }
 
+/// The parameter has no type, but the modules that pytest gives it are known.
+#[test]
+fn a_module_given_to_a_test() {
+    let files = [
+        ("shop/__init__.py", ""),
+        ("shop/app.py", "size = 1\n"),
+        ("api.py", "from shop import $app\n"),
+        ("web.py", "app = 1\n"),
+        ("mobile.py", "app = 2\n"),
+        (
+            "test_routes.py",
+            "\
+import pytest
+import api, mobile, shop, web
+
+@pytest.mark.parametrize('route', [web, mobile])
+def test_other(route): return route.app
+
+@pytest.mark.parametrize('route', [api, shop,])
+def test_ours(route): return route.$app
+
+@pytest.mark.parametrize('route', [web, shop])
+def test_either(route): return route.?app
+
+@pytest.mark.parametrize('route', [mobile], indirect=True)
+def test_fixture(route): return route.?app
+
+@pytest.mark.parametrize('route', [web, make()])
+def test_call(route): return route.?app
+
+def show(route): return route.?app
+
+def each():
+    for route in [api, shop]: print(route.$app)
+
+def others():
+    for route in [web, mobile]: print(route.app)
+
+@pytest.mark.parametrize('route', [web])
+def test_changed(route):
+    route = make()
+    return route.?app
+",
+        ),
+    ];
+    check(&["shop/app.py"], &files);
+}
+
 /// The package has the name of its module, although no import gives it one.
 #[test]
 fn a_module_that_its_package_has_loaded() {
