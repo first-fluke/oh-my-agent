@@ -597,6 +597,9 @@ of them would cost more than the rest of the answer:
   name when the project has one. The same goes for a call that gets the name of a module in another way, like a constant of
   another file in `import_module(names.CART)` or one of a tuple in `import_module(NAMES[0])`, and for `load("shop.cart")`
   when `from tools import load` gives `import_module` this name.
+- TypeScript and Dart `definition` can miss a new `package.json` or `pubspec.yaml` in a folder Git already tracks,
+  away from both the files in the question and other packages. Adding the file to Git makes it visible.
+  A search for uses still looks in every folder, even when it starts at a use.
 - `references` of a whole file in Python: places outside of Python files, like `python -m shop.cart` in a script or
   `gunicorn shop.cart:app` in a container. Only the settings of packages and those of pytest and tox are read:
   `shop = "shop.cart:main"` in `pyproject.toml` counts. The other texts there and in Python files are open when they have the

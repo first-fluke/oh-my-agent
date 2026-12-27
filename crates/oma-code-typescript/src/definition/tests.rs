@@ -473,3 +473,46 @@ fn is_code(context: &Context, place: &Place) -> bool {
     let line = text.line(place.at.line()).unwrap().trim_start();
     !is_word_of_language(word) && !line.starts_with(['/', '*'])
 }
+
+#[test]
+fn packages_for_definitions_and_for_uses() {
+    use oma_code_core::testing::git;
+    let project = Folder::new(&[
+        (
+            "packages/kit/package.json",
+            r#"{"name":"@own/kit","main":"./dist/index.js"}"#,
+        ),
+        ("packages/kit/src/index.ts", "export const total = 1;"),
+        ("app/a.ts", "import { total } from '@own/kit';\ntotal;"),
+        ("app/b.ts", "import { other } from '@own/other';\nother;"),
+        ("packages/other/src/index.ts", "export const other = 2;"),
+        ("far/lib/src/index.ts", "export const far = 3;"),
+        ("app/c.ts", "import { far } from '@own/far';\nfar;"),
+    ]);
+    git(&project, "", "init -q");
+    git(&project, "", "add .");
+    project.write(
+        "packages/other/package.json",
+        r#"{"name":"@own/other","main":"./dist/index.js"}"#,
+    );
+    project.write(
+        "far/lib/package.json",
+        r#"{"name":"@own/far","main":"./dist/index.js"}"#,
+    );
+    let place = |path| Place {
+        path: ProjectPath::new(path).unwrap(),
+        at: Position::new(2, 1).unwrap(),
+    };
+    let context = project.context();
+    let places = [place("app/a.ts"), place("app/b.ts")];
+    let found = parts(definition(&context, &places).unwrap());
+    assert!(!context.is_listed());
+    let all = project.context();
+    let _ = all.files().unwrap();
+    assert_eq!(found, parts(definition(&all, &places).unwrap()));
+    let file = |path| Location::Project(ProjectPath::new(path).unwrap());
+    assert_eq!(found.0[0][0].path, file("packages/kit/src/index.ts"));
+    assert_eq!(found.0[1][0].path, file("packages/other/src/index.ts"));
+    let found = parts(meanings(&project.context(), &[place("app/c.ts")]).unwrap());
+    assert_eq!(found.0[0][0].path, file("far/lib/src/index.ts"));
+}
