@@ -90,9 +90,8 @@ worth a look. It has read most of it by then. From a look on, files can have ano
 there at all.
 
 `dependents` names the files in which something can be wrong because others have changed, those with the fewest imports
-in between first. TypeScript follows imports, re-exports and the types of declarations that use a changed name.
-It compares signatures before reading the rest of the project. A language that
-does not have it says of each changed file that nobody knows who uses it.
+in between first. All three engines compare signatures before looking for imports. They follow changed names through
+imports, re-exports and the signatures of declarations that use them.
 
 `references_of_files` has the uses of whole files: each import that names one of them, and each use of a name that
 stands for it. A language that does not have it yet leaves it out. The refusal then names the languages that do.
@@ -349,8 +348,8 @@ file, so all of it is new.
 With `"dependents": true` the answer also has the new errors in other files that use what has changed. The files of
 `baseline` count as changed when they have another text now. One that is gone is among them, and `paths` need not have it.
 When nothing has changed that others can see, as after an edit inside of a function, no other file is looked at. Without a
-`baseline` all files of the question count as changed, and all errors in the others as new. In a language for which nobody
-here knows yet which files use another one, `open` names each file that has changed.
+`baseline` all files of the question count as changed, and all errors in the others as new. Dart settings can affect
+the whole project, so a change to those files leaves an entry in `open`.
 
 | | |
 |---|---|
@@ -546,7 +545,7 @@ Where Python can take one module or another, every place that depends on it is n
 An answer names nearly everything that it does not know. These things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
-- `dependents` in Python follows declarations and their annotations. A change to a return type inferred only
+- `dependents` in Python and Dart follows declarations and their annotations. A change to a return type inferred only
   from a function body can go unnoticed.
 - `dependents` in TypeScript follows the syntax of declarations. A function body counts when the return type is
   inferred, except when the function returns only JSX elements or literals, or returns nothing.

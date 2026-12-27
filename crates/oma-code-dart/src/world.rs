@@ -333,6 +333,12 @@ impl<'a> World<'a> {
 
     // ---- what lies where
 
+    /// Share the list already obtained for a scan with the package resolver.
+    pub fn with_files(mut self, files: Vec<ProjectPath>) -> Self {
+        self.files = OnceCell::from(files);
+        self
+    }
+
     /// All files that the project lists.
     pub fn files(&self) -> &[ProjectPath] {
         self.files
