@@ -121,7 +121,7 @@ This is a separate test. On 27 December 2026 three tools answered the same 883 q
 | Right, when each kind counts as often as agents ask it | | 99.2% | **99.97%** | 91.6% |
 | Wrong, or incomplete without saying so | | 9 | **7** | 98 |
 
-`oma-code` is ahead in TypeScript and JavaScript, in uses and definitions, where it has everything right. Serena has everything right in Python and in Dart, and it is ahead when each kind counts as often as agents ask it. Over all kinds the two are so close that the difference can be chance. Of 100 of their calls 89 search for text, and there both have everything right. 4 ask for files by name and 4 for errors, and there only Serena has everything right. The nine wrong answers of `oma-code` are eight lists of files with some files too many, and one error that the compiler of the project does not report. `0.3.2` repairs the lists.
+`oma-code` is ahead in TypeScript and JavaScript, in uses and definitions, where it has everything right. Serena has everything right in Python and in Dart, and it is ahead when each kind counts as often as agents ask it. Over all kinds the two are so close that the difference can be chance. Of 100 of their calls 89 search for text, and there both have everything right. 4 ask for files by name and 4 for errors, and there only Serena has everything right. The nine wrong answers of `oma-code` are eight lists of files with some files too many, and one error that the compiler of the project does not report. `0.3.2` repairs the lists. `0.3.3` repairs that error, which came from a config in another folder.
 
 ### Time and memory
 

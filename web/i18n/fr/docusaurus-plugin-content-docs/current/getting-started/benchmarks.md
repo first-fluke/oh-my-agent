@@ -128,7 +128,7 @@ Il s'agit d'un test distinct. Le 27 décembre 2026, trois outils ont répondu au
 | Bonnes réponses, pondérées par la fréquence d'appel des agents | | 99.2% | **99.97%** | 91.6% |
 | Fausses, ou incomplètes sans l'indiquer | | 9 | **7** | 98 |
 
-`oma-code` est en tête en TypeScript et JavaScript, sur les usages et les définitions, où il a tout juste. Serena a tout juste en Python et en Dart, et il est en tête quand chaque type compte autant que les agents le demandent. Sur l'ensemble des types, les deux sont si proches que l'écart peut tenir au hasard. Sur 100 appels, 89 cherchent du texte, et là les deux ont tout juste. 4 demandent des fichiers par nom et 4 demandent des erreurs, et là seul Serena a tout juste. Les neuf mauvaises réponses d'`oma-code` sont huit listes de fichiers avec quelques fichiers en trop et une erreur que le compilateur du projet ne signale pas. `0.3.2` corrige les listes.
+`oma-code` est en tête en TypeScript et JavaScript, sur les usages et les définitions, où il a tout juste. Serena a tout juste en Python et en Dart, et il est en tête quand chaque type compte autant que les agents le demandent. Sur l'ensemble des types, les deux sont si proches que l'écart peut tenir au hasard. Sur 100 appels, 89 cherchent du texte, et là les deux ont tout juste. 4 demandent des fichiers par nom et 4 demandent des erreurs, et là seul Serena a tout juste. Les neuf mauvaises réponses d'`oma-code` sont huit listes de fichiers avec quelques fichiers en trop et une erreur que le compilateur du projet ne signale pas. `0.3.2` corrige les listes. `0.3.3` corrige cette erreur, qui venait d'une configuration dans un autre dossier.
 
 ### Temps et mémoire
 

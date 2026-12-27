@@ -221,9 +221,10 @@ first answer about errors in Dart can take longer on a slow computer, because th
 the packages once. It goes on with that after the refusal, and the next question finds what it has learned.
 With `--timeout` the host has another limit.
 
-A reply is text. Its first line says whether it is complete. What is certain comes next, and at the end what
-could not be decided, because a model that reads that first searches for everything again. Each reason stands
-once, above the places that have it:
+A reply is text. Its first line says whether it is complete, and counts what happens at the places (for example,
+`"Complete: 4 uses in 1 file (2 reads, 2 writes)."`). What is certain comes next, and at the end what could not be
+decided, because a model that reads that first searches for everything again. Each reason stands once, above the
+places that have it:
 
 ```
 Complete except for 1 place: 1 use in 1 file (1 call). What could not be decided is at the end and can belong to the answer, too. Nothing else is missing.
@@ -376,6 +377,12 @@ gets another name. The key is open when the compiler can take the object all the
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too
 - the function has several forms, or it takes other types beside this one, as in `Cart | object`
+
+## Names in a page
+
+Only the compiler of a framework knows what every name in a page like `cart.vue` means. Still, `references` reads what
+the page declares itself — variables, functions, props — so that a name of the page is not taken for a member from
+elsewhere, leaving far fewer places open.
 
 ## Which module an import means in Python
 
@@ -566,7 +573,7 @@ Gortex does not report errors for Dart, so 30 questions do not count for it. Wit
 - The nine wrong answers of `oma-code` miss nothing, but each names something false. In eight of them a mask like
   `*cart*` also brought the files in every folder with a fitting name. `0.3.2` repairs this. In one, an error was
   reported that the compiler of the project does not report, because the only `tsconfig.json` for this file lies in
-  another folder.
+  another folder. `0.3.3` repairs this.
 
 ### Time and memory
 
@@ -593,7 +600,7 @@ language. In each field: `oma-code` / Serena / Gortex.
 | First right answer, nothing prepared | 0.1 / 22 / 47 s | under 0.1 / 4.7 / 34 s | under 0.1 / 13 / 16 s |
 | First right answer, index there | under 0.1 / 16 / 2.1 s | under 0.1 / 3.8 / 2.0 s | under 0.1 / 11 / 1.6 s |
 | Memory at rest, after all questions | 0 / 2.8 / 2.1 GB | 0 / 1.2 / 0.7 GB | 0 / 1.1 / 0.2 GB |
-| Most memory, index included | 0.15 / 3.1 / 4.9 GB | 0.04 / 1.2 / 1.7 GB | 0.2 / 1.1 / 0.9 GB |
+| Most memory, index included | 0.15 / 3.1 / 4.9 GB | 0.06 / 1.2 / 1.7 GB | 0.2 / 1.1 / 0.9 GB |
 | Index on disk | 0 / 72 / 362 MB | 0 / 29 / 331 MB | 0 / 40 / 217 MB |
 
 Serena can start without its index, as in the first row. Its documentation recommends to make it first, and then the
@@ -646,8 +653,8 @@ the Windows computer of the trial, so its number can differ elsewhere.
 On 25 and 26 December 2026 the tools had answered 661 other questions, drawn for rare and difficult forms. `oma-code
 0.2.2` had 636 right, Serena 603, and Gortex 281 of the 633 that it offers. Wrong, or incomplete without saying so,
 were 1, 33 and 167 answers. In Python the lead of `oma-code` over Serena, 208 to 203 of 224, can be chance. These
-questions are known by now, so they only show whether an old mistake comes back. `0.3.1` and `0.3.2` have 658 of them
-right. In 2 they name themselves what is missing, and 1 they refuse.
+questions are known by now, so they only show whether an old mistake comes back. `0.3.1`, `0.3.2` and `0.3.3` have 658
+of them right, question by question the same. In 2 they name themselves what is missing, and 1 they refuse.
 
 These are the best set-ups. After a fresh installation Serena had 589 of the 661 right. Gortex was asked only about
 errors in this way, and had 25 of 43 right instead of 39. Two of the three Python projects set Pyright to `strict`.

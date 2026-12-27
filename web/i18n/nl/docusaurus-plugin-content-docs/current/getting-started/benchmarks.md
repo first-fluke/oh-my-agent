@@ -127,7 +127,7 @@ Dit is een afzonderlijke test. Op 27 december 2026 beantwoordden drie tools deze
 | Juist, wanneer elk soort vraag zo vaak telt als agenten ze stellen | | 99.2% | **99.97%** | 91.6% |
 | Fout, of onvolledig zonder dat te melden | | 9 | **7** | 98 |
 
-`oma-code` ligt voor in TypeScript en JavaScript, bij gebruiken en definities, waar het alles goed heeft. Serena heeft alles goed in Python en Dart, en ligt voor wanneer elk soort vraag zo vaak telt als agenten ze stellen. Over alle soorten samen liggen beide zo dicht bij elkaar dat het verschil toeval kan zijn. Van 100 van hun aanroepen zoeken er 89 naar tekst, en daar hebben beide alles goed. 4 vragen naar bestanden op naam en 4 naar fouten, en daar heeft alleen Serena alles goed. De negen foute antwoorden van `oma-code` zijn acht bestandslijsten met enkele bestanden te veel en één fout die de compiler van het project niet meldt. `0.3.2` herstelt de lijsten.
+`oma-code` ligt voor in TypeScript en JavaScript, bij gebruiken en definities, waar het alles goed heeft. Serena heeft alles goed in Python en Dart, en ligt voor wanneer elk soort vraag zo vaak telt als agenten ze stellen. Over alle soorten samen liggen beide zo dicht bij elkaar dat het verschil toeval kan zijn. Van 100 van hun aanroepen zoeken er 89 naar tekst, en daar hebben beide alles goed. 4 vragen naar bestanden op naam en 4 naar fouten, en daar heeft alleen Serena alles goed. De negen foute antwoorden van `oma-code` zijn acht bestandslijsten met enkele bestanden te veel en één fout die de compiler van het project niet meldt. `0.3.2` herstelt de lijsten. `0.3.3` herstelt die fout, die uit een configuratie in een andere map kwam.
 
 ### Tijd en geheugen
 

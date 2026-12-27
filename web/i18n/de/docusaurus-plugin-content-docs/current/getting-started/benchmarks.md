@@ -127,7 +127,7 @@ Das ist ein getrennter Test. Am 27. Dezember 2026 beantworteten drei Werkzeuge d
 | Richtig, wenn jede Art so oft zählt, wie Agenten sie stellen | | 99.2% | **99.97%** | 91.6% |
 | Falsch, oder unvollständig ohne Hinweis | | 9 | **7** | 98 |
 
-`oma-code` liegt bei TypeScript und JavaScript vorn, bei Verwendungen und Definitionen, wo es alles richtig hat. Serena hat bei Python und Dart alles richtig und liegt vorn, wenn jede Art so oft zählt, wie Agenten sie stellen. Über alle Arten hinweg liegen die beiden so dicht beieinander, dass der Unterschied Zufall sein kann. Von 100 ihrer Aufrufe suchen 89 nach Text, und dort haben beide alles richtig. 4 fragen nach Dateien per Name und 4 nach Fehlern, und dort hat nur Serena alles richtig. Die neun falschen Antworten von `oma-code` sind acht Dateilisten mit einigen Dateien zu viel und ein Fehler, den der Compiler des Projekts nicht meldet. `0.3.2` behebt die Listen.
+`oma-code` liegt bei TypeScript und JavaScript vorn, bei Verwendungen und Definitionen, wo es alles richtig hat. Serena hat bei Python und Dart alles richtig und liegt vorn, wenn jede Art so oft zählt, wie Agenten sie stellen. Über alle Arten hinweg liegen die beiden so dicht beieinander, dass der Unterschied Zufall sein kann. Von 100 ihrer Aufrufe suchen 89 nach Text, und dort haben beide alles richtig. 4 fragen nach Dateien per Name und 4 nach Fehlern, und dort hat nur Serena alles richtig. Die neun falschen Antworten von `oma-code` sind acht Dateilisten mit einigen Dateien zu viel und ein Fehler, den der Compiler des Projekts nicht meldet. `0.3.2` behebt die Listen. `0.3.3` behebt diesen Fehler, der von einer Konfiguration in einem anderen Ordner kam.
 
 ### Zeit und Speicher
 
