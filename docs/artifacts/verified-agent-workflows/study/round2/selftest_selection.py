@@ -229,6 +229,11 @@ def assignment_case(work: Path) -> list[str]:
     expected = {"S17": "RA3", "C6": "RB2", "S16": "RD1", "C5": "RD6"}
     if few.sessions["Q2"]["slot"] != "RA" or not expected.items() <= holds(few).items():
         problems.append(f"with too few commits: {holds(few)}")
+    # S13 has RB1 and gets RB3 first. After that humanize has none left, and packaging gives its newest free one.
+    for moved in ("RB3", "RA5"):
+        few.replace("S13", "RB")
+        if holds(few)["S13"] != moved:
+            problems.append(f"S13 moved to {holds(few)['S13']} and not to {moved}")
     return problems
 
 

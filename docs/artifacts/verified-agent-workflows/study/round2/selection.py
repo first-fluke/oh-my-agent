@@ -39,10 +39,10 @@ POOL = TASKS / "select" / "pool.json"
 LOT = HERE / "lot.json"
 NEWEST = 24
 PACKAGING, HUMANIZE, SEMVER, PICOMATCH = "RA", "RB", "RC", "RD"
-# The tasks in the order of DESIGN-2.md, section 3, and the projects that can give their commit. If node-semver has too few,
-# picomatch takes the task (section 9.2).
-TASK_SLOTS = {"S13": [HUMANIZE], "S14": [PICOMATCH], "S15": [PACKAGING], "S16": [SEMVER, PICOMATCH], "S17": [PACKAGING],
-              "S18": [PICOMATCH], "C5": [SEMVER, PICOMATCH], "C6": [HUMANIZE]}
+# The tasks in the order of DESIGN-2.md, section 3, and the projects that can give their commit. If the first one has none
+# left, the other one in the same language takes the task (section 9.2 and Amendment 2).
+TASK_SLOTS = {"S13": [HUMANIZE, PACKAGING], "S14": [PICOMATCH, SEMVER], "S15": [PACKAGING, HUMANIZE], "S16": [SEMVER, PICOMATCH],
+              "S17": [PACKAGING, HUMANIZE], "S18": [PICOMATCH, SEMVER], "C5": [SEMVER, PICOMATCH], "C6": [HUMANIZE, PACKAGING]}
 FIRST_OF_SESSION = {PICOMATCH: "S18", PACKAGING: "S17", HUMANIZE: "C6"}
 EVERY_COMMIT_FITS = {"S15", "S16"}
 

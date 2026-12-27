@@ -1,0 +1,119 @@
+{
+  "confirmed": {
+    "RA": 20,
+    "RB": 4,
+    "RC": 11,
+    "RD": 4
+  },
+  "cutoff": "2026-12-27",
+  "dropped": [],
+  "lot": {
+    "output_value": "EBEF78102B048F10F334A3ED4537FE64D21C0D5185BE9E33274B23C159D037240AE0CC193BCB602FFA022C9C2CEF5FBB1E789C4E376F2342F9BD5D459FC947FF",
+    "pulse": "https://beacon.nist.gov/beacon/2.0/chain/2/pulse/2081136",
+    "q2_drawn": "RB"
+  },
+  "sessions": [
+    {
+      "base": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+      "session": "Q1",
+      "slot": "RD",
+      "tasks": [
+        {
+          "own_parent": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+          "statement": "fix: scan full pattern when tokens are requested",
+          "task": "S18"
+        },
+        {
+          "own_parent": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+          "statement": "fix: handle terminal globstars in parenthesized patterns",
+          "task": "Q1T2"
+        },
+        {
+          "own_parent": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+          "statement": "fix: return complete pattern parts from scan",
+          "task": "Q1T3"
+        }
+      ]
+    },
+    {
+      "base": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+      "session": "Q2",
+      "slot": "RB",
+      "tasks": [
+        {
+          "own_parent": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+          "statement": "Fix `naturalsize()` rounding rollover at unit boundaries (#329)",
+          "task": "C6"
+        },
+        {
+          "own_parent": "e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb",
+          "statement": "Fix fractional() emitting degenerate output when the fraction rounds to a whole (#354)",
+          "task": "Q2T2"
+        },
+        {
+          "own_parent": "984526c02448110a8392dde3f5e26096dfd7c729",
+          "statement": "Fix `metric()` showing an extra significant digit on rounding carry (#359)",
+          "task": "Q2T3"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "base": "b172d67eac6a623db14020653cb311d29338d01f",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "fix: handle tz-aware datetimes in naturalday and naturaldate (#297)",
+      "task": "S13"
+    },
+    {
+      "base": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: translate POSIX bracket negation by default",
+      "task": "S14"
+    },
+    {
+      "base": "51b50e70b51e377dd3f3de6eb32abffb73918c67",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "fix(licenses): accept licenses added in SPDX 3.28 and 3.29 (#1656)",
+      "task": "S15"
+    },
+    {
+      "base": "2cfcbb5021059d0b6642a77400efb4b51133bd75",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix(inc): fully capture prerelease identifier (#764)",
+      "task": "S16"
+    },
+    {
+      "base": "a00861f4cb12f5705a95e277862cdcd7387abfde",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "fix(requirements): parse === followed by a spaced specifier (#1531)",
+      "task": "S17"
+    },
+    {
+      "base": "4f41a8edade7a5ab19832f7b40ecce46b288767f",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: scan full pattern when tokens are requested",
+      "task": "S18"
+    },
+    {
+      "base": "753e02b9d0cb3ac23e085dc33efcab3e08d61f2b",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix(diff): fix prerelease to stable version diff logic (#755)",
+      "task": "C5"
+    },
+    {
+      "base": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "Fix `naturalsize()` rounding rollover at unit boundaries (#329)",
+      "task": "C6"
+    }
+  ]
+}

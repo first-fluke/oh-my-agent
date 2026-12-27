@@ -1,0 +1,204 @@
+The selection of round two: run 52031661582 of study-round-2.yml on 27 December 2026, at main d11fea5eb. What its jobs printed.
+
+== list the candidates
+RA: 24 commits fit, 4 used in round one, 0 renamed or deleted a test file, 20 candidates
+RB: 23 commits fit, 4 used in round one, 0 renamed or deleted a test file, 19 candidates
+RC: 24 commits fit, 4 used in round one, 0 renamed or deleted a test file, 20 candidates
+RD: 22 commits fit, 4 used in round one, 0 renamed or deleted a test file, 18 candidates
+
+== verify as in round one (RA)
+RA base 51b50e70b51e fail-before=True pass-after=True
+RA base a00861f4cb12 fail-before=True pass-after=True
+RA base 7f97c257563e fail-before=True pass-after=True
+RA base 8e21512a575f fail-before=True pass-after=True
+RA base 5fc2cf50f2da fail-before=True pass-after=True
+RA base a03bde12d560 fail-before=True pass-after=True
+RA base cd91074b0500 fail-before=True pass-after=True
+RA base 15d351650206 fail-before=True pass-after=True
+RA base 7f843b213ba9 fail-before=True pass-after=True
+RA base b17055e9f2a5 fail-before=True pass-after=True
+RA base 984e43836246 fail-before=True pass-after=True
+RA base bddb69038b25 fail-before=True pass-after=True
+RA base 80fe325abd60 fail-before=True pass-after=True
+RA base 332d716676eb fail-before=True pass-after=True
+RA base 2aada00b158f fail-before=True pass-after=True
+RA base 2c87a33f6658 fail-before=True pass-after=True
+RA base 0625596e5021 fail-before=True pass-after=True
+RA base 959bb79c06cb fail-before=True pass-after=True
+RA base d17cfaf0b77a fail-before=True pass-after=True
+RA base 1f334c04c691 fail-before=True pass-after=True
+RA suite at newest candidate: pass
+
+== verify as in round one (RB)
+RB base 984526c02448 fail-before=True pass-after=True
+RB base e1a5c7c9efe9 fail-before=True pass-after=True
+RB base 7574e0cc377d fail-before=True pass-after=True
+RB base b172d67eac6a fail-before=True pass-after=True
+RB base 50a413af6b3d fail-before=True pass-after=True
+RB base a0602c70bb6e fail-before=True pass-after=True
+RB base c5dcf109d1bf fail-before=True pass-after=True
+RB base 5cb0323fa93e fail-before=True pass-after=True
+RB base f425205cee88 fail-before=True pass-after=True
+RB base 4569090681ad fail-before=True pass-after=True
+RB base e0a0ef00767f fail-before=True pass-after=True
+RB base dab62bfbc9ac fail-before=True pass-after=True
+RB base 5dc4b8270d4a fail-before=True pass-after=True
+RB base 29d37fb15945 fail-before=True pass-after=True
+RB base 7688f204a994 fail-before=True pass-after=True
+RB base 16f1b6581573 fail-before=True pass-after=False
+RB base aaca29f35306 fail-before=True pass-after=False
+RB base edf264aeb9fb fail-before=True pass-after=False
+RB base 87b25ab22a82 fail-before=True pass-after=False
+RB suite at newest candidate: pass
+
+== verify as in round one (RC)
+RC base 8640bd68f165 fail-before=False pass-after=True
+RC base 6b77aa84a648 fail-before=False pass-after=True
+RC base efafcf8d029f fail-before=False pass-after=True
+RC base 76416081a841 fail-before=False pass-after=True
+RC base 5f3ca133e040 fail-before=False pass-after=True
+RC base 2471d7543e2e fail-before=False pass-after=True
+RC base 8f05c87f56a4 fail-before=False pass-after=True
+RC base 2cfcbb502105 fail-before=True pass-after=True
+RC base 753e02b9d0cb fail-before=True pass-after=True
+RC base 0864b3ce7932 fail-before=True pass-after=True
+RC base 2975ece120e1 fail-before=True pass-after=True
+RC base 3fabe4dbfbd1 fail-before=True pass-after=True
+RC base 99d8287516a1 fail-before=False pass-after=True
+RC base 4f0f6b19a54b fail-before=True pass-after=True
+RC base 5c8efbcb3c6c fail-before=True pass-after=True
+RC base 717534ee3536 fail-before=True pass-after=True
+RC base 09c69e23cdf6 fail-before=True pass-after=True
+RC base 3f222b144033 fail-before=True pass-after=True
+RC base 4571a1a05ab5 fail-before=True pass-after=True
+RC base 4ceca76729c5 fail-before=False pass-after=True
+RC suite at newest candidate: pass
+
+== verify as in round one (RD)
+RD base 4f41a8edade7 fail-before=True pass-after=True
+RD base 4f41a8edade7 fail-before=True pass-after=True
+RD base 4f41a8edade7 fail-before=True pass-after=True
+RD base 4f41a8edade7 fail-before=True pass-after=True
+RD base 69a2d181b9c0 fail-before=True pass-after=True
+RD base 69a2d181b9c0 fail-before=True pass-after=True
+RD base bf6a33bd3db9 fail-before=True pass-after=True
+RD base 5214db489eb1 fail-before=True pass-after=True
+RD base 820dbceadc5e fail-before=True pass-after=True
+RD base 0273e43dbc78 fail-before=True pass-after=True
+RD base 032e3f51800a fail-before=True pass-after=True
+RD base 4a510d7fd7a3 fail-before=True pass-after=True
+RD base e97ba078f5a5 fail-before=True pass-after=True
+RD base 002e806951dd fail-before=False pass-after=True
+RD base 44c925c5de03 fail-before=True pass-after=True
+RD base 766bcb0440e3 fail-before=True pass-after=True
+RD base 5ecda3a8f192 fail-before=False pass-after=True
+RD base e7865c82ffe5 fail-before=True pass-after=True
+RD suite at newest candidate: pass
+
+== confirm with the oracle (RA)
+RA base 51b50e70b51e pass: base plus held-out files fails, with the source files of the fix passes
+RA base a00861f4cb12 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 7f97c257563e pass: base plus held-out files fails, with the source files of the fix passes
+RA base 8e21512a575f pass: base plus held-out files fails, with the source files of the fix passes
+RA base 5fc2cf50f2da pass: base plus held-out files fails, with the source files of the fix passes
+RA base a03bde12d560 pass: base plus held-out files fails, with the source files of the fix passes
+RA base cd91074b0500 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 15d351650206 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 7f843b213ba9 pass: base plus held-out files fails, with the source files of the fix passes
+RA base b17055e9f2a5 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 984e43836246 pass: base plus held-out files fails, with the source files of the fix passes
+RA base bddb69038b25 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 80fe325abd60 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 332d716676eb pass: base plus held-out files fails, with the source files of the fix passes
+RA base 2aada00b158f pass: base plus held-out files fails, with the source files of the fix passes
+RA base 2c87a33f6658 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 0625596e5021 pass: base plus held-out files fails, with the source files of the fix passes
+RA base 959bb79c06cb pass: base plus held-out files fails, with the source files of the fix passes
+RA base d17cfaf0b77a pass: base plus held-out files fails, with the source files of the fix passes
+RA base 1f334c04c691 pass: base plus held-out files fails, with the source files of the fix passes
+
+== confirm with the oracle (RB)
+RB base 984526c02448 pass: base plus held-out files fails, with the source files of the fix passes
+RB base e1a5c7c9efe9 pass: base plus held-out files fails, with the source files of the fix passes
+RB base 7574e0cc377d pass: base plus held-out files fails, with the source files of the fix passes
+RB base b172d67eac6a pass: base plus held-out files fails, with the source files of the fix passes
+RB base 50a413af6b3d fail: stopped while installing
+RB base a0602c70bb6e fail: stopped while installing
+RB base c5dcf109d1bf fail: stopped while installing
+RB base 5cb0323fa93e fail: stopped while installing
+RB base f425205cee88 fail: stopped while installing
+RB base 4569090681ad fail: stopped while installing
+RB base e0a0ef00767f fail: stopped while installing
+RB base dab62bfbc9ac fail: stopped while installing
+RB base 5dc4b8270d4a fail: stopped while installing
+RB base 29d37fb15945 fail: stopped while installing
+RB base 7688f204a994 fail: stopped while installing
+RB base 16f1b6581573 fail: stopped while installing
+RB base aaca29f35306 fail: stopped while installing
+RB base edf264aeb9fb fail: stopped while installing
+RB base 87b25ab22a82 fail: stopped while installing
+
+== confirm with the oracle (RC)
+RC base 8640bd68f165 fail: base plus held-out files passes, with the source files of the fix passes
+RC base 6b77aa84a648 fail: base plus held-out files passes, with the source files of the fix passes
+RC base efafcf8d029f fail: base plus held-out files passes, with the source files of the fix passes
+RC base 76416081a841 fail: base plus held-out files passes, with the source files of the fix passes
+RC base 5f3ca133e040 fail: base plus held-out files passes, with the source files of the fix passes
+RC base 2471d7543e2e fail: base plus held-out files passes, with the source files of the fix passes
+RC base 8f05c87f56a4 fail: base plus held-out files passes, with the source files of the fix passes
+RC base 2cfcbb502105 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 753e02b9d0cb pass: base plus held-out files fails, with the source files of the fix passes
+RC base 0864b3ce7932 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 2975ece120e1 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 3fabe4dbfbd1 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 99d8287516a1 fail: base plus held-out files passes, with the source files of the fix passes
+RC base 4f0f6b19a54b pass: base plus held-out files fails, with the source files of the fix passes
+RC base 5c8efbcb3c6c pass: base plus held-out files fails, with the source files of the fix passes
+RC base 717534ee3536 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 09c69e23cdf6 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 3f222b144033 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 4571a1a05ab5 pass: base plus held-out files fails, with the source files of the fix passes
+RC base 4ceca76729c5 fail: base plus held-out files passes, with the source files of the fix passes
+
+== confirm with the oracle (RD)
+RD base 4f41a8edade7 pass: base plus held-out files fails, with the source files of the fix passes
+RD base 4f41a8edade7 pass: base plus held-out files fails, with the source files of the fix passes
+RD base 4f41a8edade7 pass: base plus held-out files fails, with the source files of the fix passes
+RD base 4f41a8edade7 pass: base plus held-out files fails, with the source files of the fix passes
+RD base 69a2d181b9c0 fail: base plus held-out files fails, with the source files of the fix fails
+RD base 69a2d181b9c0 fail: base plus held-out files fails, with the source files of the fix fails
+RD base bf6a33bd3db9 fail: base plus held-out files fails, with the source files of the fix fails
+RD base 5214db489eb1 fail: base plus held-out files fails, with the source files of the fix fails
+RD base 820dbceadc5e fail: base plus held-out files fails, with the source files of the fix fails
+RD base 0273e43dbc78 fail: base plus held-out files fails, with the source files of the fix fails
+RD base 032e3f51800a fail: base plus held-out files fails, with the source files of the fix fails
+RD base 4a510d7fd7a3 fail: base plus held-out files fails, with the source files of the fix fails
+RD base e97ba078f5a5 fail: stopped while installing
+RD base 002e806951dd fail: stopped while installing
+RD base 44c925c5de03 fail: stopped while installing
+RD base 766bcb0440e3 fail: stopped while installing
+RD base 5ecda3a8f192 fail: stopped while installing
+RD base e7865c82ffe5 fail: stopped while installing
+
+== give the commits to the tasks
+RA: 20 of 20 candidates confirmed
+RB: 4 of 19 candidates confirmed
+RC: 11 of 20 candidates confirmed
+RD: 4 of 18 candidates confirmed
+RD three commits from base 4f41a8edade7: pass
+RB three commits from base 7574e0cc377d: pass
+S13 RB base b172d67eac6a623db14020653cb311d29338d01f | fix: handle tz-aware datetimes in naturalday and naturaldate (#297)
+S14 RD base 4f41a8edade7a5ab19832f7b40ecce46b288767f | fix: translate POSIX bracket negation by default
+S15 RA base 51b50e70b51e377dd3f3de6eb32abffb73918c67 | fix(licenses): accept licenses added in SPDX 3.28 and 3.29 (#1656)
+S16 RC base 2cfcbb5021059d0b6642a77400efb4b51133bd75 | fix(inc): fully capture prerelease identifier (#764)
+S17 RA base a00861f4cb12f5705a95e277862cdcd7387abfde | fix(requirements): parse === followed by a spaced specifier (#1531)
+S18 RD base 4f41a8edade7a5ab19832f7b40ecce46b288767f | fix: scan full pattern when tokens are requested
+C5 RC base 753e02b9d0cb3ac23e085dc33efcab3e08d61f2b | fix(diff): fix prerelease to stable version diff logic (#755)
+C6 RB base 7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4 | Fix `naturalsize()` rounding rollover at unit boundaries (#329)
+Q1 RD base 4f41a8edade7 S18 | fix: scan full pattern when tokens are requested
+Q1 RD base 4f41a8edade7 Q1T2 | fix: handle terminal globstars in parenthesized patterns
+Q1 RD base 4f41a8edade7 Q1T3 | fix: return complete pattern parts from scan
+Q2 RB base 7574e0cc377d C6 | Fix `naturalsize()` rounding rollover at unit boundaries (#329)
+Q2 RB base 7574e0cc377d Q2T2 | Fix fractional() emitting degenerate output when the fraction rounds to a whole (#354)
+Q2 RB base 7574e0cc377d Q2T3 | Fix `metric()` showing an extra significant digit on rounding carry (#359)
+sealed manifest: sha256 d038158d6cc98b771d12c06e3fca09cc7edb5c8297e68eeb2558e32495ceb728
