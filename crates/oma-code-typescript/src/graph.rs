@@ -2050,8 +2050,11 @@ enum Front {
 
 impl Front {
     fn new(before: &str) -> Self {
-        let before = before.trim_end();
-        let called = before.strip_suffix('(').map(str::trim_end);
+        let before = trimmed(before);
+        let called = match before.as_bytes().last() {
+            Some(b'(') => Some(trimmed(&before[..before.len() - 1])),
+            _ => None,
+        };
         let words = called.unwrap_or(before);
         // The last sign alone rules out nearly everything.
         match words.as_bytes().last() {
@@ -2086,6 +2089,18 @@ impl Front {
             self,
             Self::Import | Self::Alone | Self::Call | Self::Require
         )
+    }
+}
+
+/// A text without the blanks at its end. This is asked in front of every quotation mark, and hardly any blank there is
+/// more than a byte.
+fn trimmed(text: &str) -> &str {
+    let is_plain = |byte: &u8| !matches!(byte, b' ' | b'\n' | b'\t');
+    let end = text.as_bytes().iter().rposition(is_plain);
+    let text = &text[..end.map_or(0, |last| last + 1)];
+    match text.as_bytes().last() {
+        Some(last) if last.is_ascii_graphic() => text,
+        _ => text.trim_end(),
     }
 }
 
@@ -2645,6 +2660,29 @@ mod tests {
             out = files.iter().map(ToString::to_string).collect();
         });
         out
+    }
+
+    #[test]
+    fn a_text_without_the_blanks_at_its_end() {
+        for text in [
+            "",
+            " ",
+            "from",
+            "from ",
+            "from\t \n",
+            "from\r\n",
+            "from\r\n  ",
+            "from\u{b} ",
+            "from\u{a0} ",
+            "from \u{a0}",
+            "from \u{3000}\n",
+            "\u{2003} ",
+            "né ",
+            "né",
+            "from\0 ",
+        ] {
+            assert_eq!(trimmed(text), text.trim_end(), "{text:?}");
+        }
     }
 
     #[test]
