@@ -536,6 +536,38 @@ impl<'f> Origins<'f> {
         }
     }
 
+    /// A settings module can assign a name and then import a module that
+    /// re-exports it. During that import the assignment is already visible.
+    /// Keep that assumption local to this lookup, including any cached imports.
+    pub fn after_assignment(&self, module: &str, name: &str) -> Option<Origin> {
+        let files = self.files.folders.files_of(module);
+        let [path] = files.as_slice() else {
+            return None;
+        };
+        let read = self.read(path)?;
+        let tokens = &read.tokens;
+        let at = *read.made(name).last()?;
+        if tokens.statement(at) != at
+            || tokens.above(at).next().is_some()
+            || !(tokens.is(at + 1, "=")
+                || tokens.has_type(at) && tokens.end_of_part(at + 2, &["="]).is_some())
+        {
+            return None;
+        }
+        let own = Origin::Made(path.clone(), name.to_owned());
+        let mut during = Self::new(self.files, Rc::clone(&self.around));
+        during
+            .known
+            .get_mut()
+            .insert((path.clone(), name.to_owned()), Some(own.clone()));
+        let stars = tokens
+            .imports()
+            .iter()
+            .filter(|one| one.star && one.all.start > at);
+        let mut later = stars.filter_map(|star| during.given(&read, star, name));
+        later.all(|origin| origin == own).then_some(own)
+    }
+
     /// What names stand for that are taken one from the other. The first of them is one that the file knows.
     fn chain(&self, read: &Read, first: &str, by: Scope, names: &[&str]) -> Origin {
         let (origin, count) = self

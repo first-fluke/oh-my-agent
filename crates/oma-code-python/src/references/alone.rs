@@ -4,6 +4,7 @@
 //! module. All of this is settled before the program runs. Where a value stands in front of the name, the text can say what
 //! it is as well: in a method `self` is an object of the class around it. `ty` is needed where it does not.
 
+pub(super) mod django;
 mod paths;
 
 use std::cell::LazyCell;

@@ -46,7 +46,8 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let mut mentions = Mentions::find(&files, &mut asked, &environments)?;
     let (entries, open) = entries::uses(&files, &asked, &mentions, &environments)?;
     mentions.open.extend(open);
-    let paths = alone::in_paths(&files, &asked, &mentions, &environments)?;
+    let mut paths = alone::in_paths(&files, &asked, &mentions, &environments)?;
+    alone::django::uses(&files, &asked, &mut mentions, &environments, &mut paths)?;
     let root = ProjectPath::root();
     let (step, _) = ROUNDS[0];
     let alike = environments.alike(&files, &mentions.files, &root, step)?;

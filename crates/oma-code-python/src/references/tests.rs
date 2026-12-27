@@ -4,6 +4,7 @@
 
 mod alone;
 mod bodies;
+mod django;
 mod entries;
 mod kin;
 mod natures;
