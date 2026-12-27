@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use memchr::{memchr, memrchr};
 
-use crate::settings::{self, Setting};
+use crate::settings::{self, Setting, User};
 
 /// The rules of one file.
 #[derive(Debug, Default)]
@@ -49,12 +49,12 @@ impl Gitignore {
 
     /// Those that a user has for all repositories.
     pub(crate) fn of_user() -> Self {
-        let Some([home, own]) = settings::folders() else {
+        let Some(user) = User::find() else {
             return Self::default();
         };
-        let named = |file: PathBuf| excludes_file(&fs::read(file).ok()?, &home);
-        let mut files = [home.join(".gitconfig"), own.join("config")].into_iter();
-        Self::read(&files.find_map(named).unwrap_or_else(|| own.join("ignore")))
+        let named = |file: PathBuf| excludes_file(&fs::read(file).ok()?, &user.home);
+        let mut files = [user.home.join(".gitconfig"), user.file("config")].into_iter();
+        Self::read(&files.find_map(named).unwrap_or_else(|| user.file("ignore")))
     }
 
     pub(crate) fn new(text: Vec<u8>) -> Self {
