@@ -151,7 +151,7 @@ const { total, rows } = Astro.props;
 === src/Typed.astro
 ---
 type Props = CartProps;
-const { total } = Astro.props; // open:Cart/total
+const { total } = Astro.props; // use:Cart/total
 ---
 <p>{total}</p>
 === src/own.mdx

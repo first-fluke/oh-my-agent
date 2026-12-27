@@ -297,6 +297,15 @@ impl<'q> Search<'q> {
         for (page, places) in &mut out.known {
             places.sort_by_key(|place| place.start);
             let script = &pages.scripts[page];
+            if matches!(script.module.extension(), Some("ts" | "tsx")) {
+                let file = compiler.tree_of(&script.module)?;
+                let source = self.texts.text(page);
+                if let Some(text) =
+                    mixed::framework(page, source.as_str(), &file.tree, &script.parts)
+                {
+                    compiler.write(&script.module, &text);
+                }
+            }
             compiler.stand_in(page, script.module.clone());
             out.scripts.insert(page.clone(), script.parts.clone());
         }

@@ -4,9 +4,9 @@
 //! `defineProps<{ total: number }>()` the word `total` in the template is this prop, and with `const total = 1` it is this
 //! variable. What a page declares is its own, so a member of a type from elsewhere that is called the same is another one.
 //!
-//! In the modules of a page the framework has no types, so all of this comes from the text. Where that does not say it,
-//! nobody knows it here. The members of a value or a type count only when every variable or type with this name in the
-//! page has them, because another one can be meant: `v-for="row in carts"` beside `const row: Row = …`.
+//! Check the text of the page before adding framework declarations to its script. A value or type has a member of its
+//! own only when every variable or type with this name in the page has it. One can hide another:
+//! `v-for="row in carts"` beside `const row: Row = …`.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -54,6 +54,123 @@ const DECLARING: [Kind; 19] = [
 pub fn gives_name(node: Node) -> bool {
     NAMING.contains(&node.kind())
 }
+
+/// Supply only the names the framework adds to a typed script. A declaration in the file always wins.
+/// The final export still has to be last, so a broken script cannot pass the check in `references/pages.rs`.
+pub fn framework(
+    path: &ProjectPath,
+    source: &str,
+    tree: &Tree,
+    scripts: &[Range<u32>],
+) -> Option<String> {
+    let known: &[(&str, &str)] = match path.extension()? {
+        "vue" => VUE,
+        "svelte" => SVELTE,
+        "astro" => &[("Astro", "declare const Astro: { props: Props };")],
+        _ => return None,
+    };
+    let root = tree.root();
+    let code = root.text();
+    if !known.iter().any(|(name, _)| code.contains(name))
+        || path.extension() == Some("vue") && !super::has_setup(path, source)
+    {
+        return None;
+    }
+    let mut used = BTreeSet::new();
+    let mut own = BTreeSet::new();
+    // A runtime declaration or withDefaults can change the identity of the props. Keep the framework's own overload.
+    let mut needs_vue = code.contains("withDefaults");
+    let mut has_props = false;
+    for node in root.below() {
+        if !node.is_word() {
+            continue;
+        }
+        let word = node.text();
+        if word != "Props" && !known.iter().any(|(name, _)| word == *name)
+            || !scripts
+                .iter()
+                .any(|script| script.contains(&node.word().start))
+        {
+            continue;
+        }
+        let parent = node.parent();
+        needs_vue |= word == "defineProps"
+            && parent.kind() == Kind::CALL_EXPRESSION
+            && parent.child(Part::TypeArguments).is_missing();
+        if gives_name(parent) && parent.child(Part::Name) == node {
+            // Only a local type or import tells Astro what this particular page takes.
+            let type_ = matches!(
+                parent.kind(),
+                Kind::TYPE_ALIAS_DECLARATION | Kind::INTERFACE_DECLARATION
+            );
+            has_props |= word == "Props" && (is_import(parent) || type_ && parent.parent() == root);
+            own.insert(word);
+        } else if matches!(Role::of(node), Role::Name) {
+            used.insert(word);
+        }
+    }
+    let mut extra = String::new();
+    for &(name, declaration) in known {
+        if used.contains(name)
+            && !own.contains(name)
+            && (name != "Astro" || has_props)
+            && (name != "defineProps" || !needs_vue)
+        {
+            extra.push('\n');
+            extra.push_str(declaration);
+        }
+    }
+    if extra.is_empty() {
+        return None;
+    }
+    let tail = super::module::TAIL;
+    Some(format!("{}{extra}{tail}", code.strip_suffix(tail)?))
+}
+
+// Only the type argument promises the shape. A runtime option or withDefaults can give a prop a new declaration.
+const VUE: &[(&str, &str)] = &[
+    ("defineProps", "declare function defineProps<T = any>(): T;"),
+    ("defineSlots", "declare function defineSlots<T = any>(): T;"),
+    // A model is a ref and can also be taken apart into that ref and a map of modifiers.
+    ("defineModel", "declare function defineModel<T = any>(
+        name?: string | { default?: T | (() => T); required?: boolean },
+        options?: { default?: T | (() => T); required?: boolean; get?(value: T): T; set?(value: T): T }
+    ): { value: T } & [{ value: T }, Record<string, boolean | undefined>];"),
+    // A callable signature is used directly. A map of tuples gives the arguments for the selected event.
+    ("defineEmits", "declare function defineEmits<T = any>(events?: unknown):
+        T extends (...args: any[]) => any ? T :
+        <K extends keyof T>(event: K, ...args: T[K] extends readonly unknown[] ? T[K] : never) => void;"),
+];
+
+// State and derived values have the type of the value they hold. A bindable default has no contextual prop type.
+const SVELTE: &[(&str, &str)] = &[
+    ("$props", "declare function $props(): any;"),
+    (
+        "$state",
+        "declare function $state<T>(value: T): T;
+        declare function $state<T>(): T | undefined;
+        declare namespace $state {
+            function raw<T>(value: T): T;
+            function raw<T>(): T | undefined;
+            function snapshot<T>(value: T): T extends { toJSON(): infer R } ? R : T;
+        }",
+    ),
+    (
+        "$derived",
+        "declare function $derived<T>(value: T): T;
+        declare namespace $derived { function by<T>(compute: () => T): T; }",
+    ),
+    ("$bindable", "declare function $bindable<T>(value?: T): T;"),
+    (
+        "$effect",
+        "declare function $effect(run: () => void): void;
+        declare namespace $effect { function pre(run: () => void): void; }",
+    ),
+    (
+        "$inspect",
+        "declare function $inspect(...values: unknown[]): any;",
+    ),
+];
 
 /// Do two scripts of a page declare the same name? Each has a scope of its own, but as one module the first name wins.
 /// `scripts`: where they stand.

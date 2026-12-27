@@ -22,7 +22,9 @@ mod tags;
 pub use attributes::can_run;
 use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
 pub use called::{Given, Said, calls_itself, flat, own_name, sayings};
-pub use declared::{Declared, bases, given_in_tags, gives_name, has_twice, is_option, is_whole};
+pub use declared::{
+    Declared, bases, framework, given_in_tags, gives_name, has_twice, is_option, is_whole,
+};
 pub use module::Modules;
 pub use tags::{ANY, Tags, components, extends, is_of_elements};
 

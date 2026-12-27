@@ -1,9 +1,8 @@
 //! What a verdict is worth in the script of a file like `cart.vue`.
 //!
 //! The compiler reads the scripts of such a file as a module, see `mixed/module.rs` and `mixed/page.rs`, and there it is
-//! right about everything that the script says itself. What the framework adds has no declaration: `defineProps`,
-//! `$props`, `Astro`. So nobody knows what these are, and a value from them stays open. A few cases can look certain
-//! even when the framework would choose another declaration.
+//! right about what the script says itself. Typed scripts also get declarations for the names a framework supplies,
+//! see `mixed/declared.rs`. A few cases can look certain even when the framework would choose another declaration.
 
 use oma_code_core::ProjectPath;
 

@@ -909,11 +909,11 @@ export interface Cart { total: number } // is:Cart/total
     context.finish();
 }
 
-/// The compiler judges the names in the scripts of a page, as in every other file. What the framework adds has no
-/// declaration, so it stays open.
+/// A typed script can also use declarations supplied by its framework. Local names take precedence.
 #[test]
 fn references_in_the_scripts_of_pages() {
     check(include_str!("../traps/pages-scripts.txt"), false);
+    check(include_str!("../traps/pages-globals.txt"), false);
 }
 
 /// What a page declares itself is no member of a type from elsewhere: its variables, its props, and what has their types.
