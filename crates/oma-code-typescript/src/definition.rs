@@ -78,7 +78,11 @@ pub fn meanings(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declarati
 fn declared(context: &Context, places: &[Place], for_uses: bool) -> Answer<Vec<Vec<Declaration>>> {
     let (disk, texts) = (Disk::new(context), Texts::new(context));
     let mut compiler = Compiler::start(context, &disk)?;
-    let own = Own::new(&disk);
+    let own = Own::new(&disk).near(if for_uses {
+        Vec::new()
+    } else {
+        places.iter().map(|place| place.path.clone()).collect()
+    });
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let search = Search {

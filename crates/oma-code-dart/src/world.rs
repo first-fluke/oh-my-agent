@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use memchr::memmem;
-use oma_code_core::{Answer, Context, Found, ProjectPath, SourceText, parallel};
+use oma_code_core::{Answer, Context, Found, Place, ProjectPath, SourceText, parallel};
 use rustc_hash::FxHashMap;
 
 use crate::packages::{self, OwnPackages};
@@ -147,6 +147,8 @@ pub struct World<'a> {
     seen: RefCell<Vec<F<'a>>>,
     by_path: RefCell<FxHashMap<&'a str, F<'a>>>,
     files: OnceCell<Vec<ProjectPath>>,
+    /// For a definition, look for new packages around these places. A search for uses needs the whole list.
+    pub(crate) near: &'a [Place],
     own_packages: OnceCell<OwnPackages<'a>>,
     /// The `lib` folder of the SDK that somebody named, and of the one that was found.
     named_sdk: Option<&'a str>,
@@ -172,6 +174,7 @@ impl<'a> World<'a> {
             seen: RefCell::default(),
             by_path: RefCell::default(),
             files: OnceCell::new(),
+            near: &[],
             own_packages: OnceCell::new(),
             named_sdk: named_sdk.map(|folder| arena.text(&paths::join(folder, "lib"))),
             found_sdk: OnceCell::new(),

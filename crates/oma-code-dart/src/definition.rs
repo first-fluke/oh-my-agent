@@ -59,7 +59,10 @@ fn declared(
             names.push(arena.text(&text.as_str()[name]));
         }
     }
-    let world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+    let mut world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
+    if !for_uses {
+        world.near = places;
+    }
     let mut files: Vec<F> = Vec::new();
     for (path, mut starts) in in_files {
         starts.sort_unstable();

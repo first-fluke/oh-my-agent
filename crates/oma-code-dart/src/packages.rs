@@ -506,9 +506,19 @@ impl<'a> Need<'a> {
 }
 
 pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
-    let files = world.files().iter();
-    let pubspecs: Vec<_> = files.filter(|path| path.name() == "pubspec.yaml").collect();
     let context = world.context;
+    let near;
+    let pubspecs: Vec<_> = if world.near.is_empty() {
+        world
+            .files()
+            .iter()
+            .filter(|path| path.name() == "pubspec.yaml")
+            .collect()
+    } else {
+        let paths: Vec<_> = world.near.iter().map(|place| place.path.clone()).collect();
+        near = crate::world::found(context.named(&["pubspec.yaml"], &paths));
+        near.iter().collect()
+    };
     let read = parallel(&pubspecs, |_, path| {
         let read = |path: &ProjectPath| yaml::read(context.read(path).ok()?.as_str());
         let says = read(path);

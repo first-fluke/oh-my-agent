@@ -427,3 +427,58 @@ fn a_file_that_is_not_there() {
     let refusal = definition(&sources.context(), &[place], None).expect_err("no answer");
     assert_eq!(refusal.reason, Reason::NoSuchFile);
 }
+
+#[test]
+fn packages_for_definitions_and_for_uses() {
+    use oma_code_core::Position;
+    use oma_code_core::testing::{Project, git};
+    let project = Project::new(&[
+        ("packages/kit/pubspec.yaml", "name: kit\n"),
+        ("packages/kit/lib/kit.dart", "class Kit {}"),
+        (
+            "app/a.dart",
+            "import 'package:kit/kit.dart';\nKit a = Kit();",
+        ),
+        (
+            "app/b.dart",
+            "import 'package:other/other.dart';\nOther b = Other();",
+        ),
+        ("packages/other/lib/other.dart", "class Other {}"),
+        ("far/lib/thing.dart", "class Thing {}"),
+        (
+            "app/c.dart",
+            "import 'package:far/thing.dart';\nThing c = Thing();",
+        ),
+        ("sdk/lib/core/core.dart", "class Object {}"),
+    ]);
+    git(&project, "", "init -q");
+    git(&project, "", "add .");
+    project.write("packages/other/pubspec.yaml", "name: other\n");
+    project.write("far/pubspec.yaml", "name: far\n");
+    let sdk = project
+        .root()
+        .path()
+        .join("sdk")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let place = |path| Place {
+        path: ProjectPath::new(path).unwrap(),
+        at: Position::new(2, 1).unwrap(),
+    };
+    let context = project.context();
+    let places = [place("app/a.dart"), place("app/b.dart")];
+    let found = parts(definition(&context, &places, Some(&sdk)));
+    assert!(!context.is_listed());
+    let all = project.context();
+    let _ = all.files().unwrap();
+    assert_eq!(found, parts(definition(&all, &places, Some(&sdk))));
+    let file = |path| Location::Project(ProjectPath::new(path).unwrap());
+    assert_eq!(found.0[0][0].path, file("packages/kit/lib/kit.dart"));
+    assert_eq!(found.0[1][0].path, file("packages/other/lib/other.dart"));
+    let found = parts(meanings(
+        &project.context(),
+        &[place("app/c.dart")],
+        Some(&sdk),
+    ));
+    assert_eq!(found.0[0][0].path, file("far/lib/thing.dart"));
+}
