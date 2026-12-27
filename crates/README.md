@@ -189,8 +189,10 @@ answer has the line and its text all the same, and says why the file is missing.
 The allocators of the systems serve programs that run for days: they keep the blocks of each size in pages of their
 own, so that whole pages can become free again. A question asks for some hundred thousand small blocks and has ended
 before that pays. So in `oma-code-memory` blocks up to 32 KB lie one behind the other, as somebody asks for them, and
-one that is given back is for the next one of its size, in every thread. Larger blocks come from the allocator of the
-system and go back to it.
+one that is given back is for the next one of its size, in every thread. Larger blocks come from the system and go back
+to it at once. On a Mac each of them has pages of its own for that. The allocator of macOS keeps such a block when it
+comes back, hardly ever has a use for it again, and it counts for the limit of the question all the same. Leave its
+`MallocLargeCache=0` out of a measurement: with it, a part of the memory in use does not count.
 
 The parser of tree-sitter is C code and gets its memory from there as well.
 
