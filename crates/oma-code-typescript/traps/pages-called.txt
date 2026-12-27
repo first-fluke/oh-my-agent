@@ -1,0 +1,174 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  }
+}
+=== nuxt.config.ts
+export default defineNuxtConfig({ components: ["~/components", { path: "~/widgets", prefix: "My" }] });
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+}
+=== src/Own.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/Typed.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+defineProps<Cart>();
+</script>
+=== src/components/ui/Alert.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/components/ui/alert/index.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/components/Button.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/components/ShopView.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/components/ui/Table.vue
+<script setup lang="ts">
+import type { Cart } from "../../cart";
+defineProps<Cart>();
+</script>
+=== src/components/a/Twice.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/components/b/Twice.vue
+<script setup lang="ts">
+import type { Cart } from "../../cart";
+defineProps<Cart>();
+</script>
+=== src/components/Script.ts
+import type { Cart } from "../cart";
+export default defineComponent((props: Cart) => () => props.total); // use:Cart/total
+=== src/components/my/Box.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/widgets/Box.vue
+<script setup lang="ts">
+import type { Cart } from "../cart";
+defineProps<Cart>();
+</script>
+=== src/pages/alert.vue
+<template><p>1</p></template>
+=== src/Page.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+import { UiAlert as Imported } from "#components";
+</script>
+<template>
+  <UiAlert total="1" :total="1"></UiAlert>
+  <ui-alert total="1"></ui-alert>
+  <LazyUiAlert total="1"></LazyUiAlert>
+  <Button total="1"></Button>
+  <button is="vue:ui-table" total="1"></button> <!-- open:Cart/total -->
+  <!-- This can be an element with a class of its own. -->
+  <shop-view total="1"></shop-view> <!-- open:Cart/total -->
+  <Imported total="1"></Imported>
+  <UiTable total="1"></UiTable> <!-- open:Cart/total -->
+  <Twice total="1"></Twice> <!-- open:Cart/total -->
+  <Script total="1"></Script> <!-- open:Cart/total -->
+  <MyBox total="1"></MyBox> <!-- open:Cart/total -->
+  <Nobody total="1"></Nobody> <!-- open:Cart/total -->
+  <NuxtPage total="1"></NuxtPage> <!-- open:Cart/total -->
+</template>
+=== src/shared.ts
+import Typed from "./Typed.vue";
+export const shared = { components: { Own: Typed } };
+=== src/Mixed.vue
+<script lang="ts">
+import { shared } from "./shared";
+export default { mixins: [shared] };
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/Extends.vue
+<script lang="ts">
+import { shared } from "./shared";
+export default defineComponent({ extends: shared });
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/Options.vue
+<script setup lang="ts">
+import { shared } from "./shared";
+defineOptions({ mixins: [shared] });
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/Made.vue
+<script lang="ts">
+import { shared } from "./shared";
+export default mixins(shared).extend({});
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/Spread.vue
+<script lang="ts">
+import { shared } from "./shared";
+export default { ...shared };
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/Itself.vue
+<script lang="ts">
+import type { Cart } from "./cart";
+export default defineComponent({ name: "Own", props: {} as Cart });
+</script>
+<template><Own total="1"></Own></template> <!-- open:Cart/total -->
+=== src/main.ts
+import Own from "./Own.vue";
+import Typed from "./Typed.vue";
+declare const app: any, make: any, id: string;
+app.component("ShopOwn", Own);
+app.component("shop-typed", Typed).component("ShopMade", make(Own));
+app.component(`panel-${id}`, Typed);
+app.component("ShopAsked");
+=== src/elements.ts
+// In a script with this word every text can be the name of a tag.
+const name = "shop-view";
+customElements.define(name, class extends HTMLElement {});
+=== src/components/PanelRow.vue
+<script setup lang="ts">
+defineProps<{ total: number }>();
+</script>
+=== src/Registered.vue
+<template>
+  <ShopOwn total="1"></ShopOwn>
+  <shop-own total="1"></shop-own>
+  <ShopTyped total="1"></ShopTyped> <!-- open:Cart/total -->
+  <ShopMade total="1"></ShopMade> <!-- open:Cart/total -->
+  <PanelRow total="1"></PanelRow> <!-- open:Cart/total -->
+</template>
+=== src/Slot.vue
+<script setup lang="ts">
+const show = (row) => row.total; // open:Cart/total
+</script>
+<template>
+  <shop-typed v-slot="{ row }">{{ row.total }}</shop-typed> <!-- open:Cart/total -->
+</template>
+=== src/Dynamic.vue
+<template><component :is="'ShopTyped'" total="1"></component></template> <!-- open:Cart/total -->
+=== src/Computed.vue
+<template><PanelOther total="1"></PanelOther></template> <!-- open:Cart/total -->
+=== src/Nothing.vue
+<script setup lang="ts">
+// Nothing here can have a cart.
+import ShopTyped from "./Own.vue";
+</script>
+<template>
+  <ShopTyped total="1"></ShopTyped>
+  <ShopOwn total="1"></ShopOwn>
+  <ShopAsked total="1"></ShopAsked>
+  <Transition total="1"></Transition>
+</template>

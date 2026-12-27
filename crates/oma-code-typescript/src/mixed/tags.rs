@@ -6,10 +6,10 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use oma_code_core::{Language, ProjectPath, Word};
+use oma_code_core::ProjectPath;
 
 use super::attributes::{Attribute, attributes, name_of};
-use super::{MODEL, Reach, other_names};
+use super::{MODEL, Reach, flat, other_names, pieces, tag};
 use crate::statements::{Reader, Token};
 
 /// Whoever takes the attributes of a tag.
@@ -92,6 +92,43 @@ impl<'t> Tags<'t> {
         is_known(name) || !self.is_vue && is_small && !name.contains(['.', ':'])
     }
 
+    /// The names of the question that components take in this page: where they stand, and the tag that has them. A tag
+    /// that says in another way which component it is, like `<component :is="name">`, is not there.
+    pub fn given(&self, names: &BTreeMap<usize, &str>) -> Vec<(usize, &'t str)> {
+        let mut out = Vec::new();
+        for part in pieces(self.path, self.text) {
+            let is_tag = self.text[part.clone()].starts_with('<');
+            if !is_tag || names.range(part.clone()).next().is_none() {
+                continue;
+            }
+            let own = match self.is_vue {
+                true => component(self.text, part.start).filter(|name| flat(name) != ANY),
+                false => Some(&self.text[name_of(self.text, part.start)]),
+            };
+            let head = part.start..tag(self.text, part.start, self.is_svelte);
+            let Some(own) = own.filter(|_| self.taker(head.clone()) == Taker::Somebody) else {
+                continue;
+            };
+            for Attribute { name, value } in attributes(self.text, head, self.is_svelte) {
+                let called = &self.text[name.clone()];
+                let given = names.range(name.clone()).filter(|(at, one)| {
+                    let begin = **at - name.start;
+                    let part = begin..begin + self.written(**at, one).len();
+                    // `{total}` is the same as `total={total}`.
+                    let short = called.starts_with('{');
+                    let short = short.then(|| called.trim_matches(['{', '}', ' ']));
+                    let said = self.said(called, value.is_some()).into_iter();
+                    let mut taken =
+                        said.filter(|(said, _)| matches!(said, Said::Attribute | Said::Short));
+                    short.is_some_and(|short| called.get(part.clone()) == Some(short))
+                        || taken.any(|(_, one)| one == part)
+                });
+                out.extend(given.map(|(at, _)| (*at, own)));
+            }
+        }
+        out
+    }
+
     /// The places of these names in that of an attribute at which nothing can be the symbol.
     pub fn settled(
         &self,
@@ -169,29 +206,42 @@ const IS: [&str; 4] = ["is", ":is", "v-bind:is", "v-is"];
 /// Is it the name of a type that says what elements of the browser take, in any of the frameworks?
 pub fn is_of_elements(name: &str) -> bool {
     let ends = ["Attributes", "Elements", "ReservedProps"];
-    let is_one = ["Element", "Events", "HTMLElementEventMap"].contains(&name);
+    let is_one = [
+        "Element",
+        "Events",
+        "HTMLElementEventMap",
+        // What Vue lets every component take.
+        "AllowedComponentProps",
+        "ComponentCustomProps",
+        "VNodeProps",
+    ];
+    let is_one = is_one.contains(&name);
     // `<p .total="1">` of Vue sets what the element itself has.
     let is_class = name.starts_with("HTML") || name.starts_with("SVG");
     is_one || is_class && name.ends_with("Element") || ends.iter().any(|end| name.ends_with(end))
 }
 
-/// Does a text say that an interface with this name has the members of another one, too?
-pub fn extends(text: &str, name: &str) -> bool {
-    let word = Word::new(name, Language::TypeScript);
-    let mut places = word.places(text);
-    places.any(|at| {
-        let at = at + name.len();
-        let mut read = Reader { text, at };
-        let head = std::iter::from_fn(|| match read.token() {
-            Token::Sign('{' | '}' | ';') | Token::End => None,
-            token => Some(token),
-        });
-        let is_declared = text[..at - name.len()].trim_end().ends_with("interface");
-        is_declared
-            && head
-                .into_iter()
-                .any(|token| token == Token::Word("extends"))
-    })
+/// Has an interface in this text the members of another type, too, as with `interface HTMLAttributes<T> extends Cart {}`?
+pub fn extends(text: &str) -> bool {
+    let mut read = Reader { text, at: 0 };
+    loop {
+        match read.token() {
+            Token::End => return false,
+            Token::Word("interface") => {}
+            _ => continue,
+        }
+        // In `Row<T extends Cart>` only the parameter has them.
+        let mut depth = 0_usize;
+        loop {
+            match read.token() {
+                Token::Sign('{' | '}' | ';') | Token::End => break,
+                Token::Sign('<') => depth += 1,
+                Token::Sign('>') => depth = depth.saturating_sub(1),
+                Token::Word("extends") if depth == 0 => return true,
+                _ => {}
+            }
+        }
+    }
 }
 
 /// With these a page says what its slots hand out.
@@ -270,6 +320,61 @@ fn of_svelte(called: &str, has_value: bool) -> (Said, Range<usize>) {
     };
     (said, begin..end)
 }
+
+/// The names in the tags of a page that can mean a component. In Vue [`ANY`] is one that can be each of them.
+pub fn components<'t>(path: &ProjectPath, text: &'t str) -> Vec<&'t str> {
+    let is_vue = path.extension() == Some("vue");
+    let mut out = Vec::new();
+    for part in pieces(path, text) {
+        if is_vue {
+            out.extend(component(text, part.start));
+            continue;
+        }
+        // `{rows.map((row) => <Row total={row} />)}`
+        let tags = text[part.clone()].match_indices('<');
+        let names = tags.map(|(at, _)| &text[name_of(text, part.start + at)]);
+        out.extend(names.filter_map(|name| {
+            let (front, rest) = name.split_once('.').unwrap_or((name, ""));
+            (name.starts_with(char::is_uppercase) || !rest.is_empty()).then_some(front)
+        }));
+    }
+    out
+}
+
+/// The same for the tag of a page of Vue that begins here.
+fn component(text: &str, begin: usize) -> Option<&str> {
+    if !text[begin..].starts_with('<') {
+        return None;
+    }
+    let name = &text[name_of(text, begin)];
+    let mut names = attributes(text, begin..tag(text, begin, false), false);
+    // Inside of `<template lang="pug">` there are no such tags, but others. And see [`IS`].
+    let is_any = names.any(|one| match name {
+        "template" => &text[one.name] == "lang",
+        _ => IS.contains(&&text[one.name]),
+    });
+    match is_any {
+        true => Some(ANY),
+        false => (!is_known(name) && !IN_VUE.contains(&flat(name).as_str())).then_some(name),
+    }
+}
+
+/// `<component :is="name">` says somewhere else which component it is.
+pub const ANY: &str = "component";
+
+/// What Vue has itself, and what no tag is. The names are as [`flat`] makes them.
+const IN_VUE: [&str; 10] = [
+    "",
+    "basetransition",
+    "keepalive",
+    "script",
+    "slot",
+    "style",
+    "suspense",
+    "teleport",
+    "transition",
+    "transitiongroup",
+];
 
 /// Is it the name of an element that every browser has?
 fn is_known(name: &str) -> bool {
@@ -493,35 +598,64 @@ mod tests {
     }
 
     #[test]
+    fn tags_that_can_be_a_component() {
+        let path = ProjectPath::new("cart.vue").unwrap();
+        for (text, wanted) in [
+            (
+                "<template><Row /><cart-row></cart-row><p><time /></p><row></row></template>",
+                &["Row", "cart-row", "row"][..],
+            ),
+            (
+                "<slot /><Transition /><keep-alive><Teleport></Teleport></keep-alive>",
+                &[],
+            ),
+            (
+                "<component :is=\"a\" /><p is=\"vue:row\" />",
+                &["component"; 2],
+            ),
+            (
+                "<template lang=\"pug\">Row(:total=\"1\")</template>",
+                &["component"],
+            ),
+            (
+                "<script setup>const a = \"<Row />\";</script><style>Row {}</style>",
+                &[],
+            ),
+        ] {
+            let mut found = components(&path, text);
+            found.dedup();
+            let mut wanted = wanted.to_vec();
+            wanted.dedup();
+            assert_eq!(found, wanted, "{text}");
+        }
+        let path = ProjectPath::new("cart.mdx").unwrap();
+        let text = "import a from './a'\n\n# Title\n\n<Row total={1}>\n<b>1</b> <shop.Cart />\n</Row>\n\n\
+                    {rows.map((row) => <Line row={row} />)} `<No />`\n";
+        let mut found = components(&path, text);
+        found.sort_unstable();
+        found.dedup();
+        assert_eq!(found, ["Line", "Row", "shop"]);
+    }
+
+    #[test]
     fn who_says_what_elements_take() {
-        for (text, name, expected) in [
+        for (text, expected) in [
             (
-                "interface HTMLAttributes extends Cart {}",
-                "HTMLAttributes",
+                "interface Row extends Cart {} interface Other { a: 1 }",
                 true,
             ),
             (
-                "interface HTMLAttributes<T> extends DOMAttributes<T>, Cart {}",
-                "HTMLAttributes",
+                "interface Other { a: 1 } interface Row<T> extends Other<T>, Cart {}",
                 true,
             ),
+            ("interface Row<T extends Cart, F = () => 1> { a: T }", false),
+            ("interface Row<T extends Cart> extends T {}", true),
             (
-                "interface HTMLAttributes { total: Cart }",
-                "HTMLAttributes",
-                false,
-            ),
-            (
-                "interface HTMLAttributes {} interface Row extends Cart {}",
-                "HTMLAttributes",
-                false,
-            ),
-            (
-                "type A = HTMLAttributes; class B extends Cart {}",
-                "HTMLAttributes",
+                "type A = Row; class B extends Cart {} interface Row { interface: 1 }",
                 false,
             ),
         ] {
-            assert_eq!(extends(text, name), expected, "{text}");
+            assert_eq!(extends(text), expected, "{text}");
         }
         let all = [
             "Element",
@@ -529,6 +663,7 @@ mod tests {
             "SVGPathElement",
             "SvelteHTMLElements",
             "ReservedProps",
+            "ComponentCustomProps",
             "Events",
         ];
         assert!(all.into_iter().all(is_of_elements));

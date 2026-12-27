@@ -1,0 +1,250 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true, "jsx": "preserve"
+  }
+}
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+  cartTotal: number; // is:Cart/cartTotal
+}
+=== src/all.ts
+// With this every page can have a cart, also without an import.
+import type { Cart } from "./cart";
+declare global {
+  interface Window { shop: Cart }
+  interface CartProps extends Cart { note?: string }
+  const cartProps: CartProps;
+}
+=== src/Own.vue
+<script setup lang="ts">
+defineProps<{ total: number; cartTotal?: number }>();
+</script>
+=== src/Typed.vue
+<script setup lang="ts">
+defineProps<CartProps>();
+</script>
+=== src/rows.ts
+import Own from "./Own.vue";
+import Changed from "./Own.vue";
+import Typed from "./Typed.vue";
+export { default as Row } from "./Own.vue";
+export { default as TypedRow } from "./Typed.vue";
+export { Own as OwnRow, Typed as OtherRow };
+export const ChangedRow = Object.assign(Changed, { note: "" });
+export * from "./more";
+=== src/more.ts
+import Own from "./Own.vue";
+export { default as StarRow } from "./passing";
+export default Own;
+=== src/passing.ts
+import Own from "./Own.vue";
+export default Own;
+=== src/Imported.vue
+<script setup lang="ts">
+import Own from "./Own.vue";
+import Typed from "./Typed.vue";
+import More from "./more";
+import * as rows from "./rows";
+import { Row, TypedRow, OwnRow, OtherRow, ChangedRow, StarRow } from "./rows";
+import { Else } from "elsewhere";
+const sum = 1, Async = defineAsyncComponent(() => import("./Own.vue"));
+</script>
+<template>
+  <Own total="1" :total="1" v-bind:total="1" v-model:total="sum" :total.sync="sum" cart-total="1" :cartTotal="1"></Own>
+  <own total="1"></own>
+  <Own :total></Own> <!-- open:Cart/total -->
+  <Own @total="sum"></Own> <!-- open:Cart/total -->
+  <Own @update:total="sum"></Own> <!-- open:Cart/total -->
+  <Own #total></Own> <!-- open:Cart/total -->
+  <Own note="total"></Own> <!-- open:Cart/total -->
+  <Own :total="shop.total"></Own> <!-- open:Cart/total -->
+  <Typed total="1"></Typed> <!-- open:Cart/total -->
+  <Typed cart-total="1"></Typed> <!-- open:Cart/cartTotal -->
+  <Row total="1"></Row>
+  <OwnRow total="1"></OwnRow>
+  <StarRow total="1"></StarRow>
+  <More total="1"></More>
+  <TypedRow total="1"></TypedRow> <!-- open:Cart/total -->
+  <OtherRow total="1"></OtherRow> <!-- open:Cart/total -->
+  <ChangedRow total="1"></ChangedRow> <!-- open:Cart/total -->
+  <rows.Row total="1"></rows.Row> <!-- open:Cart/total -->
+  <Else total="1"></Else> <!-- open:Cart/total -->
+  <Async total="1"></Async> <!-- open:Cart/total -->
+  <component :is="Own" total="1"></component> <!-- open:Cart/total -->
+</template>
+=== src/Short.vue
+<script setup lang="ts">
+import Own from "./Own.vue";
+const total = 1;
+</script>
+<template>
+  <Own :total></Own>
+</template>
+=== src/Model.vue
+<script setup lang="ts">
+// In a script a text can be a `keyof Cart`, and only the compiler knows that.
+const total = defineModel<number>("total"); // open:Cart/total
+const props = withDefaults(defineProps<{ cartTotal?: number }>(), { cartTotal: 1 });
+</script>
+=== src/List.vue
+<script setup>
+defineProps(["total", "cartTotal"]); // open:Cart/total open:Cart/cartTotal
+</script>
+=== src/Object.vue
+<script lang="ts">
+export default defineComponent({ props: { total: Number, cartTotal: { type: Number } } });
+</script>
+=== src/Both.vue
+<script setup lang="ts">
+defineProps<{ total: number } & CartProps>();
+</script>
+=== src/Extends.vue
+<script setup lang="ts">
+interface Props extends CartProps { total: number } // open:Cart/total
+defineProps<Props>();
+</script>
+=== src/Spread.vue
+<script lang="ts">
+export default defineComponent({ props: { ...cartProps, total: Number } });
+</script>
+=== src/Function.vue
+<script lang="ts">
+export default defineComponent((props: CartProps) => () => props.note, { props: ["total"] }); // open:Cart/total
+</script>
+=== src/Without.vue
+<script setup lang="ts">
+defineProps<{ note: string }>();
+</script>
+=== src/Forms.vue
+<script setup lang="ts">
+import Model from "./Model.vue";
+import List from "./List.vue";
+import Object from "./Object.vue";
+import Both from "./Both.vue";
+import Extends from "./Extends.vue";
+import Spread from "./Spread.vue";
+import Function from "./Function.vue";
+import Without from "./Without.vue";
+const sum = 1;
+</script>
+<template>
+  <Model v-model:total="sum" cart-total="1"></Model>
+  <List total="1" cart-total="1"></List>
+  <Object total="1" cart-total="1"></Object>
+  <Both total="1"></Both> <!-- open:Cart/total -->
+  <Extends total="1"></Extends> <!-- open:Cart/total -->
+  <Spread total="1"></Spread> <!-- open:Cart/total -->
+  <Function total="1"></Function> <!-- open:Cart/total -->
+  <Without total="1"></Without> <!-- open:Cart/total -->
+</template>
+=== src/Listed.vue
+<script lang="ts">
+import Own from "./Own.vue";
+import Typed from "./Typed.vue";
+export default { components: { Own, Row: Typed, "own-row": Own, Some: make(Own) } };
+</script>
+<template>
+  <Own total="1"></Own>
+  <own-row total="1"></own-row>
+  <!-- With a name in small letters it is only found by these. -->
+  <OwnRow total="1"></OwnRow> <!-- open:Cart/total -->
+  <Row total="1"></Row> <!-- open:Cart/total -->
+  <Some total="1"></Some> <!-- open:Cart/total -->
+</template>
+=== src/Tsx.vue
+<script setup lang="tsx">
+import Own from "./Own.vue";
+// In a script it is a variable, and only the compiler knows which one.
+const show = () => <Own total={1} />; // open:Cart/total
+</script>
+=== src/Named.vue
+<template>
+  <!-- A package can have a component with this name. `CartProps` is there for all of them. -->
+  <Own total="1"></Own> <!-- open:Cart/total -->
+</template>
+=== src/Block.svelte
+<script lang="ts">
+  import Own from "./Own.svelte";
+  let rows = $state([Own]);
+</script>
+<!-- Only the compiler of Svelte knows where the second one ends. -->
+<Own total={1} /> <!-- open:Cart/total -->
+{#each rows as Own}<Own total={1} />{/each} <!-- open:Cart/total -->
+=== src/Own.svelte
+<script lang="ts">
+  let { total = $bindable(), cartTotal: sum }: { total: number; cartTotal?: number } = $props();
+</script>
+=== src/Let.svelte
+<script lang="ts">
+  export let total = 1;
+</script>
+=== src/Plain.svelte
+<script>
+  let { total } = $props(); // open:Cart/total
+</script>
+=== src/Typed.svelte
+<script lang="ts">
+  let { note }: CartProps = $props();
+</script>
+=== src/Props.svelte
+<script lang="ts">
+  interface $$Props extends CartProps {}
+  export let total: number;
+</script>
+=== src/Page.svelte
+<script lang="ts">
+  import Own from "./Own.svelte";
+  import Let from "./Let.svelte";
+  import Plain from "./Plain.svelte";
+  import Typed from "./Typed.svelte";
+  import Props from "./Props.svelte";
+  import { Script } from "./Script";
+  let sum = $state(1);
+</script>
+<Own total={1} bind:total={sum} total="1" cartTotal={1} />
+<Own bind:total />
+<Own {total} /> <!-- open:Cart/total -->
+<Own on:total={sum} /> <!-- open:Cart/total -->
+<Let total={1} />
+<Plain total={1} />
+<Typed total={1} /> <!-- open:Cart/total -->
+<Props total={1} /> <!-- open:Cart/total -->
+<Script total={1} /> <!-- open:Cart/total -->
+<Nobody total={1} /> <!-- open:Cart/total -->
+=== src/Own.astro
+---
+interface Props { total: number; cartTotal?: number }
+const { total } = Astro.props;
+---
+<p>{total}</p>
+=== src/Typed.astro
+---
+type Props = CartProps;
+---
+<p>1</p>
+=== src/Page.astro
+---
+import Own from "./Own.astro";
+import Typed from "./Typed.astro";
+import { Script } from "./Script";
+const total = 1;
+---
+<Own total={1} total="1" cartTotal={1} {total} />
+<Typed total={1} /> <!-- open:Cart/total -->
+<Script client:load total={1} /> <!-- open:Cart/total -->
+{total && <Own total={1} />}
+{total && <Typed total={1} />} <!-- open:Cart/total -->
+=== src/Script.tsx
+export const Script = (props: CartProps) => props.note;
+=== src/page.mdx
+import Own from "./Own.astro"
+import Typed from "./Typed.astro"
+
+<Own total={1}>a</Own>
+
+<Typed total={1}>a</Typed> {/* open:Cart/total */}

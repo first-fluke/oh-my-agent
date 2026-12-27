@@ -1,9 +1,10 @@
 //! Names in files like `cart.vue` for which nothing there says where they come from.
 //!
 //! A tool like Nuxt can have brought them in, see `names/supplied.rs`. The compiler says which of them the file declares
-//! or imports itself, once that is written as a module. All others are open.
+//! or imports itself, once that is written as a module, and `mixed/declared.rs` which are its props. All others are open.
 
 use std::cell::RefCell;
+use std::ops::Range;
 
 use oma_code_core::{Open, ProjectPath, Refusal, Why};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -12,7 +13,7 @@ use super::Search;
 use crate::doubt::is_element;
 use crate::engine::Failure;
 use crate::judge::{Places, SUPPLIED, is_label};
-use crate::mixed::Reach;
+use crate::mixed::{Declared, Reach};
 use crate::names::Names;
 use crate::pinned::{Kind, Part, symbols};
 use crate::program::{Checker, Compiler, File, Reply, Symbol};
@@ -38,9 +39,18 @@ impl Search<'_> {
         if !pages.places.is_empty() {
             compiler.load_alone(pages.places.keys().cloned().collect())?;
             let checker = Checker::new(compiler, &compiler.programs()[0]);
-            for (module, begin) in unsaid(checker, &pages.places)? {
-                let file = pages.homes[&module];
-                open.insert((file, self.texts.text(file).from_utf16(begin)));
+            let unsaid = unsaid(checker, &pages.places)?;
+            for places in unsaid.chunk_by(|one, other| one.0 == other.0) {
+                let module = &places[0].0;
+                let file = pages.homes[module];
+                let text = self.texts.text(file);
+                let script = compiler.tree_of(&pages.scripts[file])?;
+                let module = compiler.tree_of(module)?;
+                let page = Declared::of(file, text.as_str(), &script.tree, &module.tree);
+                let places = places.iter();
+                let places = places.map(|(_, place)| (text.from_utf16(place.start), place.end));
+                let places = places.filter(|(at, end)| !page.is_prop(*at, *end));
+                open.extend(places.map(|(at, _)| (file, at)));
             }
         }
         let open = open.into_iter().map(|(file, at)| {
@@ -52,7 +62,7 @@ impl Search<'_> {
 }
 
 /// Those of the places in some modules at which a name stands by itself, and nothing there says what it is.
-fn unsaid(checker: Checker, places: &Places) -> Result<Vec<(ProjectPath, u32)>, Refusal> {
+fn unsaid(checker: Checker, places: &Places) -> Result<Vec<(ProjectPath, Range<u32>)>, Refusal> {
     let mut all = Vec::new();
     for ((path, places), symbols) in places.iter().zip(checker.symbols_at(places)?) {
         // The compiler can fail, and then it says nothing about any of them.
@@ -95,7 +105,7 @@ fn unsaid(checker: Checker, places: &Places) -> Result<Vec<(ProjectPath, u32)>, 
     let open = all.iter().zip(found);
     let open = open.filter(|(_, found)| *found.as_ref().unwrap_or(&true));
     Ok(open
-        .map(|((path, place, _), _)| ((*path).clone(), place.start))
+        .map(|((path, place, _), _)| ((*path).clone(), (*place).clone()))
         .collect())
 }
 

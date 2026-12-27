@@ -39,6 +39,8 @@ use crate::tree::Node;
 use crate::ways::{Followed, Ways};
 use crate::{alone, packages, parts, templates};
 
+mod additions;
+mod components;
 mod pages;
 mod unimported;
 

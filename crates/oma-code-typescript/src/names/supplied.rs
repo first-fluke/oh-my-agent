@@ -304,7 +304,7 @@ fn joined(text: &str, begins_large: bool) -> String {
 }
 
 /// Does a text have `export const total`, `export async function total` or something like it?
-fn is_exported(text: &str, name: &str) -> bool {
+pub(super) fn is_exported(text: &str, name: &str) -> bool {
     if !Word::new(name, Language::TypeScript).is_in(text) {
         return false;
     }
