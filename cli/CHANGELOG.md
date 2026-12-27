@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.17.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.5...cli-v29.17.0) (2026-12-27)
+
+
+### Features
+
+* **cli:** add lightweight opt-in serena code-intelligence provider ([#1874](https://github.com/first-fluke/oh-my-agent/issues/1874)) ([a87bc65](https://github.com/first-fluke/oh-my-agent/commit/a87bc65b9a0f79f0d9e7725ef3f23a1ab08c3814))
+
 ## [29.16.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.4...cli-v29.16.5) (2026-12-27)
 
 
