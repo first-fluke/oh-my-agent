@@ -48,6 +48,9 @@ names no use in such a file. What a build has made from other files does not say
 
 ## A language
 
+See [ADR 031](../docs/decisions/031-oma-code-new-language-rfc.md) for the progressive 5-layer RFC for adding a new
+language and the agent optimization playbook.
+
 A language fills the trait `Engine` with `references`, `definition`, `diagnostics` and `dependents`. It gets a `Context`:
 
 | | |
