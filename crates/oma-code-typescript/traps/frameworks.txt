@@ -17,26 +17,26 @@ import { cart, sums } from "./cart"; // use:cart use:sums
 const label = "the total", other = 'the sums';
 </script>
 <template>
-  <b :title="cart.total">the total</b> <!-- open:Cart/total open:cart -->
-  <b :title='cart.total' /> <!-- open:Cart/total open:cart -->
-  <b :title = "cart.total" /> <!-- open:Cart/total open:cart -->
-  <b v-bind:title="cart.total" /> <!-- open:Cart/total open:cart -->
-  <b v-if="cart.total" /> <!-- open:Cart/total open:cart -->
+  <b :title="cart.total">the total</b> <!-- use:Cart/total open:cart -->
+  <b :title='cart.total' /> <!-- use:Cart/total open:cart -->
+  <b :title = "cart.total" /> <!-- use:Cart/total open:cart -->
+  <b v-bind:title="cart.total" /> <!-- use:Cart/total open:cart -->
+  <b v-if="cart.total" /> <!-- use:Cart/total open:cart -->
   <b v-html="cart.total" /> <!-- open:Cart/total open:cart -->
   <input v-model="cart.total" /> <!-- open:Cart/total open:cart -->
   <b v-for="sum in sums" /> <!-- open:sums -->
-  <b v-for="{ total } in [cart]" /> <!-- open:Cart/total open:cart -->
-  <b :title="'one of ' + cart.total" /> <!-- open:Cart/total open:cart -->
+  <b v-for="{ total } in [cart]" /> <!-- use:Cart/total open:cart -->
+  <b :title="'one of ' + cart.total" /> <!-- use:Cart/total open:cart -->
   <b :title="
-    cart.total" /> <!-- open:Cart/total open:cart -->
-  <b :title="`${cart.total}`" /> <!-- open:Cart/total open:cart -->
-  <b :title="cart['total']" /> <!-- open:Cart/total open:cart -->
+    cart.total" /> <!-- use:Cart/total open:cart -->
+  <b :title="`${cart.total}`" /> <!-- use:Cart/total open:cart -->
+  <b :title="cart['total']" /> <!-- use:Cart/total open:cart -->
   <b @click="cart.total" /> <!-- open:Cart/total open:cart -->
   <b @click="cart.total++" /> <!-- open:Cart/total open:cart -->
   <b #default="{ total }" /> <!-- open:Cart/total -->
   <Row :total="1" /> <!-- open:Cart/total -->
   <Row :total /> <!-- open:Cart/total -->
-  <b>{{ cart.total }}</b> <!-- open:Cart/total open:cart -->
+  <b>{{ cart.total }}</b> <!-- use:Cart/total open:cart -->
   <b title="the total" :title="say('the total')">the total of all sums</b>
 </template>
 <style>
@@ -56,7 +56,7 @@ b(title="one", :title="cart.total") // open:Cart/total open:cart
 <script setup lang="ts">
 import { cart } from "./cart"; // use:cart
 </script>
-<template><b :title="cart.total" /> <!-- open:Cart/total open:cart --></template>
+<template><b :title="cart.total" /> <!-- use:Cart/total open:cart --></template>
 === src/Row.vue
 <script setup lang="ts">
 import type { Row } from "./cart";
@@ -75,12 +75,12 @@ import Row from "./Row.vue";
 <script lang="ts">
 import { cart, sums } from "./cart"; // use:cart use:sums
 </script>
-<b title={cart.total} /> <!-- open:Cart/total open:cart -->
-<b title="{cart.total}" /> <!-- open:Cart/total open:cart -->
-<b title="one of {cart.total}" /> <!-- open:Cart/total open:cart -->
-{#if cart.total}the total{/if} <!-- open:Cart/total open:cart -->
+<b title={cart.total} /> <!-- use:Cart/total open:cart -->
+<b title="{cart.total}" /> <!-- use:Cart/total open:cart -->
+<b title="one of {cart.total}" /> <!-- use:Cart/total open:cart -->
+{#if cart.total}the total{/if} <!-- use:Cart/total open:cart -->
 {#each sums as sum}{sum}{/each} <!-- open:sums -->
-<input bind:value={cart.total} /> <!-- open:Cart/total open:cart -->
+<input bind:value={cart.total} /> <!-- use:Cart/total open:cart -->
 <b>{$cart.total}</b> <!-- open:Cart/total open:cart -->
 <b>{$sums}</b> <!-- open:sums -->
 <b title="the total">the total</b>
@@ -88,10 +88,10 @@ import { cart, sums } from "./cart"; // use:cart use:sums
 ---
 import { cart } from "./cart"; // use:cart
 ---
-<b title={cart.total} /> <!-- open:Cart/total open:cart -->
+<b title={cart.total} /> <!-- use:Cart/total open:cart -->
 <b title=`${cart.total}` /> <!-- open:Cart/total open:cart -->
-<b set:html={cart.total} /> <!-- open:Cart/total open:cart -->
-{[1].map(() => <b title={cart.total}>the total</b>)} <!-- open:Cart/total open:cart -->
+<b set:html={cart.total} /> <!-- use:Cart/total open:cart -->
+{[1].map(() => <b title={cart.total}>the total</b>)} <!-- use:Cart/total open:cart -->
 <style define:vars={{ width: cart.total }}>b { width: var(--width); }</style> <!-- open:Cart/total open:cart -->
 <style>.total { color: red; }</style>
 <b title="the total">the total</b>
@@ -100,13 +100,13 @@ import { cart } from "./cart" // use:cart
 
 export const sum = cart.total // use:Cart/total use:cart
 
-The total is {cart.total}. {/* open:Cart/total open:cart */}
+The total is {cart.total}. {/* use:Cart/total open:cart */}
 
-<b title={cart.total}>the total</b> {/* open:Cart/total open:cart */}
+<b title={cart.total}>the total</b> {/* use:Cart/total open:cart */}
 === src/shown.mdx
 import { cart } from "./cart" // use:cart
 
-{cart.total} {/* open:Cart/total open:cart */}
+{cart.total} {/* use:Cart/total open:cart */}
 
 ```tsx
 import { sums } from "./cart";

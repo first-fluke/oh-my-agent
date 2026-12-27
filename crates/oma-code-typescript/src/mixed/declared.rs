@@ -71,7 +71,8 @@ pub fn framework(
     };
     let root = tree.root();
     let code = root.text();
-    if !known.iter().any(|(name, _)| code.contains(name))
+    let stores = path.extension() == Some("svelte") && code.contains('$');
+    if !stores && !known.iter().any(|(name, _)| code.contains(name))
         || path.extension() == Some("vue") && !super::has_setup(path, source)
     {
         return None;
@@ -86,7 +87,7 @@ pub fn framework(
             continue;
         }
         let word = node.text();
-        if word != "Props" && !known.iter().any(|(name, _)| word == *name)
+        if !stores && word != "Props" && !known.iter().any(|(name, _)| word == *name)
             || !scripts
                 .iter()
                 .any(|script| script.contains(&node.word().start))
@@ -118,6 +119,21 @@ pub fn framework(
         {
             extra.push('\n');
             extra.push_str(declaration);
+        }
+    }
+    if stores {
+        // In the script a dollar name reads the value delivered by a declared store's subscribe callback.
+        for word in used.difference(&own) {
+            let Some(store) = word.strip_prefix('$') else {
+                continue;
+            };
+            if !store.is_empty()
+                && !store.starts_with('$')
+                && own.contains(store)
+                && !known.iter().any(|(name, _)| word.as_ref() == *name)
+            {
+                extra.push_str(&format!("\ndeclare let {word}: typeof {store} extends {{ subscribe(run: (value: infer V) => void): unknown }} ? V : any;"));
+            }
         }
     }
     if extra.is_empty() {

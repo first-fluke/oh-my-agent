@@ -385,6 +385,402 @@ pub fn word_of_svelte(inside: &str) -> &str {
     }
 }
 
+/// Code generated after the scripts. Only copied expressions have a position in the page.
+#[derive(Default)]
+pub struct Render {
+    pub code: String,
+    units: u32,
+    pieces: Vec<(Range<u32>, u32)>,
+}
+
+impl Render {
+    fn put(&mut self, code: &str) {
+        self.code.push_str(code);
+        self.units += u32::try_from(code.encode_utf16().count()).unwrap_or(u32::MAX);
+    }
+
+    fn copy(&mut self, source: &SourceText, part: Range<usize>) {
+        let original = source.to_utf16(part.start)..source.to_utf16(part.end);
+        self.pieces.push((original, self.units));
+        self.put(&source.as_str()[part]);
+    }
+
+    pub fn mapped(&self, name: &Range<u32>) -> Option<Range<u32>> {
+        self.pieces.iter().find_map(|(source, at)| {
+            (source.start <= name.start && name.end <= source.end)
+                .then(|| at + (name.start - source.start)..at + (name.end - source.start))
+        })
+    }
+
+    fn condition(&mut self, source: &SourceText, test: Range<usize>) {
+        self.put("\nif (");
+        self.copy(source, test);
+        self.put(") {");
+    }
+
+    fn each(&mut self, source: &SourceText, list: Range<usize>, mut binding: Range<usize>) {
+        let value = source.as_str()[binding.clone()].trim();
+        if value.starts_with('(') && value.ends_with(')') {
+            let at = source.as_str()[binding.clone()].find('(').unwrap_or(0);
+            binding = binding.start + at + 1..binding.start + at + value.len() - 1;
+        }
+        // The source of `row in row` is in the outer scope.
+        let key = format!("__oma_list{}", self.pieces.len());
+        self.put(&format!("\nconst {key} = __oma_rows("));
+        self.copy(source, list);
+        self.put(");\nfor (const [");
+        self.copy(source, binding);
+        self.put(&format!("] of {key}) {{"));
+    }
+
+    fn expression(&mut self, source: &SourceText, value: Range<usize>) {
+        self.put("\nvoid (");
+        self.copy(source, value);
+        self.put("\n);");
+    }
+}
+
+/// Reproduce the lexical scopes of template variables. Leave unfamiliar blocks to the framework.
+pub fn render(
+    path: &ProjectPath,
+    source: &SourceText,
+    offset: u32,
+    script: &crate::tree::Tree,
+) -> Option<Render> {
+    let text = source.as_str();
+    let vue = path.extension()? == "vue";
+    let svelte = path.extension()? == "svelte";
+    if text.contains("__oma_") || vue && !super::has_setup(path, text) {
+        return None;
+    }
+    let mut out = Render {
+        units: offset,
+        ..Render::default()
+    };
+    let mut tags = Vec::new();
+    let mut blocks: Vec<(&str, Option<String>)> = Vec::new();
+    let mut opaque = 0;
+    let parts = pieces(path, text);
+    if vue || svelte {
+        out.put("\ndeclare function __oma_rows<T>(xs: readonly T[]): [T, number][];");
+        // Vue iterates over the values of a record, passing each value, its key and its index.
+        if vue {
+            out.put("\ndeclare function __oma_rows<T extends object>(xs: T): [T[keyof T], keyof T, number][];");
+        }
+    }
+    if vue {
+        // The default scoped slot receives the argument of the component's own $slots.default signature.
+        out.put("\ndeclare function __oma_slot<T>(component: new (...args: any[]) => { $slots: { default(props: T): unknown } }): T;");
+    }
+    if svelte {
+        out.put(
+            "\ndeclare function __oma_store<T>(s: { subscribe(f: (v: T) => void): unknown }): T;",
+        );
+    }
+    // The template reads the inner value of a setup ref. A plain object with a value field is not a ref.
+    let mut refs = Vec::new();
+    if vue {
+        use crate::pinned::{Kind, Part};
+        let root = script.root();
+        let helpers = ["ref", "computed", "shallowRef"];
+        let mut functions = BTreeSet::new();
+        for node in root
+            .below()
+            .filter(|node| node.kind() == Kind::IMPORT_SPECIFIER)
+        {
+            let name = node.child(Part::Name);
+            if crate::role::import_path(name).as_deref() == Some("vue")
+                && helpers.contains(&&*name.text())
+            {
+                functions.insert(name.text());
+            }
+        }
+        if !root
+            .below()
+            .any(|one| super::gives_name(one) && one.child(Part::Name).text() == "defineModel")
+        {
+            functions.insert("defineModel".into());
+        }
+        for node in root
+            .below()
+            .filter(|node| node.kind() == Kind::VARIABLE_DECLARATION)
+        {
+            let init = node.child(Part::Initializer);
+            if init.kind() != Kind::CALL_EXPRESSION
+                || !functions.contains(&init.child(Part::Expression).text())
+            {
+                continue;
+            }
+            if node.parent().parent().parent() != root {
+                continue;
+            }
+            let name = node.child(Part::Name);
+            if !name.is_word() {
+                return None;
+            }
+            let name = name.text().into_owned();
+            out.put(&format!("\nconst __oma_bound_{name} = {name};"));
+            refs.push(name);
+        }
+    }
+    out.put("\nasync function __oma_render() {");
+    for name in refs {
+        out.put(&format!("\nconst {name} = __oma_bound_{name}.value;"));
+    }
+    if svelte {
+        let mut stores = BTreeSet::new();
+        for part in &parts {
+            let piece = &text[part.clone()];
+            if !piece.starts_with('{') && !(piece.starts_with('<') && !piece.starts_with("<script"))
+            {
+                continue;
+            }
+            let mut read = Reader { text: piece, at: 0 };
+            loop {
+                match read.token() {
+                    Token::End => break,
+                    Token::Word(name)
+                        if name.starts_with('$') && !name.starts_with("$$") && name.len() > 1 =>
+                    {
+                        stores.insert(&name[1..]);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for store in stores {
+            out.put(&format!("\nconst ${store} = __oma_store({store});"));
+        }
+    }
+    for part in parts {
+        let piece = &text[part.clone()];
+        if piece.starts_with('<') {
+            let tag = &text[name_of(text, part.start)];
+            if ["script", "style"].contains(&tag) {
+                continue;
+            }
+            if !vue && !svelte {
+                // A braced JSX attribute has an expression between the braces, at the page's own offset.
+                for value in attributes(text, part.clone(), false).filter_map(|one| one.value) {
+                    if text[value.clone()].starts_with('{')
+                        && text[value.clone()].ends_with('}')
+                        && braces(text, value.start) == value.end
+                    {
+                        out.expression(source, value.start + 1..value.end - 1);
+                    }
+                }
+                continue;
+            }
+            if piece.starts_with("</") {
+                let (name, scopes, slot) = tags.pop()?;
+                if name != tag {
+                    return None;
+                }
+                if slot {
+                    opaque -= 1;
+                }
+                for _ in 0..scopes {
+                    out.put("\n}");
+                }
+                continue;
+            }
+            let mut scopes = 0;
+            let mut binding = None;
+            let slot = opaque != 0
+                || vue && tags.is_empty() && tag != "template"
+                || attributes(text, part.clone(), svelte).any(|attr| {
+                    let called = &text[attr.name];
+                    if vue && matches!(called, "v-slot" | "v-slot:default" | "#default") {
+                        let owner = if tag == "template" {
+                            tags.last().map_or("", |(owner, _, _)| *owner)
+                        } else {
+                            tag
+                        };
+                        let valid = owner.starts_with(|c: char| c.is_ascii_uppercase())
+                            && owner.chars().all(crate::statements::in_name);
+                        if valid
+                            && binding.is_none()
+                            && let Some(value) = attr.value
+                        {
+                            binding = Some((owner, value));
+                            return false;
+                        }
+                    }
+                    called.starts_with('#')
+                        || called.starts_with("v-slot")
+                        || called.starts_with("let:")
+                        || matches!(called, "v-pre" | "slot-scope" | "v-else" | "v-else-if")
+                });
+            let mut values = Vec::new();
+            let mut condition = None;
+            for attr in attributes(text, part.clone(), svelte) {
+                let called = &text[attr.name];
+                if slot {
+                    continue;
+                }
+                let Some(value) = attr.value else { continue };
+                if vue && called == "v-for" {
+                    let split = outside(&text[value.clone()], &["in", "of"]).next()?;
+                    out.each(
+                        source,
+                        value.start + split.end..value.end,
+                        value.start..value.start + split.start,
+                    );
+                    scopes += 1;
+                } else if vue && called == "v-if" {
+                    condition = Some(value);
+                } else if vue && (called.starts_with(':') || called.starts_with("v-bind:")) {
+                    values.push(value);
+                } else if svelte {
+                    // In a quoted attribute the words surrounding the expressions are text for people.
+                    let mut at = value.start;
+                    while let Some(next) = text[at..value.end].find('{') {
+                        let start = at + next;
+                        let end = braces(text, start);
+                        if end > value.end || end <= start + 1 || !text[start..end].ends_with('}') {
+                            return None;
+                        }
+                        values.push(start + 1..end - 1);
+                        at = end;
+                    }
+                }
+            }
+            if let Some(test) = condition {
+                if scopes != 0 {
+                    return None;
+                }
+                out.condition(source, test);
+                scopes += 1;
+            }
+            if !slot && opaque == 0 {
+                for value in values {
+                    out.expression(source, value);
+                }
+                // The slot binds only the children, after the component's own attributes have been read.
+                if let Some((owner, value)) = binding {
+                    out.put("\n{ const ");
+                    out.copy(source, value);
+                    out.put(&format!(" = __oma_slot({owner});"));
+                    scopes += 1;
+                }
+            }
+            if piece.ends_with("/>") || VOID.contains(&tag) {
+                for _ in 0..scopes {
+                    out.put("\n}");
+                }
+            } else {
+                if slot {
+                    opaque += 1;
+                }
+                tags.push((tag, scopes, slot));
+            }
+            continue;
+        }
+        if !piece.starts_with('{') || opaque != 0 || vue && tags.is_empty() || !piece.ends_with('}')
+        {
+            continue;
+        }
+        let depth = if vue { 2 } else { 1 };
+        if piece.len() < 2 * depth || vue && !piece.ends_with("}}") {
+            return None;
+        }
+        let inner = part.start + depth..part.end - depth;
+        let content = &text[inner.clone()];
+        if content.trim_start().starts_with("/*") {
+            continue;
+        }
+        let word = if svelte { word_of_svelte(content) } else { "" };
+        let value = inner.start + word.len()..inner.end;
+        match word {
+            "" => out.expression(source, inner),
+            "#each" => {
+                let split = behind(word, &text[value.clone()])?;
+                let start = value.start + split.end;
+                let binding = &text[start..value.end];
+                // In a keyed each block, the key sees the row just introduced by the loop.
+                let key = binding.find('(').map(|at| start + at);
+                out.each(
+                    source,
+                    value.start..value.start + split.start,
+                    start..key.unwrap_or(value.end),
+                );
+                if let Some(key) = key {
+                    if !binding.trim_end().ends_with(')') {
+                        return None;
+                    }
+                    out.expression(source, key..value.end);
+                }
+                blocks.push(("/each", None));
+            }
+            "#await" => {
+                let split = behind(word, &text[value.clone()]);
+                let then = split
+                    .as_ref()
+                    .map_or(value.end, |split| value.start + split.start);
+                let key = format!("__oma_promise{}", out.pieces.len());
+                out.put(&format!("\nconst {key} = await ("));
+                out.copy(source, value.start..then);
+                out.put(");\n{");
+                if let Some(split) = split {
+                    if &text[then..value.start + split.end] != "then" {
+                        return None;
+                    }
+                    out.put(" const ");
+                    out.copy(source, value.start + split.end..value.end);
+                    out.put(&format!(" = {key};"));
+                    blocks.push(("/await", None));
+                } else {
+                    blocks.push(("/await", Some(key)));
+                }
+            }
+            ":then" if blocks.last()?.0 == "/await" => {
+                let key = blocks.last_mut()?.1.take()?;
+                out.put("\n} { const ");
+                out.copy(source, value);
+                out.put(&format!(" = {key};"));
+            }
+            ":catch" if blocks.last()?.0 == "/await" => {
+                out.put("\n} {");
+                if !text[value.clone()].trim().is_empty() {
+                    out.put(" const ");
+                    out.copy(source, value);
+                    out.put(" = null! as unknown;");
+                }
+            }
+            "#if" => {
+                out.condition(source, value);
+                blocks.push(("/if", None));
+            }
+            ":else" if blocks.last()?.0 == "/if" => out.put("\n} else {"),
+            ":else" if blocks.last()?.0 == "/each" => out.put("\n} {"),
+            ":else if" if blocks.last()?.0 == "/if" => {
+                out.put("\n} else ");
+                out.condition(source, value);
+            }
+            // A snippet has its own parameters. A constant belongs to the surrounding block.
+            "#snippet" => {
+                out.put("\nfunction ");
+                out.copy(source, value);
+                out.put(" {");
+                blocks.push(("/snippet", None));
+            }
+            "@const" => {
+                out.put("\nconst ");
+                out.copy(source, value);
+                out.put(";");
+            }
+            "@render" => out.expression(source, value),
+            "/if" | "/each" | "/await" | "/snippet" if blocks.pop()?.0 == word => out.put("\n}"),
+            _ => return None,
+        }
+    }
+    if !blocks.is_empty() || !tags.is_empty() {
+        return None;
+    }
+    out.put("\n}\n");
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

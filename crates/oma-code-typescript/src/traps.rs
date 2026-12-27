@@ -894,18 +894,21 @@ fn a_use_in_a_page_keeps_its_column() {
     let text = "=== cart.ts
 export interface Cart { total: number } // is:Cart/total
 === Row.vue
-\u{feff}<script setup lang=\"ts\">\r\nimport type { Cart } from './cart';\r\ndeclare const row: Cart;\r\nconst label = '😀' + row.total;\r\n</script>";
+\u{feff}<script setup lang=\"ts\">\r\nimport type { Cart } from './cart';\r\ndeclare const row: Cart;\r\nconst label = '😀' + row.total;\r\n</script>\r\n<template><p>😀{{ row.total }}</p></template>";
     let (project, marks) = write(text);
     let symbol = marked("Cart/total", &marks["Cart/total"]);
     let context = project.context();
     let answer = ask(&context, &symbol).unwrap();
-    let at = answer
+    let places: Vec<_> = answer
         .uses
         .iter()
-        .find(|one| one.path.as_str() == "Row.vue")
-        .unwrap()
-        .at;
-    assert_eq!(at, Position::new(4, 25).unwrap());
+        .filter(|one| one.path.as_str() == "Row.vue")
+        .map(|one| one.at)
+        .collect();
+    assert_eq!(
+        places,
+        [Position::new(4, 25).unwrap(), Position::new(6, 22).unwrap()]
+    );
     context.finish();
 }
 
@@ -914,6 +917,7 @@ export interface Cart { total: number } // is:Cart/total
 fn references_in_the_scripts_of_pages() {
     check(include_str!("../traps/pages-scripts.txt"), false);
     check(include_str!("../traps/pages-globals.txt"), false);
+    check(include_str!("../traps/pages-render.txt"), false);
     check(include_str!("../traps/pages-supplied.txt"), false);
     check(include_str!("../traps/pages-ignored-imports.txt"), false);
 }

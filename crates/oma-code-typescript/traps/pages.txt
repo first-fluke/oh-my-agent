@@ -61,7 +61,7 @@ const label = "a cart and its total";
   const label = "a cart and its total";
 </script>
 <b title="the total of a cart" total="1">the total of a cart</b>
-{#if cart.total > 1}the total{:else}a cart{/if} <!-- open:Cart/total open:cart -->
+{#if cart.total > 1}the total{:else}a cart{/if} <!-- use:Cart/total open:cart -->
 <Row title="the total of {cart} in total" /> <!-- open:cart -->
 <Row total="1" /> <!-- open:Cart/total -->
 <b class:total transition:cart /> <!-- open:Cart/total open:cart -->
@@ -90,11 +90,11 @@ export const sum = () =>
   cart.total // open:Cart/total open:cart
 
 Here is a ` with
-<b title={cart.total} /> {/* open:Cart/total open:cart */}
+<b title={cart.total} /> {/* use:Cart/total open:cart */}
 behind it, and one more ` in the total of a cart.
 
 `One of
-<b>the total</b> of {cart.total}` and {cart.total} {/* open:Cart/total open:cart */}
+<b>the total</b> of {cart.total}` and {cart.total} {/* use:Cart/total open:cart */}
 
 <Row column="total" /> {/* open:Cart/total */}
 <Row column="the total" title='of a cart' />
