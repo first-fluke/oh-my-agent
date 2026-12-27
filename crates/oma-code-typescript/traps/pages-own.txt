@@ -196,7 +196,7 @@ if (isCart(row)) save(row.total);
   let { carts }: { carts: any[] } = $props();
 </script>
 {#each carts as row}{row.total}{/each} <!-- open:Cart/total -->
-{#snippet show(line: CartProps)}{line.total}{/snippet} <!-- open:Cart/total -->
+{#snippet show(line: CartProps)}{line.total}{/snippet} <!-- use:Cart/total -->
 {#each carts as cart}{one.total}{/each}
 === src/Inner.astro
 ---

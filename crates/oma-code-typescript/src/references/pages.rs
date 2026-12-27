@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use oma_code_core::{Open, ProjectPath, SourceText, Why};
+use oma_code_core::{Open, ProjectPath, SourceText, UseKind, Why};
 use rustc_hash::FxHashMap as HashMap;
 
 use super::components::Components;
@@ -63,8 +63,52 @@ impl Script {
     }
 }
 
+/// Only names copied from the page enter the search. The compiler sees module offsets until it has finished.
+#[derive(Default)]
+pub(super) struct Positions(HashMap<ProjectPath, BTreeMap<u32, Original>>);
+
+struct Original {
+    file: ProjectPath,
+    place: Range<u32>,
+    kind: UseKind,
+}
+
+impl Positions {
+    pub(super) fn restore(self, known: &mut super::Known) {
+        if self.0.is_empty() {
+            return;
+        }
+        let mut uses = Vec::new();
+        for (file, map) in &self.0 {
+            if let Some(places) = known.uses.get_mut(file) {
+                places.retain(|place| {
+                    if let Some(original) = map.get(&place.start) {
+                        uses.push(original);
+                        return false;
+                    }
+                    true
+                });
+            }
+        }
+        for one in uses {
+            known.add(one.kind, one.file.clone(), one.place.clone());
+        }
+        for doubt in &mut known.doubts {
+            if let Some(one) = self
+                .0
+                .get(&doubt.file)
+                .and_then(|map| map.get(&doubt.place.start))
+            {
+                doubt.file = one.file.clone();
+                doubt.place = one.place.clone();
+            }
+        }
+    }
+}
+
 /// What such files say about the symbol.
 pub(super) struct Paged {
+    pub positions: Positions,
     /// The names in their scripts for which the compiler has to say what they are.
     pub known: Places,
     /// Where the scripts of these files stand.
@@ -166,6 +210,7 @@ impl<'q> Search<'q> {
         subject: &Subject,
     ) -> Result<Paged, Failure> {
         let mut out = Paged {
+            positions: Positions::default(),
             known: Places::new(),
             scripts: HashMap::default(),
             open: Vec::new(),
@@ -187,6 +232,28 @@ impl<'q> Search<'q> {
                     || self.is_of_elements(compiler, subject)?),
             by_value,
             everyone: names.for_everyone,
+        };
+        // Both the script and the template see the same declarations. Append them before assigning offsets to the template.
+        let expanded = |compiler: &Compiler,
+                        page: &ProjectPath,
+                        tree: &Tree,
+                        parts: &[Range<u32>]|
+         -> Result<Option<String>, Failure> {
+            let source = self.texts.text(page);
+            let globals = mixed::framework(page, source.as_str(), tree, parts);
+            if !names.supplied.contains(page) {
+                return Ok(globals);
+            }
+            let supplied =
+                super::unimported::imports(self.disk, compiler, around, page, tree, parts)?;
+            if supplied.is_empty() {
+                return Ok(globals);
+            }
+            let original = tree.root().text();
+            let code = globals.as_deref().unwrap_or(&original);
+            Ok(code
+                .strip_suffix(mixed::TAIL)
+                .map(|head| format!("{head}{supplied}{}", mixed::TAIL)))
         };
         let files = files.into_iter();
         let pages = self.write_pages(compiler, files.clone(), names, reach);
@@ -276,6 +343,7 @@ impl<'q> Search<'q> {
                     && (subject.is_member || !names.supplied.contains(home))
                     && !(mdx && script.tree.root().has_mistake())
                     && !mixed::has_twice(script.tree.root(), &first.parts);
+                let mut expressions = Vec::new();
                 for place in named {
                     // Code a browser may run is just a string to TypeScript.
                     let in_text = reach.everyone && {
@@ -288,8 +356,55 @@ impl<'q> Search<'q> {
                     if is_known && first.has(place) && !in_text && !store {
                         let known = out.known.entry(home.clone()).or_default();
                         known.push(place.clone());
+                    } else if is_known
+                        && !first.parts.is_empty()
+                        && subject.is_member
+                        && !in_text
+                        && !store
+                        && matches!(first.module.extension(), Some("ts" | "tsx"))
+                        // A helper supplied to a Vue script need not be in the template's scope.
+                        && match Role::of(file.tree.name_at(place.end)) {
+                            Role::Property(receiver) => home.extension() != Some("vue") || receiver.kind() != Kind::CALL_EXPRESSION,
+                            Role::Taken(_) | Role::Key(_) => home.extension() == Some("vue") && code.contains("v-for"),
+                            _ => false,
+                        }
+                    {
+                        expressions.push(place);
                     } else {
                         open.insert((home, at));
+                    }
+                }
+                if !expressions.is_empty() {
+                    let globals = expanded(compiler, home, &script.tree, &first.parts)?;
+                    let written = script.tree.root().text();
+                    let original = globals.as_deref().unwrap_or(&written);
+                    let head = original.strip_suffix(mixed::TAIL).unwrap_or(original);
+                    let offset = u32::try_from(head.encode_utf16().count()).unwrap_or(u32::MAX);
+                    let render = mixed::render(home, &text, offset, &script.tree);
+                    for place in expressions {
+                        if let Some(target) =
+                            render.as_ref().and_then(|render| render.mapped(place))
+                        {
+                            let original = Original {
+                                file: home.clone(),
+                                place: place.clone(),
+                                kind: crate::kind::kind(file.tree.name_at(place.end), true),
+                            };
+                            out.positions
+                                .0
+                                .entry(home.clone())
+                                .or_default()
+                                .insert(target.start, original);
+                            out.known.entry(home.clone()).or_default().push(target);
+                        } else {
+                            open.insert((home, text.from_utf16(place.start)));
+                        }
+                    }
+                    if let Some(render) = render
+                        && out.positions.0.contains_key(home)
+                    {
+                        let module = format!("{head}{}{}", render.code, mixed::TAIL);
+                        compiler.write(&first.module, &module);
                     }
                 }
             }
@@ -297,29 +412,12 @@ impl<'q> Search<'q> {
         for (page, places) in &mut out.known {
             places.sort_by_key(|place| place.start);
             let script = &pages.scripts[page];
-            if matches!(script.module.extension(), Some("ts" | "tsx")) {
+            if !out.positions.0.contains_key(page)
+                && matches!(script.module.extension(), Some("ts" | "tsx"))
+            {
                 let file = compiler.tree_of(&script.module)?;
-                let source = self.texts.text(page);
-                let globals = mixed::framework(page, source.as_str(), &file.tree, &script.parts);
-                let supplied = if names.supplied.contains(page) {
-                    super::unimported::imports(
-                        self.disk,
-                        compiler,
-                        around,
-                        page,
-                        &file.tree,
-                        &script.parts,
-                    )?
-                } else {
-                    String::new()
-                };
-                if globals.is_some() || !supplied.is_empty() {
-                    let original = file.tree.root().text();
-                    let code = globals.as_deref().unwrap_or(&original);
-                    if let Some(code) = code.strip_suffix(mixed::TAIL) {
-                        let text = format!("{code}{supplied}{}", mixed::TAIL);
-                        compiler.write(&script.module, &text);
-                    }
+                if let Some(text) = expanded(compiler, page, &file.tree, &script.parts)? {
+                    compiler.write(&script.module, &text);
                 }
             }
             compiler.stand_in(page, script.module.clone());

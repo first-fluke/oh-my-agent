@@ -23,6 +23,12 @@ impl Judge<'_> {
         let Some(scripts) = self.names.pages.get(path) else {
             return Ok(verdict);
         };
+        // A generated expression can prove a use. A missing render binding can still be supplied by a component.
+        if !scripts.iter().any(|part| part.contains(&(end - 1)))
+            && (verdict != Verdict::Use || self.checker.file(path)?.tree.has_mistake_in(0..end))
+        {
+            return Ok(FOREIGN);
+        }
         let is_use = match verdict {
             Verdict::Use => true,
             Verdict::Other | Verdict::Undeclared(_) | Verdict::Unsaid(_) => false,

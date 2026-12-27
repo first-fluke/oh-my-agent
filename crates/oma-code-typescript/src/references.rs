@@ -640,6 +640,7 @@ impl<'q> Search<'q> {
                 }
             }
         }
+        pages.positions.restore(&mut known);
         known.open.extend(mixed);
         if subject.is_member && subject.reach == Reach::Holders {
             // What a template says is not for this compiler.

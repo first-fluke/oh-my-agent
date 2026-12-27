@@ -1,0 +1,127 @@
+=== package.json
+{"name":"shop","private":true}
+=== tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true, "noEmit": true }
+}
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare const cart: Cart;
+export declare const carts: Cart[];
+export declare const promise: Promise<Cart>;
+export declare const maybe: Cart | undefined;
+export declare const rest: { total: string }[];
+export declare const store: { subscribe(fn: (cart: Cart) => void): () => void };
+=== src/Rows.vue
+<script setup lang="ts">
+import { cart, carts, maybe, rest } from "./cart";
+</script>
+<template>
+  <p>😀{{ cart.total }}</p> <!-- use:Cart/total -->
+  <p v-if="maybe">{{ maybe.total }}</p> <!-- use:Cart/total -->
+  <p v-for="(row, i) in carts">{{ row.total }}</p> <!-- use:Cart/total -->
+  <p v-for="cart in rest">{{ cart.total }}</p> <!-- open:Cart/total -->
+  <p>{{ cart.total }}</p> <!-- use:Cart/total -->
+  <Row v-slot="{ cart }">{{ cart.total }}</Row> <!-- open:Cart/total -->
+  <Row v-slot="{ cart }"><i v-if="cart.total" /></Row> <!-- open:Cart/total -->
+  <p v-pre>{{ cart.total }}</p> <!-- open:Cart/total -->
+  <p>{{ missing.total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Model.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+const held = defineModel<Cart>();
+</script>
+<template>
+  <p>{{ held.total }}</p> <!-- use:Cart/total -->
+  <p>{{ held.value.total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/CartList.svelte
+<script lang="ts">
+  import { cart, carts, rest, promise, store } from "./cart";
+</script>
+<p>{cart.total}</p> <!-- use:Cart/total -->
+{#each carts as row, i}
+  <p>{row.total}</p> <!-- use:Cart/total -->
+{/each}
+{#each rest as cart}
+  <p>{cart.total}</p> <!-- open:Cart/total -->
+{/each}
+{#await promise then got}
+  <p>{got.total}</p> <!-- use:Cart/total -->
+{/await}
+<p>{$store.total}</p> <!-- use:Cart/total -->
+<p>{missing.total}</p> <!-- open:Cart/total -->
+=== src/Page.astro
+---
+import { cart } from "./cart";
+---
+<p>{cart.total}</p> <!-- use:Cart/total -->
+<p>{unknown.total}</p> <!-- open:Cart/total -->
+=== src/Article.mdx
+import { cart } from "./cart"
+
+<p>{cart.total}</p> {/* use:Cart/total */}
+
+<p>{unknown.total}</p> {/* open:Cart/total */}
+=== src/list.ts
+import type { Cart } from "./cart";
+export declare const List: new () => { $props: {}; $slots: { default(props: { row: Cart }): unknown } };
+=== src/Slot.vue
+<script setup lang="ts">
+import { List } from "./list";
+import { cart } from "./cart";
+</script>
+<template>
+  <List v-slot="{ row }"><p>{{ row.total }}</p></List> <!-- use:Cart/total -->
+  <List><template #default="{ row: entry }">{{ entry.total }}</template></List> <!-- use:Cart/total -->
+  <Remote v-slot="{ cart }"><p>{{ cart.total }}</p></Remote> <!-- open:Cart/total -->
+</template>
+=== src/Keys.svelte
+<script lang="ts">
+  import { carts, promise } from "./cart";
+</script>
+{#each carts as row (row.total)} <!-- use:Cart/total -->
+  <p>{row.total}</p> <!-- use:Cart/total -->
+{/each}
+{#await promise}
+  <p>Loading</p>
+{:then item}
+  <p>{item.total}</p> <!-- use:Cart/total -->
+{:catch item}
+  <p>{item.total}</p> <!-- open:Cart/total -->
+{/await}
+=== src/Store.svelte
+<script lang="ts">
+  import { store } from "./cart";
+  const amount = $store.total; // use:Cart/total
+  const unknown = $other.total; // open:Cart/total
+</script>
+=== src/Grouped.vue
+<script setup lang="ts">
+import type { Cart } from "./cart";
+declare const orders: Record<string, Cart>;
+</script>
+<template>
+  <template v-for="({ total }, key) in orders" :key="key"> <!-- use:Cart/total -->
+    <span v-if="total">{{ total }}</span> <!-- open:Cart/total -->
+    <span v-else>Empty</span>
+  </template>
+  <p v-for="item in unavailable">{{ item.total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Quoted.svelte
+<script lang="ts">
+  import { carts, type Cart } from "./cart";
+</script>
+{#snippet label(item: Cart)}
+  <span title="Amount {item.total}, other {item.total}">{item.total}</span> <!-- use:Cart/total -->
+{/snippet}
+{#each carts as record, i (i)}
+  {@const labelText = record.total} <!-- use:Cart/total -->
+  {#if labelText}
+    {@render label(record)}
+  {:else if record.total === 0} <!-- use:Cart/total -->
+    Empty
+  {/if}
+{/each}
+<p title="Unknown {missing.total}" /> <!-- open:Cart/total -->

@@ -113,7 +113,7 @@ const a = window.shop, Dynamic = "p";
 <Row total={1}></Row> <!-- open:Cart/total -->
 <Row aria-total={1} data-total={1}></Row>
 {a && <p total={1} aria-total={1}><time>1</time></p>}
-{a && <p title={a.total}></p>} <!-- open:Cart/total -->
+{a && <p title={a.total}></p>} <!-- use:Cart/total -->
 {a && <p is="cart-view" total={1}></p>} <!-- open:Cart/total -->
 {a && <cart-view total={1}></cart-view>} <!-- open:Cart/total -->
 {a && <Row total={1}></Row>} <!-- open:Cart/total -->
