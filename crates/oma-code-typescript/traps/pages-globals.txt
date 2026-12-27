@@ -10,6 +10,7 @@
 === src/cart.ts
 export interface Cart { total: number } // is:Cart/total
 export declare const cart: Cart;
+export interface Receipt { id: string } // is:Receipt/id
 === src/Setup.vue
 <script setup lang="ts">
 import type { Cart } from "./cart";
@@ -93,3 +94,11 @@ const value = Astro.props.total;
 import type { Cart } from "./cart";
 const sum = Astro.props.total; // open:Cart/total
 ---
+=== src/Id.svelte
+<script lang="ts">
+  import type { Receipt } from "./cart";
+  let { record }: { record: Receipt } = $props();
+  const uid = $props.id();
+  const label = record.id; // use:Receipt/id
+  const other = unknown.id; // open:Receipt/id
+</script>

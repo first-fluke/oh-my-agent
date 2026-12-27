@@ -144,7 +144,12 @@ const VUE: &[(&str, &str)] = &[
 
 // State and derived values have the type of the value they hold. A bindable default has no contextual prop type.
 const SVELTE: &[(&str, &str)] = &[
-    ("$props", "declare function $props(): any;"),
+    // The id of a component belongs to the rune itself, even when a prop is also called id.
+    (
+        "$props",
+        "declare function $props(): any;
+        declare namespace $props { function id(): string; }",
+    ),
     (
         "$state",
         "declare function $state<T>(value: T): T;
