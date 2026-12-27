@@ -122,10 +122,16 @@ impl Form {
         word.is_word() && own.any(|one| one.child(Part::Name).text() == word.text())
     }
 
-    /// Does this type mean the same in the other function? They are next to each other, so the same names do.
+    /// Does this type mean the same in the other function? They are next to each other, so the same names do. But when both
+    /// write `{ total: number }`, each has a `total` of its own.
     fn shares(&self, type_: Node, other: &Self, there: Node) -> bool {
+        let has_own = |part: Node| matches!(part.kind(), Kind::TYPE_LITERAL | Kind::MAPPED_TYPE);
+        let is_same = || {
+            let mut parts = std::iter::once(type_).chain(type_.below());
+            says_same(type_, there) && !parts.any(has_own)
+        };
         let is_clear = !type_.is_missing() && !self.is_named(type_);
-        is_clear && self.file.key == other.file.key && says_same(type_, there)
+        is_clear && self.file.key == other.file.key && (type_ == there || is_same())
     }
 
     /// It can say something about what it is given, like `node is Text`, or about what has it, like `this is Text`.
