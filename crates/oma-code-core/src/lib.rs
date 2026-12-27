@@ -8,6 +8,7 @@
 mod answer;
 mod attributes;
 mod context;
+pub mod dependents;
 mod engine;
 mod files;
 mod git;
