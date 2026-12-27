@@ -16,7 +16,6 @@ use serde::de::value::MapDeserializer;
 use serde_json::Value;
 use ty_combine::Combine;
 use ty_project::metadata::Options;
-use ty_project::watch::ChangeEvent;
 use ty_project::{CheckMode, Db as _, ProjectDatabase, ProjectMetadata, UseUv};
 use ty_python_semantic::default_lint_registry;
 
@@ -158,8 +157,9 @@ impl Project {
             .downcast_mut::<Files>()
             .expect("the files that it began with");
         files.write(file, text);
-        let change = ChangeEvent::file_content_changed(file.to_path_buf());
-        self.db.apply_changes(&[change]);
+        // Only the text of a source file changes. This is the part of `apply_changes` that
+        // updates its revision without checking the environment, settings and ignore files.
+        File::sync_path_only(&mut self.db, file);
     }
 
     /// The same question about many places: files, and the offsets in them.
@@ -594,6 +594,25 @@ mod tests {
                 ("size", Severity::Hint, None),
             ]
         );
+    }
+
+    #[test]
+    fn an_importer_sees_each_text_of_a_module() {
+        let original = "size = 1\n";
+        let (project, mut ty) = begun(&[
+            ("cart.py", original),
+            ("main.py", "from cart import size\ncount: int = size\n"),
+        ]);
+        let cart = absolute(&project, "cart.py");
+        let main = [absolute(&project, "main.py")];
+        let errors = |ty: &mut Project| ty.check(&main).unwrap().remove(0).unwrap();
+        assert!(errors(&mut ty).is_empty());
+        ty.write(&cart, "size = 'one'\n").unwrap();
+        let found = errors(&mut ty);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].code.as_deref(), Some("invalid-assignment"));
+        ty.write(&cart, original).unwrap();
+        assert!(errors(&mut ty).is_empty());
     }
 
     /// The files that this work reads when these have other texts than those on the disk, and whether that was a guess. It
