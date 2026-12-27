@@ -2,6 +2,7 @@
 //! alone cannot see this edge. Look it up when following a file, without expanding a
 //! pattern such as `src/**/*.ts` into thousands of edges.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
@@ -110,6 +111,8 @@ pub(super) struct Loaders {
     first: usize,
     /// What stands for something, by the text of it. Many files have the same ones, and nearly all of these are nothing.
     known: HashMap<Written, Rc<[usize]>>,
+    /// The steps to which each folder leads, see [`folder`](Self::folder).
+    folders: RefCell<HashMap<String, Rc<[usize]>>>,
 }
 
 /// A place in patterns, behind as many of their folders. A large repository has many hundreds of patterns, and one step is there
@@ -140,6 +143,7 @@ impl Default for Loaders {
             files: Vec::new(),
             first: 0,
             known: HashMap::default(),
+            folders: RefCell::default(),
         }
     }
 }
@@ -225,27 +229,37 @@ impl Loaders {
     /// The lists for the patterns that files in this folder can fit, each with what the name of the file has to fit for
     /// that. Without such a name every file fits. `at` is in lower case.
     pub fn around(&self, at: &str) -> impl Iterator<Item = (Option<&Rc<str>>, usize)> {
-        let with_any = |mut steps: Vec<usize>| {
-            let any: Vec<_> = steps.iter().filter_map(|at| self.steps[*at].any).collect();
-            steps.extend(any);
-            steps.sort_unstable();
-            steps.dedup();
-            steps
-        };
-        let begin = with_any(vec![0]);
-        let names = at.split('/').filter(|_| !at.is_empty());
-        let steps = names.fold(begin, |steps, name| {
-            let next = steps.into_iter().flat_map(|at| {
-                let step = &self.steps[at];
-                let wild = step.wild.iter().filter(|(part, _)| component(part, name));
-                let named = step.named.get(name).into_iter();
-                let next = named.chain(wild.map(|(_, next)| next)).copied();
-                next.chain(step.is_any.then_some(at))
-            });
-            with_any(next.collect())
-        });
-        let ends = steps.into_iter().flat_map(|at| &self.steps[at].ends);
+        let steps = self.folder(at);
+        let ends = (0..steps.len()).flat_map(move |at| &self.steps[steps[at]].ends);
         ends.map(|(name, number)| (name.as_ref(), self.first + number))
+    }
+
+    /// The steps to which this folder leads, from those of the folder around it. All patterns are there now.
+    fn folder(&self, at: &str) -> Rc<[usize]> {
+        if let Some(known) = self.folders.borrow().get(at) {
+            return known.clone();
+        }
+        let mut steps = Vec::new();
+        if at.is_empty() {
+            steps.push(0);
+        } else {
+            let (above, name) = at.rsplit_once('/').unwrap_or(("", at));
+            for at in self.folder(above).iter() {
+                let step = &self.steps[*at];
+                let wild = step.wild.iter().filter(|(part, _)| component(part, name));
+                steps.extend(step.named.get(name));
+                steps.extend(wild.map(|(_, next)| next));
+                steps.extend(step.is_any.then_some(at));
+            }
+        }
+        let any: Vec<_> = steps.iter().filter_map(|at| self.steps[*at].any).collect();
+        steps.extend(any);
+        steps.sort_unstable();
+        steps.dedup();
+        let steps: Rc<[_]> = steps.into();
+        let mut folders = self.folders.borrow_mut();
+        folders.insert(at.to_owned(), steps.clone());
+        steps
     }
 
     /// The lists for the patterns that this file fits.
