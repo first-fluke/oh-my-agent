@@ -86,7 +86,7 @@ pub struct Context {
     is_followed: AtomicBool,
     programs: Arc<Programs>,
     later: Later,
-    listed: OnceLock<Result<Listed, Refusal>>,
+    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
     ignored: OnceLock<Result<Vec<ProjectPath>, Refusal>>,
     texts: Arc<Texts>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
@@ -174,6 +174,7 @@ impl Texts {
 pub struct Reader {
     root: Root,
     texts: Arc<Texts>,
+    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
 }
 
 impl Reader {
@@ -183,6 +184,12 @@ impl Reader {
     /// The file does not exist or cannot be read.
     pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.texts.read(&self.root, path)
+    }
+
+    /// The names directly in a folder and which of them are folders. Only available after the project was listed,
+    /// and only when the walk can account for every entry. For a link or an omitted file the caller must ask the disk.
+    pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+        self.listed.get()?.as_ref().ok()?.names_in(folder)
     }
 }
 
@@ -219,7 +226,7 @@ impl Context {
             is_followed: AtomicBool::new(false),
             programs: Arc::default(),
             later: Later::default(),
-            listed: OnceLock::new(),
+            listed: Arc::default(),
             ignored: OnceLock::new(),
             texts: Arc::new(Texts {
                 kept: Store::new(),
@@ -336,6 +343,7 @@ impl Context {
         Reader {
             root: self.root.clone(),
             texts: self.texts.clone(),
+            listed: self.listed.clone(),
         }
     }
 

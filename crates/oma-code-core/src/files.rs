@@ -34,10 +34,57 @@ pub(crate) struct Listed {
     ignored: Vec<ProjectPath>,
     /// The folders that Git ignores, into which nobody has looked yet. Their paths begin at the top.
     closed: Vec<String>,
+    /// What the walk can tell a compiler about the folders it has already listed.
+    contents: Vec<Contents>,
     /// Folders and files that could not be looked at.
     pub(crate) open: Vec<Open>,
     /// What texts Git has for them, where it costs much to open a file.
     pub(crate) packs: Option<Packs>,
+}
+
+/// The files themselves already stand in the list. Keep just the other names and how many entries there were.
+#[derive(Debug)]
+struct Contents {
+    path: ProjectPath,
+    folders: Vec<String>,
+    count: usize,
+}
+
+impl Listed {
+    pub(crate) fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+        let at = self
+            .contents
+            .binary_search_by(|known| known.path.cmp(folder))
+            .ok()?;
+        let known = &self.contents[at];
+        let mut names = Vec::with_capacity(known.count);
+        names.extend(known.folders.iter().map(|name| (name.as_str(), true)));
+        let begin = match folder.as_str() {
+            "" => String::new(),
+            path => format!("{path}/"),
+        };
+        let first = self
+            .files
+            .partition_point(|file| file.as_str() < begin.as_str());
+        let mut rest = &self.files[first..];
+        while let Some(file) = rest.first()
+            && let Some(name) = file.as_str().strip_prefix(&begin)
+        {
+            if let Some(end) = name.find('/') {
+                // All files below this child stand together.
+                let child = &file.as_str()[..begin.len() + end + 1];
+                rest = &rest[rest.partition_point(|file| file.as_str().starts_with(child))..];
+            } else {
+                names.push((name, false));
+                rest = &rest[1..];
+            }
+        }
+        if names.len() != known.count {
+            return None;
+        }
+        names.sort_unstable();
+        Some(names)
+    }
 }
 
 /// Lists these files and folders, or the whole project when none is given; with `everything` also what Git
@@ -287,6 +334,8 @@ struct Walk<'a> {
     /// what state the files have, see [`exact_disk`].
     disk: Option<u32>,
     everything: bool,
+    /// Only the list of the whole project is shared with readers.
+    keep_folders: bool,
 }
 
 impl<'a> Walk<'a> {
@@ -310,6 +359,7 @@ impl<'a> Walk<'a> {
             tracked: None,
             disk: exact_disk(top),
             everything,
+            keep_folders: false,
         }
     }
 
@@ -324,6 +374,7 @@ impl<'a> Walk<'a> {
     }
 
     fn list(mut self, within: &[ProjectPath]) -> Result<Listed, Refusal> {
+        self.keep_folders = within.is_empty() && !self.everything;
         let whole = [ProjectPath::root()];
         let within = if within.is_empty() { &whole } else { within };
         let is_file = |path: &ProjectPath| self.context.root().absolute(path).is_file();
@@ -380,6 +431,7 @@ impl<'a> Walk<'a> {
             root.absolute(&path).is_file().then_some(path)
         });
         add(&mut all.files, more.into_iter().flatten().collect());
+        all.contents.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         all.open.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(all)
     }
@@ -489,6 +541,7 @@ impl<'a> Walk<'a> {
             all.way.append(seen.way);
             all.listed.ignored.extend(seen.listed.ignored);
             all.listed.closed.extend(seen.listed.closed);
+            all.listed.contents.extend(seen.listed.contents);
             all.listed.open.extend(seen.listed.open);
             all.repositories.extend(seen.repositories);
             all.attributes.extend(seen.attributes);
@@ -581,6 +634,18 @@ impl<'a> Walk<'a> {
         }
         if has(".gitignore") {
             rules = rules.map(|rules| rules.read(&full.join(".gitignore"), begin.len()));
+        }
+        if self.keep_folders
+            && entries
+                .iter()
+                .all(|entry| entry.exact && entry.kind != Kind::Other)
+        {
+            let folders = entries.iter().filter(|entry| entry.kind == Kind::Folder);
+            seen.listed.contents.push(Contents {
+                path: self.project_path(&folder.path),
+                folders: folders.map(|entry| entry.name.clone()).collect(),
+                count: entries.len(),
+            });
         }
         let mut files = Vec::new();
         for Entry {
@@ -1127,6 +1192,81 @@ mod tests {
         assert_eq!(ignored(&quick), ignored(&slow));
         assert_eq!(quick.open, slow.open);
         assert_eq!(names(&quick.files), known_to_git_and_there(&project));
+        assert!(all_known_folders(&project, &quick).len() > 100);
+    }
+
+    /// The folders of which the list says everything. It has to be what lies there.
+    fn all_known_folders(project: &Project, listed: &Listed) -> Vec<String> {
+        let (mut known, mut waiting) = (Vec::new(), vec![String::new()]);
+        while let Some(folder) = waiting.pop() {
+            let mut names = Vec::new();
+            for entry in std::fs::read_dir(project.root().path().join(&folder)).unwrap() {
+                let entry = entry.unwrap();
+                let name = entry.file_name().into_string().unwrap();
+                let kind = entry.file_type().unwrap();
+                if kind.is_dir() {
+                    waiting.push(
+                        format!("{folder}/{name}")
+                            .trim_start_matches('/')
+                            .to_owned(),
+                    );
+                }
+                names.push((name, kind.is_dir()));
+            }
+            names.sort_unstable();
+            if let Some(said) = listed.names_in(&ProjectPath::new(&folder).unwrap()) {
+                let said = said
+                    .iter()
+                    .map(|&(name, is_folder)| (name.to_owned(), is_folder));
+                assert_eq!(said.collect::<Vec<_>>(), names, "{folder}");
+                known.push(folder);
+            }
+        }
+        known.sort_unstable();
+        known
+    }
+
+    #[test]
+    fn folders_of_which_the_list_says_everything() {
+        let project = Project::new(&[
+            (".gitignore", "*.out\n/closed/\n/env/\n"),
+            ("all/a.ts", ""),
+            ("all/inner/b.ts", ""),
+            ("all.ts", ""),
+            ("closed/tracked/c.ts", ""),
+            ("closed/tracked/new.ts", ""),
+            ("env/d.ts", ""),
+            ("half/e.out", ""),
+            ("half/f.ts", ""),
+            ("half/inner/g.ts", ""),
+            ("nothing/h.out", ""),
+            ("packages/i.ts", ""),
+            ("packages/node_modules/j/index.js", ""),
+        ]);
+        std::fs::create_dir(project.root().path().join("empty")).unwrap();
+        git(&project, "", "init -q");
+        git(&project, "", "add -f closed/tracked/c.ts");
+        let context = project.context();
+        let reader = context.reader();
+        assert_eq!(reader.names_in(&ProjectPath::root()), None);
+        let known = all_known_folders(&project, context.listed().unwrap());
+        assert_eq!(
+            known,
+            ["", "all", "all/inner", "empty", "half/inner", "packages"]
+        );
+        for (folder, names) in [
+            ("all", Some(vec![("a.ts", false), ("inner", true)])),
+            (
+                "packages",
+                Some(vec![("i.ts", false), ("node_modules", true)]),
+            ),
+            ("empty", Some(vec![])),
+            ("all/a.ts", None),
+            ("gone", None),
+        ] {
+            let folder = ProjectPath::new(folder).unwrap();
+            assert_eq!(reader.names_in(&folder), names, "{folder}");
+        }
     }
 
     /// `a-b/c` stands before `a/b`, and `a.ts` between them: a sign can come before the one that ends the name of a folder.
@@ -1383,6 +1523,8 @@ mod tests {
         std::fs::set_permissions(root.join("closed"), allow(0)).unwrap();
         let listed = list(&project.context(), &[], false).unwrap();
         std::fs::set_permissions(root.join("closed"), allow(0o700)).unwrap();
+        // Only the disk knows where the links lead to.
+        assert_eq!(listed.names_in(&ProjectPath::root()), None);
         // Whoever is allowed everything, like root in a container, can list it all the same.
         if names(&listed.files) != ["a.ts", "closed/b.ts"] {
             assert_eq!(names(&listed.files), ["a.ts"]);
