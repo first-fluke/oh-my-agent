@@ -260,6 +260,7 @@ impl<'q> Search<'q> {
         // Where a component declares the prop itself, its name in the tag is this prop. What a package declares is no member
         // from here, unless a file of the repository gives it to a type there.
         let is_own = !subject.adds && extending.is_none();
+        let mut typed = Vec::new();
         let mut components = Components::new(self, around, is_own);
         let mut own: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
         for one in &pages.given {
@@ -269,8 +270,20 @@ impl<'q> Search<'q> {
             let script = compiler.tree_of(&script.module)?;
             if components.declare(compiler, one.page, &script.tree, &one.tag, &one.name)? {
                 own.entry(one.page).or_default().insert(one.at);
+            } else if subject.is_member
+                && is_own
+                && one.page.extension() == Some("vue")
+                && mixed::has_setup(one.page, self.texts.text(one.page).as_str())
+                && let Some(child) = components.single(one.page, &script.tree, &one.tag)
+            {
+                typed.push((child.clone(), one));
             }
         }
+        // Keep the exact module for a child whose own expressions already have positions in it.
+        let mut written: BTreeMap<_, Option<String>> = typed
+            .iter()
+            .map(|(child, _)| (child.clone(), None))
+            .collect();
         let is_own = |(page, at): &(&ProjectPath, usize)| {
             let own = own.get(*page);
             own.is_some_and(|own| own.contains(at))
@@ -376,8 +389,8 @@ impl<'q> Search<'q> {
                 }
                 if !expressions.is_empty() {
                     let globals = expanded(compiler, home, &script.tree, &first.parts)?;
-                    let written = script.tree.root().text();
-                    let original = globals.as_deref().unwrap_or(&written);
+                    let script_text = script.tree.root().text();
+                    let original = globals.as_deref().unwrap_or(&script_text);
                     let head = original.strip_suffix(mixed::TAIL).unwrap_or(original);
                     let offset = u32::try_from(head.encode_utf16().count()).unwrap_or(u32::MAX);
                     let render = mixed::render(home, &text, offset, &script.tree);
@@ -405,6 +418,9 @@ impl<'q> Search<'q> {
                     {
                         let module = format!("{head}{}{}", render.code, mixed::TAIL);
                         compiler.write(&first.module, &module);
+                        if let Some(keep) = written.get_mut(home) {
+                            *keep = Some(module);
+                        }
                     }
                 }
             }
@@ -418,10 +434,16 @@ impl<'q> Search<'q> {
                 let file = compiler.tree_of(&script.module)?;
                 if let Some(text) = expanded(compiler, page, &file.tree, &script.parts)? {
                     compiler.write(&script.module, &text);
+                    if let Some(keep) = written.get_mut(page) {
+                        *keep = Some(text);
+                    }
                 }
             }
             compiler.stand_in(page, script.module.clone());
             out.scripts.insert(page.clone(), script.parts.clone());
+        }
+        if !typed.is_empty() {
+            self.test_props(compiler, typed, &written, &mut out, &mut open)?;
         }
         let open = open.into_iter().map(|(file, at)| {
             let at = self.texts.text(file).position(at);
@@ -429,6 +451,107 @@ impl<'q> Search<'q> {
         });
         out.open.extend(open);
         Ok(out)
+    }
+}
+
+impl Search<'_> {
+    /// Ask about the attribute where its type is in scope. Only a confirmed use replaces the open place.
+    fn test_props<'a>(
+        &self,
+        compiler: &mut Compiler,
+        props: Vec<(ProjectPath, &Prop<'a>)>,
+        written: &BTreeMap<ProjectPath, Option<String>>,
+        out: &mut Paged,
+        open: &mut BTreeSet<(&'a ProjectPath, usize)>,
+    ) -> Result<(), Failure> {
+        let mut by_child = BTreeMap::<_, Vec<_>>::new();
+        for (child, prop) in props {
+            if !open.contains(&(prop.page, prop.at))
+                || child.extension() != Some("vue")
+                || !prop.name.chars().all(crate::statements::in_name)
+            {
+                continue;
+            }
+            by_child.entry(child).or_default().push(prop);
+        }
+        for (child, props) in by_child {
+            let source = self.texts.text(&child);
+            if !mixed::has_setup(&child, source.as_str()) {
+                continue;
+            }
+            let names = BTreeMap::new();
+            let reach = Reach {
+                by_value: true,
+                everyone: false,
+                elements: false,
+            };
+            let Some(read) = mixed::modules(&child, &source, &names, reach) else {
+                continue;
+            };
+            let Some(script) = read.modules.first() else {
+                continue;
+            };
+            if read.scripts.len() != 1
+                || !matches!(script.path.extension(), Some("ts" | "tsx"))
+                || self.disk.is_listed(&script.path)
+            {
+                continue;
+            }
+            // A component can use the same member in its own script and template. Append to the module already written
+            // for those places, preserving their declarations and their offsets.
+            if !out.known.contains_key(&child) {
+                compiler.write(&script.path, &script.text);
+            }
+            let file = compiler.tree_of(&script.path)?;
+            let end = source.to_utf16(read.scripts[0].end);
+            let Some(type_) = mixed::props_type(&file.tree, end) else {
+                continue;
+            };
+            let type_ =
+                &source.as_str()[source.from_utf16(type_.start)..source.from_utf16(type_.end)];
+            let original = written[&child].as_deref().unwrap_or(&script.text);
+            let Some(body) = original.strip_suffix(mixed::TAIL) else {
+                continue;
+            };
+            let mut code = body.to_owned();
+            let mut offset = u32::try_from(code.encode_utf16().count()).unwrap_or(u32::MAX);
+            for prop in props {
+                let prefix = format!("\n;(null! as {type_}).");
+                code.push_str(&prefix);
+                offset += u32::try_from(prefix.encode_utf16().count()).unwrap_or(u32::MAX);
+                let size = u32::try_from(prop.name.encode_utf16().count()).unwrap_or(u32::MAX);
+                let page = self.texts.text(prop.page);
+                let begin = page.to_utf16(prop.at);
+                // The argument in the page can have more signs than the property in the probe: sum-of-all and sumOfAll.
+                let rest = &page.as_str()[prop.at..];
+                let spelling = mixed::other_names(prop.page, &prop.name)
+                    .into_iter()
+                    .find(|name| rest.starts_with(name))
+                    .map_or(prop.name.len(), |name| name.len());
+                let original = Original {
+                    file: prop.page.clone(),
+                    place: begin..page.to_utf16(prop.at + spelling),
+                    kind: UseKind::Write,
+                };
+                out.positions
+                    .0
+                    .entry(child.clone())
+                    .or_default()
+                    .insert(offset, original);
+                out.known
+                    .entry(child.clone())
+                    .or_default()
+                    .push(offset..offset + size);
+                open.remove(&(prop.page, prop.at));
+                code.push_str(&prop.name);
+                offset += size;
+            }
+            code.push_str(mixed::TAIL);
+            compiler.write(&script.path, &code);
+            compiler.stand_in(&child, script.path.clone());
+            out.scripts.entry(child).or_default();
+        }
+        Ok(())
     }
 }
 

@@ -918,6 +918,7 @@ fn references_in_the_scripts_of_pages() {
     check(include_str!("../traps/pages-scripts.txt"), false);
     check(include_str!("../traps/pages-globals.txt"), false);
     check(include_str!("../traps/pages-render.txt"), false);
+    check(include_str!("../traps/pages-target.txt"), false);
     check(include_str!("../traps/pages-supplied.txt"), false);
     check(include_str!("../traps/pages-ignored-imports.txt"), false);
 }

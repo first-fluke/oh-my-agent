@@ -193,6 +193,33 @@ const SVELTE: &[(&str, &str)] = &[
     ),
 ];
 
+/// Only an unshadowed top-level macro with one explicit type describes the whole props object.
+pub fn props_type(script: &Tree, end: u32) -> Option<Range<u32>> {
+    let root = script.root();
+    if root.has_mistake()
+        || root.below().any(|node| {
+            node.end() <= end && gives_name(node) && node.child(Part::Name).text() == "defineProps"
+        })
+    {
+        return None;
+    }
+    let calls = root
+        .below()
+        .filter(|node| node.kind() == Kind::CALL_EXPRESSION && node.end() <= end);
+    let mut calls = calls.filter(|call| call.child(Part::Expression).text() == "defineProps");
+    let call = calls.next()?;
+    if calls.next().is_some()
+        || call
+            .above()
+            .any(|one| is_function(one) || one.kind() == Kind::CALL_EXPRESSION)
+    {
+        return None;
+    }
+    let mut args = call.child(Part::TypeArguments).children();
+    let type_ = args.next()?;
+    args.next().is_none().then(|| type_.begin()..type_.end())
+}
+
 /// Do two scripts of a page declare the same name? Each has a scope of its own, but as one module the first name wins.
 /// `scripts`: where they stand.
 pub fn has_twice(root: Node, scripts: &[Range<u32>]) -> bool {

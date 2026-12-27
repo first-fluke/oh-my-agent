@@ -67,8 +67,8 @@ defineProps<Row>();
 import Row from "./Row.vue";
 </script>
 <template>
-  <Row :sum-of-all="1" class="sum-of-all" /> <!-- open:Row/sumOfAll -->
-  <Row v-model:sum-of-all="one" /> <!-- open:Row/sumOfAll -->
+  <Row :sum-of-all="1" class="sum-of-all" /> <!-- use:Row/sumOfAll -->
+  <Row v-model:sum-of-all="one" /> <!-- use:Row/sumOfAll -->
   <b class="sum-of-all">sum-of-all</b>
 </template>
 === src/Page.svelte
