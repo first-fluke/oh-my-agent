@@ -129,6 +129,54 @@ fn earlier_texts_belong_together() {
     assert_eq!(open, [""; 0]);
 }
 
+/// Of the two modules, `cart.ts` is new and `price.ts` is gone. The one with the same name in a folder counts in its place.
+#[test]
+fn files_that_were_not_there() {
+    let config = r#"{"compilerOptions": {"strict": true}}"#;
+    let user = "import { total } from './cart';\nimport { price } from './price';\n\
+                export const a: string = total;\nexport const b: string = price;\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", config),
+        ("cart.ts", "export const total = 1;\n"),
+        ("cart/index.ts", "export const total = '';\n"),
+        ("price/index.ts", "export const price = '';\n"),
+        ("user.ts", user),
+    ]);
+    let context = project.context();
+    let path = |path: &str| ProjectPath::new(path).unwrap();
+    let text = |text: &str| Some(Arc::new(SourceText::new(text)));
+    let now = [
+        ("cart.ts", text("export const total = 1;\n")),
+        ("price.ts", None),
+    ];
+    let before = [
+        ("cart.ts", None),
+        ("price.ts", text("export const price = 1;\n")),
+    ];
+    let mut looks = vec![now, before];
+    let look = |texts: Vec<_>| Look {
+        files: vec![path("user.ts")],
+        texts: texts
+            .into_iter()
+            .map(|(file, text)| (path(file), text))
+            .collect(),
+        is_compared: true,
+    };
+    let mut said = Vec::new();
+    let end = diagnostics(&context, look(vec![]), &mut |found| {
+        let (checked, open) = parts(found);
+        assert_eq!(open, []);
+        let [Checked::Analysed(found)] = checked.as_slice() else {
+            panic!("{checked:?}");
+        };
+        let lines = found.iter().map(|found| found.span.from.line());
+        said.push(lines.collect::<Vec<_>>());
+        Ok(looks.pop().map(|texts| look(texts.into())))
+    });
+    assert!(end.is_ok());
+    assert_eq!(said, [[3], [4], [3]]);
+}
+
 /// Only another file imports the module, and nothing on the disk adds anything to it.
 #[test]
 fn what_a_new_text_adds_to_a_module() {

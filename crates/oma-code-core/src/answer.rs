@@ -175,6 +175,8 @@ pub enum Why {
     Unread,
     /// The file was written while the question was on its way. Asked again, it has an answer.
     Changed,
+    /// There was no time left for it. A question that is only about this file has an answer.
+    Late,
 }
 
 impl Open {

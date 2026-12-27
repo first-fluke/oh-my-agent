@@ -296,6 +296,11 @@ impl Context {
         self.tools.find(tool)
     }
 
+    /// How long ago the question began, with the time that it has [waited](Self::has_waited).
+    pub fn elapsed(&self) -> Duration {
+        self.bounds.elapsed()
+    }
+
     /// May the question go on? Work that takes long inside of oma-code asks this now and then.
     ///
     /// # Errors

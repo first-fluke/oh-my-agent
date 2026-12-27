@@ -47,7 +47,7 @@ names no use in such a file. What a build has made from other files does not say
 
 ## A language
 
-A language fills the trait `Engine` with `references`, `definition` and `diagnostics`. It gets a `Context`:
+A language fills the trait `Engine` with `references`, `definition`, `diagnostics` and `dependents`. It gets a `Context`:
 
 | | |
 |---|---|
@@ -80,7 +80,13 @@ answer. A place that a language cannot decide goes into `open` with its reason.
 
 For `diagnostics` a language says about each file what the compiler found, or that the settings of the
 project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
-`Language::checking`.
+`Language::checking`. The compiler gets one look after the other, because what it says about one decides what else is
+worth a look. It has read most of it by then. From a look on, files can have another text than on the disk, or not be
+there at all.
+
+`dependents` names the files in which something can be wrong because others have changed, those with the fewest imports
+in between first. It decides at what the compiler looks, so it has to cost much less than the compiler. A language that
+does not have it says of each changed file that nobody knows who uses it.
 
 `references_of_files` has the uses of whole files: each import that names one of them, and each use of a name that
 stands for it. A language that does not have it yet leaves it out. The refusal then names the languages that do.
@@ -286,6 +292,29 @@ the tests hold the program to them. Every reply has a `status`:
 
 An answer to `diagnostics` can also have `excluded`: files of the question that the settings of the project
 leave out, so nobody looked at them.
+
+The question can have earlier texts of files in `baseline`, all from the same time. Then the answer has only what is new
+in these files since, and everything that is wrong in the others of `paths`. `"text": null` says that there was no such
+file, so all of it is new.
+
+With `"dependents": true` the answer also has the new errors in other files that use what has changed. The files of
+`baseline` count as changed when they have another text now. One that is gone is among them, and `paths` need not have it.
+When nothing has changed that others can see, as after an edit inside of a function, no other file is looked at. Without a
+`baseline` all files of the question count as changed, and all errors in the others as new. In a language for which nobody
+here knows yet which files use another one, `open` names each file that has changed.
+
+| | |
+|---|---|
+| `"elsewhere": true` | Of an error: nobody has asked about this file |
+| `elsewhere.files` | So many files use what has changed |
+| `elsewhere.text` | What is wrong there in words, for a coding agent: each message once, the nearest files first, and of many where they lie. It is missing when nothing is wrong |
+| `"why": "late"` | In `open`: there was no time left for this file, and for as many more as the message says |
+
+An error there is new when none with this code stood at this place before. Its words do not count, because they often say
+what the changed thing is now. Neither do warnings. The files of the question come first, and their errors are never
+missing. After them come the others, the nearest first. When two thirds of the time are over nobody begins with another
+file, and the rest is for the question which errors were there before. The time is that of every question, or `withinMs`
+milliseconds since it began. Then the answer comes, whatever the compiler does.
 
 `symbols` and `body` take one `name` or a list of them, and answer for all in one pass; the texts of `body` come in
 the order of the names. A name that the file does not declare is one of the `open` places, and so is a path in `paths`

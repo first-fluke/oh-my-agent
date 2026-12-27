@@ -1,18 +1,19 @@
 //! Finds out what a question is about, and gives it to whoever can answer it.
 
+mod diagnostics;
+
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use std::{fs, mem, slice};
 
 use oma_code_core::question::{self, Target};
 use oma_code_core::{
-    Answer, Body, Checked, Context, Declaration, Diagnostic, Engine, Flag, Found, Language, Limits,
-    Location, Look, Match, Open, Operation, Place, Position, ProjectPath, Question, Reason,
-    Refusal, Reply, Severity, Shown, SourceText, Status, Symbol, SymbolKind, Use, Why, Word,
-    name_at, search,
+    About, Answer, Body, Context, Declaration, Diagnostic, Engine, Flag, Found, Language, Limits,
+    Location, Match, Open, Operation, Place, Position, Problem, ProjectPath, Question, Reason,
+    Refusal, Reply, Shown, SourceText, Status, Symbol, SymbolKind, Use, Why, Word, name_at, search,
 };
 use serde::Serialize;
 
@@ -28,9 +29,13 @@ pub enum Results {
     /// A list for each place of the question.
     Lists(Vec<Vec<Shown<Declaration>>>),
     Uses(Vec<Shown<Use>>),
-    Diagnostics(Vec<Diagnostic>),
+    Diagnostics(Vec<Problem>),
     Status(Status),
 }
+
+/// Gets the best answer so far each time when there is a better one, and how long somebody still works on the next. After
+/// that it is the answer.
+pub type Early<'e> = dyn Fn(Reply<Results>, Duration) + Sync + 'e;
 
 /// Who knows what: the engines about types, and the parser about what a file declares.
 pub trait Experts {
@@ -63,41 +68,58 @@ pub fn answer(
     context: &mut Context,
     experts: &dyn Experts,
     time: Option<Duration>,
+    early: &Early<'_>,
 ) -> Reply<Results> {
+    let kept = Mutex::new(None);
+    let take = || kept.lock().unwrap_or_else(PoisonError::into_inner).take();
+    let early = |reply: Reply<Results>, left| {
+        early(reply.clone(), left);
+        *kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(reply);
+    };
     // Nothing of this is used any more after a panic.
     let work = AssertUnwindSafe(|| {
         let mut desk = Desk {
             context,
             experts,
             time,
-            note: None,
-            excluded: Vec::new(),
+            early: &early,
+            about: About::default(),
         };
         desk.set_limits(Limits::default());
         let answer = desk.answer(question);
         // An engine need not notice that its program was ended at a limit. Its answer can lack something.
         let answer = desk.context.over().map_or(answer, Err);
-        Reply::new(desk.context, answer)
-            .noting(desk.note)
-            .excluding(desk.excluded)
+        match answer {
+            Ok(_) => Reply::new(desk.context, answer).with(desk.about),
+            Err(refusal) => without_end(refusal, take()),
+        }
     });
     panic::catch_unwind(work).unwrap_or_else(|panic| {
         let what = match panic.downcast_ref::<&str>() {
             Some(what) => *what,
             None => panic.downcast_ref::<String>().map_or("", String::as_str),
         };
-        Refusal::new(Reason::Internal, format!("a mistake in oma-code: {what}")).into()
+        let message = format!("a mistake in oma-code: {what}");
+        without_end(Refusal::new(Reason::Internal, message), take())
     })
+}
+
+/// The reply when the work does not come to its end. What it has found by then is worth more than the reason. For what
+/// there was no time says that answer itself, and any other reason stands beside it.
+pub fn without_end(refusal: Refusal, early: Option<Reply<Results>>) -> Reply<Results> {
+    match early {
+        Some(early) if refusal.reason == Reason::TimeLimit => early,
+        Some(early) => early.noting(refusal.message),
+        None => refusal.into(),
+    }
 }
 
 struct Desk<'a> {
     context: &'a mut Context,
     experts: &'a dyn Experts,
     time: Option<Duration>,
-    /// What the answer is about, when the question does not say it.
-    note: Option<String>,
-    /// Files of the question that the settings of the project leave out.
-    excluded: Vec<ProjectPath>,
+    early: &'a Early<'a>,
+    about: About,
 }
 
 /// When a name stands for so many things at once, the uses of all are searched. For more it is refused, because each can
@@ -202,7 +224,8 @@ impl<'a> Desk<'a> {
         let (known, unknown): (Vec<_>, Vec<_>) = names.iter().partition(is_there);
         if !known.is_empty() && !unknown.is_empty() {
             let unknown: Vec<_> = unknown.iter().map(|name| format!("`{name}`")).collect();
-            self.note = Some(format!("None of them is called {}", unknown.join(" or ")));
+            let unknown = unknown.join(" or ");
+            self.about.note = Some(format!("None of them is called {unknown}"));
         }
         Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
     }
@@ -409,7 +432,7 @@ impl<'a> Desk<'a> {
             let more = engine.references_of_files(self.context, files)?;
             uses = uses.join(more).settled();
         }
-        self.note = self.note_about(&subject, language, &unlisted);
+        self.about.note = self.note_about(&subject, language, &unlisted);
         Ok(uses)
     }
 
@@ -719,200 +742,6 @@ impl<'a> Desk<'a> {
             item: declaration,
         };
         unique(declarations).into_iter().map(show).collect()
-    }
-
-    fn diagnostics(&mut self, asked: &question::Diagnostics) -> Answer<Vec<Diagnostic>> {
-        let mut earlier = BTreeMap::new();
-        for old in &asked.baseline {
-            match self.context.root().locate(&old.path) {
-                Ok(path) => {
-                    earlier.insert(path, Arc::new(SourceText::new(&*old.text)));
-                }
-                // It is gone, and the answer says so because of `paths`.
-                Err(refusal)
-                    if refusal.reason == Reason::NoSuchFile && asked.paths.contains(&old.path) => {}
-                Err(refusal) => return Err(refusal),
-            }
-        }
-        let severity = asked.severity.unwrap_or(Severity::Error);
-        let found = self.to_check(&asked.paths)?.and_then(|files| {
-            let mut paths = earlier.keys();
-            if let Some(path) = paths.find(|path| !files.values().any(|files| files.contains(path)))
-            {
-                return Err(invalid(format!(
-                    "`baseline` has {path}, and `paths` does not"
-                )));
-            }
-            self.allow(Operation::Diagnostics, files.keys().copied());
-            self.ask_each(
-                files,
-                |desk, language, files| desk.check(language, files, &earlier, severity),
-                |files| files.into_iter().map(|path| (path, None)).collect(),
-            )
-        })?;
-        let found = found.map(|mut all| {
-            all.sort_by(|a, b| {
-                (&a.path, a.span.from, a.severity).cmp(&(&b.path, b.span.from, b.severity))
-            });
-            all
-        });
-        Ok(found.cut(asked.limit.unwrap_or(usize::MAX)))
-    }
-
-    /// What the compiler of a language says about its files; where there is an earlier text, only what it
-    /// did not say about that one. What nobody can be sure of is open.
-    fn check(
-        &mut self,
-        language: Language,
-        files: &[ProjectPath],
-        earlier: &BTreeMap<ProjectPath, Arc<SourceText>>,
-        severity: Severity,
-    ) -> Answer<Vec<Diagnostic>> {
-        let earlier = earlier.iter().filter(|(path, _)| files.contains(path));
-        let earlier: BTreeMap<_, _> = earlier
-            .map(|(path, text)| (path.clone(), text.clone()))
-            .collect();
-        let first = Look {
-            files: files.to_vec(),
-            texts: BTreeMap::new(),
-            is_compared: !earlier.is_empty(),
-        };
-        let (mut now, mut before) = (Vec::new(), BTreeMap::new());
-        let mut open = Vec::new();
-        let mut asked = first.files.clone();
-        let mut is_first = true;
-        let mut next = |found| {
-            let (checked, gaps) = parts(one_each(found, asked.len())?);
-            if !mem::take(&mut is_first) {
-                before.extend(asked.drain(..).zip(checked));
-                // Most of it is true for both texts. A place in the earlier one is none in that of today.
-                for mut gap in gaps {
-                    let what = |one: &Open| (one.path.clone(), one.why, one.message.clone());
-                    if !open.iter().any(|known| what(known) == what(&gap)) {
-                        gap.at = gap.at.filter(|_| !earlier.contains_key(&gap.path));
-                        open.push(gap);
-                    }
-                }
-                return Ok(None);
-            }
-            open = gaps;
-            now = checked;
-            // Where nothing is wrong now, nothing is new.
-            let mut worth = Vec::new();
-            for (path, checked) in asked.drain(..).zip(&mut now) {
-                if let Checked::Analysed(found) = checked {
-                    found.retain(|one| one.severity <= severity);
-                    if !found.is_empty() && earlier.contains_key(&path) {
-                        worth.push(path);
-                    }
-                }
-            }
-            asked = worth;
-            Ok((!asked.is_empty()).then(|| Look {
-                files: asked.clone(),
-                texts: earlier.clone(),
-                is_compared: true,
-            }))
-        };
-        let engine = self.engine(language);
-        let end = engine.diagnostics(self.context, first, &mut next)?;
-        let mut all = Vec::new();
-        for (path, now) in files.iter().zip(now) {
-            let Checked::Analysed(now) = now else {
-                self.excluded.push(path.clone());
-                continue;
-            };
-            let now = match before.remove(path) {
-                Some(Checked::Analysed(before)) => {
-                    self.new_since(path, now, &earlier[path], &before)
-                }
-                Some(Checked::Excluded) | None => now,
-            };
-            for found in now {
-                match in_doubt(&found) {
-                    Some(doubt) => open.push(doubt),
-                    None => all.push(found),
-                }
-            }
-        }
-        Found::new(all, open).and_then(|all| Ok(end.map(|()| all)))
-    }
-
-    /// The files of the question that a compiler looks at, by language.
-    fn to_check(&self, written: &[String]) -> Answer<BTreeMap<Language, Vec<ProjectPath>>> {
-        if written.is_empty() {
-            return Err(invalid("say which files or folders: with `paths`"));
-        }
-        let files = search::select(self.context, written, None, false)?;
-        // In a folder there can be anything. A file that the question names itself has to have a compiler.
-        let root = self.context.root();
-        let named = written.iter().filter_map(|path| root.locate(path).ok());
-        let strange = named
-            .filter(|path| Language::checking(path).is_none() && root.absolute(path).is_file());
-        let strange: Vec<_> = strange.collect();
-        files.and_then(|files| {
-            let mut of_language = BTreeMap::<_, Vec<_>>::new();
-            for file in files {
-                if let Some(language) = Language::checking(&file) {
-                    of_language.entry(language).or_default().push(file);
-                }
-            }
-            if let (true, Some(path)) = (of_language.is_empty(), strange.first()) {
-                return Err(unsupported(path));
-            }
-            if of_language.is_empty() {
-                let message = format!("no compiler here looks at a file in {}", written.join(", "));
-                return Err(Refusal::new(Reason::Unsupported, message));
-            }
-            let open = strange.into_iter().map(|path| {
-                let message = format!("no compiler here looks at {path}");
-                Open::file(path, Why::Undecided, message)
-            });
-            Ok(Found::new(of_language, open.collect()))
-        })
-    }
-
-    /// What a compiler says now and did not say before. An edit moves lines, so the places say nothing:
-    /// the same message counts as often as it came before. Of several equal ones the new are those in a
-    /// line that is new.
-    fn new_since(
-        &self,
-        path: &ProjectPath,
-        now: Vec<Diagnostic>,
-        old_text: &SourceText,
-        old: &[Diagnostic],
-    ) -> Vec<Diagnostic> {
-        type Kind<'a> = (Severity, Option<&'a str>, &'a str);
-        fn kind(found: &Diagnostic) -> Kind<'_> {
-            (found.severity, found.code.as_deref(), &found.message)
-        }
-        let mut known = BTreeMap::<Kind<'_>, Vec<&str>>::new();
-        for found in old {
-            let line = old_text.line(found.span.from.line()).unwrap_or_default();
-            known.entry(kind(found)).or_default().push(line.trim());
-        }
-        // First those with the same line take their counterpart away, then the others take what is left.
-        let mut rest = Vec::new();
-        for (number, found) in now.iter().enumerate() {
-            let line = self.context.line(path, found.span.from).unwrap_or_default();
-            let lines = known.get_mut(&kind(found));
-            let same = lines.and_then(|lines| {
-                let at = lines.iter().position(|known| *known == line.trim())?;
-                Some(lines.swap_remove(at))
-            });
-            if same.is_none() {
-                rest.push(number);
-            }
-        }
-        rest.retain(|number| {
-            let lines = known.get_mut(&kind(&now[*number]));
-            lines.and_then(Vec::pop).is_none()
-        });
-        let is_new = |number: usize| rest.binary_search(&number).is_ok();
-        let now = now.iter().enumerate();
-        now.filter(|(number, _)| is_new(*number))
-            .map(|(_, found)| found.clone())
-            .collect()
     }
 
     fn status(&self) -> Status {

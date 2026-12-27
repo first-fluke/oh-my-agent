@@ -35,16 +35,16 @@ mod word;
 
 pub use answer::{Answer, Complete, Found, Incomplete, Open, Reason, Refusal, Why};
 pub use context::{Context, Reader, Tool, Tools, Unread};
-pub use engine::{Checked, Engine, Language, Look, Next};
+pub use engine::{Before, Change, Checked, Engine, Language, Look, Next};
 pub use item::{
-    Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Severity,
-    Shown, Status, Symbol, SymbolKind, Use, UseKind,
+    Body, Declaration, Diagnostic, EngineStatus, Flag, Location, Match, MemoryStatus, Problem,
+    Severity, Shown, Status, Symbol, SymbolKind, Use, UseKind,
 };
 pub use limits::Limits;
 pub use place::{InvalidPath, Place, Position, ProjectPath, Span};
 pub use process::{OwnWork, Process, Started, spawn};
 pub use question::{Operation, Question};
-pub use reply::Reply;
+pub use reply::{About, Elsewhere, Reply};
 pub use root::Root;
 pub use server::{Asked, Notice, Protocol, Server};
 pub use system::{clone_file, own_folder, own_memory_mb};

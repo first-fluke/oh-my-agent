@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, Rw
 use std::time::SystemTime;
 
 use oma_code_core::{Context, Reader};
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_vfs::{Entries, FS, FileInfo, osvfs};
 
-use crate::disk::{folder, inside, is_below, name};
+use crate::disk::{folder, inside, is_below, join, name};
 use crate::folders::{Folders, Kind};
 use crate::program::key_of;
 
@@ -28,6 +28,8 @@ pub struct Files {
 struct Given {
     /// Texts that count in place of those on the disk, by the keys of their files.
     texts: HashMap<String, String>,
+    /// The keys of files that are on the disk and count as not there.
+    hidden: HashSet<String>,
     /// The texts of files that are not on the disk, by their paths.
     made: HashMap<String, String>,
     /// The same for the files that a load writes for itself. The next one has its own.
@@ -66,12 +68,27 @@ impl Files {
     /// From the next load on, this file has another text than on the disk. It need not be there.
     pub fn write(&self, path: &str, text: &str) {
         let mut given = self.change();
-        match self.folders.kind(path) {
-            Kind::File => given
-                .texts
-                .insert(key_of(path, self.is_exact()), text.to_owned()),
-            _ => given.made.insert(path.to_owned(), text.to_owned()),
-        };
+        if self.folders.kind(path) == Kind::File {
+            let key = key_of(path, self.is_exact());
+            given.hidden.remove(&key);
+            given.texts.insert(key, text.to_owned());
+        } else {
+            given.made.insert(path.to_owned(), text.to_owned());
+        }
+    }
+
+    /// From the next load on, this file is not there.
+    pub fn hide(&self, path: &str) {
+        let mut given = self.change();
+        given.made.remove(path);
+        if self.folders.kind(path) == Kind::File {
+            given.hidden.insert(key_of(path, self.is_exact()));
+        }
+    }
+
+    fn is_hidden(&self, path: &str) -> bool {
+        let given = self.given();
+        !given.hidden.is_empty() && given.hidden.contains(&key_of(path, self.is_exact()))
     }
 
     /// What the next load has written for itself, and whether the code of packages counts as empty for it.
@@ -120,11 +137,15 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl FS for Files {
     fn read_file(&self, path: &str) -> Option<String> {
+        if self.is_hidden(path) {
+            return None;
+        }
         self.text(path).or_else(|| self.disk.read_file(path))
     }
 
     fn file_exists(&self, path: &str) -> bool {
-        self.given().only_here(path).is_some() || self.folders.kind(path) == Kind::File
+        let is_made = self.given().only_here(path).is_some();
+        is_made || self.folders.kind(path) == Kind::File && !self.is_hidden(path)
     }
 
     fn realpath(&self, path: &str) -> String {
@@ -146,6 +167,8 @@ impl FS for Files {
 
     fn get_accessible_entries(&self, path: &str) -> Entries {
         let mut entries = self.disk.get_accessible_entries(path);
+        let is_there = |name: &String| !self.is_hidden(&join(path, name));
+        entries.files.retain(is_there);
         let given = self.given();
         let made = given.made.keys();
         let made = made.filter(|file| folder(file) == Some(path));
@@ -182,7 +205,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
-    use crate::disk::{Disk, join};
+    use crate::disk::Disk;
 
     #[test]
     fn what_the_question_knows_better() {
@@ -210,6 +233,35 @@ mod tests {
         files.prepare(HashMap::default(), false);
         assert!(!files.file_exists(&at(config)) && read(config).is_none());
         assert_eq!(read("new/c.ts").as_deref(), Some("c"));
+    }
+
+    #[test]
+    fn a_file_that_comes_and_goes() {
+        let project = Project::new(&[("src/a.ts", "a"), ("src/b.ts", "b")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Files::new(&context, disk.folders());
+        let at = |path: &str| join(disk.root(), path);
+        let there = || {
+            let mut names = files.get_accessible_entries(&at("src")).files;
+            names.sort();
+            for name in ["a.ts", "b.ts", "c.ts"] {
+                let (path, is_there) =
+                    (at(&format!("src/{name}")), names.contains(&name.to_owned()));
+                assert_eq!(files.file_exists(&path), is_there, "{name}");
+                assert_eq!(files.read_file(&path).is_some(), is_there, "{name}");
+            }
+            names
+        };
+        assert_eq!(there(), ["a.ts", "b.ts"]);
+        // What the question gives is there or not, whatever the disk has.
+        files.write(&at("src/c.ts"), "c");
+        files.hide(&at("src/a.ts"));
+        assert_eq!(there(), ["b.ts", "c.ts"]);
+        files.hide(&at("src/c.ts"));
+        files.write(&at("src/a.ts"), "new");
+        assert_eq!(there(), ["a.ts", "b.ts"]);
+        assert_eq!(files.read_file(&at("src/a.ts")).as_deref(), Some("new"));
     }
 
     #[test]

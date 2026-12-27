@@ -71,13 +71,14 @@ impl Checker<'_> {
 }
 
 impl<'q> Check<'q> {
-    fn check(&mut self, look: Look) -> Answer<Vec<Checked>> {
+    fn check(&mut self, mut look: Look) -> Answer<Vec<Checked>> {
+        let texts = look.take_texts();
         for checker in &mut self.checkers {
-            for (path, text) in &look.texts {
+            for (path, text) in &texts {
                 checker.write(path, text.clone())?;
             }
         }
-        self.texts.extend(look.texts);
+        self.texts.extend(texts);
         let texts = self.texts.iter();
         let view = self
             .files

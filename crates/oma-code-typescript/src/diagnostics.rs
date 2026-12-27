@@ -119,8 +119,8 @@ struct Check<'q> {
     reaches: HashMap<(Rc<str>, bool), Reach<'q>>,
     /// The projects of the files that no config above them lists, see [`projects::having`].
     elsewhere: BTreeMap<ProjectPath, Vec<Rc<str>>>,
-    /// These count in place of the texts on the disk.
-    texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// These count in place of the texts on the disk. A file with none is not there.
+    texts: BTreeMap<ProjectPath, Option<Arc<SourceText>>>,
     /// The files at which the compiler looks now, and the texts of those that somebody can read, by their numbers.
     files: Vec<ProjectPath>,
     sources: HashMap<usize, Arc<SourceText>>,
@@ -133,18 +133,27 @@ impl<'q> Check<'q> {
     fn check(&mut self, compiler: &mut Compiler, look: Look) -> Answer<Vec<Checked>> {
         let Look { files, texts, .. } = look;
         for (path, text) in &texts {
-            compiler.write(path, text.as_str());
+            match text {
+                Some(text) => compiler.write(path, text.as_str()),
+                None => compiler.hide(path),
+            }
         }
         self.texts.extend(texts);
         self.sources.clear();
         self.all = files.iter().map(|_| Checked::Analysed(vec![])).collect();
         for (number, path) in files.iter().enumerate() {
-            let text = self.texts.get(path).cloned();
-            match text.map_or_else(|| self.context.read(path), Ok) {
-                Ok(source) => {
-                    self.sources.insert(number, source);
-                }
-                Err(unread) => self.open.push(unread.into()),
+            let text = match self.texts.get(path) {
+                Some(text) => text.clone(),
+                None => match self.context.read(path) {
+                    Ok(text) => Some(text),
+                    Err(unread) => {
+                        self.open.push(unread.into());
+                        None
+                    }
+                },
+            };
+            if let Some(text) = text {
+                self.sources.insert(number, text);
             }
         }
         self.files = files;
@@ -329,7 +338,8 @@ impl<'q> Check<'q> {
             Some(known) => known,
             None => self.reach(config.as_deref(), is_part)?,
         };
-        let near = self.texts.keys();
+        let near = self.texts.iter().filter(|(_, text)| text.is_some());
+        let near = near.map(|(file, _)| file);
         let near = near.filter(|file| self.configs.has(config.as_deref(), file));
         let mut project = Project {
             files: paths.iter().copied().cloned().collect(),
@@ -525,7 +535,9 @@ impl<'q> Check<'q> {
     /// The same project with all files that its config lists, and with nothing else. One with another text can be a new file.
     fn whole(&self, project: &Project) -> Project {
         let files: BTreeSet<_> = self.disk.files().iter().chain(self.texts.keys()).collect();
-        let files = files.into_iter().map(|file| (file.clone(), file));
+        let is_there = |file: &&ProjectPath| !matches!(self.texts.get(*file), Some(None));
+        let files = files.into_iter().filter(is_there);
+        let files = files.map(|file| (file.clone(), file));
         let config = project.config.as_deref();
         let listed = config.map(|config| self.configs.listed(config, files));
         let order = listed.unwrap_or_default();

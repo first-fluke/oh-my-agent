@@ -102,7 +102,10 @@ pub fn looks(
     let look = |round: &[usize]| {
         let path =
             |number: &usize| ProjectPath::new(texts[*number].0).expect("a path inside the project");
-        let text = |number| Some((path(number), Arc::new(SourceText::new(texts[*number].1?))));
+        let text = |number: &usize| {
+            let text = SourceText::new(texts[*number].1?);
+            Some((path(number), Some(Arc::new(text))))
+        };
         Look {
             files: round.iter().map(path).collect(),
             texts: round.iter().filter_map(text).collect(),
