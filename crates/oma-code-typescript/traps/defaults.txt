@@ -199,6 +199,6 @@ export const a = [c.default, c.total];
 <script lang="ts">
 import { lazy } from "kit";
 export const page = lazy(() => import("./cart")); // open:CartPage
-export const other = async () => (await import("./cart")).default; // open:CartPage
+export const other = async () => (await import("./cart")).default; // open:CartPage use:CartPage
 export default { props: { size: { type: String, default: "" } } };
 </script>

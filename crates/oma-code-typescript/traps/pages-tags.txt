@@ -129,7 +129,7 @@ const a = window.shop, Dynamic = "p";
 {1 && <p total={1}>a</p>}
 === src/Item.vue
 <script setup lang="ts">
-import { item } from "./cart"; // open:item
+import { item } from "./cart"; // use:item
 const go = () => 1;
 </script>
 <template>
@@ -150,7 +150,7 @@ const go = () => 1;
 <Row {item}></Row> <!-- open:item -->
 === src/Item.astro
 ---
-import { item } from "./cart"; // open:item
+import { item } from "./cart"; // use:item
 ---
 <Row item={1} aria-item={1}></Row>
 <Row item={item}></Row> <!-- open:item -->

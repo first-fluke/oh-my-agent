@@ -89,7 +89,7 @@ export const take = ({ gear }: typeof passed) => gear; // use:gear
 passed.gear + passed.tooth; // use:gear use:cog
 === apps/shop/src/Cart.vue
 <script setup lang="ts">
-import { cog } from "./passed/a"; // open:cog
+import { cog } from "./passed/a"; // use:cog
 </script>
 <template>{{ cog }} <!-- open:cog --></template>
 === packages/globals/tsconfig.json

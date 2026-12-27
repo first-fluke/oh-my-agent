@@ -26,7 +26,10 @@ pub struct Module {
 /// All that TypeScript can read of a file.
 pub struct Modules<'n> {
     names: &'n BTreeMap<usize, &'n str>,
+    /// The first one has the scripts of the file.
     pub modules: Vec<Module>,
+    /// Where these scripts stand. The other code of that module is in tags.
+    pub scripts: Vec<Range<usize>>,
     /// Names of the question that are in none of them, although nothing says that they are only text for people.
     pub left: BTreeSet<usize>,
     /// Where the file has code that can make a text which a browser runs: ``onclick={`total(${id})`}``.
@@ -38,12 +41,14 @@ impl<'n> Modules<'n> {
     pub fn new(
         names: &'n BTreeMap<usize, &'n str>,
         texts: &BTreeSet<usize>,
+        scripts: Vec<Range<usize>>,
         runs: Vec<Range<usize>>,
     ) -> Self {
         let left = names.keys().filter(|at| !texts.contains(at));
         Self {
             names,
             modules: Vec::new(),
+            scripts,
             left: left.copied().collect(),
             runs,
         }
@@ -82,6 +87,7 @@ pub fn vue<'n>(
     let tags = Tags::new(path, text, reach);
     let (mut texts, mut runs) = (BTreeSet::new(), Vec::new());
     let (mut ending, mut is_setup) = (None, false);
+    let mut scripts = Vec::new();
     let mut script = Canvas::new(source);
     let mut template = Canvas::new(source);
     let mut generics = Vec::new();
@@ -118,6 +124,7 @@ pub fn vue<'n>(
             let end = if end == 0 { part.end } else { part.start + end };
             if begin < end {
                 script.take(begin..end, [";", ";"]);
+                scripts.push(begin..end);
             }
         } else if tag_name == Some("style") {
             for value in bound(text, part) {
@@ -163,7 +170,11 @@ pub fn vue<'n>(
     }
     // What a script without `setup` declares the template does not see.
     let ending = ending.unwrap_or("ts");
-    let mut out = Modules::new(names, &texts, runs);
+    // A type parameter in a setup tag can hide a declaration from the other script.
+    if !generics.is_empty() {
+        scripts.clear();
+    }
+    let mut out = Modules::new(names, &texts, scripts, runs);
     if is_setup {
         script.add(&template);
         out.add(path, ".oma", ending, &script, TAIL)?;

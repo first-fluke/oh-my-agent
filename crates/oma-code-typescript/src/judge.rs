@@ -37,6 +37,7 @@ use crate::ways::Import;
 
 mod chosen;
 mod loaded;
+mod page;
 mod quoted;
 
 /// Declarations that get their meaning from outside: keys of objects and patterns, and attributes.
@@ -278,7 +279,8 @@ impl<'q> Judge<'q> {
         let verdicts = self.checker.decide(&all, |(file, end, symbol)| {
             let symbol = symbol.as_ref();
             let symbol = symbol.map_err(|why| NoAnswer::Failed(why.clone()))?;
-            self.look(file, *end, symbol.as_ref())
+            let verdict = self.look(file, *end, symbol.as_ref())?;
+            self.in_page(file, *end, verdict)
         })?;
         let verdicts = verdicts.into_iter();
         let verdicts = verdicts.map(|verdict| verdict.unwrap_or_else(Verdict::Failed));
@@ -1531,11 +1533,11 @@ impl<'q> Judge<'q> {
         }
         let symbol = self.checker.symbol_at(file, first.end() - 1)?;
         let Some(symbol) = symbol.filter(|symbol| !symbol.is_made_up()) else {
-            let supplied = &self.names.supplied;
-            let is_supplied = file
-                .path
-                .as_ref()
-                .is_some_and(|path| supplied.contains(path));
+            // A tool can bring it in, and a framework, like `Astro.props`.
+            let is_supplied = |path: &ProjectPath| {
+                self.names.supplied.contains(path) || self.names.pages.contains_key(path)
+            };
+            let is_supplied = file.path.as_ref().is_some_and(is_supplied);
             // `import("kit").Shop.Cart`
             let path = import_path(first);
             let can_hold_it = path.and_then(|path| self.can_hold_it(file, &path));

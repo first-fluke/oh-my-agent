@@ -509,10 +509,13 @@ impl<'q> Search<'q> {
         }
 
         let around = self.around(compiler)?;
-        let names = self.names(around, subject, &past)?;
+        let mut names = self.names(around, subject, &past)?;
         let mut wanted = self.places(subject, &names);
-        let mut mixed = self.pages(compiler, around, &names, subject)?;
+        let pages = self.pages(compiler, around, &names, subject)?;
+        let mut mixed = pages.open;
         mixed.extend(self.unimported(compiler, &names)?);
+        wanted.extend(pages.known);
+        names.pages = pages.scripts;
         if stays {
             // What the file says by itself is certain.
             wanted.remove(&subject.file);

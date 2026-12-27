@@ -28,7 +28,7 @@ export function hide() {} // is:hide
 === src/Page.astro
 ---
 // This can show and hide a cart.
-import { hide } from "./hide"; // open:hide
+import { hide } from "./hide"; // use:hide
 ---
 <button onclick="show(); hide()">show or hide</button> <!-- open:show -->
 <button onclick={`show(${1}); hide(${1})`}>show or hide</button> <!-- open:show -->
@@ -46,7 +46,7 @@ export const Show = () => <button onclick="show(); hide()">show or hide</button>
 === src/Page.vue
 <script setup>
 // This can show and hide a cart.
-import { hide } from "./hide"; // open:hide
+import { hide } from "./hide"; // use:hide
 </script>
 <template>
   <button onclick="show(); hide()">show or hide</button> <!-- open:show -->

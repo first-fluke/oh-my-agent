@@ -144,6 +144,8 @@ pub struct Names {
     pub supplied: BTreeSet<ProjectPath>,
     /// Those of them that only the compiler of a framework understands, and that import it from nowhere.
     pub unimported: BTreeSet<ProjectPath>,
+    /// Those like `cart.vue` whose scripts the compiler reads, and where these stand, in UTF-16 units.
+    pub pages: HashMap<ProjectPath, Vec<Range<u32>>>,
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
     /// The files that use its module as an object, and all that have one of them somewhere in their chain of imports.
@@ -187,6 +189,7 @@ impl Names {
             files: BTreeSet::from([file.clone()]),
             supplied: BTreeSet::new(),
             unimported: BTreeSet::new(),
+            pages: HashMap::default(),
             as_property: false,
             holders: BTreeSet::new(),
             behind_lost: BTreeSet::new(),

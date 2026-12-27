@@ -44,7 +44,7 @@ impl Search<'_> {
                 let module = &places[0].0;
                 let file = pages.homes[module];
                 let text = self.texts.text(file);
-                let script = compiler.tree_of(&pages.scripts[file])?;
+                let script = compiler.tree_of(&pages.scripts[file].module)?;
                 let module = compiler.tree_of(module)?;
                 let page = Declared::of(file, text.as_str(), &script.tree, &module.tree);
                 let places = places.iter();

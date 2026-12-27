@@ -88,12 +88,12 @@ const total = 1;
 === src/Model.vue
 <script setup lang="ts">
 // In a script a text can be a `keyof Cart`, and only the compiler knows that.
-const total = defineModel<number>("total"); // open:Cart/total
+const total = defineModel<number>("total");
 const props = withDefaults(defineProps<{ cartTotal?: number }>(), { cartTotal: 1 });
 </script>
 === src/List.vue
 <script setup>
-defineProps(["total", "cartTotal"]); // open:Cart/total open:Cart/cartTotal
+defineProps(["total", "cartTotal"]);
 </script>
 === src/Object.vue
 <script lang="ts">
@@ -114,7 +114,7 @@ export default defineComponent({ props: { ...cartProps, total: Number } });
 </script>
 === src/Function.vue
 <script lang="ts">
-export default defineComponent((props: CartProps) => () => props.note, { props: ["total"] }); // open:Cart/total
+export default defineComponent((props: CartProps) => () => props.note, { props: ["total"] });
 </script>
 === src/Without.vue
 <script setup lang="ts">

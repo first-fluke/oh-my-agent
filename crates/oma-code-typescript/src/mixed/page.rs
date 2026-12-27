@@ -32,6 +32,11 @@ pub fn page<'n>(
         tags: Tags::new(path, text, reach),
         is_svelte,
         is_markdown: kind == "mdx",
+        is_typed: false,
+        has_nested_script: false,
+        checks_script: true,
+        depth: 0,
+        scripts: Vec::new(),
         canvas: Canvas::new(source),
         script: Canvas::new(source),
         generic: Canvas::new(source),
@@ -50,15 +55,41 @@ pub fn page<'n>(
             let begin = part.start + piece.len() - piece.trim_start_matches('-').len();
             let end = part.start + piece.strip_suffix("\n---").unwrap_or(piece).len();
             page.canvas.put(begin, &text[begin..end.max(begin)]);
+            // An Astro frontmatter fence has to come first. MDX statements must be complete blocks.
+            let before = text[..part.start].trim();
+            if page.is_markdown {
+                let esm = page.scripts.is_empty() && before.is_empty()
+                    || page
+                        .scripts
+                        .last()
+                        .is_some_and(|last| text[last.end..part.start].trim().is_empty());
+                if esm && !piece.trim().contains('\n') {
+                    page.scripts.push(begin..end.max(begin));
+                }
+            } else if before.is_empty() {
+                page.scripts.push(begin..end.max(begin));
+            }
         }
     }
-    let mut modules = Modules::new(names, &page.texts, page.runs);
-    // The braces of Svelte have no tags in them.
-    let ending = if is_svelte { "ts" } else { "tsx" };
+    if !page.checks_script {
+        page.scripts.clear();
+    }
+    let mut modules = Modules::new(names, &page.texts, page.scripts, page.runs);
+    let ending = match (is_svelte, page.is_typed) {
+        (false, _) => "tsx",
+        // The braces of Svelte have no tags in them.
+        (true, true) => "ts",
+        (true, false) => "js",
+    };
     modules.add(path, ".oma", ending, &page.canvas, TAIL)?;
     modules.add(path, ".comments.oma", "ts", &page.comments, TAIL)?;
     match is_svelte {
-        true => modules.add(path, ".generic.oma", "ts", &page.generic, GENERIC_TAIL)?,
+        true => {
+            modules.add(path, ".generic.oma", "ts", &page.generic, GENERIC_TAIL)?;
+            if page.has_nested_script {
+                modules.add(path, ".script.oma", "js", &page.script, TAIL)?;
+            }
+        }
         // In Astro a script in the page sees nothing of what stands around it.
         false => modules.add(path, ".script.oma", "ts", &page.script, TAIL)?,
     }
@@ -72,6 +103,14 @@ struct Page<'t> {
     tags: Tags<'t>,
     is_svelte: bool,
     is_markdown: bool,
+    /// Its scripts say that they are TypeScript.
+    is_typed: bool,
+    has_nested_script: bool,
+    checks_script: bool,
+    /// So many elements and blocks of Svelte are around a place.
+    depth: usize,
+    /// See [`Modules::scripts`].
+    scripts: Vec<Range<usize>>,
     canvas: Canvas<'t>,
     script: Canvas<'t>,
     /// The parameters of a type in `<script generics="T extends Cart">`.
@@ -85,6 +124,12 @@ struct Page<'t> {
     /// See [`Modules::runs`].
     runs: Vec<Range<usize>>,
 }
+
+/// These have no end.
+const VOID: [&str; 14] = [
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source",
+    "track", "wbr",
+];
 
 /// What stands around braces.
 enum Around {
@@ -109,6 +154,9 @@ impl Page<'_> {
             true => word_of_svelte(&self.text[begin..end]),
             false => "",
         };
+        self.depth += usize::from(word.starts_with('#'));
+        let is_end = word.starts_with('/');
+        self.depth = self.depth.saturating_sub(usize::from(is_end));
         let code = begin + word.len()..end;
         self.is_text(begin..code.start);
         let mut inside = Reader {
@@ -166,6 +214,11 @@ impl Page<'_> {
         let is_open = !text[part.clone()].starts_with("</");
         let has_text = is_open && ["script", "style"].contains(&tag_name);
         let is_svelte = self.is_svelte;
+        if !is_open {
+            self.depth = self.depth.saturating_sub(1);
+        } else if !has_text && !text[part.clone()].ends_with("/>") && !VOID.contains(&tag_name) {
+            self.depth += 1;
+        }
         let head = match has_text {
             true => part.start..tag(text, part.start, is_svelte),
             false => part.clone(),
@@ -179,10 +232,16 @@ impl Page<'_> {
                 self.is_text(own);
             }
         }
+        let mut seen = BTreeSet::new();
         for attribute in attributes(text, head.clone(), is_svelte) {
             let settled = self.tags.settled(taker, &attribute, self.names);
             let Attribute { name, value } = attribute;
             let called = &text[name.clone()];
+            if is_svelte && self.checks_script {
+                // Svelte rejects a duplicate attribute or a comment in place of a shorthand before checking the script.
+                let key = called.strip_prefix("bind:").unwrap_or(called);
+                self.checks_script = !called.starts_with("{/*") && seen.insert(key);
+            }
             if called.starts_with('{') {
                 // `{...{ onclick: "total()" }}`
                 self.runs.push(name.clone());
@@ -202,12 +261,18 @@ impl Page<'_> {
                 self.canvas.put(code.start, &text[code]);
             }
             let Some(value) = value else { continue };
+            self.is_typed |= tag_name == "script"
+                && self.depth == 0
+                && called == "lang"
+                && ["ts", "typescript"].contains(&&text[value.clone()]);
             let word = called.split_once(':').map(|(word, _)| word);
             let is_used = word.is_some_and(|word| WORDS.contains(&word));
             if !is_used && can_run(called, &text[value.clone()]) {
                 self.runs.push(value.clone());
             }
             if is_svelte && has_text && called == "generics" {
+                // A type parameter can hide a declaration from the module script.
+                self.checks_script = false;
                 self.generic.take_generic(value);
             } else if text[..value.start].ends_with(['"', '\'']) {
                 let runs = self.reach.everyone && can_run(called, &text[value.clone()]);
@@ -232,9 +297,13 @@ impl Page<'_> {
                     // <script>{`total()`}</script>
                     self.runs.push(head.end..end);
                 }
-                let canvas = match self.is_svelte {
-                    true => &mut self.canvas,
-                    false => &mut self.script,
+                // Only the browser runs one inside of something, and it sees nothing of the component.
+                let canvas = if is_svelte && self.depth == 0 {
+                    self.scripts.push(head.end..end);
+                    &mut self.canvas
+                } else {
+                    self.has_nested_script = true;
+                    &mut self.script
                 };
                 canvas.take(head.end..end, [";", ";"]);
             }

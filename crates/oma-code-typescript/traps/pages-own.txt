@@ -89,15 +89,15 @@ export default defineComponent({ data: () => window.shop });
 </template>
 === src/Variable.vue
 <script setup lang="ts">
-const { total } = window.shop; // open:Cart/total
+const { total } = window.shop; // use:Cart/total
 </script>
 <template>
   <p>{{ total }}</p>
 </template>
 === src/Imported.vue
 <script setup lang="ts">
-import { total } from "./common"; // open:Basket/total open:Cart/total
-const row: { total: number } = { total }; // open:Basket/total open:Cart/total
+import { total } from "./common"; // open:Basket/total
+const row: { total: number } = { total }; // open:Basket/total
 defineProps<{ total: number }>();
 </script>
 <template>
@@ -105,7 +105,7 @@ defineProps<{ total: number }>();
 </template>
 === src/Global.vue
 <script lang="ts">
-declare global { interface Shop { total: number } } // open:Cart/total
+declare global { interface Shop { total: number } }
 interface Row { total: number }
 </script>
 === src/Broken.vue
@@ -126,7 +126,7 @@ const = {
 {#each rows as row}{row.total}{/each} <!-- open:Cart/total -->
 === src/Typed.svelte
 <script lang="ts">
-  let { total }: CartProps = $props(); // open:Cart/total
+  let { total }: CartProps = $props(); // use:Cart/total
 </script>
 <p>{total}</p>
 === src/Lower.svelte
@@ -165,7 +165,7 @@ This is another one: {props.total} {/* open:Cart/total */}
 // Further inside another variable can have the same name.
 interface Row { total: number }
 const row: Row = { total: 1 }, line: Row = row, one: Row = line;
-const show = (row: CartProps) => row.total; // open:Cart/total
+const show = (row: CartProps) => row.total; // use:Cart/total
 const sum = one.total;
 defineProps<{ carts: any[] }>();
 </script>
@@ -177,14 +177,14 @@ defineProps<{ carts: any[] }>();
 <script setup lang="ts">
 interface Row { total: number }
 function show<Row extends CartProps>(row: Row) {
-  return row.total; // open:Cart/total
+  return row.total; // use:Cart/total
 }
 </script>
 === src/Asked.vue
 <script setup lang="ts">
 interface Row { total: number }
 const row: Row = { total: 1 }, line: Row = { total: 2 };
-if (isCart(row)) save(row.total); // open:Cart/total
+if (isCart(row)) save(row.total);
 </script>
 <template>
   <p v-if="isCart(line)">{{ line.total }}</p> <!-- open:Cart/total -->

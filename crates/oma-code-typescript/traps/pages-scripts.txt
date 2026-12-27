@@ -1,0 +1,170 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart { total: number; value?: number } // is:Cart/total
+export interface Other { total: string }
+export interface Ref<T> { value: T }
+export declare function ref<T>(one: T): Ref<T>;
+export declare function save(one: Cart): void;
+export declare function print(one: Other): void;
+export const cart: Cart = { total: 1 }; // use:Cart/total is:cart
+export const carts = [cart]; // use:cart
+export const other = { total: "one" };
+=== src/Setup.vue
+<script setup lang="ts">
+import { cart, carts, other, print, ref, save } from "./cart"; // use:cart
+import type { Cart } from "./cart";
+const own = { total: "one" }, boxed = ref(cart); // use:cart
+const { total } = cart, { total: sum } = other; // use:Cart/total use:cart
+const label = own.total + other.total + cart.total; // use:Cart/total use:cart
+const all = carts.map((one) => one.total + boxed.value.total); // use:Cart/total
+save({ total: 1 }); // use:Cart/total
+print({ total: "one" });
+function show({ total }: Cart, one: { total: string }) { return total + one.total; } // use:Cart/total
+const props = defineProps<Cart>();
+const first = props.total; // open:Cart/total
+const { data } = await useCart();
+const second = data.total; // open:Cart/total
+track({ total: 1 }); // open:Cart/total
+const third = JSON.parse("1").total; // open:Cart/total
+</script>
+<template>
+  <p>{{ first }} {{ label }} 😀</p>
+</template>
+=== src/Emoji.vue
+<template><p>😀 {{ 1 }}</p></template>
+<script setup lang="ts">
+import { cart } from "./cart"; // use:cart
+const own = "😀" + cart.total, one = { total: own }; // use:Cart/total use:cart
+</script>
+=== src/Options.vue
+<script lang="ts">
+import { cart, other } from "./cart"; // use:cart
+import type { Cart } from "./cart";
+export default {
+  props: { cart: Object },
+  data() {
+    return { shown: cart, sum: other.total + cart.total }; // use:Cart/total use:cart
+  },
+  methods: {
+    show() { return this.shown.total; }, // open:Cart/total
+    later() { const self = this; return () => self.shown.total; }, // open:Cart/total
+    print(one: Cart) { return one.total; }, // use:Cart/total
+  },
+};
+class Row { cart = other; show() { return this.cart.total; } }
+</script>
+=== src/Plain.vue
+<script setup>
+import { cart, other } from "./cart"; // use:cart
+/** @type {import("./cart").Cart[]} */
+const rows = [];
+/** @param {import("./cart").Other} one */
+const show = (one) => one.total + other.total;
+const sum = rows[0].total + cart.total; // use:Cart/total use:cart
+</script>
+=== src/Both.vue
+<script lang="ts">
+import { cart } from "./cart"; // use:cart
+export const label = { total: "one" };
+export const sum = cart.total; // use:Cart/total use:cart
+</script>
+<script setup lang="ts">
+const shown = label.total + cart.total; // use:Cart/total use:cart
+</script>
+=== src/Twice.vue
+<script lang="ts">
+import { cart as one } from "./cart"; // open:cart
+export const sum = one.total; // open:Cart/total open:cart
+</script>
+<script setup lang="ts">
+const one = { total: "one" }; // open:Cart/total open:cart
+const shown = one.total; // open:Cart/total open:cart
+</script>
+=== src/Broken.vue
+<script setup lang="ts">
+import { cart, other } from "./cart"; // use:cart
+const sum = cart.total; // use:Cart/total use:cart open:Cart/total open:cart
+const own = { total: "one" ); // open:Cart/total
+const next = other.total; // open:Cart/total
+</script>
+=== src/Row.svelte
+<script lang="ts" module>
+  import { cart } from "./cart"; // use:cart
+  export const label = { total: "one" };
+</script>
+<script lang="ts">
+  import { other, type Cart } from "./cart";
+  let { row, rest }: { row: Cart; rest: any } = $props();
+  const sum = row.total + cart.total; // use:Cart/total use:cart
+  const shown = label.total + other.total;
+  const third = rest.total; // open:Cart/total
+  let held = $state({ total: 1 }); // open:Cart/total
+</script>
+<svelte:head>
+  <script>const own = { total: 1 };</script> <!-- open:Cart/total -->
+</svelte:head>
+<p>{sum} {shown} {third}</p>
+=== src/Plain.svelte
+<script>
+  import { cart, other } from "./cart"; // use:cart
+  /** @type {import("./cart").Cart} */
+  export let row;
+  const sum = row.total + cart.total + other.total; // open:Cart/total use:cart
+</script>
+<p>{sum}</p>
+=== src/Generic.vue
+<script lang="ts">
+interface Row { total: string }
+</script>
+<script setup lang="ts" generic="Row extends Cart">
+import type { Cart } from "./cart";
+const row: Row = getRow();
+const count = row.total; // open:Cart/total
+</script>
+=== src/Conflict.vue
+<script setup lang="ts">
+import { cart } from "./cart"; // open:cart
+const count = cart.total; // open:Cart/total open:cart
+</script>
+=== src/Conflict.vue.oma.ts
+export const count = 1;
+=== src/Store.svelte
+<script lang="ts">
+  import type { Cart } from "./cart";
+  declare const row: Cart & { $total: number };
+  const count = row.$total; // open:Cart/total
+</script>
+=== src/Arguments.svelte
+<script lang="ts">
+  import type { Cart } from "./cart";
+  let { row = $bindable({ total: 1 }) }: { row: Cart } = $props(); // open:Cart/total
+  let rows: Cart[] = $state([{ total: 1 }]); // open:Cart/total
+  const sum = rows[0].total + row.total; // use:Cart/total
+</script>
+=== src/Page.astro
+---
+import { cart, other, type Cart } from "./cart"; // use:cart
+interface Props { row: Cart }
+const { row } = Astro.props as Props;
+const sum = row.total + cart.total + other.total; // use:Cart/total use:cart
+const { total } = Astro.props; // open:Cart/total
+---
+<p>{sum}</p>
+<script>
+  import { cart } from "./cart"; // open:cart
+  console.log(cart.total); // open:Cart/total open:cart
+</script>
+=== src/page.mdx
+import { cart, other } from "./cart"; // use:cart
+
+export const sum = cart.total + other.total; // use:Cart/total use:cart
+
+Text with a total.

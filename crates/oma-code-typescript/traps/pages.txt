@@ -57,7 +57,7 @@ const label = "a cart and its total";
 === src/Page.svelte
 <script lang="ts">
   // The total of a cart.
-  import { cart } from "./cart"; // open:cart
+  import { cart } from "./cart"; // use:cart
   const label = "a cart and its total";
 </script>
 <b title="the total of a cart" total="1">the total of a cart</b>
@@ -68,7 +68,7 @@ const label = "a cart and its total";
 === src/Page.vue
 <script setup lang="ts">
 // The total of a cart.
-import { cart } from "./cart"; // open:cart
+import { cart } from "./cart"; // use:cart
 const label = "a cart and its total";
 </script>
 <template>
@@ -76,7 +76,7 @@ const label = "a cart and its total";
   <b :title="cart /* the total of a cart */" /> <!-- open:cart -->
 </template>
 === src/typed.mdx
-import { cart } from "./cart" // open:cart
+import { cart } from "./cart" // use:cart
 
 {/** @typedef {import("./cart").Cart} Props */} {/* open:Cart */}
 {/**
@@ -102,7 +102,7 @@ behind it, and one more ` in the total of a cart.
 <cart class="total" slot="a total" title="cart">the total</cart>
 === src/Typed.astro
 ---
-import { cart } from "./cart"; // open:cart
+import { cart } from "./cart"; // use:cart
 ---
 <Row column="total" /> <!-- open:Cart/total -->
 <Row column="the total" title='of a cart' />
