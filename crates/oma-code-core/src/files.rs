@@ -10,7 +10,7 @@ use crate::gitignore::Gitignore;
 use crate::packs::Packs;
 use crate::system::{Kind, State, There, apfs, inside, there};
 use crate::threads::parallel_from;
-use crate::{Context, Open, ProjectPath, Refusal, Why};
+use crate::{Context, Found, Open, ProjectPath, Refusal, Why};
 
 /// Where version control keeps its own data: no files of the project.
 const STORES: [&str; 4] = [".git", ".hg", ".jj", ".svn"];
@@ -622,11 +622,52 @@ fn read_folder(folder: &Path) -> std::io::Result<Vec<Entry>> {
     std::fs::read_dir(folder)?.map(entry).collect()
 }
 
+/// A walk for whoever does not need all files: it goes only into some folders.
+pub(crate) struct ShortWalk<'a>(Walk<'a>);
+
+/// What it comes by: files, and the repositories inside with their paths and a slash behind them.
+type Short = (Found<Vec<ProjectPath>>, Vec<(String, Repository)>);
+
+impl<'a> ShortWalk<'a> {
+    pub(crate) fn new(context: &'a Context) -> Self {
+        Self(Walk::new(context, false))
+    }
+
+    /// The repository that the project belongs to, the folder in which it begins, and what leads from there to the root of
+    /// the project: nothing, or like `packages/app/`.
+    pub(crate) fn repository(&self) -> Option<(&Repository, &Path, &str)> {
+        let Self(walk) = self;
+        Some((walk.repository.as_ref()?, walk.top, &walk.prefix))
+    }
+
+    /// The files that Git would add in the root of the project and in the folders that `goes_into` takes. It gets the path of
+    /// each folder that this comes by, from the top of the repository on.
+    pub(crate) fn files(&self, goes_into: impl Fn(&str) -> bool + Sync) -> Result<Short, Refusal> {
+        let Self(walk) = self;
+        let look = |folder: Folder, seen: &mut Seen| match walk.context.check() {
+            Ok(()) => {
+                let mut inner = walk.look(&folder, seen);
+                inner.retain(|inner| goes_into(&inner.path));
+                inner
+            }
+            Err(_) => Vec::new(),
+        };
+        let (mut files, mut open, mut repositories) = (Vec::new(), Vec::new(), Vec::new());
+        for seen in parallel_from(vec![walk.start(&ProjectPath::root())], look) {
+            files.extend(seen.files.into_iter().map(|(path, _)| path));
+            open.extend(seen.listed.open);
+            repositories.extend(seen.repositories);
+        }
+        walk.context.check()?;
+        Ok((Found::new(files, open), repositories))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Root;
     use crate::testing::{Project, dice, git};
-    use crate::{Found, Root};
 
     /// What Git says about the files of a worktree.
     fn known_to_git(project: &Project, folder: &str) -> Vec<String> {

@@ -16,6 +16,7 @@ mod guard;
 mod item;
 mod limits;
 mod memory;
+mod named;
 mod packs;
 mod place;
 mod process;
