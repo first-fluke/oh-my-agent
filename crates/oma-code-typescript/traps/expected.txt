@@ -152,3 +152,9 @@ export const second = field({
   unless: "",
   run() { this.when; }, // more:Options/when
 });
+declare function register<T, F extends Options = Options>(options: F & { test?: (one: T) => unknown }): F;
+export const third = register({
+  when: "", // open:Options/when
+  test: (one: string) => one,
+  run() { this.when; }, // more:Options/when
+});

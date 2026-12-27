@@ -282,6 +282,18 @@ impl Case {
         if !less.is_empty() && less.iter().all(is_key) && more.iter().all(is_same) {
             return true;
         }
+        // `register({ total: 1, run() { this.total } })` with `register<T extends Cart>(cart: T & { note?: string })`: while
+        // the compiler makes `T` from the object, `this` has the type that the function takes, and afterwards that of the
+        // object. The server keeps what it has found first, so what it says here depends on what it was asked before.
+        let is_own = |one: &There| one.place.path == here && is_same(one);
+        let is_behind_this = self.around().0.ends_with("this.") && !more.is_empty();
+        if is_behind_this
+            && !less.is_empty()
+            && more.iter().chain(&less).all(is_same)
+            && (more.iter().all(is_own) || less.iter().all(is_own))
+        {
+            return true;
+        }
         // `this` can be a parameter. Whether the server knows that depends on what it did before.
         let is_this = self.word == "this";
         let is_near = |one: &There| less.iter().any(|other| other.line() == one.line());
