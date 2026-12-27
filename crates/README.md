@@ -153,9 +153,9 @@ Its parser also tells `oma-code-syntax` what a file declares, without a project,
 it notes a mistake and goes on, and an answer names each of these places as not understood. It calls itself for whatever
 lies inside of something else and knows no limit, so a text is read on a stack that is large enough for all its signs and
 words, and most fit into the smallest one that a question has. A mistake in JavaScript can be a type of Flow. Then the text
-is read again, and those of them that TypeScript does not have are made neutral before (`flow.rs`). The declarations of
-Python and Dart come from grammars of tree-sitter. Whatever parser a language has, it hands in what it finds at the same
-place, `collect.rs`.
+is read again, and those of them that TypeScript does not have are made neutral before (`flow.rs`). What a file of Python
+declares is read by the parser that `ty` has, which goes on behind a mistake in the same way, and what one of Dart does by
+a grammar of tree-sitter. Whatever parser a language has, it hands in what it finds at the same place, `collect.rs`.
 
 Its library is a part of `oma-code`, too. When an answer names a place there, the file is written to
 `oma-code-<user>/typescript/<version>` in the temporary folder, where somebody can open it. When it cannot be written, the
@@ -169,9 +169,7 @@ before that pays. So in `oma-code-memory` blocks up to 32 KB lie one behind the 
 one that is given back is for the next one of its size, in every thread. Larger blocks come from the allocator of the
 system and go back to it.
 
-The parsers of Python and Dart are C code and get their memory from there as well. So do the scanners of their grammars, because
-`.cargo/config.toml` has a setting for that: the one of Python makes a list anew at every word, and the C library of musl
-serves one thread at a time.
+The parser of tree-sitter is C code and gets its memory from there as well.
 
 Small ones stay in the process until it ends. So what the process has does not fall when a compiler gives its memory
 back, and the limit of a question counts all of it. Whoever wants to know whether there is room for more takes off
@@ -757,9 +755,9 @@ crates are made for the compiler alone and can change with every version, and on
 
 `ty` is a part of the program, too. For another version of it, take the commit of [Ruff](https://github.com/astral-sh/ruff) to
 which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the tag of that version, and write it into
-`oma-code-ty/Cargo.toml` in place of the old one. The version belongs into `VERSION` in `oma-code-ty/src/lib.rs`. The
-crates are made for Ruff alone and can change with every version, and only this crate names them. The known questions show
-whether the answers are the same.
+`Cargo.toml` and `oma-code-ty/Cargo.toml` in place of the old one. The version belongs into `VERSION` in
+`oma-code-ty/src/lib.rs`. The crates are made for Ruff alone and can change with every version. Only this crate names them,
+and `python.rs` in `oma-code-syntax` the parser. The known questions show whether the answers are the same.
 
 In `oma-code.json`, `linux-x64-musl` and `linux-arm64-musl` are Linux without glibc, such as Alpine. They get the same
 program as `linux-x64` and `linux-arm64`.

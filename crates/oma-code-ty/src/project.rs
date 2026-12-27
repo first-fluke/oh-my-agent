@@ -820,6 +820,35 @@ class Cart:
         );
     }
 
+    /// The check waits for the helpers at its end, so they do not begin with a long file that it perhaps does not need.
+    #[test]
+    fn a_long_file() {
+        let long = "size = 1\n".repeat(50_000);
+        let project = testing::Project::new(&[
+            ("amounts.py", &(long.clone() + "class Amount: ...\n")),
+            (
+                "cart.py",
+                "from amounts import Amount\nfrom counts import Count\nclass Cart:\n    total: Amount\n    count: Count\n",
+            ),
+            ("counts.py", "class Count: ...\n"),
+            ("main.py", ""),
+            ("sizes.py", &long),
+        ]);
+        let text = "from cart import Cart\nfrom sizes import size\nCart().total, Cart().count\n";
+        let read = read_by(&project, &json!({}), &[("main.py", text)], Ahead::alone);
+        let needed = [
+            ("cart.py", false),
+            ("counts.py", true),
+            ("main.py", false),
+            // This one is needed for certain.
+            ("sizes.py", false),
+        ];
+        assert_eq!(
+            read,
+            needed.map(|(file, is_guess)| (absolute(&project, file), is_guess))
+        );
+    }
+
     /// Whoever ends all threads waits until they have let go of their copies of `ty`.
     #[test]
     fn helpers_that_have_to_end() {

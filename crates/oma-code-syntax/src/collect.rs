@@ -32,12 +32,26 @@ pub(crate) struct Gap {
     /// Where the statement or the member around it begins. What stands there in front of the gap can also be something else
     /// than the parser says.
     pub begin: usize,
+    /// And where it ends. A declaration directly behind it can have lost its decorators to it.
+    pub end: usize,
 }
 
 impl Gap {
     pub fn new(range: Range<usize>) -> Self {
-        let begin = range.start;
-        Self { range, begin }
+        let (begin, end) = (range.start, range.end);
+        Self { range, begin, end }
+    }
+
+    /// Comes behind these. The next mistakes in the same statement are only what comes of the first one.
+    pub fn add_to(self, gaps: &mut Vec<Self>) {
+        match gaps.last_mut() {
+            Some(last) if self.begin <= last.end => {
+                last.range.end = last.range.end.max(self.range.end);
+                last.begin = last.begin.min(self.begin);
+                last.end = last.end.max(self.end);
+            }
+            _ => gaps.push(self),
+        }
     }
 }
 
@@ -59,6 +73,8 @@ pub(crate) struct Collector<'a> {
     symbols: Vec<Symbol>,
     depth: usize,
     gaps: Vec<Gap>,
+    /// Where the first statement begins that has one.
+    first_gap: usize,
     /// Has every bracket its partner? Nobody asks when all was understood.
     is_balanced: bool,
 }
@@ -80,6 +96,7 @@ impl<'a> Collector<'a> {
             symbols: Vec::new(),
             depth: 0,
             gaps: Vec::new(),
+            first_gap: usize::MAX,
             is_balanced: true,
         }
     }
@@ -108,6 +125,11 @@ impl<'a> Collector<'a> {
         self.path
     }
 
+    /// The text of the file, with its lines.
+    pub fn source(&self) -> &'a SourceText {
+        self.text
+    }
+
     pub fn whole_text(&self) -> &'a str {
         self.text.as_str()
     }
@@ -119,14 +141,22 @@ impl<'a> Collector<'a> {
 
     /// The parser has not understood this.
     pub fn miss(&mut self, gaps: impl IntoIterator<Item = Gap>, is_balanced: bool) {
-        self.gaps.extend(gaps);
+        for gap in gaps {
+            self.first_gap = self.first_gap.min(gap.begin);
+            self.gaps.push(gap);
+        }
         self.is_balanced &= is_balanced;
+    }
+
+    /// Has the parser missed something in front of this place, or in the statement around it?
+    pub fn is_behind_gap(&self, at: usize) -> bool {
+        self.first_gap <= at
     }
 
     /// Reads the body of a function, a class or something else that declarations can lie in.
     pub fn enter(&mut self, body: impl Piece, read: impl FnOnce(&mut Self)) {
         if self.depth == DEEPEST {
-            self.gaps.push(Gap::new(body.range()));
+            self.miss([Gap::new(body.range())], true);
             return;
         }
         self.depth += 1;

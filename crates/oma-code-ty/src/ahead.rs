@@ -9,6 +9,7 @@
 //! stands under a name, and go on with the names in there. The check needs nearly all that they find.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::fs;
 use std::mem;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{Builder, JoinHandle};
@@ -46,13 +47,18 @@ const USUAL: [&str; 10] = [
 /// `ty` asks a class for these when somebody calls it.
 const MAKING: [&str; 2] = ["__init__", "__new__"];
 
+/// On a guess the helpers read no file that is longer than this, in bytes. Perhaps the check does not need it, and at its
+/// end it waits for the one that they are at. Each 100 KB take 3 ms and 3 MB. The longest file that a known question
+/// needs has 306 KB.
+const LONGEST_GUESS: u64 = 400_000;
+
 /// A name in a file, and what is asked of it: `shop.Cart.total` is `shop`, `Cart` and `total`.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Asked {
     dotted: Vec<Name>,
-    /// Does a file that somebody asks about name it itself, or is it a class above such a one? Then the check needs those
-    /// of its members that are named there as well, and here is where they [stand](Left::members). Of others it mostly
-    /// needs no member.
+    /// Does a file that somebody asks about name it itself, or is it a class above such a one? Then the check needs
+    /// those of its members that are named there as well, and here is where they [stand](Left::members). Of others it
+    /// mostly needs no member.
     near: Option<usize>,
 }
 
@@ -286,7 +292,11 @@ impl Work {
             let needed = left.files.get(&file);
             needed.is_none_or(|needed| needed.is_certain)
         };
-        guessing(!is_certain(&self.left()));
+        let is_guess = !is_certain(&self.left());
+        if is_guess && is_long(db, file) {
+            return;
+        }
+        guessing(is_guess);
         semantic_index(db, db.program_file(file));
         let mut left = self.left();
         let Some(needed) = left.files.get_mut(&file) else {
@@ -308,6 +318,13 @@ impl Work {
             left.need(file, asked, false);
         }
     }
+}
+
+/// Is it too long for a guess? Those of the standard library are not.
+fn is_long(db: &ProjectDatabase, file: File) -> bool {
+    let path = file.path(db).as_system_path();
+    let file = path.and_then(|path| fs::metadata(path.as_std_path()).ok());
+    file.is_some_and(|file| file.len() > LONGEST_GUESS)
 }
 
 /// Where the names lead that somebody needs of a file: other files, and names in there.
