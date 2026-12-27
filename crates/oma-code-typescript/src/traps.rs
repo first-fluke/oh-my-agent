@@ -584,6 +584,7 @@ fn references_in_lines_that_begin_like_a_comment() {
 /// Whoever gives a member or an export another name has to change the texts that name it, too.
 #[test]
 fn references_in_texts() {
+    check(include_str!("../traps/sight.txt"), false);
     check(include_str!("../traps/texts.txt"), false);
 }
 

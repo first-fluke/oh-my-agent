@@ -152,6 +152,9 @@ pub struct Names {
     pub as_property: bool,
     /// The files that use its module as an object, and all that have one of them somewhere in their chain of imports.
     holders: Rc<BTreeSet<ProjectPath>>,
+    /// The files in which something can have the type to which the member belongs, because they have it behind an import.
+    /// Nothing when a declaration that holds without one knows it.
+    pub typed: Option<BTreeSet<ProjectPath>>,
     /// The same only in these files. They see something from a file that is not there, and that can use the module
     /// as an object.
     pub behind_lost: BTreeSet<ProjectPath>,
@@ -196,6 +199,7 @@ impl Names {
             pages: HashMap::default(),
             as_property: false,
             holders: Rc::default(),
+            typed: None,
             behind_lost: BTreeSet::new(),
             loads: HashMap::default(),
             foreign: HashMap::default(),
@@ -412,6 +416,9 @@ impl Finder<'_> {
         if candidates.is_none_or(|files| files.iter().any(is_page)) {
             self.handed_on(&mut sight.reach)?;
         }
+        if !sight.is_wide() && sight.reach.len() > names.files.len() {
+            names.typed = self.importing(&names.files, &sight.reach)?;
+        }
         names.for_everyone = sight.is_wide();
         names.speaking.extend(sight.speaking.iter().cloned());
         names.files.extend(sight.with_name(names, None)?);
@@ -490,6 +497,46 @@ impl Finder<'_> {
             }
         }
         Ok(())
+    }
+
+    /// An import can bring the type into another file, even if some project settings are missing.
+    /// Keep every path that can be an import. A route or a name supplied by a tool can bring in a value without one.
+    fn importing(
+        &self,
+        files: &BTreeSet<ProjectPath>,
+        reach: &BTreeSet<ProjectPath>,
+    ) -> Result<Option<BTreeSet<ProjectPath>>, Refusal> {
+        let mut loaded = self.graph.loading(files.iter().cloned())?;
+        if reach.is_subset(&loaded) {
+            return Ok(None);
+        }
+        let mut more: Vec<_> = loaded.iter().cloned().collect();
+        while let Some(file) = more.pop() {
+            self.graph.check()?;
+            let mut source = Modules::default();
+            for next in self.graph.importers(&file) {
+                if loaded.contains(next) {
+                    continue;
+                }
+                if source.files().is_empty() {
+                    self.graph.add(&file, &mut source);
+                }
+                let statements = self.texts.statements(next);
+                let sees = |spec: &String| self.graph.means(spec, next, &source);
+                if is_mixed(next)
+                    || self.graph.is_unsure(next, &source)
+                    || statements.paths().any(sees)
+                    || statements.loads.iter().any(|one| sees(&one.path))
+                {
+                    if self.graph.speaks_for_everyone(next) {
+                        return Ok(None);
+                    }
+                    loaded.insert(next.clone());
+                    more.push(next.clone());
+                }
+            }
+        }
+        Ok(Some(loaded))
     }
 
     /// Finds the modules that pass a name on, what they call it, and the files that use them.

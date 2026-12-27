@@ -1,0 +1,32 @@
+=== package.json
+{"name":"cart"}
+=== tsconfig.json
+{"compilerOptions":{"strict":true,"module":"esnext","moduleResolution":"bundler","target":"es2022","types":[]}}
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export const cart: Cart = { total: 1 }; // use:Cart/total
+=== src/load.ts
+import type { Cart } from "./cart";
+import type { Lost } from "missing";
+const pages = import.meta.glob("./*.ts");
+const one: Lost = { total: 2 }; // open:Cart/total
+const y = one.total; // open:Cart/total
+const good: Cart = { total: 3 }; // use:Cart/total
+=== src/show.ts
+import type { Lost } from "missing";
+const pages = import.meta.glob("./*.ts");
+const one: Lost = { total: 2 }; // open:Cart/total
+const x = one.total; // open:Cart/total
+const y = unknown.total;
+const z = JSON.parse("").total; // open:Cart/total
+=== src/strings.ts
+import type { Lost } from "missing";
+const text = "./cart";
+const one: Lost = { total: 2 };
+const x = one.total;
+const y = unknown.total;
+=== src/unknown.ts
+import type { Lost } from "./not-a-real-module";
+const text = "./cart";
+const two: Lost = { total: 2 }; // open:Cart/total
+const name = two.total; // open:Cart/total
