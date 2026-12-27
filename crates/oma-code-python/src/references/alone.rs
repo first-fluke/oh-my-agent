@@ -22,7 +22,7 @@ use crate::kin::is_exact;
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope as Reach, is_usual, module_path};
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
-use crate::tokens::{Role, in_name};
+use crate::tokens::{Kind, Role, in_name};
 use crate::ty::Spot;
 use crate::values::{Value, Values};
 
@@ -557,7 +557,9 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
                         }
                         // `self.cart` is what the class says, also when that holds the module.
                         Some(_) => return Verdict::Other,
-                        None => Origin::Unclear,
+                        None => {
+                            return self.listed_modules(read, token).unwrap_or(Verdict::Unclear);
+                        }
                     }
                 }
                 origin => origin,
@@ -596,6 +598,67 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             Verdict::Unclear if mention.look == Look::Member => Verdict::Text,
             verdict => verdict,
         }
+    }
+
+    /// In `for route in [web, api]` or a test with the same list of modules,
+    /// both can say what `route.app` means even if `route` has no type.
+    fn listed_modules(&self, read: &Read, token: usize) -> Option<Verdict> {
+        let tokens = &read.tokens;
+        let [receiver] = tokens.chain(token - 1)[..] else {
+            return None;
+        };
+        let name = tokens.text(receiver);
+        let owners = read.owners(name)?;
+        let mut made = owners.made_by(owners.at(receiver)?.by);
+        let at = made.next()?;
+        if made.next().is_some() {
+            return None;
+        }
+        let (list, after) = if tokens.role_of(at) == Role::Parameter {
+            let test = crate::fixtures::asking(tokens, at)?;
+            if self.values.decorators(read, test)? != ["pytest.mark.parametrize()"] {
+                return None;
+            }
+            let call = tokens.decorators(test).find(|at| tokens.is(*at, "("))?;
+            let first = call + 1;
+            if tokens.kind(first) != Some(Kind::Text)
+                || tokens.is_bytes(first)
+                || &tokens.source().as_str()[tokens.content(first)] != name
+                || !tokens.is(first + 1, ",")
+            {
+                return None;
+            }
+            (first + 2, ")")
+        } else if tokens.before(at) == "for" && tokens.is(at + 1, "in") {
+            (at + 2, ":")
+        } else {
+            return None;
+        };
+        if !tokens.is(list, "[") {
+            return None;
+        }
+        let end = tokens.end_of_part(list + 1, &["]"])?;
+        // With `indirect` the parameter comes from a fixture instead.
+        let comma = after == ")" && tokens.is(end + 1, ",");
+        if !tokens.is(end + 1 + usize::from(comma), after) {
+            return None;
+        }
+        let mut verdict = None;
+        for at in (list + 1..end).step_by(2) {
+            if tokens.kind(at) != Some(Kind::Name) || !matches!(tokens.text(at + 1), "," | "]") {
+                return None;
+            }
+            let module @ Origin::Module(_) = self.origins.at(read, at) else {
+                return None;
+            };
+            let member = self.origins.member(&module, tokens.text(token))?;
+            let one = self.of(&member);
+            if verdict.is_some_and(|known| known != one) {
+                return None;
+            }
+            verdict = Some(one);
+        }
+        verdict
     }
 
     /// Does the package that this file makes have one of the asked files under this name?
