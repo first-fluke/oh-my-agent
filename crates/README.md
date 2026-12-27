@@ -694,8 +694,9 @@ and the name of its last job says which. The program as it is released is asked 
 
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It also asks where random names are declared and what is wrong in random files, and
-compares that with TypeScript's language server. It is started by hand after a change to that engine, with a new
-seed each time.
+compares that with TypeScript's language server. For Python it compares each answer with one for which every place
+goes to `ty`, in five projects, and fails only when the source does not explain a difference. It is started by hand
+after a change to one of these engines, with a new seed each time.
 
 The workflow `code-tool-dart.yml` compares the answers for Dart with those of its analyzer, in eight
 repositories: what every name means, where declarations are used, or what is wrong in every file. The last one

@@ -1,18 +1,24 @@
 //! Evidence for a different definition or a place left open by ty.
 //! A missing use or a new doubt always needs review.
 
+mod elsewhere;
 mod tests;
+mod text;
 
 use std::collections::BTreeSet;
 
 use oma_code_core::{Context, Declaration, Location, Open, ProjectPath, Why};
 
+use self::elsewhere::elsewhere;
+use self::text::{Led, Named};
 use super::{Question, ResultSet};
 use crate::environment::{Environments, ROUNDS};
 use crate::files::Files;
+use crate::fixtures::patches;
 use crate::mentions::{Asked, Scope};
 use crate::origins::{Origin, Origins, Read};
 use crate::tokens::{Kind, Role};
+use crate::ty::{Spot, Target};
 use crate::values::{Value, Values};
 
 pub(super) fn reason(
@@ -32,6 +38,9 @@ pub(super) fn reason(
     let tokens = &read.tokens;
     let offset = tokens.source().offset(at)?;
     let token = tokens.at(offset)?;
+    let is_asked =
+        |place: &Target| matches!(place, Target::Inside(spot) if asked.declared.contains(spot));
+    let settled = |led: Led| (led.places.iter().any(is_asked) == found).then_some(led.said);
     match (open.why, found) {
         (Why::Untyped, false)
             if asked.is_member()
@@ -44,8 +53,16 @@ pub(super) fn reason(
             };
             Some(format!("the receiver is the project module {module}"))
         }
-        (Why::Missing, false) if tokens.role_of(token) == Role::Attribute => {
-            receiver(&origins, &read, token, &asked)
+        (Why::Untyped | Why::Missing, _) if tokens.role_of(token) == Role::Attribute => {
+            // `total` in `cart.total`, when an import gives `cart`
+            let taken = || {
+                let object = tokens.chain(token.checked_sub(1)?);
+                Named::behind(tokens, &object, tokens.text(token))?.led(&files, &open.path)
+            };
+            let led = elsewhere(&files, &open.path, token).or_else(taken);
+            let is_missing = open.why == Why::Missing && !found;
+            led.and_then(settled)
+                .or_else(|| is_missing.then(|| receiver(&origins, &read, token, &asked))?)
         }
         (Why::Untyped, _)
             if asked.is_member()
@@ -55,9 +72,15 @@ pub(super) fn reason(
         {
             parameter(&origins, &read, tokens.called(token)?, &asked, found)
         }
-        (Why::Text, _) if tokens.kind(token) == Some(Kind::Text) => {
-            text(&origins, &read, token, offset, &asked, found)
-        }
+        (Why::Text, _) if tokens.kind(token) == Some(Kind::Text) => text(
+            &files,
+            &origins,
+            &read,
+            &Spot::new(&open.path, offset),
+            &asked,
+            found,
+        )
+        .and_then(settled),
         _ => None,
     }
 }
@@ -72,6 +95,9 @@ fn origins<'f>(files: &'f Files<'f>, path: &ProjectPath) -> Option<Origins<'f>> 
 
 /// Which other class or imported object owns this member?
 fn receiver(origins: &Origins, read: &Read, token: usize, asked: &Asked) -> Option<String> {
+    if !asked.is_member() && read.tokens.super_of(token).is_some() {
+        return Some("super() has members of classes, and no names of a module".to_owned());
+    }
     let values = Values::new(origins);
     match (values.before(read, token - 1)?, &asked.scope) {
         (Value::Foreign(name), Scope::Module) if !name.starts_with("builtins.") => {
@@ -147,77 +173,62 @@ fn parameter(
     ))
 }
 
-/// What object a patch or an attribute lookup changes or inspects.
+/// What a call changes or looks up when it gets this text.
 fn text(
+    files: &Files,
     origins: &Origins,
     read: &Read,
-    token: usize,
-    offset: usize,
+    spot: &Spot,
     asked: &Asked,
     found: bool,
-) -> Option<String> {
+) -> Option<Led> {
     let tokens = &read.tokens;
-    let called = tokens.called(token)?;
-    let content = tokens.content(token);
-    let text = &tokens.source().as_str()[content.clone()];
-    if text == asked.name
-        && tokens.before(called) == "."
-        && let Some(subject) = tokens.subject(token)
-    {
-        if !found
-            && !asked.is_member()
-            && tokens.is(called, "object")
-            && called >= 2
-            && tokens.is(called - 2, "patch")
-            && let Origin::Foreign(module) = origins.at(read, subject)
-            && !module.starts_with("builtins.")
-        {
-            return Some(format!(
-                "patch.object changes {module}.{text} outside the project"
-            ));
-        }
-        if found
-            && !asked.is_member()
-            && crate::fixtures::patches(read, called) == Some(true)
-            && let Origin::Made(path, name) = origins.taken(read, subject, text)
-            && name == asked.name
-            && asked.declared.iter().any(|declared| declared.path == path)
-        {
-            return Some(format!("monkeypatch changes {name} in {path}"));
-        }
+    let named = Named::new(tokens, spot)?;
+    // Any function can look for a member by a text. To be a use, it takes one that is known.
+    let is_known = || {
+        let called = tokens.called(tokens.at(spot.offset)?)?;
+        let mock = Origin::Foreign("unittest.mock.patch".to_owned());
+        Some(origins.at(read, called) == mock || patches(read, called) == Some(true))
+    };
+    if found && is_known() != Some(true) || asked.is_member() && !named.is_followed {
+        return None;
     }
-    let api = origins.at(read, called);
-    if !found
-        && asked.is_member()
-        && api == Origin::Foreign("builtins.hasattr".to_owned())
-        && text == asked.name
-        && let Origin::Foreign(receiver) = origins.at(read, tokens.subject(token)?)
-        && !receiver.starts_with("builtins.")
-    {
-        return Some(format!(
-            "hasattr looks on {receiver}, imported from outside the project"
-        ));
-    }
-    let parts: Vec<_> = text.split('.').collect();
-    if found
-        && !asked.is_member()
-        && (api == Origin::Foreign("unittest.mock.patch".to_owned())
-            || crate::fixtures::patches(read, called) == Some(true))
-        && token == called + 2
-        && content.end == offset + asked.name.len()
-        && let (Origin::Made(path, name), led) = origins.in_path(&read.path, &parts)?.swap_remove(0)
-        && led == parts.len()
-        && name == asked.name
-        && asked.declared.iter().any(|declared| declared.path == path)
-    {
-        return Some(format!(
-            "the patch target {text} resolves to {name} in {path}"
-        ));
-    }
-    None
+    named.led(files, &spot.path)
 }
 
-/// A dotted import without an alias binds the first name to the package.
+/// `ty` says nothing about a name in a line that never runs for it. At another place it does.
+pub(super) fn silent(
+    context: &Context,
+    question: &Question,
+    usual: &ResultSet,
+    full: &ResultSet,
+) -> Option<String> {
+    let Question::Definition(place) = question else {
+        return None;
+    };
+    let is_itself = |open: &Open| {
+        open.why == Why::Untyped && open.path == place.path && open.at == Some(place.at)
+    };
+    if !usual.1.is_empty() || !full.0.is_empty() || !full.1.iter().all(is_itself) {
+        return None;
+    }
+    let files = Files::new(context);
+    let tokens = files.tokens(&place.path).ok()?;
+    let token = tokens.at(tokens.source().offset(place.at)?)?;
+    let led = elsewhere(&files, &place.path, token)?;
+    let declaration = |place: &Target| match place {
+        Target::Inside(Spot { path, offset }) => Some(Declaration {
+            at: context.read(path).ok()?.position(*offset),
+            path: Location::Project(path.clone()),
+        }),
+        Target::Module(_) | Target::Outside(..) => None,
+    };
+    let places = led.places.iter().map(declaration);
+    let places: Option<BTreeSet<_>> = places.collect();
+    (places? == usual.0).then_some(led.said)
+}
+
+/// A dotted import without an alias binds the first name to the package, as `import shop` does.
 /// A jump straight to a submodule skips one component.
 pub(super) fn package(
     context: &Context,
@@ -258,7 +269,7 @@ pub(super) fn package(
     for bound in owners.made_by(owners.at(at)?.by) {
         let import = tokens.import_at(bound)?;
         let (parts, alias) = import.names.iter().find(|(parts, _)| parts[0] == bound)?;
-        if import.is_from() || alias.is_some() || parts.len() < 2 {
+        if import.is_from() || alias.is_some() {
             return None;
         }
         let Origin::Module(child) = origins.at(&read, *parts.last()?) else {

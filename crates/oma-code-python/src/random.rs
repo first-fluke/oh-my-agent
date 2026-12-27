@@ -162,7 +162,8 @@ impl Counts {
         usual: &ResultSet,
         full: &ResultSet,
     ) {
-        let package = explain::package(context, question, usual, full);
+        let whole = explain::package(context, question, usual, full)
+            .or_else(|| explain::silent(context, question, usual, full));
         for (side, one, other) in [("usual", usual, full), ("ty", full, usual)] {
             let left_open = |answer: &ResultSet, place: &Declaration| {
                 answer.1.iter().any(|item| {
@@ -175,7 +176,7 @@ impl Counts {
                     continue;
                 }
                 let description = format!("only {side} found {}", line(context, place));
-                self.difference(&description, package.as_deref());
+                self.difference(&description, whole.as_deref());
             }
             for open in &one.1 {
                 if other
@@ -197,7 +198,7 @@ impl Counts {
                     open.why, open.message
                 );
                 let reason = if side == "ty" {
-                    explain::reason(context, question, open, found)
+                    explain::reason(context, question, open, found).or_else(|| whole.clone())
                 } else {
                     None
                 };
