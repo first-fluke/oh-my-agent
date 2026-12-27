@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.16.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.3...cli-v29.16.0) (2026-12-27)
+
+
+### Features
+
+* **code:** use oma-code 0.3.3 ([#1784](https://github.com/first-fluke/oh-my-agent/issues/1784)) ([d11fea5](https://github.com/first-fluke/oh-my-agent/commit/d11fea5eb249ae085e518daf1ad207ff8dc24816))
+
 ## [29.15.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.2...cli-v29.15.3) (2026-12-26)
 
 
