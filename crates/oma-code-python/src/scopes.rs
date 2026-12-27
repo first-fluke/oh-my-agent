@@ -8,7 +8,7 @@ use std::rc::Rc;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::influence::KEYWORDS;
-use crate::tokens::{Kind, Role, Tokens};
+use crate::tokens::{Import, Kind, Role, Tokens};
 
 /// Who knows a name. The numbers are those of tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -171,6 +171,57 @@ fn head(tokens: &Tokens, statement: Range<usize>) -> Option<usize> {
             _ => {}
         }
         false
+    })
+}
+
+/// Does this attribute of `self` get a value of its own here, as in `self.total = 1` and `self.total: int`? Nothing when it
+/// is one of several that get one.
+pub fn is_set(tokens: &Tokens, name: usize) -> Option<bool> {
+    let object = name.checked_sub(2)?;
+    let all = tokens.around(name);
+    let next = tokens.text(name + 1);
+    if object == simple(tokens, &all, name) && matches!(next, "=" | ":") {
+        return Some(true);
+    }
+    // `self.total.size = 1`, `self.carts[self.total] = 1`
+    let open = tokens.bracket(name);
+    if matches!(next, "." | "(" | "[") || open.is_some_and(|open| tokens.is_behind_value(open)) {
+        return Some(false);
+    }
+    let word = tokens.text(all.start + usize::from(tokens.is(all.start, "async")));
+    let mut behind = (name + 1..all.end).filter(|at| tokens.bracket(*at).is_none());
+    let is_target = matches!(tokens.before(object), "as" | "for" | "del")
+        || behind.any(|at| tokens.is(at, "=") || word == "for" && tokens.is(at, "in"));
+    (!is_target).then_some(false)
+}
+
+/// The body of a function that keeps for itself what an import in it gives. It says what it returns, and sets nothing that
+/// others see. Behind `import shop.cart` the whole file finds `cart` in `shop`.
+pub fn keeping(tokens: &Tokens, import: usize) -> Option<Range<usize>> {
+    let is_wide = |import: &Import| {
+        let mut names = import.names.iter();
+        import.star || names.any(|(parts, _)| parts.len() > 1)
+    };
+    if tokens.import_at(import).is_some_and(is_wide) {
+        return None;
+    }
+    let is_typed = |begin: &usize| {
+        let is_function = tokens.is(begin + usize::from(tokens.is(*begin, "async")), "def");
+        is_function && tokens.end_of_part(*begin, &["->"]).is_some()
+    };
+    let is_seen = |at: usize| match tokens.text(at) {
+        "global" | "nonlocal" => true,
+        _ => {
+            tokens.role_of(at) == Role::Attribute
+                && (tokens.is_update(at + 1) || is_set(tokens, at) != Some(false))
+        }
+    };
+    let mut functions = tokens.above(import).filter(is_typed);
+    functions.find_map(|begin| {
+        let all = tokens.inside(begin);
+        let body = tokens.around(begin).end..all.end;
+        let mut names = all.filter(|at| tokens.kind(*at) == Some(Kind::Name));
+        (!names.any(is_seen)).then_some(body)
     })
 }
 

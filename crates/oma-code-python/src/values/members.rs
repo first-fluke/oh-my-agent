@@ -8,7 +8,7 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::{Inside, Value, Values, is_plain};
 use crate::origins::{Origin, Read};
-use crate::scopes::Scope;
+use crate::scopes::{Scope, is_set};
 use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::Spot;
 
@@ -677,26 +677,6 @@ fn can_be_object(whole: &str) -> bool {
     let (module, name) = whole.rsplit_once('.').unwrap_or_default();
     let is_class = name.starts_with(char::is_uppercase) && name.contains(char::is_lowercase);
     !module.is_empty() && module != "builtins" && !is_class
-}
-
-/// Does this attribute of `self` get a value of its own here, as in `self.total = 1` and `self.total: int`? Nothing when it
-/// is one of several that get one.
-fn is_set(tokens: &Tokens, name: usize) -> Option<bool> {
-    let all = tokens.around(name);
-    let next = tokens.text(name + 1);
-    if name - 2 == crate::scopes::simple(tokens, &all, name) && matches!(next, "=" | ":") {
-        return Some(true);
-    }
-    // `self.total.size = 1`, `self.carts[self.total] = 1`
-    let open = tokens.bracket(name);
-    if matches!(next, "." | "(" | "[") || open.is_some_and(|open| tokens.is_behind_value(open)) {
-        return Some(false);
-    }
-    let word = tokens.text(all.start + usize::from(tokens.is(all.start, "async")));
-    let mut behind = (name + 1..all.end).filter(|at| tokens.bracket(*at).is_none());
-    let is_target = matches!(tokens.before(name - 2), "as" | "for" | "del")
-        || behind.any(|at| tokens.is(at, "=") || word == "for" && tokens.is(at, "in"));
-    (!is_target).then_some(false)
 }
 
 /// Does this method make the attribute of `self` from what it was, as in `self.total += 1`?

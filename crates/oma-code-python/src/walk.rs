@@ -19,6 +19,7 @@ use oma_code_core::{ProjectPath, Why};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::around::{Around, Lead, Leads};
+use crate::scopes::keeping;
 use crate::tokens::{Import, Tokens};
 use crate::ty;
 
@@ -233,7 +234,8 @@ impl<'w> Walk<'w> {
     pub fn first(&self) -> HashMap<&ProjectPath, Vec<ProjectPath>> {
         let files = self.files.iter();
         let behind = files.map(|file| file.leads().any(|(_, lead)| lead.behind().is_some()));
-        let behind = self.spread(behind.map(|is_so| is_so.then_some(())).collect());
+        let behind = behind.map(|is_so| is_so.then_some(())).collect();
+        let behind = self.spread(behind, |_, _| true);
         let mut all = HashMap::default();
         for (own, settings) in &self.starts {
             let mut next = [&[*own], &settings[..]].concat();
@@ -312,16 +314,21 @@ impl<'w> Walk<'w> {
     /// The imports of the files from which it begins that can lead elsewhere when these folders come first, and those
     /// from which one gets to such an import.
     pub fn unsure(&self, first: &[ProjectPath]) -> HashMap<ProjectPath, Unsure> {
+        let mut is_sure = true;
         let reasons = self.files.iter().map(|file| {
             let mut leads = file.leads();
-            let (why, text) = leads.find_map(|(begin, lead)| self.why(first, file, begin, lead))?;
+            let (why, text) = leads.find_map(|(begin, lead)| {
+                let why = self.why(first, file, begin, lead)?;
+                is_sure = false;
+                self.is_seen(file, begin).then_some(why)
+            })?;
             Some(Rc::new((why, format!("{text} in {}", file.path))))
         });
         let reasons: Vec<Option<Rc<Reason>>> = reasons.collect();
-        if reasons.iter().all(Option::is_none) {
+        if is_sure {
             return HashMap::default();
         }
-        let reasons = self.spread(reasons);
+        let reasons = self.spread(reasons, |file, begin| self.is_seen(file, begin));
         let reason = |number: usize| reasons[number].as_deref().cloned();
         let mut all = HashMap::default();
         for (own, settings) in &self.starts {
@@ -356,21 +363,43 @@ impl<'w> Walk<'w> {
         self.around.is_import(&file.path, begin).then_some(why)
     }
 
-    /// Gives what some files have to every file from which one gets to them.
-    fn spread<T: Clone>(&self, mut all: Vec<Option<T>>) -> Vec<Option<T>> {
+    /// Can others see what the import at this place gives to a file?
+    fn is_seen(&self, file: &Read, begin: Option<usize>) -> bool {
+        let files = self.around.files;
+        let (Some(begin), Ok(imports)) = (begin, files.imports(&file.path)) else {
+            return true;
+        };
+        // Most of them stand in no function, and nobody has to read the whole file for that.
+        let before = &imports.source().as_str()[..begin];
+        if !before.ends_with([' ', '\t']) || !before.contains("def ") {
+            return true;
+        }
+        let is_kept = |tokens: &Tokens| Some(keeping(tokens, tokens.at(begin)?).is_some());
+        let tokens = files.tokens(&file.path);
+        !tokens.is_ok_and(|tokens| is_kept(&tokens) == Some(true))
+    }
+
+    /// Gives what some files have to every file from which one gets to them by an import that counts.
+    fn spread<T: Clone>(
+        &self,
+        mut all: Vec<Option<T>>,
+        counts: impl Fn(&Read, Option<usize>) -> bool,
+    ) -> Vec<Option<T>> {
         let mut next: VecDeque<_> = (0..all.len()).filter(|at| all[*at].is_some()).collect();
         if next.is_empty() {
             return all;
         }
         let mut readers = vec![Vec::new(); self.files.len()];
         for (number, file) in self.files.iter().enumerate() {
-            for read in file.leads().flat_map(|(_, lead)| &lead.files) {
-                readers[self.numbers[read]].push(number);
+            for (begin, lead) in file.leads() {
+                for read in &lead.files {
+                    readers[self.numbers[read]].push((number, begin));
+                }
             }
         }
         while let Some(number) = next.pop_front() {
-            for reader in &readers[number] {
-                if all[*reader].is_none() {
+            for (reader, begin) in &readers[number] {
+                if all[*reader].is_none() && counts(&self.files[*reader], *begin) {
                     all[*reader] = all[number].clone();
                     next.push_back(*reader);
                 }
@@ -514,6 +543,64 @@ mod tests {
             let found = doubts(&project, ("", "main.py"), names(&["Cart"]), &[]);
             let why = is_unsure.then(|| format!("{WHY}two.py"));
             assert_eq!(found, Vec::from_iter(why), "{two}");
+        }
+    }
+
+    /// Nobody else hears of an import in a function that says what it returns, unless the function sets something.
+    #[test]
+    fn what_a_function_keeps() {
+        for (function, is_unsure) in [
+            (
+                "def one() -> Cart:\n    import config\n    return config.make()\n",
+                false,
+            ),
+            (
+                "async def one() -> Cart:\n    try:\n        from config import make\n    finally: ...\n",
+                false,
+            ),
+            (
+                "class One:\n    def one(self) -> Cart:\n        import config as made\n        return self.two(made)\n",
+                false,
+            ),
+            (
+                "def one() -> Cart:\n    def two():\n        from two import Order\n",
+                false,
+            ),
+            ("def one(): import config\n", true),
+            ("def one():\n    import config\n", true),
+            (
+                "def one() -> Cart:\n    global made\n    from config import make as made\n",
+                true,
+            ),
+            (
+                "class One:\n    def one(self) -> None:\n        import config\n        self.made = config.make()\n",
+                true,
+            ),
+            (
+                "class One:\n    def one(self) -> None:\n        import config\n        for self.made in config.make(): ...\n",
+                true,
+            ),
+            // The whole file sees it.
+            ("def one() -> Cart:\n    import plugins.make\n", true),
+            ("import config\ndef one() -> Cart: ...\n", true),
+            ("if one:\n    import config\ndef one() -> Cart: ...\n", true),
+            ("def one():\n    from two import Order\n", true),
+        ] {
+            let project = services(&[
+                ("one.py", &format!("class Cart: ...\n{function}")),
+                ("two.py", "from config import make as Order\n"),
+                ("main.py", "from one import Cart\n"),
+                ("services/a/src/plugins/__init__.py", ""),
+                ("services/a/src/plugins/make.py", ""),
+                ("services/b/src/plugins/__init__.py", ""),
+                ("services/b/src/plugins/make.py", ""),
+            ]);
+            let used = ["main.py", "one.py", "two.py"];
+            let found = doubts(&project, ("", "main.py"), names(&[]), &used);
+            assert_eq!(!found.is_empty(), is_unsure, "{function}");
+            // In the file itself it counts all the same.
+            let found = doubts(&project, ("", "one.py"), names(&[]), &used);
+            assert!(!found.is_empty(), "{function}");
         }
     }
 
