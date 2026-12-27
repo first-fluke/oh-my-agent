@@ -451,6 +451,8 @@ pub struct Mentions {
     pub open: Vec<Open>,
     /// Names behind a dot in other texts that can be the whole path of something. Nobody has looked yet where it leads.
     pub paths: Vec<InPath>,
+    /// Files with a possible setting, including keyword arguments and paths to the proxy.
+    pub settings: Vec<ProjectPath>,
     /// Where a text names one of the asked files among other words.
     pub named: Vec<Spot>,
 }
@@ -529,7 +531,14 @@ impl Mentions {
         let modules = out.modules.iter().map(|path| parts_of(path));
         let modules: Vec<_> = modules.collect();
         let named = Named::new(files, asked);
+        let is_setting = asked.scope == Scope::Module
+            && asked.name.chars().any(char::is_uppercase)
+            && !asked.name.chars().any(char::is_lowercase);
         for (path, tokens) in &search.seen {
+            let text = tokens.source().as_str();
+            if is_setting && (text.contains("settings") || text.contains("django")) {
+                out.settings.push(path.clone());
+            }
             let before = out.all.len();
             search.look(path, tokens, &modules, (&mut out.all, &mut out.paths));
             out.named.extend(named.find(path, tokens));
