@@ -332,3 +332,33 @@ Last().total
     assert!(check("First().|total").unwrap().contains("app.py:4:"));
     assert!(check("Last().|total").is_none());
 }
+
+#[test]
+fn only_the_import_itself_can_stand_for_a_namespace() {
+    let app = "from shop.parts.wheel import Wheel\n";
+    let project = Project::new(&[
+        ("shop/parts/wheel.py", "class Wheel: ...\n"),
+        ("app.py", app),
+    ]);
+    let context = project.context();
+    let question = Question::Definition(at(&project, "app.py", "shop.|parts"));
+    let usual = parts(question.ask(&context, false).unwrap());
+    let full = parts(question.ask(&context, true).unwrap());
+    let check = |context: &_, full: &_| super::namespace(context, &question, &usual, full);
+    assert!(check(&context, &full).is_some(), "{usual:?} {full:?}");
+    let concrete = Project::new(&[
+        ("app.py", app),
+        ("shop/parts/wheel.py", "class Wheel: ...\n"),
+        ("other/shop/parts/__init__.pyi", ""),
+    ]);
+    assert!(check(&concrete.context(), &full).is_none());
+    let mut other = full.clone();
+    other.0.insert(Declaration {
+        path: Location::Project(path("shop/parts/wheel.py")),
+        at: Position::START,
+    });
+    assert!(check(&context, &other).is_none());
+    let mut other = full.clone();
+    other.1.clear();
+    assert!(check(&context, &other).is_none());
+}

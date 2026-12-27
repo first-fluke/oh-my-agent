@@ -163,6 +163,7 @@ impl Counts {
         full: &ResultSet,
     ) {
         let whole = explain::package(context, question, usual, full)
+            .or_else(|| explain::namespace(context, question, usual, full))
             .or_else(|| explain::silent(context, question, usual, full));
         for (side, one, other) in [("usual", usual, full), ("ty", full, usual)] {
             let left_open = |answer: &ResultSet, place: &Declaration| {

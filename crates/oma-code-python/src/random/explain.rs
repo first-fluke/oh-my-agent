@@ -14,7 +14,7 @@ use self::elsewhere::elsewhere;
 use self::text::{Led, Named, declared};
 use super::{Question, ResultSet};
 use crate::environment::{Environments, ROUNDS};
-use crate::files::Files;
+use crate::files::{Files, inside};
 use crate::fixtures::patches;
 use crate::kin;
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope};
@@ -361,4 +361,54 @@ pub(super) fn package(
     }
     (imports == children)
         .then(|| format!("all dotted imports bind {name} to its package {package}"))
+}
+
+/// A namespace has no file to jump to. When ty cannot follow an import the full answer keeps the
+/// import itself. Check every possible home in the whole project, including sibling packages.
+pub(super) fn namespace(
+    context: &Context,
+    question: &Question,
+    usual: &ResultSet,
+    full: &ResultSet,
+) -> Option<String> {
+    let Question::Definition(place) = question else {
+        return None;
+    };
+    let missing = |answer: &ResultSet| {
+        matches!(&answer.1[..], [open] if open.why == Why::Missing
+            && open.path == place.path && open.at == Some(place.at))
+    };
+    let here = Declaration {
+        path: Location::Project(place.path.clone()),
+        at: place.at,
+    };
+    if !usual.0.is_empty() || !missing(usual) || !missing(full) || full.0 != BTreeSet::from([here])
+    {
+        return None;
+    }
+
+    let files = Files::new(context);
+    let tokens = files.tokens(&place.path).ok()?;
+    let at = tokens.at(tokens.source().offset(place.at)?)?;
+    let import = tokens.import_at(at)?;
+    if import.dots != 0 {
+        return None;
+    }
+    let end = import.module.iter().position(|part| *part == at)?;
+    let parts = import.module[..=end].iter().map(|part| tokens.text(*part));
+    let parts: Vec<_> = parts.collect();
+    for (index, name) in parts.iter().enumerate() {
+        let homes = files.around(&parts[..index], name).ok()?;
+        if homes.is_empty()
+            || !homes
+                .iter()
+                .all(|home| files.folders.is_plain(&inside(home, name)))
+        {
+            return None;
+        }
+    }
+    Some(format!(
+        "{} has only namespace folders, ty points back to the import",
+        parts.join(".")
+    ))
 }
