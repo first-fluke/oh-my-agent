@@ -9,7 +9,7 @@ import { ^kit } from "kit";
 ##### the same beside others that are
 open: Missing: `kit` comes from `kit`, and nobody finds it there
 lists all files
-loads everything
+loads the project
 === package.json
 {"dependencies": {"kit": "1"}}
 === node_modules/other/index.d.ts
@@ -48,7 +48,7 @@ import { Cart } from "kit";
 <Cart ^~total={1} />;
 ##### a package that a file of the repository describes
 lists all files
-loads everything
+loads the project
 === types.d.ts
 declare module "kit" { export const ^total: number; }
 === a.ts
@@ -56,7 +56,7 @@ import { total } from "kit";
 ~total;
 ##### a package of the repository that only a file for everyone imports
 lists all files
-loads everything
+loads the project
 === packages/base/package.json
 {"name": "@shop/base", "exports": "./dist/index.js"}
 === packages/base/src/index.ts
@@ -71,7 +71,7 @@ base.~size;
 declare module "kit" { const ^total: number; export default ~total; }
 ##### a picture that a package describes, too, and an import brings the package first
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 { "include": ["src", "types"] }
 === node_modules/kit/client.d.ts
@@ -84,7 +84,7 @@ import "kit/client";
 import ~logo from "./logo.png";
 ##### a name that only the package has, which comes in with another one
 lists all files
-loads everything
+loads the project
 === node_modules/kit/client.d.ts
 declare module "cart" { export const ^total: number; }
 === node_modules/tool/index.d.ts
@@ -99,7 +99,7 @@ import { ~total } from "cart";
 ##### the same where that package is not installed
 open: Missing: `total` comes from `cart`, and nobody finds it there
 lists all files
-loads everything
+loads the project
 === node_modules/tool/index.d.ts
 /// <reference types="kit/client" />
 export declare const tool: number;
@@ -111,7 +111,7 @@ export { tool } from "tool";
 import { ^~total } from "cart";
 ##### a name that a package declares for everyone, when only another file imports it
 lists all files
-loads everything
+loads the project
 === node_modules/kit/index.d.ts
 export {};
 declare global { const ^kit: number }
@@ -139,7 +139,7 @@ export const cart: any = { ^~total: 1 };
 ##### a key of a type that nothing declares
 open: Missing: nobody knows what is expected of this object, or it is nothing with this key; so this is only the name itself; nobody finds `Gone`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 export const cart: Gone = { ^~total: 1 };
 ##### a key that takes its value from a variable
 const ^total = 1;
@@ -174,19 +174,19 @@ export const cart = { ^"to\u0074al": 1 };
 cart.~total;
 ##### an attribute that no tag has to know
 lists all files
-loads everything
+loads the project
 === a.tsx
 <div ^data-~total="1" />;
 ##### an attribute of a tag that nothing declares
 open: Missing: nobody knows what this tag takes, or it takes nothing with this name; so this is only the name itself; nobody finds `div`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 === a.tsx
 <div ^~total="1" />;
 ##### a tag that nothing declares
 open: Missing: nothing declares `div`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 === a.tsx
 <~div />;
 ##### a member of any
@@ -197,25 +197,25 @@ cart.~total;
 ##### a member of unknown
 open: Undecided: nobody knows of which type it is what has `total`
 lists all files
-loads everything
+loads the project
 declare const cart: unknown;
 cart.~total;
 ##### a member of a type that nothing declares
 open: Missing: nothing declares `total`; nobody finds `Gone`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 declare const cart: Gone;
 cart.~total;
 ##### a member that the type does not have
 open: Missing: nothing declares `total`
 lists all files
-loads everything
+loads the project
 declare const cart: { price: number };
 cart.~total;
 ##### a member that one part of a union can have from something that is missing
 open: Missing: one part of a union has no `total`, or nobody knows it; nobody finds `Gone`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 interface Full { ^total: number }
 interface Empty extends Gone {}
 declare const cart: Full | Empty;
@@ -223,7 +223,7 @@ cart.~total;
 ##### a function with two forms, and nobody knows which one is meant
 open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 import type { Kit } from "kit";
 declare const kit: Kit;
 declare function pick(one: string): { total: 1 };
@@ -231,8 +231,18 @@ declare function pick(one: Kit): { ^total: 2 };
 pick(kit).~total;
 ##### a member of two types that are alike, each in another file
 lists all files
+loads the project
+=== b.ts
+export declare const cart: { ^total: number };
+=== a.ts
+import { cart } from "./b";
+declare const ok: number;
+(ok > 2 ? cart : ok ? { total: 1 } : { total: 2 }).~total;
+##### the same where the other file refers back to this one: only the whole project has them in the right order
+lists all files
 loads everything
 === b.ts
+/// <reference path="./a.ts" />
 export declare const cart: { ^total: number };
 === a.ts
 import { cart } from "./b";
@@ -287,7 +297,7 @@ const both = { ^total: 1, one: ok ? cart : kit };
 both.~total;
 ##### a member of a type to which a package and a file of the repository add something else
 lists all files
-loads everything
+loads the project
 === node_modules/jest/index.d.ts
 declare namespace jest { interface Matchers { ^toBe(what: unknown): void } }
 declare function expect(what: unknown): jest.Matchers;
@@ -343,7 +353,7 @@ declare const ok: boolean;
 (ok ? kit : pan).~total;
 ##### the same when the types around them stand in two files
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 {}
 === c.ts
@@ -362,7 +372,7 @@ declare const ok: boolean;
 (ok ? early : late).cart.~total;
 ##### the same when nobody declares the name in the one that comes first
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 {}
 === b/lamp.ts
@@ -458,17 +468,17 @@ export const cart = ~undefined;
 ##### a name that nothing declares
 open: Missing: nothing declares `gone`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 ~gone();
 ##### this, and nobody says what it is
 open: Undecided: nothing declares `this`
 lists all files
-loads everything
+loads the project
 export function show() { return ~this.total; }
 ##### a member of it
 open: Untyped: nobody knows of which type it is what has `total`
 lists all files
-loads everything
+loads the project
 export function show() { return this.~total; }
 ##### a constructor at its own word
 class Cart { ^~constructor() {} }
@@ -489,7 +499,7 @@ type Span = [start: number, ^~end: number];
 ##### a label that is not there
 open: Undecided: nothing declares `outer`
 lists all files
-loads everything
+loads the project
 for (;;) { continue ~outer; }
 ##### a file that is not there
 open: Missing: there is no module `./gone`
@@ -503,7 +513,7 @@ import { ^cart } from "./gone";
 ##### a name that a file does not have
 open: Missing: `cart` comes from `./b`, and nobody finds it there
 lists all files
-loads everything
+loads the project
 === b.ts
 export {};
 === a.ts
@@ -582,7 +592,7 @@ document.~title;
 ##### a type of the browser
 leads to lib.dom.d.ts
 lists all files
-loads everything
+loads the project
 export const click = (event: ~MouseEvent) => event.x;
 ##### a member of such a type
 leads to lib.dom.d.ts
@@ -590,7 +600,7 @@ loads the browser
 export const click = (event: MouseEvent) => event.~shiftKey;
 ##### the same where the library of the project has no browser
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 { "compilerOptions": { "lib": ["es2022"], "types": ["box"] } }
 === node_modules/@types/box/index.d.ts
@@ -671,7 +681,7 @@ const Cart = memo((props: { ^total: number }) => <div>{props.total}</div>);
 <Cart ~total={1} />;
 ##### a member that another file adds to the browser's window
 lists all files
-loads everything
+loads the project
 === more.ts
 export {};
 declare global { interface Window { ^total: number } }
@@ -680,7 +690,7 @@ export {};
 window.~total;
 ##### the same taken out of it
 lists all files
-loads everything
+loads the project
 === more.ts
 export {};
 declare global { interface Window { ^total: number } }
@@ -689,7 +699,7 @@ export {};
 const { ~total } = window;
 ##### the same as a key
 lists all files
-loads everything
+loads the project
 === more.ts
 export {};
 declare global { interface Window { ^total: number } }
@@ -796,7 +806,7 @@ import { set } from "./b";
 set({ ~total: 1 });
 ##### a name that another file adds to all lists
 lists all files
-loads everything
+loads the project
 === more.ts
 export {};
 declare global { interface Array<T> { ^total: T } }
@@ -1161,7 +1171,7 @@ export const at = (props: Pick<ButtonProps, ^"size" | "kind">) => props.~size;
 ##### the same beside others that are
 open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `ui`
 lists all files
-loads everything
+loads the project
 === node_modules/other/index.d.ts
 export {};
 === a.ts
@@ -1189,7 +1199,7 @@ declare function pick<T, K extends keyof T>(of: T, ...names: K[]): { [^P in K]: 
 export const at = (box: Record<string, number>) => pick(box, "left").~left;
 ##### a name with values that nobody knows
 lists all files
-loads everything
+loads the project
 import type { Node } from "ui";
 export const at = (texts: Record<^"full" | "empty", Node>) => texts.~full;
 ##### the same in an object that has the names of another one
@@ -1222,7 +1232,7 @@ export const at = (cart: Row<Cart & { ^total: number }>) => cart.~total;
 ##### a name that holds for everyone, but only beside the project
 open: Missing: nothing declares `Tool`; there is no `node_modules` here
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 { "files": ["a.ts"] }
 === beside.ts
@@ -1231,7 +1241,7 @@ interface Tool { size: number; }
 export const size = (tool: ~Tool) => tool.size;
 ##### the same for another file beside it
 lists all files
-loads everything
+loads the project
 === tsconfig.json
 { "files": ["a.ts"] }
 === a.ts
@@ -1242,7 +1252,7 @@ interface ^Tool { size: number; }
 export const size = (tool: ~Tool) => tool.size;
 ##### a name for everyone from a file that the project gets by an import
 lists all files
-loads everything
+loads the project
 === tools/tsconfig.json
 { "files": ["main.ts"] }
 === tools/main.ts
@@ -1269,6 +1279,23 @@ import { sum } from "./sum";
 declare function read(of: { size: number }, by: string): void;
 declare function read(of: { ^size: number }, by: number): void;
 read({ ~size: 1 }, sum);
+##### a package adds a member to what another one declares, and nobody says that it is missing
+lists all files
+loads the project
+=== tsconfig.json
+{ "compilerOptions": { "allowJs": true, "types": [] } }
+=== begin.ts
+import "more";
+=== use.js
+import { cart } from "kit";
+import "./begin";
+cart.~total;
+=== node_modules/kit/index.d.ts
+export interface Cart { size: number }
+export declare const cart: Cart;
+=== node_modules/more/index.d.ts
+import "kit";
+declare module "kit" { interface Cart { ^total: number } }
 ##### of two places with the same type the one that is nearest
 type Cart = { total: number };
 declare function pick<T>(of: T): T;

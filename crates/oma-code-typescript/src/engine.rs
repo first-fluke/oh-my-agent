@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use oma_code_core::{Context, OwnWork, Reason, Refusal};
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_ast::{ExternalModuleIndicatorOptions, Kind, SourceFile, SourceFileParseOptions};
 use tsrs_compiler::{
     CheckerHandle, CheckerPool, CompilerHost, PooledChecker, Program, ProgramOptions,
@@ -30,12 +30,14 @@ use tsrs_core::{
     CheckerLifetime, CompilerOptions, P, ensure_script_kind_from_file_name, get_checker_lifetime,
 };
 use tsrs_diagnostics::Message;
+use tsrs_module::new_resolver;
 use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
 use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled};
 
 use crate::disk::folder;
 use crate::given::Files;
+use crate::late::{Late, Leads};
 
 /// Why a step has no result.
 #[derive(Debug)]
@@ -75,6 +77,17 @@ fn said(panic: &(dyn Any + Send)) -> &str {
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
     let first = text.and_then(|text| text.lines().next());
     first.unwrap_or("it stopped")
+}
+
+/// How the program of a project gets its files.
+pub enum Load {
+    /// All from the beginning.
+    Whole,
+    /// The same, but there is no program when they have more text than this.
+    Small(usize),
+    /// Most of them come only when the checker asks for them. These are files of packages for which one has asked before,
+    /// see [`Leads`].
+    Late(HashSet<String>),
 }
 
 /// The compiler of one question.
@@ -162,16 +175,16 @@ impl<'q> Engine<'q> {
         parsed.ok_or_else(|| Failure::Unexpected(format!("tsrs cannot read {full}")))
     }
 
-    /// Loads the project of a config.
+    /// Loads the project of a config. Nothing when that is too much, see [`Load::Small`].
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn load(&self, config: &str) -> Result<Rc<Loaded>, Failure> {
+    pub fn load(&self, config: &str, how: Load) -> Result<Option<Rc<Loaded>>, Failure> {
         self.context.check()?;
-        let load = || Loaded::new(&self.sources, config);
+        let load = || Loaded::new(&self.sources, config, how);
         let loaded = tried("load", load).map_err(Failure::Unexpected)?;
         loaded
-            .map(Rc::new)
+            .map(|loaded| loaded.map(Rc::new))
             .map_err(|why| Failure::Unexpected(format!("tsrs, {config}: {why}")))
     }
 
@@ -268,14 +281,26 @@ impl Parsed {
 /// A project as the compiler has it, with all that it finds out about it.
 pub struct Loaded {
     pub program: &'static Program,
-    files: HashMap<P<SourceFile>, Arc<Parsed>>,
+    /// What gives its checker the files that come later.
+    pub late: Option<&'static Late>,
+    /// Those that the program has itself.
+    first: HashMap<P<SourceFile>, Arc<Parsed>>,
     /// What this thread has made for it, and what the others have.
     _region: Region,
     _regions: Arc<ProgramRegions>,
 }
 
 impl Loaded {
-    fn new(sources: &Arc<Sources>, config: &str) -> Result<Self, &'static str> {
+    fn new(sources: &Arc<Sources>, config: &str, how: Load) -> Result<Option<Self>, &'static str> {
+        let (most, late) = match how {
+            Load::Whole => (usize::MAX, None),
+            Load::Small(most) => (most, None),
+            Load::Late(brought) => (usize::MAX, Some(brought)),
+        };
+        *sources.given() = Given {
+            most,
+            ..Given::default()
+        };
         let region = Region::new(64 << 10);
         let scope = region.enter();
         let line = sources.line(config).ok_or("the config is not there")?;
@@ -284,23 +309,68 @@ impl Loaded {
         options.use_source_of_project_reference = true;
         options.size_load_pool = true;
         options.regions = Some(regions.clone());
-        options.create_checker_pool = Some(Arc::new(|program| Box::new(Checkers::new(program))));
+        // The compiler makes its resolver first, and then the pool, once it has read all files.
+        let made = Arc::<OnceLock<&'static Late>>::default();
+        if let Some(alone) = late.map(Arc::new) {
+            let leads = Arc::<OnceLock<Leads>>::default();
+            let known = leads.clone();
+            options.create_module_resolver = Some(Arc::new(move |options| {
+                let leads = known.get_or_init(|| Leads {
+                    resolver: Arc::new(new_resolver(options)),
+                    alone: alone.clone(),
+                });
+                Box::new(leads.clone())
+            }));
+            let (late, sources) = (made.clone(), sources.clone());
+            options.create_checker_pool = Some(Arc::new(move |program| {
+                let late = late.get_or_init(|| {
+                    let leads = leads.get().expect("it is there").clone();
+                    Box::leak(Box::new(Late::new(program, sources.clone(), leads)))
+                });
+                Box::new(Checkers::new(*late))
+            }));
+        } else {
+            options.create_checker_pool =
+                Some(Arc::new(|program| Box::new(Checkers::new(program))));
+        }
         let program = new_program(&tsrs_core::Context::background(), options);
         let program = program.map_err(|_| "it stopped")?;
-        program.bind_source_files();
+        let given = take(&mut *sources.given());
+        let is_too_much = given.is_too_much();
+        if !is_too_much {
+            program.bind_source_files();
+        }
         drop(scope);
-        let files = take(&mut *sources.given()).into_iter();
-        Ok(Self {
+        let files = given.files.into_iter();
+        let loaded = Self {
             program,
-            files: files.map(|parsed| (parsed.file, parsed)).collect(),
+            late: made.get().copied(),
+            first: files.map(|parsed| (parsed.file, parsed)).collect(),
             _region: region,
             _regions: regions,
-        })
+        };
+        Ok((!is_too_much).then_some(loaded))
     }
 
     /// A file that belongs to it, with its memory.
-    pub fn parsed(&self, file: P<SourceFile>) -> Option<&Arc<Parsed>> {
-        self.files.get(&file)
+    pub fn parsed(&self, file: P<SourceFile>) -> Option<Arc<Parsed>> {
+        let first = self.first.get(&file).cloned();
+        first.or_else(|| self.late?.parsed(file))
+    }
+
+    /// The file with this path, if it is there by now.
+    pub fn file(&self, path: &Path) -> Option<P<SourceFile>> {
+        match self.late {
+            Some(late) => late.get(path),
+            None => self.program.get_source_file_by_path(path),
+        }
+    }
+
+    /// All files that are there by now, in the order in which they came.
+    pub fn files(&self) -> Vec<P<SourceFile>> {
+        let first = self.program.get_source_files().iter().copied();
+        let late = self.late.map(Late::files);
+        first.chain(late.into_iter().flatten()).collect()
     }
 }
 
@@ -309,13 +379,17 @@ impl Drop for Loaded {
         // SAFETY: `new_program` has made it, and it shares nothing with another one. Whoever has a pointer into it has
         // this `Loaded` as well, so there is none any more.
         unsafe { free_unshared_program(self.program) };
+        if let Some(late) = self.late.take() {
+            // SAFETY: it comes out of a box that was made for this program alone, and only its checkers had it.
+            drop(unsafe { Box::from_raw(std::ptr::from_ref(late).cast_mut()) });
+        }
     }
 }
 
 /// The checkers of a project: one for questions, and another one that looks for mistakes, so that no question changes
 /// what is said about them. Each is made when somebody asks for it.
 struct Checkers {
-    program: &'static Program,
+    program: &'static dyn tsrs_checker::Program,
     slots: [OnceLock<Arc<Slot>>; 2],
 }
 
@@ -327,7 +401,7 @@ struct Slot {
 }
 
 impl Checkers {
-    fn new(program: &'static Program) -> Self {
+    fn new(program: &'static dyn tsrs_checker::Program) -> Self {
         let slots = Default::default();
         Self { program, slots }
     }
@@ -366,14 +440,29 @@ impl CheckerPool for Checkers {
 type Ways = Vec<(ExternalModuleIndicatorOptions, Arc<Parsed>)>;
 
 /// The files of a question for all its programs.
-struct Sources {
+pub struct Sources {
     root: String,
     files: Arc<Files>,
     /// The compiler reads the library by itself.
     theirs: Arc<dyn CompilerHost>,
     parsed: Mutex<HashMap<Path, Ways>>,
-    /// Those that the program which is made now has got.
-    given: Mutex<Vec<Arc<Parsed>>>,
+    given: Mutex<Given>,
+}
+
+/// The files that the program which is made now has got.
+#[derive(Default)]
+struct Given {
+    files: Vec<Arc<Parsed>>,
+    /// So much text they have together, and so much they can have.
+    length: usize,
+    most: usize,
+}
+
+impl Given {
+    /// Then nobody needs this program, and it gets no other file.
+    fn is_too_much(&self) -> bool {
+        self.length > self.most
+    }
 }
 
 impl Sources {
@@ -393,11 +482,11 @@ impl Sources {
         self.parsed.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn given(&self) -> MutexGuard<'_, Vec<Arc<Parsed>>> {
+    fn given(&self) -> MutexGuard<'_, Given> {
         self.given.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn file(&self, options: SourceFileParseOptions) -> Option<Arc<Parsed>> {
+    pub fn file(&self, options: SourceFileParseOptions) -> Option<Arc<Parsed>> {
         let (path, wanted) = (
             options.path.clone(),
             options.external_module_indicator_options,
@@ -472,9 +561,14 @@ impl CompilerHost for Sources {
     }
 
     fn get_source_file(&self, options: SourceFileParseOptions) -> Option<P<SourceFile>> {
+        if self.given().is_too_much() {
+            return None;
+        }
         let parsed = self.file(options)?;
         let file = parsed.file;
-        self.given().push(parsed);
+        let mut given = self.given();
+        given.length += file.text().len();
+        given.files.push(parsed);
         Some(file)
     }
 
@@ -513,7 +607,10 @@ mod tests {
         let disk = Disk::new(&context);
         let files = Arc::new(Files::new(&context, disk.folders()));
         let engine = Engine::start(&context, &files, 25).unwrap();
-        let loaded = engine.load(&join(disk.root(), "tsconfig.json")).unwrap();
+        let loaded = engine
+            .load(&join(disk.root(), "tsconfig.json"), Load::Whole)
+            .unwrap()
+            .unwrap();
         let count = || {
             let work = || loaded.program.get_source_files().len();
             engine.ask("count", work).unwrap().unwrap()
@@ -534,8 +631,37 @@ mod tests {
         // Whoever comes next gets the same checker.
         assert_eq!(ask(""), Ok(()));
         assert!(count() > 1);
-        let gone = engine.load(&join(disk.root(), "gone.json")).map(drop);
+        let gone = engine.load(&join(disk.root(), "gone.json"), Load::Whole);
+        let gone = gone.map(drop);
         assert!(matches!(gone, Err(Failure::Unexpected(why)) if why.contains("gone.json")));
+    }
+
+    /// That can happen at each file, also at one of the library. The next program gets all of them again.
+    #[test]
+    fn a_program_with_too_much_text() {
+        let project = Project::new(&[
+            ("tsconfig.json", "{}"),
+            ("a.ts", "import \"./b\"; import \"kit\";"),
+            ("b.ts", "export const total = 1;"),
+            ("node_modules/kit/index.d.ts", "export {};"),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Arc::new(Files::new(&context, disk.folders()));
+        let engine = Engine::start(&context, &files, 25).unwrap();
+        let count = |how| {
+            let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
+            let loaded = loaded.unwrap()?;
+            Some(loaded.program.get_source_files().len())
+        };
+        let all = count(Load::Whole);
+        assert!(all.is_some_and(|all| all > 3));
+        let found: Vec<_> = (0..24)
+            .map(|power| count(Load::Small(1 << power)))
+            .collect();
+        let (large, small) = found.split_at(found.iter().take_while(|one| one.is_none()).count());
+        assert!(large.len() > 10 && !small.is_empty(), "{found:?}");
+        assert!(small.iter().all(|one| *one == all), "{found:?}");
     }
 
     #[test]
@@ -550,8 +676,11 @@ mod tests {
             let files = Arc::new(Files::new(&context, disk.folders()));
             let mut engine = Engine::start(&context, &files, 25).unwrap();
             let load = |engine: &Engine| {
-                let loaded = engine.load(&join(disk.root(), "tsconfig.json")).unwrap();
-                let parsed = loaded.files.values().next().unwrap();
+                let loaded = engine
+                    .load(&join(disk.root(), "tsconfig.json"), Load::Whole)
+                    .unwrap()
+                    .unwrap();
+                let parsed = loaded.first.values().next().unwrap();
                 Arc::downgrade(parsed)
             };
             // One that ends before its time gives its memory back in any case.

@@ -163,6 +163,11 @@ weighs this process, too: when it has too much memory or takes too long, the thr
 at once. After an answer the process ends without taking the compiler apart. When it still has to ask another engine for the
 same question, as for the errors in a folder with several languages, the compiler gives its memory back first.
 
+Most questions about names need a few files of a project. When one needs the whole project, all files that these import are
+loaded at once, unless they have more text than a 32nd of the memory limit, about 40 MB. Then the checker gets each file only
+when it asks for it (`oma-code-typescript/src/late.rs`), and the project is loaded again with these files in their order,
+until no other one comes.
+
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and
 `mcp` answers that and how. A panic of the compiler is the failure of one question to it, and the answer names the place.
@@ -558,7 +563,9 @@ of them would cost more than the rest of the answer:
   declaration in `./cart`, and one more form of a function, or a member that hides the one of a base, does not count.
 - `definition` and `references` in TypeScript: what an installed package adds to a type of another package, and what a
   file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
-  belongs to another type.
+  belongs to another type. In a whole project with more than about 40 MB of text that holds for types of the standard
+  library, too. There, what packages add is looked for only when the compiler does not find a name, when something does
+  not fit, or when a place stays open.
 - `references` in TypeScript: what a name means in a second project. When several projects have the same file, the one
   whose config is nearest to it says what the names in it mean. Others are asked about an import only when several files
   have a `declare module "*.png"` for it, and about members only when few files show that another file adds to a type on

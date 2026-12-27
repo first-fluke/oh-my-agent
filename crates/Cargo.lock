@@ -1132,6 +1132,8 @@ dependencies = [
  "tsrs_diagnostics",
  "tsrs_ls",
  "tsrs_lsproto",
+ "tsrs_module",
+ "tsrs_modulespecifiers",
  "tsrs_parser",
  "tsrs_sourcemap",
  "tsrs_tsoptions",

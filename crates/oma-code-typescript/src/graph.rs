@@ -69,6 +69,8 @@ impl Scanned {
 }
 
 struct Seen {
+    /// How long its text is.
+    length: usize,
     /// In the order in which the compiler follows them. With each comes whether it brings in names.
     imports: Vec<(Written, Sort, bool)>,
     /// What else looks like an import path. Some tool can take it for one, but not the compiler.
@@ -309,6 +311,7 @@ impl Seen {
                     || text.contains("output(")
                     || text.contains("model(")));
         Self {
+            length: text.len(),
             imports,
             texts,
             noted,
@@ -513,6 +516,8 @@ pub struct Graph<'q> {
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
     files: Vec<ProjectPath>,
+    /// How long the text of each file is.
+    lengths: Vec<usize>,
     paths: Paths,
     /// What the compiler can find with the imports of each file, by the number of the file, in the order in which it
     /// follows them.
@@ -627,6 +632,7 @@ impl<'q> Graph<'q> {
             unsure: BTreeMap::new(),
             unsure_lists: HashMap::default(),
             files: Vec::new(),
+            lengths: Vec::new(),
             paths: Paths::default(),
             imports: Vec::new(),
             made: BTreeSet::new(),
@@ -988,6 +994,7 @@ impl<'q> Graph<'q> {
     /// Takes the files, and the names by which they can be imported.
     fn know(&mut self, files: &[File]) {
         self.files = files.iter().map(|file| file.path.clone()).collect();
+        self.lengths = files.iter().map(|file| file.seen.length).collect();
         self.known.clear();
         for (number, File { path, .. }) in files.iter().enumerate() {
             let is_product = is_script(path.as_str()) && self.is_made(path);
@@ -2574,6 +2581,18 @@ pub struct Part {
 }
 
 impl Part {
+    /// The parts of the library that such a file asks for: `dom` in `/// <reference lib="dom" />`.
+    pub fn libraries<'t>(&self, text: &'t str) -> impl Iterator<Item = &'t str> + use<'t> {
+        let tags = self.for_everyone.then(|| referred(text));
+        tags.into_iter().flatten().flat_map(|tag| {
+            let mut parts = tag.split(['"', '\'']);
+            let is_library = parts
+                .next()
+                .is_some_and(|name| name.trim_matches([' ', '=']) == "lib");
+            parts.next().filter(|_| is_library)
+        })
+    }
+
     pub fn new(path: &str, text: &str) -> Self {
         let mut part = Self::default();
         let mut before = Before::new(path, text);

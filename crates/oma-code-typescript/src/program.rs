@@ -18,7 +18,7 @@ use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_mem
 use oma_code_memory::free_mb;
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
-use tsrs_ast::{Diagnostic, SourceFile};
+use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
@@ -28,8 +28,9 @@ use tsrs_vfs::bundled;
 
 use crate::config::Options;
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
-use crate::engine::{Each, Engine, Failure, Loaded, Parsed};
+use crate::engine::{Each, Engine, Failure, Load, Loaded, Parsed};
 use crate::given::{Files, Written};
+use crate::late::Late;
 use crate::pinned::{Flags, Kind, checks, symbols, types};
 use crate::service::{Meaning, Service};
 use crate::tree::{self, At, Node, Tree};
@@ -46,7 +47,11 @@ pub enum Level {
     Browser,
     /// Also what they import, and the real library. Packages are read as empty files.
     Imports,
-    /// Everything.
+    /// All of the project, with every file from the beginning, as long as that is not much, see [`Compiler::at_once`].
+    Small,
+    /// All of the project, but most of its files come only when the checker asks for them, see [`crate::late`].
+    Late,
+    /// All of the project, with every file from the beginning.
     Everything,
     /// The same with all options that the project has. The others change some that say nothing about names, and
     /// what is wrong in a file depends on each of them.
@@ -59,8 +64,8 @@ impl Level {
         match self {
             Self::Files => 15,
             Self::Library => 30,
-            Self::Browser | Self::Imports => 60,
-            Self::Everything => 120,
+            Self::Browser | Self::Imports | Self::Late => 60,
+            Self::Small | Self::Everything => 120,
             Self::Errors => 200,
         }
     }
@@ -76,8 +81,13 @@ impl Level {
                 json!({ "noResolve": true, "noLib": false, "lib": library, "types": [] })
             }
             Self::Imports => json!({ "types": [] }),
-            Self::Everything | Self::Errors => json!({}),
+            Self::Small | Self::Late | Self::Everything | Self::Errors => json!({}),
         }
+    }
+
+    /// Is every file of a project there from the beginning?
+    fn is_whole(self) -> bool {
+        self == Self::Small || self >= Self::Everything
     }
 }
 
@@ -108,6 +118,9 @@ pub struct Project {
     /// All of these in the order in which the compiler gets them, see [`crate::graph::Graph::arrange`]. When it is empty, they
     /// come by their names.
     pub order: Vec<ProjectPath>,
+    /// Files for which a checker has asked, and that have no place in this order, by their absolute paths. They come before
+    /// the file that they stand at, or behind all others, see [`crate::graph::Graph::bring`].
+    pub brought: BTreeMap<Option<ProjectPath>, Vec<String>>,
     /// Files of packages, by their absolute paths.
     pub outside: BTreeSet<String>,
     /// Options that count more than those of the config.
@@ -137,6 +150,25 @@ impl Project {
     }
 }
 
+/// A file that a project needs, see [`crate::demand`].
+#[derive(Debug, Clone)]
+pub struct Came {
+    /// Its absolute path.
+    pub full: String,
+    pub key: String,
+    /// Its path from the root. A file of a package has none.
+    pub path: Option<ProjectPath>,
+    /// Those that lead there.
+    pub by: Vec<Importer>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Importer {
+    pub key: String,
+    /// See [`Came::path`].
+    pub path: Option<ProjectPath>,
+}
+
 /// A project that is loaded.
 pub struct Program {
     loaded: Rc<Loaded>,
@@ -144,7 +176,8 @@ pub struct Program {
     path: String,
     pub level: Level,
     project: Project,
-    /// The keys of its files, each with its place in the order in which the compiler reads them, for those who ask.
+    /// The keys of the files that it had from the beginning, each with its place in the order in which the compiler has read
+    /// them, for those who ask.
     files: OnceCell<HashMap<String, usize>>,
 }
 
@@ -576,6 +609,10 @@ pub struct Compiler<'q> {
     pages: HashMap<ProjectPath, ProjectPath>,
     /// Those of the loaded projects for which somebody has asked.
     files: RefCell<HashMap<P<SourceFile>, Rc<File>>>,
+    /// The files of a whole project can have so much text when they are to be there at once. Several threads parse them, and
+    /// nobody has to ask twice, so that takes less time than files on demand. But the compiler needs about nine times as
+    /// much memory as they have text. So here it takes about a quarter of what the question may have.
+    pub at_once: usize,
 }
 
 impl<'q> Compiler<'q> {
@@ -597,6 +634,7 @@ impl<'q> Compiler<'q> {
             hidden: Vec::new(),
             pages: HashMap::default(),
             files: RefCell::default(),
+            at_once: (context.limits().memory_mb as usize) << 15,
         })
     }
 
@@ -651,11 +689,12 @@ impl<'q> Compiler<'q> {
         self.hidden.push(path);
     }
 
-    /// Loads these projects in place of those that were loaded before.
+    /// Loads these projects in place of those that were loaded before. `false`: one is too large for [`Level::Small`], and none
+    /// is there.
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<(), Failure> {
+    pub fn load(&mut self, level: Level, projects: Vec<Project>) -> Result<bool, Failure> {
         let is_apart = projects.iter().any(|project| project.separate);
         let is_too_much = is_apart || self.is_too_much(level);
         let mut known = std::mem::take(self.files.get_mut());
@@ -673,7 +712,11 @@ impl<'q> Compiler<'q> {
                 let key = self.key(path);
                 self.paths.entry(key).or_insert_with(|| path.clone());
             }
-            for path in &project.outside {
+            for path in project
+                .outside
+                .iter()
+                .chain(project.brought.values().flatten())
+            {
                 self.outside.insert(self.key_of(path), path.clone());
             }
         }
@@ -689,9 +732,20 @@ impl<'q> Compiler<'q> {
         let changed = std::mem::take(&mut self.hidden);
         let changed: Vec<_> = changed.iter().map(|path| self.key_of(path)).collect();
         self.engine.forget(&changed);
+        let mut is_there = true;
         for (path, project) in configs.into_iter().zip(projects) {
+            let how = match level {
+                Level::Small => Load::Small(self.at_once),
+                Level::Late => Load::Late(project.brought.values().flatten().cloned().collect()),
+                _ => Load::Whole,
+            };
+            let Some(loaded) = self.engine.load(&path, how)? else {
+                is_there = false;
+                self.programs.clear();
+                break;
+            };
             self.programs.push(Program {
-                loaded: self.engine.load(&path)?,
+                loaded,
                 path,
                 level,
                 project,
@@ -708,7 +762,7 @@ impl<'q> Compiler<'q> {
         // The next load can have the texts of these.
         self.hidden = self.given.emptied();
         self.engine.tidy();
-        Ok(())
+        Ok(is_there)
     }
 
     /// Nobody asks about the projects any more that are loaded now.
@@ -720,10 +774,9 @@ impl<'q> Compiler<'q> {
     /// Is it too much to keep the files of a whole project for the next whole one? They go first when this process already
     /// uses a quarter of what the question may have.
     fn is_too_much(&self, next: Level) -> bool {
-        let is_whole = |level: Level| level >= Level::Everything;
-        let has_whole = self.programs.iter().any(|one| is_whole(one.level));
+        let has_whole = self.programs.iter().any(|one| one.level.is_whole());
         let uses_mb = || own_memory_mb().saturating_sub(free_mb());
-        is_whole(next) && has_whole && uses_mb() > self.context.limits().memory_mb / 4
+        next.is_whole() && has_whole && uses_mb() > self.context.limits().memory_mb / 4
     }
 
     /// Ends the compiler and waits for memory for another one. Whoever holds some while waiting for more
@@ -763,7 +816,7 @@ impl<'q> Compiler<'q> {
         self.given.prepare(written, false);
         let programs = paths.into_iter().zip(projects).map(|(path, project)| {
             Ok::<_, Failure>(Program {
-                loaded: self.engine.load(&path)?,
+                loaded: self.engine.load(&path, Load::Whole)?.expect("it is there"),
                 path,
                 level: Level::Everything,
                 project,
@@ -802,10 +855,16 @@ impl<'q> Compiler<'q> {
         let config = project.config.as_deref();
         let home = config.and_then(folder).unwrap_or(self.disk.root());
         let full = |path| self.full(path);
-        let mut files: Vec<_> = match project.order.is_empty() {
-            true => project.files.union(&project.others).map(full).collect(),
-            false => project.order.iter().map(full).collect(),
-        };
+        let mut files = Vec::new();
+        if project.order.is_empty() {
+            files.extend(project.files.union(&project.others).map(full));
+        }
+        let brought = |at| project.brought.get(&at).into_iter().flatten().cloned();
+        for path in &project.order {
+            files.extend(brought(Some(path.clone())));
+            files.push(full(path));
+        }
+        files.extend(brought(None));
         files.extend(project.outside.iter().cloned());
         let small = match level {
             Level::Files => &LIBRARY[..],
@@ -889,7 +948,7 @@ impl<'q> Compiler<'q> {
             files,
             ..Project::default()
         };
-        self.load(Level::Files, vec![project])
+        self.load(Level::Files, vec![project]).map(drop)
     }
 
     /// The syntax tree of a file. The projects that are loaded stay.
@@ -962,9 +1021,111 @@ impl<'c> Checker<'c> {
         &self.program.project
     }
 
-    /// Is the whole project loaded? Then nothing can be found that is not here.
+    /// Is the whole project loaded, or comes when it is needed? Then nothing can be found that is not here.
     pub fn has_everything(&self) -> bool {
-        self.program.level >= Level::Everything
+        self.program.level >= Level::Small
+    }
+
+    /// Do most files come only when somebody asks for them?
+    pub fn is_on_demand(&self) -> bool {
+        self.program.loaded.late.is_some()
+    }
+
+    /// The files of a program on demand that nobody has put into its project. Those come first to which the compiler has gone by
+    /// itself, by way of `/// <reference path="./cart.ts" />`, and then those for which its checker has asked, one after the other.
+    pub fn came(&self) -> Reply<Vec<Came>> {
+        let Loaded { program, late, .. } = &*self.program.loaded;
+        let Some(late) = late else {
+            return Ok(Vec::new());
+        };
+        // One that nobody has asked anything begins now, and it can want files for that, too.
+        self.ask("what it needs to begin", |_| ())?;
+        let Project { files, others, .. } = self.project();
+        let came = |file: P<SourceFile>, by: &[Path]| {
+            let by = by.iter().map(|file| Importer {
+                key: file.as_str().to_owned(),
+                path: self.path(file.as_str()).cloned(),
+            });
+            let key = file.path().as_str();
+            Came {
+                full: file.file_name().to_owned(),
+                key: key.to_owned(),
+                path: self.path(key).cloned(),
+                by: by.collect(),
+            }
+        };
+        let is_new = |file: &P<SourceFile>| {
+            let own = self.path(file.path().as_str());
+            own.is_some_and(|own| !files.contains(own) && !others.contains(own))
+        };
+        let first = program.get_source_files().iter().copied();
+        let first = first.filter(is_new).map(|file| came(file, &[]));
+        let late = late.came().into_iter();
+        let late = late.map(|one| came(one.file, &one.by));
+        Ok(first.chain(late).collect())
+    }
+
+    /// Has the compiler read the files of the repository in the order in which it got them? With files on demand it follows no
+    /// import, but at `/// <reference path="./cart.ts" />` it reads that file first. In the whole project somebody may have led
+    /// there before, and from there to this one.
+    pub fn keeps_order(&self) -> bool {
+        let order = self.project().order.iter();
+        let places = order.filter_map(|file| self.files_before(&self.compiler.key(file)));
+        !self.is_on_demand() || places.is_sorted()
+    }
+
+    /// Has its checker asked for any?
+    pub fn has_come(&self) -> bool {
+        self.program.loaded.late.is_some_and(Late::has_come)
+    }
+
+    /// See [`Late::wants_scripts`].
+    pub fn wants_scripts(&self) -> bool {
+        self.program.loaded.late.is_some_and(Late::wants_scripts)
+    }
+
+    /// A file of a package to which this one of the repository leads, perhaps by way of others.
+    pub fn led(&self, file: String, by: &ProjectPath) -> Came {
+        Came {
+            key: self.key(&file),
+            full: file,
+            path: None,
+            by: vec![Importer {
+                key: self.compiler.key(by),
+                path: Some(by.clone()),
+            }],
+        }
+    }
+
+    /// All that the checker finds wrong by now: the text of each message, with `{0}` where its first word belongs, and its words.
+    pub fn messages(&self) -> Reply<Vec<(&'static str, Vec<String>)>> {
+        self.ask("messages", |checker| {
+            // Some it puts off until then, like the one about a property that is not there.
+            let mut said = checker.get_global_diagnostics();
+            for file in self.program.loaded.files() {
+                said.append(&mut checker.file_diagnostics_so_far(file));
+            }
+            let mut messages = Vec::new();
+            while let Some(one) = said.pop() {
+                let text = one.message().map(|message| message.text());
+                messages.extend(text.map(|text| (text, one.message_args().to_vec())));
+                said.extend(one.message_chain());
+            }
+            messages
+        })
+    }
+
+    /// Does everyone know one of these names here, or does somebody say with `declare module "kit"` what one of these modules is?
+    pub fn knows_any(&self, names: &[&str], modules: &[String]) -> Reply<bool> {
+        let meaning = SymbolFlags::Value | SymbolFlags::Type | SymbolFlags::Namespace;
+        self.ask("names", |checker| {
+            let mut names = names.iter();
+            let mut modules = modules.iter();
+            names.any(|name| {
+                let known = checker.get_global_symbol_exported(name, meaning, None);
+                known.is_some()
+            }) || modules.any(|path| checker.try_find_ambient_module_exported(path).is_some())
+        })
     }
 
     /// Is the real library there, and not only the small one?
@@ -998,7 +1159,7 @@ impl<'c> Checker<'c> {
 
     fn handle(&self, node: P<tsrs_ast::Node>) -> Option<Handle> {
         let file = tsrs_ast::get_source_file_of_node(node)?;
-        let parsed = self.program.loaded.parsed(file)?.clone();
+        let parsed = self.program.loaded.parsed(file)?;
         let node = Some(node);
         Some(Handle { node, parsed })
     }
@@ -1037,11 +1198,7 @@ impl<'c> Checker<'c> {
 
     /// The file with this key as this project has it.
     fn parsed(&self, key: &str) -> Reply<P<SourceFile>> {
-        let file = self
-            .program
-            .loaded
-            .program
-            .get_source_file_by_path(&Path::new(key));
+        let file = self.program.loaded.file(&Path::new(key));
         file.ok_or_else(|| NoAnswer::Failed(format!("{key} is not in the project")))
     }
 
@@ -1052,7 +1209,7 @@ impl<'c> Checker<'c> {
             true => node.at(),
             false => {
                 let own = self.program.loaded.parsed(parsed);
-                let own = own.map(|own| Tree::new(own.clone()));
+                let own = own.map(Tree::new);
                 own.and_then(|own| own.like(node).at())
             }
         };
@@ -1392,6 +1549,14 @@ impl<'c> Checker<'c> {
         Ok(named.map(|named| named.name))
     }
 
+    /// How the compiler writes a type.
+    #[cfg(test)]
+    pub fn written(&self, of: &Type) -> Reply<String> {
+        self.ask_about(&of.of, "text of a type", |checker| {
+            checker.type_to_string_exported(of.it)
+        })
+    }
+
     /// What an interface or a class extends.
     pub fn bases(&self, of: &Type) -> Reply<Vec<Type>> {
         let written = of.target().unwrap_or(of.it);
@@ -1526,9 +1691,9 @@ impl<'c> Checker<'c> {
         text.unwrap_or_else(|_| Arc::new(SourceText::new("")))
     }
 
-    /// The paths of all files that the project has.
+    /// The paths of all files that the project has by now.
     pub fn names(&self) -> Reply<Vec<String>> {
-        let files = self.program.loaded.program.get_source_files().iter();
+        let files = self.program.loaded.files().into_iter();
         Ok(files.map(|file| file.file_name().to_owned()).collect())
     }
 
@@ -1546,17 +1711,18 @@ impl<'c> Checker<'c> {
             return Ok(false);
         }
         // From there on the compiler finds files by itself.
-        Ok(self.files_before(&self.key(path))?.is_some())
+        Ok(self.files_before(&self.key(path)).is_some())
     }
 
-    /// So many files the compiler reads before the one with this key. Nothing when the project does not have it.
-    pub fn files_before(&self, key: &str) -> Reply<Option<usize>> {
-        let files = &self.program.files;
-        if files.get().is_none() {
-            let names = self.names()?.into_iter().map(|name| self.key(&name));
-            files.set(names.zip(0..).collect()).ok();
-        }
-        Ok(files.get().and_then(|files| files.get(key)).copied())
+    /// So many files the compiler has read before the one with this key. Nothing for one that it does not have, or that was not
+    /// there from the beginning.
+    pub fn files_before(&self, key: &str) -> Option<usize> {
+        let files = self.program.files.get_or_init(|| {
+            let files = self.program.loaded.program.get_source_files().iter();
+            let keys = files.map(|file| self.key(file.file_name()));
+            keys.zip(0..).collect()
+        });
+        files.get(key).copied()
     }
 
     /// Does the project have this file of the repository?
@@ -1578,7 +1744,7 @@ impl<'c> Checker<'c> {
         }
         let own = self.program.loaded.parsed(parsed);
         let own = own.ok_or_else(|| NoAnswer::Failed(format!("{key} has no tree")))?;
-        let file = File::new(own.clone(), self.compiler.paths.get(key).cloned());
+        let file = File::new(own, self.compiler.paths.get(key).cloned());
         files.insert(parsed, file.clone());
         Ok(file)
     }

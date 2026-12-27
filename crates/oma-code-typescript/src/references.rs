@@ -3,15 +3,16 @@
 //! The texts say where a name of it stands, and the compiler says what the name means there. What stays in its
 //! file is answered from that file, see `alone.rs`. For all else the compiler gets at first only the files
 //! with a name. What depends on types it is asked again with few others, see `narrow.rs`. For what is open then it
-//! gets everything that these files import, and at last everything.
+//! gets everything that these files import, and at last the whole project. Most files of that come only when the compiler
+//! asks for them, see `late.rs`.
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::ops::Range;
 use std::panic::resume_unwind;
 use std::rc::Rc;
+use std::{iter, mem};
 
 use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
@@ -22,6 +23,7 @@ use rustc_hash::FxHashSet as HashSet;
 use crate::alone::{MISTAKE, Past};
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
 use crate::config::{Configs, Options, Told};
+use crate::demand::{Demand, Met};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
@@ -44,8 +46,8 @@ mod components;
 mod pages;
 mod unimported;
 
-/// What is loaded, one step after the other.
-const STEPS: [Level; 3] = [Level::Files, Level::Imports, Level::Everything];
+/// What is loaded, one step after the other. A small project is there at once instead of [`Level::Late`].
+const STEPS: [Level; 4] = [Level::Files, Level::Imports, Level::Late, Level::Everything];
 
 /// When more files than these have a place that is open, one of them needs the next step in any case.
 const MOST_OPEN: usize = 10;
@@ -422,7 +424,7 @@ impl<'q> Search<'q> {
             names: &names,
             turn: None,
         };
-        self.decide(compiler, question, Level::Everything, left, &mut known)?;
+        self.decide(compiler, question, Level::Late, left, &mut known)?;
         Ok(Some(known))
     }
 
@@ -618,7 +620,7 @@ impl<'q> Search<'q> {
                 known.doubts.clear();
                 let narrowed = self.narrowly(compiler, around, subject, &names, &wanted)?;
                 asked = narrowed.settle(&mut known);
-                first = Level::Everything;
+                first = Level::Late;
             } else {
                 asked.insert(None, wanted);
             }
@@ -733,6 +735,7 @@ impl<'q> Search<'q> {
             names,
             ..
         } = question;
+        let mut moved = Places::new();
         for level in STEPS {
             asked.retain(|_, places| !places.is_empty());
             if level < first || asked.is_empty() {
@@ -740,7 +743,14 @@ impl<'q> Search<'q> {
             }
             let mut found = Known::default();
             let mut left = Asked::new();
-            let moved = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
+            let now = places_of(known.doubts.iter().filter(|doubt| doubt.is_moved()));
+            let before = mem::replace(&mut moved, now);
+            if level == Level::Everything {
+                // Where files on demand say nothing, this still counts.
+                for (file, places) in before {
+                    moved.entry(file).or_default().extend(places);
+                }
+            }
             for (config, places) in &asked {
                 // What is a use in one project, or open, needs no answer from another one.
                 let open = places_of(found.doubts.iter());
@@ -771,6 +781,28 @@ impl<'q> Search<'q> {
                         later,
                     )
                 };
+                if level == Level::Late {
+                    let rest = left.entry(config.clone()).or_default();
+                    for project in projects {
+                        let mut places = places.clone();
+                        places.retain(|file, _| project.files.contains(file));
+                        let mut more =
+                            self.at_once(compiler, question, &project, &places, &moved)?;
+                        if more.is_none() {
+                            more = self.on_demand(compiler, question, project, &places, &moved)?;
+                        }
+                        match more {
+                            Some(more) => {
+                                let doubts = more.doubts.iter();
+                                let open = places_of(doubts.filter(|doubt| !doubt.is_final));
+                                rest.extend(open);
+                                found.join(more);
+                            }
+                            None => rest.extend(places),
+                        }
+                    }
+                    continue;
+                }
                 let mut pending = Vec::new();
                 for projects in projects.chunks(at_once) {
                     compiler.load(level, projects.to_vec())?;
@@ -824,6 +856,85 @@ impl<'q> Search<'q> {
             known.join(found);
         }
         Ok(())
+    }
+
+    /// Asks about places in a whole project that is there at once. Nothing when it is too large for that, see
+    /// [`Compiler::at_once`].
+    fn at_once(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        project: &Project,
+        places: &Places,
+        moved: &Places,
+    ) -> Result<Option<Known>, Failure> {
+        let Question {
+            around,
+            subject,
+            names,
+            ..
+        } = question;
+        let graph = around.graph;
+        if graph.length_behind(project)? > compiler.at_once {
+            return Ok(None);
+        }
+        // No file comes later, so each of them has its place by the way of the compiler.
+        let Project { files, others, .. } = project;
+        let order = graph.arrange(project.elsewhere(), files, others, true)?;
+        let project = Project {
+            order: question.in_turn(order),
+            ..project.clone()
+        };
+        if !compiler.load(Level::Small, vec![project])? {
+            return Ok(None);
+        }
+        let mut known = judge(compiler, Some(around), subject, names, places, moved, None)?;
+        // Nothing else can come.
+        for doubt in &mut known.doubts {
+            doubt.is_final = true;
+        }
+        Ok(Some(known))
+    }
+
+    /// Asks about places in a project whose files come when the checker asks for them, until it has all that it wants, see
+    /// [`crate::demand`]. Nothing when only the whole project can answer.
+    fn on_demand(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        mut project: Project,
+        places: &Places,
+        moved: &Places,
+    ) -> Result<Option<Known>, Failure> {
+        let Question {
+            around,
+            subject,
+            names,
+            ..
+        } = question;
+        let Around {
+            configs,
+            graph,
+            ways,
+            ..
+        } = around;
+        let mut demand = Demand::new(self.context, self.disk, configs, ways, graph);
+        loop {
+            compiler.load(Level::Late, vec![project.clone()])?;
+            let mut known = judge(compiler, Some(around), subject, names, places, moved, None)?;
+            let checker = Checker::new(compiler, &compiler.programs()[0]);
+            let is_open = known.doubts.iter().any(|doubt| !doubt.is_final);
+            match demand.meet(&mut project, checker, Vec::new(), is_open)? {
+                Met::All => {
+                    for doubt in &mut known.doubts {
+                        doubt.is_final |= !doubt.is_moved();
+                    }
+                    return Ok(Some(known));
+                }
+                Met::More => project.order = question.in_turn(mem::take(&mut project.order)),
+                Met::Never => return Ok(None),
+            }
+        }
     }
 
     /// Looks with few files at what only types leave open, like the key in `mock("kit", () => ({ default: load }))`. Mostly
@@ -909,7 +1020,7 @@ impl<'q> Search<'q> {
             ..
         } = around;
         // Without what is declared for everyone, projects in which imports lead to the same are one.
-        let by_meaning = level < Level::Everything && !names.for_everyone;
+        let by_meaning = level < Level::Late && !names.for_everyone;
         let mut groups = BTreeMap::new();
         for (config, file) in wanted {
             let key = config.as_ref().map(|config| match by_meaning {
@@ -917,11 +1028,9 @@ impl<'q> Search<'q> {
                 false => config.to_string(),
             });
             // For a file beside a project can hold more than for those in it.
-            let ambient = match level {
-                Level::Everything | Level::Errors => {
-                    Some(graph.around_in(config.as_deref(), file)?)
-                }
-                _ => None,
+            let ambient = match level >= Level::Late {
+                true => Some(graph.around_in(config.as_deref(), file)?),
+                false => None,
             };
             let is_stray = graph.is_stray(config.as_deref(), file)?;
             let is_elsewhere = config != configs.of(file);
@@ -990,8 +1099,10 @@ impl<'q> Search<'q> {
                     continue;
                 }
             }
-            if level == Level::Everything || turn.is_some() {
-                let order = graph.arrange(config, &project.files, &project.others, true)?;
+            if level >= Level::Late || turn.is_some() {
+                // Only the first files stay where they are when the others come later.
+                let follows = level != Level::Late;
+                let order = graph.arrange(config, &project.files, &project.others, follows)?;
                 project.order = question.in_turn(order);
             }
             projects.push(project);
@@ -1137,8 +1248,8 @@ fn judge<'q>(
     let with_imports = around.filter(|_| subject.reach != Reach::File);
     let mut known = Known::default();
     for program in compiler.programs() {
-        let is_complete = program.level == Level::Everything;
         let checker = Checker::new(compiler, program);
+        let is_complete = checker.has_everything();
         let files = &checker.project().files;
         let places = wanted.iter().filter(|(file, _)| files.contains(file));
         let mut places: Places = places
@@ -1148,6 +1259,10 @@ fn judge<'q>(
         let verdicts = match judge {
             Some(judge) => {
                 let mut verdicts = judge.verdicts(&places)?;
+                if checker.has_come() {
+                    // Somebody asks again when these files have their places, see `on_demand`.
+                    continue;
+                }
                 if let Some(later) = later.as_deref_mut() {
                     set_aside(&mut places, &mut verdicts, moved, later);
                 }
@@ -1275,14 +1390,24 @@ mod tests {
     }
 
     /// Follows what the first of these files declares by each of these names. How many uses are there, was any
-    /// config read, and how much was loaded at last?
+    /// config read, and how much was loaded at last? No project is too small here for files on demand.
     fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
+        follow_with(files, names, Some(0))
+    }
+
+    /// The same with this limit for projects that are there at once, or with that of a question.
+    fn follow_with(
+        files: &[(&str, &str)],
+        names: &[&str],
+        at_once: Option<usize>,
+    ) -> Vec<(usize, bool, Level)> {
         let folder = Folder::new(files);
         let context = folder.context();
         let (disk, texts) = (Disk::new(&context), Texts::new(&context));
         let path = ProjectPath::new(files[0].0).unwrap();
         let (text, statements) = (texts.text(&path), texts.statements(&path));
         let mut compiler = Compiler::start(&context, &disk).unwrap();
+        compiler.at_once = at_once.unwrap_or(compiler.at_once);
         let follow = |name: &&str| {
             let file = compiler.tree_of(&path).unwrap();
             let source = Source {
@@ -1307,7 +1432,7 @@ mod tests {
             let is_read = known.configs.get().is_some();
             let level = compiler.programs()[0].level;
             // A whole project can need nearly all the memory there is.
-            assert!(level < Level::Everything || compiler.programs().len() == 1);
+            assert!(level < Level::Small || compiler.programs().len() == 1);
             (uses, is_read, level)
         };
         names.iter().map(follow).collect()
@@ -1405,7 +1530,7 @@ mod tests {
             ("() => document.defaultView!.cart.total;", Level::Browser),
             (
                 "(shelf: Shelf) => get(shelf, \"box\").cart.total;",
-                Level::Everything,
+                Level::Late,
             ),
         ] {
             let uses = format!(
@@ -1431,6 +1556,45 @@ mod tests {
         }
     }
 
+    /// All files of a small project are there from the beginning. It does not count who has the text of a large one, the
+    /// repository or a package, but only what the asked files import counts.
+    #[test]
+    fn a_project_that_is_there_at_once() {
+        const MOST: usize = 512 << 10;
+        let config = r#"{"compilerOptions": {"lib": ["es5"], "types": []}}"#;
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let inner = "import type { Cart } from \"./cart\"; import type { Held } from \"kit\";
+            export interface Inner { cart: Held<Cart> }";
+        let uses = "import { get, type Shelf } from \"./shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+        for (large, at_once, level) in [
+            ("", Some(MOST), Level::Small),
+            ("beside.ts", Some(MOST), Level::Small),
+            ("inner.ts", Some(MOST), Level::Late),
+            ("node_modules/kit/index.d.ts", Some(MOST), Level::Late),
+            ("node_modules/kit/index.d.ts", None, Level::Small),
+        ] {
+            let files = [
+                ("cart.ts", "export interface Cart { total: number }"),
+                ("tsconfig.json", config),
+                ("shelf.ts", shelf),
+                ("inner.ts", inner),
+                ("beside.ts", "import \"./cart\";"),
+                ("uses.ts", uses),
+                ("node_modules/kit/index.d.ts", "export type Held<T> = T;"),
+            ];
+            let files = files.map(|(path, text)| {
+                let more = if path == large { MOST } else { 0 };
+                (path, format!("{text}\n/*{}*/", " ".repeat(more)))
+            });
+            let files = files.each_ref();
+            let files = files.map(|(path, text)| (*path, text.as_str()));
+            let found = follow_with(&files, &["total"], at_once);
+            assert_eq!(found, [(1, true, level)], "{large} {at_once:?}");
+        }
+    }
+
     /// Each link hides the type in one more file, and each alias behind one more name. Both make the way longer, and
     /// behind a long one the whole project is asked. That must keep the use and leave out the unrelated property of the
     /// same name.
@@ -1439,10 +1603,10 @@ mod tests {
         for (links, aliases, level) in [
             (3, 1, Level::Files),
             (40, 1, Level::Files),
-            (80, 1, Level::Everything),
+            (80, 1, Level::Late),
             (3, 200, Level::Files),
-            (40, 200, Level::Everything),
-            (3, 400, Level::Everything),
+            (40, 200, Level::Late),
+            (3, 400, Level::Late),
         ] {
             let link = |number| match number > links {
                 true => "cart".to_owned(),
@@ -1486,9 +1650,9 @@ mod tests {
         let option = "export declare function option(all: { [name: string]: unknown }): void;";
         for (path, count, level) in [
             ("./option", MOST_OPEN, Level::Files),
-            ("./option", MOST_OPEN + 1, Level::Everything),
+            ("./option", MOST_OPEN + 1, Level::Late),
             ("kit", MOST_OPEN, Level::Library),
-            ("kit", MOST_OPEN + 1, Level::Everything),
+            ("kit", MOST_OPEN + 1, Level::Late),
         ] {
             let text = format!(
                 "import {{ option }} from \"{path}\";
@@ -1534,8 +1698,120 @@ mod tests {
             ("web/begin.ts", "import \"kit\";"),
             ("node_modules/kit/index.d.ts", kit),
         ];
-        let wanted = [(2, true, Level::Everything)];
+        let wanted = [(2, true, Level::Late)];
         assert_eq!(follow(&files, &["total"]), wanted);
+    }
+
+    /// Which of two declarations counts depends on the file that comes first. `b.ts` refers back to `a.ts`, so with files on
+    /// demand the compiler reads that one first. In the whole project `a.ts` leads to `b.ts`, and that one comes first.
+    #[test]
+    fn an_order_that_only_the_whole_project_has() {
+        let two = "export interface Shop { total: string } export interface Cart { total: number }";
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let uses = "import { get, type Shelf } from \"./shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, \"box\").total;";
+        let a = "import \"./b\"; import type { Cart } from \"./two\";
+            declare global { var opened: Cart }";
+        for (refers, level) in [
+            ("", Level::Late),
+            ("/// <reference path=\"./a.ts\" />", Level::Everything),
+        ] {
+            let b = format!(
+                "{refers}
+                import type {{ Shop }} from \"./two\";
+                declare global {{ var opened: Shop }}"
+            );
+            let files = [
+                ("two.ts", two),
+                ("tsconfig.json", "{}"),
+                ("a.ts", a),
+                ("b.ts", &b),
+                ("shelf.ts", shelf),
+                ("inner.ts", "export type Inner = typeof opened;"),
+                ("uses.ts", uses),
+            ];
+            assert_eq!(follow(&files, &["total"]), [(1, true, level)], "{refers}");
+        }
+    }
+
+    /// Each file of the package needs one more, and none imports the next one. So only one comes with each look.
+    #[test]
+    fn a_member_behind_many_looks() {
+        let shelf =
+            "import type { Cart } from \"./cart\"; export interface Shelf { box: Kit1<Cart> }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        for (count, level) in [(1, Level::Late), (3, Level::Late), (8, Level::Everything)] {
+            let kits: Vec<_> = (1..=count)
+                .map(|kit| {
+                    let next = match kit == count {
+                        true => "T".to_owned(),
+                        false => format!("Kit{}<T>", kit + 1),
+                    };
+                    let path = format!("node_modules/kit/kit{kit}.d.ts");
+                    (path, format!("interface Kit{kit}<T> {{ next: {next} }}"))
+                })
+                .collect();
+            let imports: String = (1..=count)
+                .map(|kit| format!("import \"./kit{kit}\";\n"))
+                .collect();
+            let uses = format!(
+                "import {{ get, type Shelf }} from \"./shelf\"; import \"kit\";
+                export const sum = (shelf: Shelf) => get(shelf, \"box\"){}.total;",
+                ".next".repeat(count)
+            );
+            let mut files = vec![
+                ("cart.ts", "export interface Cart { total: number }"),
+                ("tsconfig.json", "{}"),
+                ("shelf.ts", shelf),
+                ("uses.ts", &uses),
+                ("node_modules/kit/index.d.ts", &imports),
+            ];
+            files.extend(
+                kits.iter()
+                    .map(|(path, text)| (path.as_str(), text.as_str())),
+            );
+            assert_eq!(follow(&files, &["total"]), [(1, true, level)], "{count}");
+        }
+    }
+
+    /// What packages say for everyone, and nobody asks for by its path. Here a member that they add decides which form of a
+    /// function is meant, and a name is that of a package and not one that Nuxt can bring in. The compiler only says that both
+    /// are missing.
+    #[test]
+    fn what_a_package_says_for_everyone() {
+        let config = r#"{"compilerOptions": {"types": []}}"#;
+        let get = "import type { Cart } from \"./cart\";
+            export declare function get(size: string): { total: number };
+            export declare function get(size: number): Cart;";
+        let uses = "import { get } from \"./get\"; import { kit } from \"kit\"; import \"./begin\";
+            export const sum = get(kit.size).total;";
+        let kit = "export interface Kit { count: number } export declare const kit: Kit;";
+        let more = "import \"kit\"; declare module \"kit\" { interface Kit { size: number } }";
+        let member = [
+            ("cart.ts", "export interface Cart { total: number }"),
+            ("tsconfig.json", config),
+            ("get.ts", get),
+            ("begin.ts", "import \"more\";"),
+            ("uses.ts", uses),
+            ("node_modules/kit/index.d.ts", kit),
+            ("node_modules/more/index.d.ts", "import \"./deep\";"),
+            ("node_modules/more/deep.d.ts", more),
+        ];
+        let everyone = "declare global { var total: string } export {};";
+        let name = [
+            ("cart.ts", "export const total = 1; total;"),
+            ("tsconfig.json", config),
+            ("package.json", "{ \"dependencies\": { \"nuxt\": \"4\" } }"),
+            ("begin.ts", "import \"more\";"),
+            ("uses.ts", "import \"./begin\"; total;"),
+            ("node_modules/more/index.d.ts", "import \"./deep\";"),
+            ("node_modules/more/deep.d.ts", everyone),
+        ];
+        for files in [&member[..], &name] {
+            let found = follow(files, &["total"]);
+            assert_eq!(found, [(1, true, Level::Late)], "{}", files[0].1);
+        }
     }
 
     /// Here a question needs most of the memory that it may use. When a change makes it need more, it has no answer.

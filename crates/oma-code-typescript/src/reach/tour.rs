@@ -4,7 +4,6 @@
 //! packages. For hardly any question it matters whose import that is. But with `declare module "*.png"` a package can say
 //! the same as a file of the repository, and then the one that is read first counts.
 
-use std::collections::BTreeSet;
 use std::mem::{replace, take};
 use std::path::Path;
 use std::rc::Rc;
@@ -18,6 +17,9 @@ use crate::disk::{Disk, folder};
 use crate::graph::{Foreign, Graph, Part};
 use crate::own::package;
 use crate::ways::Ways;
+
+/// Is a file of a package already known, so that nobody has to go there?
+type Known<'k> = &'k dyn Fn(&String) -> bool;
 
 /// Goes through the packages of a project to their ends.
 pub struct Tour<'q> {
@@ -51,19 +53,22 @@ impl<'q> Tour<'q> {
         }
     }
 
-    /// The files of the repository with which those of packages come in that are wanted: for each of these the first one,
-    /// when the compiler has the whole projects of `files`.
+    /// The files of packages to which these imports lead and that are wanted, each with the first file of the repository
+    /// that leads there. `is_wanted` gets the path of each and its text, too. `is_known`: neither this file nor one to
+    /// which only it leads is wanted.
     ///
     /// # Errors
     /// The question is over.
     pub fn first<'g>(
         mut self,
-        graph: &'g Graph,
-        files: &BTreeSet<ProjectPath>,
-        is_wanted: impl Fn(&Part) -> bool + Send + Sync,
-    ) -> Result<BTreeSet<&'g ProjectPath>, Refusal> {
-        let imports = graph.foreign_in(files)?;
-        let starts: Vec<_> = imports.iter().map(|import| self.start(import)).collect();
+        graph: &Graph,
+        imports: &[Foreign<'g>],
+        is_known: impl Fn(&str) -> bool,
+        is_wanted: impl Fn(&Part, &str, &str) -> bool + Send + Sync,
+    ) -> Result<Vec<(String, &'g ProjectPath)>, Refusal> {
+        let is_known = |file: &String| is_known(file);
+        let start = |import| self.start(import, &is_known);
+        let starts: Vec<_> = imports.iter().map(start).collect();
         // By the numbers of the files.
         let (mut wanted, mut next) = (Vec::new(), Vec::new());
         while !self.new.is_empty() {
@@ -72,23 +77,26 @@ impl<'q> Tour<'q> {
                 context.check()?;
                 // Whoever needs a file that nobody can read says so.
                 let text = context.read_outside(Path::new(file)).ok();
-                let part = text.map_or_else(Part::default, |text| Part::new(file, text.as_str()));
-                Ok::<_, Refusal>((is_wanted(&part), part))
+                let read = text.map(|text| {
+                    let part = Part::new(file, text.as_str());
+                    (is_wanted(&part, file, text.as_str()), part)
+                });
+                Ok::<_, Refusal>(read.unwrap_or_default())
             };
             let mut over = Ok(());
             parallel_while(&take(&mut self.new), read, |file, part| match part {
                 Ok((is_wanted, part)) => {
                     wanted.push(is_wanted);
-                    next.push(self.follow(file, &part));
+                    next.push(self.follow(file, &part, &is_known));
                 }
                 Err(refusal) => over = Err(refusal),
             });
             over?;
         }
-        let mut found = BTreeSet::new();
         if !wanted.contains(&true) {
-            return Ok(found);
+            return Ok(Vec::new());
         }
+        let mut found = HashMap::default();
         let mut is_seen = vec![false; next.len()];
         for (import, start) in imports.iter().zip(starts) {
             let is_new = |start: &usize| !is_seen[*start] && graph.is_import(import);
@@ -98,43 +106,48 @@ impl<'q> Tour<'q> {
                     continue;
                 }
                 if wanted[file] {
-                    found.insert(import.file);
+                    found.insert(file, import.file);
                 }
                 queue.extend(&next[file]);
             }
         }
+        let files = self.files.into_iter();
+        let mut found: Vec<_> = files
+            .filter_map(|(file, number)| Some((file, *found.get(&number)?)))
+            .collect();
+        found.sort();
         Ok(found)
     }
 
     /// The file of a package to which an import of the repository leads.
-    fn start(&mut self, import: &Foreign) -> Option<usize> {
+    fn start(&mut self, import: &Foreign, is_known: Known) -> Option<usize> {
         let Foreign { path, is_types, .. } = *import;
         let file = self.disk.full(import.file);
         let home = folder(&file)?;
-        let found = self.lead(home, path, is_types);
+        let found = self.lead(home, path, is_types, is_known);
         if found.is_some() || package(path) == path {
             return found;
         }
         // A package can have an entry for `kit/client.js`, and none for the same without the ending.
         let endings = [".js", ".mjs", ".cjs"].iter();
         let mut paths = endings.map(|ending| format!("{path}{ending}"));
-        paths.find_map(|path| self.lead(home, &path, is_types))
+        paths.find_map(|path| self.lead(home, &path, is_types, is_known))
     }
 
     /// Those to which a file of a package leads.
-    fn follow(&mut self, file: &str, part: &Part) -> Vec<usize> {
+    fn follow(&mut self, file: &str, part: &Part, is_known: Known) -> Vec<usize> {
         let home = folder(file).unwrap_or_default();
         let paths = part.leads.iter().map(|path| (path, false));
         let paths = paths.chain(part.types.iter().map(|name| (name, true)));
-        let found = paths.filter_map(|(path, is_types)| self.lead(home, path, is_types));
+        let found = paths.filter_map(|(path, is_types)| self.lead(home, path, is_types, is_known));
         found.collect()
     }
 
     /// The file of a package that an import path means in a folder.
-    fn lead(&mut self, home: &str, path: &str, is_types: bool) -> Option<usize> {
+    fn lead(&mut self, home: &str, path: &str, is_types: bool, is_known: Known) -> Option<usize> {
         if path.starts_with(['.', '/']) {
             let file = self.finder.means(home, path);
-            return self.number(file);
+            return self.number(file, is_known);
         }
         let from = (self.finder.place(home), path.to_owned(), is_types);
         if let Some(known) = self.leads.get(&from) {
@@ -144,13 +157,13 @@ impl<'q> Tour<'q> {
             true => self.finder.types(home, path),
             false => self.finder.means(home, path),
         };
-        let number = self.number(file);
+        let number = self.number(file, is_known);
         self.leads.insert(from, number);
         number
     }
 
-    fn number(&mut self, file: Option<String>) -> Option<usize> {
-        let file = file.filter(|file| !self.ways.is_own(file))?;
+    fn number(&mut self, file: Option<String>, is_known: Known) -> Option<usize> {
+        let file = file.filter(|file| !self.ways.is_own(file) && !is_known(file))?;
         let next = self.files.len();
         let number = self.files.entry(file).or_insert_with_key(|file| {
             self.new.push(file.clone());
@@ -162,6 +175,8 @@ impl<'q> Tour<'q> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::config::Configs;
     use crate::graph::scan;
@@ -182,10 +197,14 @@ mod tests {
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         let main = ProjectPath::new("src/main.ts").unwrap();
         let config = configs.of(&main).map(|config| configs.read(&config));
-        let is_wanted = |part: &Part| part.describes.iter().any(|path| path == "cart");
+        let is_wanted =
+            |part: &Part, _: &str, _: &str| part.describes.iter().any(|path| path == "cart");
         let tour = Tour::new(&context, &disk, &ways, config);
-        let found = tour.first(&graph, &BTreeSet::from([main]), is_wanted);
-        found.unwrap().iter().map(ToString::to_string).collect()
+        let imports = graph.foreign_in(&BTreeSet::from([main])).unwrap();
+        let found = tour.first(&graph, &imports, |_| false, is_wanted);
+        let found = found.unwrap().into_iter();
+        let by: BTreeSet<_> = found.map(|(_, by)| by.to_string()).collect();
+        by.into_iter().collect()
     }
 
     /// `src/main.ts` imports `src/b.ts` before `src/a.ts`, and with the second one the package comes in any case.
