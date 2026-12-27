@@ -1595,6 +1595,46 @@ mod tests {
         }
     }
 
+    /// `declare module "./index"` does not make the compiler load that file, but the project has it. What it only passes on gets more
+    /// by that, also for those who import it from elsewhere. That counts when all files are there at once, too.
+    #[test]
+    fn a_module_that_passes_on_what_another_file_adds_to() {
+        let shelf = "import type { Rich } from \"./rich\"; import type { Plain } from \"./plain\";
+            import type { Register } from \"./register\";
+            export interface Shelf { box: Register extends { rich: true } ? Rich : Plain }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let uses = "import { get, type Shelf } from \"./shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, \"box\").total;";
+        let more = "export {}; declare module \"./index\" { interface Register { rich: true } }";
+        for (index, uses_of_rich) in [
+            ("export { Register } from \"./register\";", 1),
+            ("export * from \"./register\";", 1),
+            (
+                "import { Register } from \"./register\"; export { Register };",
+                1,
+            ),
+            ("export interface Register {}", 0),
+        ] {
+            for (at_once, level) in [(0, Level::Late), (usize::MAX, Level::Small)] {
+                let files = [
+                    ("rich.ts", "export interface Rich { total: number }"),
+                    ("plain.ts", "export interface Plain { total: number }"),
+                    (
+                        "tsconfig.json",
+                        r#"{"compilerOptions": {"lib": ["es5"], "types": []}}"#,
+                    ),
+                    ("register.ts", "export interface Register {}"),
+                    ("index.ts", index),
+                    ("more.ts", more),
+                    ("shelf.ts", shelf),
+                    ("uses.ts", uses),
+                ];
+                let found = follow_with(&files, &["total"], Some(at_once));
+                assert_eq!(found, [(uses_of_rich, true, level)], "{index}");
+            }
+        }
+    }
+
     /// Each link hides the type in one more file, and each alias behind one more name. Both make the way longer, and
     /// behind a long one the whole project is asked. That must keep the use and leave out the unrelated property of the
     /// same name.

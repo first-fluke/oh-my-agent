@@ -538,6 +538,8 @@ pub struct Graph<'q> {
     patterns: BTreeSet<(String, String)>,
     /// The keys that a file has by what it describes.
     described: HashMap<ProjectPath, Vec<String>>,
+    /// See [`passing`](Self::passing).
+    passing: OnceCell<HashMap<ProjectPath, Vec<usize>>>,
     /// The files that say something about a package which is no part of the repository.
     adding: BTreeSet<ProjectPath>,
     /// See [`adds_blindly`](Self::adds_blindly).
@@ -643,6 +645,7 @@ impl<'q> Graph<'q> {
             homes: own.homes().map(|at| at.as_str().to_lowercase()).collect(),
             patterns: BTreeSet::new(),
             described: HashMap::default(),
+            passing: OnceCell::new(),
             adding: BTreeSet::new(),
             adding_blindly: BTreeSet::new(),
             declared: HashMap::default(),
