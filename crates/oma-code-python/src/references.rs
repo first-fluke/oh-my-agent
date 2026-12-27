@@ -13,13 +13,14 @@ mod kind;
 mod tests;
 mod whole;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::ops::Range;
 
 use oma_code_core::{
     Answer, Context, Found, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
 };
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use self::classes::Classes;
 pub use self::whole::uses as uses_of_files;
@@ -63,7 +64,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         open: mentions.open,
         classes: Classes::default(),
         unclear: BTreeMap::new(),
-        exact: HashSet::new(),
+        exact: HashSet::default(),
         modules: mentions.modules,
     };
     let mut rest = Rest::default();
@@ -299,7 +300,7 @@ impl Search<'_> {
         // `from new import Y as X` in the other), a place can lead to both; let `explain` check them. It looks at
         // mentions, and what stands in a function for a name of that function is none.
         if asked.scope == Scope::Module {
-            let mut bound = HashMap::new();
+            let mut bound = HashMap::default();
             let mut deferred = Vec::new();
             for spot in &uses {
                 if asked.declared.contains(spot) {

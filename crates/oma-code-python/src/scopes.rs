@@ -2,9 +2,10 @@
 //! it before it runs a program. What the name stands for is another question.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
+
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::influence::KEYWORDS;
 use crate::tokens::{Kind, Role, Tokens};
@@ -195,8 +196,8 @@ impl Owners {
         let reader = Reader::new(tokens, blocks);
         let mut owners = Self {
             places: Vec::new(),
-            all: HashSet::new(),
-            sent: HashMap::new(),
+            all: HashSet::default(),
+            sent: HashMap::default(),
         };
         let mut places = Vec::new();
         for token in 0..tokens.len() {

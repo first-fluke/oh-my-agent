@@ -2,12 +2,12 @@
 
 mod loads;
 
-use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 use oma_code_core::SourceText;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 pub use loads::{LOADERS, Load, OWN};
 
@@ -1072,7 +1072,7 @@ impl Tokens {
                 scopes.push(def);
             }
         }
-        let mut choice_statements = HashSet::new();
+        let mut choice_statements = HashSet::default();
         for place in places {
             if self.choices(*place).next().is_some() {
                 choice_statements.insert(self.statement(*place));
@@ -1312,7 +1312,7 @@ impl Tokens {
         initial: &[(Option<usize>, String)],
         include_annotations: bool,
     ) -> Vec<(Option<usize>, String)> {
-        let mut wanted: HashMap<Option<usize>, HashSet<String>> = HashMap::new();
+        let mut wanted: HashMap<Option<usize>, HashSet<String>> = HashMap::default();
         for (scope, name) in initial {
             wanted.entry(*scope).or_default().insert(name.clone());
             wanted.entry(None).or_default().insert(name.clone());
@@ -1406,7 +1406,7 @@ impl Tokens {
         if targets.is_empty() {
             return Vec::new();
         }
-        let mut wanted: HashMap<Option<usize>, HashSet<&str>> = HashMap::new();
+        let mut wanted: HashMap<Option<usize>, HashSet<&str>> = HashMap::default();
         for (scope, name) in targets {
             wanted.entry(*scope).or_default().insert(name.as_str());
             wanted.entry(None).or_default().insert(name.as_str());

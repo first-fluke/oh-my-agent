@@ -1,11 +1,12 @@
 //! What functions give below decorators of Python that hide it from `ty`.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 use std::{iter, mem};
 
 use oma_code_core::{Found, Language, ProjectPath, Refusal, SourceText};
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::around::is_name;
 use crate::files::Files;
@@ -36,7 +37,7 @@ pub fn reveal(ty: &mut Ty, files: &Files, spots: &[Spot]) -> Result<Option<Saved
         Found::Incomplete(some) => some.into_items(),
     };
     let mut texts = BTreeMap::new();
-    let (mut managers, mut names) = (BTreeSet::new(), HashSet::new());
+    let (mut managers, mut names) = (BTreeSet::new(), HashSet::default());
     for (path, _) in found {
         let tokens = files.tokens(&path)?;
         let known = ty.text(&path)?;

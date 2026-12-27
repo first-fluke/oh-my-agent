@@ -1,6 +1,6 @@
 //! What is wrong in some files.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 use std::mem;
 use std::sync::Arc;
 
@@ -9,6 +9,7 @@ use oma_code_core::{
     SourceText, Unread, Why, own_memory_mb,
 };
 use oma_code_memory::free_mb;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::environment::{Environments, Modules, Order};
 use crate::files::Files;
@@ -26,7 +27,7 @@ pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()
         is_steady: first.is_compared,
         may_guess: true,
         checkers: Vec::new(),
-        read: HashSet::new(),
+        read: HashSet::default(),
     };
     let mut look = Some(first);
     while let Some(now) = look {
@@ -192,7 +193,7 @@ impl<'q> Check<'q> {
                     folder: folder.clone(),
                     modules: modules.clone(),
                     ty: begin(context, folder, setup)?,
-                    written: HashMap::new(),
+                    written: HashMap::default(),
                 };
                 for (path, text) in &self.texts {
                     checker.write(path, text.clone())?;

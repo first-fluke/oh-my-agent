@@ -3,11 +3,12 @@
 //! Then it gets the files once more, with more code behind their text, or in words that mean the same to Python. Every name
 //! stays where it is.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::slice;
 use std::sync::Arc;
 
 use oma_code_core::{ProjectPath, Refusal, SourceText};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::files::Files;
 use crate::mentions::imports;

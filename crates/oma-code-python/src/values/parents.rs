@@ -3,11 +3,11 @@
 //! One name can stand for several classes, as when `try` and `except` both import it, and so can `Fast if new else Slow`.
 //! Then each of them counts.
 
-use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashSet as HashSet;
 
 use super::{Value, Values, parts};
 use crate::origins::{Origin, Read};
@@ -19,7 +19,7 @@ impl Values<'_, '_> {
     /// The classes of the project that this one is made from, at any depth and in no order. When the text does not say what one
     /// of them is, it says what the others are.
     pub fn ancestors(&self, class: &Spot) -> HashSet<Spot> {
-        let (mut all, mut next) = (HashSet::new(), vec![class.clone()]);
+        let (mut all, mut next) = (HashSet::default(), vec![class.clone()]);
         while let Some(class) = next.pop() {
             let known = self.parents.borrow().get(&class).cloned();
             let parents = known.unwrap_or_else(|| {
@@ -39,8 +39,8 @@ impl Values<'_, '_> {
         let name = read.tokens.at(class.offset)?;
         let mut parents = Parents {
             values: self,
-            names: HashSet::new(),
-            places: HashSet::new(),
+            names: HashSet::default(),
+            places: HashSet::default(),
             found: Vec::new(),
         };
         for base in read.tokens.made_from(name) {

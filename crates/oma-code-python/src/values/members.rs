@@ -1,9 +1,10 @@
 //! Which class has a member of a value.
 
-use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::LazyLock;
+
+use rustc_hash::FxHashSet as HashSet;
 
 use super::{Inside, Value, Values, is_plain};
 use crate::origins::{Origin, Read};

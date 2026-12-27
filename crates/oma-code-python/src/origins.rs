@@ -6,11 +6,11 @@
 //! unclear.
 
 use std::cell::{LazyCell, RefCell};
-use std::collections::HashMap;
 use std::iter;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::around::{Around, Lead, can_hide_standard, is_standard};
 use crate::files::{Files, Module, inside};

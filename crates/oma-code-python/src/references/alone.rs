@@ -7,10 +7,11 @@
 mod paths;
 
 use std::cell::LazyCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashSet as HashSet;
 
 pub use self::paths::in_paths;
 

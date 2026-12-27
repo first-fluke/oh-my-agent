@@ -6,13 +6,13 @@
 //! functions apart, and that is better than to say too little.
 
 use std::cell::OnceCell;
-use std::collections::{HashMap, HashSet};
 use std::iter;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
 use oma_code_core::{ProjectPath, Unread};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::files::Files;
 use crate::fixtures::asking;
@@ -306,7 +306,7 @@ impl<'t> Reader<'t> {
             });
             open.push(statements.len() - 1);
         }
-        let mut with = HashMap::<_, Vec<_>>::new();
+        let mut with = HashMap::<_, Vec<_>>::default();
         for (number, statement) in statements.iter().enumerate() {
             for word in &statement.words {
                 with.entry(*word).or_default().push(number);
@@ -316,7 +316,7 @@ impl<'t> Reader<'t> {
             tokens,
             statements,
             with,
-            own: HashSet::new(),
+            own: HashSet::default(),
         };
         let statements = 0..reader.statements.len();
         let mut own: HashSet<_> = statements.flat_map(|number| reader.given(number)).collect();
@@ -346,8 +346,8 @@ impl<'t> Reader<'t> {
         let is_star = |statement: &Statement| statement.tokens.contains(&import.all.start);
         let star = self.statements.iter().position(is_star);
         let star = star.unwrap_or_default();
-        let (mut others, mut certain) = (HashSet::new(), HashSet::new());
-        let mut seen = HashSet::new();
+        let (mut others, mut certain) = (HashSet::default(), HashSet::default());
+        let mut seen = HashSet::default();
         for (number, statement) in self.statements.iter().enumerate() {
             let mut around = iter::successors(statement.around, |at| self.statements[*at].around);
             if around.any(|at| matches!(self.statements[at].first, "def" | "class")) {

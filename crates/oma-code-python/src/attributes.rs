@@ -1,9 +1,10 @@
 //! Attributes that the methods of a class set, and those of a class above it as well.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use oma_code_core::{Refusal, SourceText};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::files::Files;
 use crate::meaning::{Led, some};
@@ -48,7 +49,7 @@ pub fn by_own(
         if places.is_empty() {
             continue;
         }
-        let (mut names, mut twice) = (HashSet::new(), HashSet::new());
+        let (mut names, mut twice) = (HashSet::default(), HashSet::default());
         let mut texts = BTreeMap::new();
         for class in line(ty, files, &class, &mut lines)? {
             for ((name, method), (always, signs)) in set(files, &class, except)? {
@@ -111,7 +112,7 @@ pub fn by_own(
 /// method, and the places of the `=` behind it.
 fn set(files: &Files, class: &Spot, except: &str) -> Result<Setting, Refusal> {
     let tokens = files.tokens(&class.path)?;
-    let mut all = Setting::new();
+    let mut all = Setting::default();
     let Some(class) = tokens.at(class.offset) else {
         return Ok(all);
     };

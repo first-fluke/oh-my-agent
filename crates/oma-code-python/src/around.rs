@@ -11,13 +11,14 @@
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::LazyLock;
 use std::{iter, slice};
 
 use oma_code_core::{Language, ProjectPath, Why};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::environment::{End, Installed, layout};
 use crate::files::{Files, Module, PACKAGE, PROJECT, Where, inside, joined};
@@ -1356,7 +1357,7 @@ impl<'f> Around<'f> {
     /// The folders that count for all files in which something has this name, by their places.
     fn named(&self, name: &str) -> &[usize] {
         let named = self.named.get_or_init(|| {
-            let mut named = HashMap::<_, Vec<_>>::new();
+            let mut named = HashMap::<_, Vec<_>>::default();
             for (place, folder) in self.seen.0.iter().enumerate() {
                 for name in self.files.folders.listed(folder.as_str()).names() {
                     let places = named.entry(name.to_owned()).or_default();
@@ -1824,7 +1825,7 @@ impl<'f> Around<'f> {
         if mode == Mode::Importlib {
             all.sort_by_key(|near| near.cause == Cause::Unknown);
         }
-        let mut known = HashSet::new();
+        let mut known = HashSet::default();
         all.retain(|near| known.insert(near.folder.clone()));
         Some(all)
     }
@@ -2162,7 +2163,7 @@ impl<'f> Around<'f> {
 
     fn sources(&self) -> &Sources {
         self.sources.get_or_init(|| {
-            let mut of = HashMap::<_, Vec<_>>::new();
+            let mut of = HashMap::<_, Vec<_>>::default();
             let folders = &self.files.folders;
             for source in &self.seen.0 {
                 let above = iter::successors(Some(source.clone()), |folder| Some(folder.folder()));
@@ -2236,7 +2237,7 @@ mod tests {
             fixtures: true,
             ..About::default()
         };
-        let environments = Environments::with(&read, |_| None).about(about, HashSet::new());
+        let environments = Environments::with(&read, |_| None).about(about, HashSet::default());
         let paths: Vec<_> = files.iter().map(|file| path(file)).collect();
         let used: HashSet<_> = read.all().unwrap().into_iter().collect();
         let mut all = vec![String::new(); files.len()];
@@ -4212,8 +4213,8 @@ mod tests {
                 names: [name.to_owned()].into(),
                 fixtures: false,
             };
-            let environments =
-                Environments::with(&files, |_| None).about(about, paths.clone().into());
+            let environments = Environments::with(&files, |_| None)
+                .about(about, HashSet::from_iter(paths.clone()));
             let groups = environments
                 .groups(
                     &files,

@@ -7,10 +7,11 @@
 //! in `config.py`, so the file has to have the next name then.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use oma_code_core::{Language, ProjectPath, SourceText, Word};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::files::{Files, Module};
 use crate::mentions::{Asked, is_dotted, is_usual, knows};

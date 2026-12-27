@@ -3,7 +3,7 @@
 
 use std::borrow::Borrow;
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -11,6 +11,7 @@ use std::{env, fs, io};
 
 use oma_code_core::uri::to_path;
 use oma_code_core::{ProjectPath, Refusal, Root};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use toml::Table;
 
 use crate::around::Around;
@@ -157,7 +158,7 @@ impl Installed {
                 let from = to_path(from.ok()?.get("url")?.as_str()?)?;
                 root.relative(&from).map(|_| text("RECORD"))
             });
-            let mut names = HashSet::new();
+            let mut names = HashSet::default();
             for record in ours {
                 let files = record
                     .lines()
@@ -446,7 +447,7 @@ impl<'f> Environments<'f> {
             beside: RefCell::default(),
             packages: OnceCell::new(),
             about: About::default(),
-            plain: HashSet::new(),
+            plain: HashSet::default(),
             used: RefCell::default(),
         }
     }
@@ -605,7 +606,7 @@ impl<'f> Environments<'f> {
             let mut firsts = walk.first();
             let shared = (order == Order::Shared).then(|| walk.shared(&firsts));
             let mut here = Vec::<Group>::new();
-            let mut known = HashMap::new();
+            let mut known = HashMap::default();
             for path in paths {
                 let first = firsts.remove(path).unwrap_or_default();
                 let first = shared.clone().unwrap_or(first);
@@ -648,7 +649,7 @@ impl<'f> Environments<'f> {
     /// What can lead elsewhere in the files of a group, as far as their own imports tell it before `ty` is asked.
     pub fn unsure(&self, group: &Group) -> HashMap<ProjectPath, Unsure> {
         let starts = self.starts(&group.files);
-        let used = Some(&HashSet::new());
+        let used = Some(&HashSet::default());
         let walk = Walk::new(&group.around, starts, &self.about, used, None);
         walk.unsure(&group.first)
     }
@@ -677,7 +678,7 @@ impl<'f> Environments<'f> {
         let unsure = all;
         let mut used = self.used.borrow_mut();
         used.extend(seen.used);
-        let mut again = HashSet::new();
+        let mut again = HashSet::default();
         if !unsure.is_empty() {
             let walk = Walk::new(
                 &group.around,
