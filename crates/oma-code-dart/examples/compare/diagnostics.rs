@@ -4,9 +4,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 use std::time::Instant;
 
-use oma_code_core::{
-    Checked, Context, Engine, Found, Language, Open, ProjectPath, Severity, TextToCheck,
-};
+use oma_code_core::testing::looks;
+use oma_code_core::{Checked, Context, Engine, Found, Language, Open, ProjectPath, Severity};
 use oma_code_dart::Dart;
 use serde::Deserialize;
 
@@ -56,14 +55,10 @@ pub fn compare(question: impl Fn() -> Context, said: &Path) -> Vec<String> {
         let files = analysed.iter().flatten().chain(&listed);
         let files = files.filter(|path| is_here(path));
         let files: BTreeSet<ProjectPath> = files.cloned().collect();
-        let texts = files.iter().map(|path| TextToCheck {
-            path: path.clone(),
-            text: None,
-        });
-        let texts: Vec<_> = texts.collect();
+        let texts: Vec<_> = files.iter().map(|path| (path.as_str(), None)).collect();
         let asked = question();
         let begin = Instant::now();
-        let answer = Dart.diagnostics(&asked, &texts);
+        let answer = looks(&texts, |first, next| Dart.diagnostics(&asked, first, next));
         let took = begin.elapsed().as_secs_f64();
         asked.finish();
         let (checked, open) = match answer {

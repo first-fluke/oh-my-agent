@@ -29,8 +29,8 @@ mod yaml;
 use std::time::Duration;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Language, Limits, Operation,
-    Place, Reason, Refusal, Symbol, TextToCheck, Use,
+    Answer, Context, Declaration, Engine, EngineStatus, Language, Limits, Look, Next, Operation,
+    Place, Reason, Refusal, Symbol, Use,
 };
 
 /// How much stack a question may use. Texts can nest deeply, and the main thread of Windows has 1 MB.
@@ -89,8 +89,8 @@ impl Engine for Dart {
         deep(|| definition::meanings(context, places, sdk.as_deref()))
     }
 
-    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
-        deep(|| diagnostics::diagnostics(context, texts))
+    fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {
+        deep(|| diagnostics::diagnostics(context, first, next))
     }
 }
 

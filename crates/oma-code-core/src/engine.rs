@@ -1,13 +1,14 @@
 //! What the crate of a language fills.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
+use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::{
     Answer, Context, Declaration, Diagnostic, EngineStatus, Found, Limits, Open, Operation, Place,
-    ProjectPath, Reason, Refusal, Symbol, Use,
+    ProjectPath, Reason, Refusal, SourceText, Symbol, Use,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -156,14 +157,16 @@ pub trait Engine: Sync {
         self.definition(context, places)
     }
 
-    /// What the compiler says about each text, in the same order. All of them are asked in one go.
+    /// What the compiler says about files. It gets one look after the other, because what it says about one can decide
+    /// what else is worth a look: `next` hears about each of them and gives the one after it.
     ///
     /// These are files of [`Language::checking`]. One that the compiler said nothing about, and that is not
-    /// proven to be without a problem, is named as [`Open`](crate::Open).
+    /// proven to be without a problem, is named as [`Open`](crate::Open): with its look, or at the end when it concerns
+    /// all of them.
     ///
     /// # Errors
     /// There is no answer at all.
-    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>>;
+    fn diagnostics(&self, context: &Context, first: Look, next: &mut Next<'_>) -> Answer<()>;
 }
 
 impl Found<Vec<Use>> {
@@ -183,41 +186,24 @@ impl Found<Vec<Use>> {
     }
 }
 
-/// A file that a compiler is asked about.
-///
-/// The same file can come twice, as it is now and as it was before: the caller compares the two.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TextToCheck {
-    pub path: ProjectPath,
-    /// This text in place of the one on disk. All entries with a text belong together: each is checked beside
-    /// the texts of the others, because one change can go over several files. An entry without one is
-    /// checked as if the others were not there. Everything else counts as it is on disk.
-    pub text: Option<String>,
+/// What a compiler looks at in one go.
+#[derive(Debug, Clone, Default)]
+pub struct Look {
+    /// Each of them once.
+    pub files: Vec<ProjectPath>,
+    /// From this look on these count in place of the texts on the disk, and for every file. One change can go over several
+    /// files, and the earlier text of one means something only beside those of the others.
+    pub texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// Somebody compares this look with another one. So what the compiler says must not depend on which of its threads is
+    /// the fastest.
+    pub is_compared: bool,
 }
 
-impl TextToCheck {
-    /// In which order these texts are looked at, by their numbers. First the files as they are on disk, then all
-    /// other texts together: when a change goes over several files, the earlier text of one means something only
-    /// beside those of the others. One more text for the same file has to wait for the next round.
-    #[must_use]
-    pub fn rounds(texts: &[Self], numbers: Vec<usize>) -> Vec<Vec<usize>> {
-        let (now, mut others): (Vec<_>, Vec<_>) = numbers
-            .into_iter()
-            .partition(|number| texts[*number].text.is_none());
-        let mut rounds = vec![now];
-        while !others.is_empty() {
-            let mut seen = HashSet::new();
-            let (round, later) = others
-                .into_iter()
-                .partition(|number| seen.insert(&texts[*number].path));
-            rounds.push(round);
-            others = later;
-        }
-        rounds
-    }
-}
+/// Hears what the compiler says about each file of a look, in their order, and gives the next look. With none it was the
+/// last.
+pub type Next<'n> = dyn FnMut(Found<Vec<Checked>>) -> Result<Option<Look>, Refusal> + Send + 'n;
 
-/// What a compiler says about one text.
+/// What a compiler says about one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Checked {
     /// Everything that it found. With an empty list the text was looked at and has no problem.
@@ -229,22 +215,6 @@ pub enum Checked {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_order_of_texts() {
-        let texts = [("a", 0), ("a", 1), ("b", 0), ("a", 2), ("b", 1), ("c", 0)];
-        let texts = texts.map(|(path, number)| TextToCheck {
-            path: ProjectPath::new(path).unwrap(),
-            text: (number > 0).then(|| number.to_string()),
-        });
-        let rounds = |numbers| TextToCheck::rounds(&texts, numbers);
-        assert_eq!(
-            rounds((0..6).collect()),
-            [vec![0, 2, 5], vec![1, 4], vec![3]]
-        );
-        assert_eq!(rounds(vec![0]), [[0]]);
-        assert_eq!(rounds(vec![4, 3]), [vec![], vec![4, 3]]);
-    }
 
     #[test]
     fn the_compiler_that_checks_a_file() {

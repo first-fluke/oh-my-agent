@@ -382,8 +382,8 @@ fn parts(tokens: &Tokens, open: usize) -> Vec<Range<usize>> {
 
 #[cfg(test)]
 mod tests {
-    use oma_code_core::testing::Project;
-    use oma_code_core::{Checked, TextToCheck};
+    use oma_code_core::Checked;
+    use oma_code_core::testing::{Project, looks};
 
     use super::*;
     use crate::diagnostics::diagnostics;
@@ -569,11 +569,10 @@ own.path.insert(0, "app")
         ];
         for files in [&files[..2], &files] {
             let project = Project::new(files);
-            let asked = TextToCheck {
-                path: path("test_a.py"),
-                text: None,
-            };
-            let (checked, open) = answer(diagnostics(&project.context(), &[asked]).unwrap());
+            let context = project.context();
+            let asked = [("test_a.py", None)];
+            let found = looks(&asked, |first, next| diagnostics(&context, first, next));
+            let (checked, open) = answer(found.unwrap());
             assert!(open.is_empty());
             let [Checked::Analysed(found)] = &checked[..] else {
                 panic!("the file is checked");

@@ -52,8 +52,8 @@ mod ways;
 use std::slice;
 
 use oma_code_core::{
-    Answer, Checked, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Open,
-    Operation, Place, Symbol, TextToCheck, Use,
+    Answer, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Look, Next, Open,
+    Operation, Place, Symbol, Use,
 };
 
 /// As in the program, because it counts how much memory lies free.
@@ -105,8 +105,8 @@ impl Engine for TypeScript {
         definition::meanings(context, places)
     }
 
-    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
-        diagnostics::diagnostics(context, texts)
+    fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {
+        diagnostics::diagnostics(context, first, next)
     }
 }
 

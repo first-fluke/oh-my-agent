@@ -18,13 +18,14 @@ mod projects;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Language, Open, ProjectPath, Refusal, Severity,
-    SourceText, TextToCheck, Why, Word,
+    Answer, Checked, Context, Diagnostic, Found, Language, Look, Next, Open, ProjectPath, Refusal,
+    Severity, SourceText, Why, Word,
 };
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Map, Value};
@@ -59,7 +60,7 @@ const MOST: usize = 4;
 
 /// # Errors
 /// The question is over.
-pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
     let disk = Disk::new(context);
     let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk);
@@ -73,62 +74,21 @@ pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Check
         configs: &configs,
         ways: &ways,
         reaches: HashMap::default(),
-        texts,
-        sources: HashMap::default(),
         elsewhere: BTreeMap::new(),
-        all: texts.iter().map(|_| Checked::Analysed(vec![])).collect(),
+        texts: BTreeMap::new(),
+        files: Vec::new(),
+        sources: HashMap::default(),
+        all: Vec::new(),
         open: Vec::new(),
     };
-    let mut asked = Vec::new();
-    for (number, TextToCheck { path, text }) in texts.iter().enumerate() {
-        let source = match text {
-            Some(text) => Ok(Arc::new(SourceText::new(text.as_str()))),
-            None => context.read(path),
-        };
-        match source {
-            Ok(source) => {
-                check.sources.insert(number, source);
-                asked.push(number);
-            }
-            Err(unread) => check.open.push(unread.into()),
-        }
+    let mut look = Some(first);
+    while let Some(now) = look {
+        look = next(check.check(&mut compiler, now)?)?;
     }
-    let files = asked.iter().map(|number| &texts[*number].path);
-    let files = files.filter(|path| !configs.covers(path)).collect();
-    check.elsewhere = projects::having(context, &disk, &own, &configs, files)?;
-    let mut others = BTreeSet::new();
-    for round in TextToCheck::rounds(texts, asked) {
-        let mut groups = BTreeMap::<_, Vec<usize>>::new();
-        for number in round {
-            let TextToCheck { path, text } = &texts[number];
-            if text.is_some() {
-                compiler.write(path, check.sources[&number].as_str());
-                others.insert(path.clone());
-            }
-            groups.entry(check.by(path)).or_default().push(number);
-        }
-        let mut guesses = Vec::new();
-        for (by, numbers) in groups {
-            match by {
-                By::Projects(configs) => {
-                    check.look_by(&mut compiler, &configs, &numbers, &others)?;
-                }
-                By::Guess(config, path) => {
-                    let settings = check.guessed(config.as_ref(), &path);
-                    let (said, project) = check.look(&mut compiler, settings, &numbers, &others)?;
-                    for (number, said) in numbers.into_iter().zip(said) {
-                        check.keep(number, said);
-                        guesses.push((number, project.clone()));
-                    }
-                }
-            }
-        }
-        check.doubt(&mut compiler, guesses)?;
-    }
-    Ok(Found::new(check.all, check.open))
+    Ok(Found::new((), Vec::new()))
 }
 
-/// By which settings the compiler looks at some texts together.
+/// By which settings the compiler looks at some files together.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum By {
     /// Those of the projects with these configs, which have them.
@@ -157,17 +117,72 @@ struct Check<'q> {
     ways: &'q Ways<'q>,
     /// What holds for everyone in a project, by its config, and whether that is for files that the project has.
     reaches: HashMap<(Rc<str>, bool), Reach<'q>>,
-    texts: &'q [TextToCheck],
-    /// The texts that somebody can look at, by their numbers.
-    sources: HashMap<usize, Arc<SourceText>>,
     /// The projects of the files that no config above them lists, see [`projects::having`].
     elsewhere: BTreeMap<ProjectPath, Vec<Rc<str>>>,
-    /// For each text.
+    /// These count in place of the texts on the disk.
+    texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// The files at which the compiler looks now, and the texts of those that somebody can read, by their numbers.
+    files: Vec<ProjectPath>,
+    sources: HashMap<usize, Arc<SourceText>>,
+    /// For each of these files.
     all: Vec<Checked>,
     open: Vec<Open>,
 }
 
 impl<'q> Check<'q> {
+    fn check(&mut self, compiler: &mut Compiler, look: Look) -> Answer<Vec<Checked>> {
+        let Look { files, texts, .. } = look;
+        for (path, text) in &texts {
+            compiler.write(path, text.as_str());
+        }
+        self.texts.extend(texts);
+        self.sources.clear();
+        self.all = files.iter().map(|_| Checked::Analysed(vec![])).collect();
+        for (number, path) in files.iter().enumerate() {
+            let text = self.texts.get(path).cloned();
+            match text.map_or_else(|| self.context.read(path), Ok) {
+                Ok(source) => {
+                    self.sources.insert(number, source);
+                }
+                Err(unread) => self.open.push(unread.into()),
+            }
+        }
+        self.files = files;
+        let asked = 0..self.files.len();
+        let asked = asked.filter(|number| self.sources.contains_key(number));
+        let asked: Vec<_> = asked.collect();
+        let new = asked.iter().map(|number| &self.files[*number]);
+        let new = new.filter(|path| !self.elsewhere.contains_key(*path));
+        let new = new.filter(|path| !self.configs.covers(path)).collect();
+        let new = projects::having(self.context, self.disk, self.own, self.configs, new)?;
+        self.elsewhere.extend(new);
+
+        let mut groups = BTreeMap::<_, Vec<usize>>::new();
+        for number in asked {
+            let by = self.by(&self.files[number].clone());
+            groups.entry(by).or_default().push(number);
+        }
+        let mut guesses = Vec::new();
+        for (by, numbers) in groups {
+            match by {
+                By::Projects(configs) => self.look_by(compiler, &configs, &numbers)?,
+                By::Guess(config, path) => {
+                    let settings = self.guessed(config.as_ref(), &path);
+                    let (said, project) = self.look(compiler, settings, &numbers)?;
+                    for (number, said) in numbers.into_iter().zip(said) {
+                        self.keep(number, said);
+                        guesses.push((number, project.clone()));
+                    }
+                }
+            }
+        }
+        self.doubt(compiler, guesses)?;
+        Ok(Found::new(
+            mem::take(&mut self.all),
+            mem::take(&mut self.open),
+        ))
+    }
+
     /// By which settings the compiler looks at a file. What nobody can know about them is open.
     fn by(&mut self, path: &ProjectPath) -> By {
         let nearest = self.configs.of(path);
@@ -254,18 +269,17 @@ impl<'q> Check<'q> {
         settings
     }
 
-    /// Looks at some texts with the settings of each of these projects.
+    /// Looks at some files with the settings of each of these projects.
     fn look_by(
         &mut self,
         compiler: &mut Compiler,
         configs: &[Rc<str>],
         numbers: &[usize],
-        others: &BTreeSet<ProjectPath>,
     ) -> Result<(), Failure> {
         let mut looks = Vec::new();
         for config in configs {
             let settings = self.settings(config);
-            let (said, _) = self.look(compiler, settings, numbers, others)?;
+            let (said, _) = self.look(compiler, settings, numbers)?;
             looks.push((self.name(config), said.into_iter()));
         }
         for number in numbers {
@@ -281,20 +295,18 @@ impl<'q> Check<'q> {
         match said {
             Ok(checked) => self.all[number] = checked,
             Err(why) => {
-                let path = self.texts[number].path.clone();
+                let path = self.files[number].clone();
                 self.open.push(Open::file(path, Why::Undecided, why));
             }
         }
     }
 
-    /// Looks at some texts of one project, and says which one the compiler had for them. `others` are the files of which
-    /// another text than that on the disk counts.
+    /// Looks at some files of one project, and says which one the compiler had for them.
     fn look(
         &mut self,
         compiler: &mut Compiler,
         settings: Settings,
         numbers: &[usize],
-        others: &BTreeSet<ProjectPath>,
     ) -> Result<(Each<Checked>, Project), Failure> {
         let Settings {
             config,
@@ -310,14 +322,14 @@ impl<'q> Check<'q> {
         let is_declared = is_on("declaration") || is_on("composite");
         let (no_library, no_types) = (is_on("skipLibCheck"), is_on("noCheck"));
 
-        let paths = numbers.iter().map(|number| &self.texts[*number].path);
+        let paths = numbers.iter().map(|number| &self.files[*number]);
         let paths: Vec<_> = paths.collect();
         let key = config.clone().map(|config| (config, is_part));
         let mut reach = match key.as_ref().and_then(|key| self.reaches.remove(key)) {
             Some(known) => known,
             None => self.reach(config.as_deref(), is_part)?,
         };
-        let near = others.iter();
+        let near = self.texts.keys();
         let near = near.filter(|file| self.configs.has(config.as_deref(), file));
         let mut project = Project {
             files: paths.iter().copied().cloned().collect(),
@@ -364,7 +376,7 @@ impl<'q> Check<'q> {
         let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
         if is_one_out || said.iter().flatten().flatten().any(is_out) {
             // Only the whole project knows which import comes first.
-            let whole = self.whole(&project, others);
+            let whole = self.whole(&project);
             let all = ask(compiler, &whole, &paths, is_declared)?;
             take_over(&mut said, all, is_out);
         }
@@ -386,11 +398,11 @@ impl<'q> Check<'q> {
         Ok((said.collect(), project))
     }
 
-    /// What the compiler finds in one of the texts, as the answer has it.
+    /// What the compiler finds in one of the files, as the answer has it.
     fn shown(&self, number: usize, one: &Finding, message: String) -> Diagnostic {
         let text = &self.sources[&number];
         Diagnostic {
-            path: self.texts[number].path.clone(),
+            path: self.files[number].clone(),
             span: text.span(text.from_utf16(one.pos), text.from_utf16(one.end)),
             severity: one.severity(),
             code: Some(one.code.to_string()),
@@ -400,7 +412,7 @@ impl<'q> Check<'q> {
     }
 
     /// For files with guessed settings: what is an error only because of these is in doubt. The compiler looks at such files
-    /// once more, at all with the same config together. `guesses` has with each text the project that the compiler had for it.
+    /// once more, at all with the same config together. `guesses` has with each file the project that the compiler had for it.
     fn doubt(
         &mut self,
         compiler: &mut Compiler,
@@ -410,7 +422,7 @@ impl<'q> Check<'q> {
         for (number, project) in guesses {
             let config = project.config.clone();
             let doubt = self.doubt_about(config.as_deref());
-            let full = self.disk.full(&self.texts[number].path);
+            let full = self.disk.full(&self.files[number]);
             let home = folder(&full).unwrap_or_default();
             let (mut is_sure, mut has_runtime) = (true, true);
             for error in errors_in(&mut self.all[number]) {
@@ -435,7 +447,7 @@ impl<'q> Check<'q> {
         for ((config, has_runtime), (numbers, mut project)) in unsure {
             let doubt = self.doubt_about(config.as_deref());
             let about = config.as_deref().map(|config| self.configs.read(config));
-            let paths = numbers.iter().map(|number| &self.texts[*number].path);
+            let paths = numbers.iter().map(|number| &self.files[*number]);
             let paths: Vec<_> = paths.collect();
             let files: Vec<_> = paths.iter().map(|path| self.disk.full(path)).collect();
             let guessed = &project.options;
@@ -510,9 +522,9 @@ impl<'q> Check<'q> {
         leads.iter().filter_map(module).any(is_out)
     }
 
-    /// The same project with all files that its config lists, and with nothing else. `others` can be new files.
-    fn whole(&self, project: &Project, others: &BTreeSet<ProjectPath>) -> Project {
-        let files: BTreeSet<_> = self.disk.files().iter().chain(others).collect();
+    /// The same project with all files that its config lists, and with nothing else. One with another text can be a new file.
+    fn whole(&self, project: &Project) -> Project {
+        let files: BTreeSet<_> = self.disk.files().iter().chain(self.texts.keys()).collect();
         let files = files.into_iter().map(|file| (file.clone(), file));
         let config = project.config.as_deref();
         let listed = config.map(|config| self.configs.listed(config, files));
