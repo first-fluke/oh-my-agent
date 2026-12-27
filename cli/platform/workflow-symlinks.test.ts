@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { linkedFile } from "../test/link-assertions.js";
+import { linkedFile, seedFileLink } from "../test/link-assertions.js";
 import { toPosixPath } from "../utils/fs-utils.js";
 import {
   WORKFLOW_LINK_LEDGER_PATH,
@@ -381,10 +381,9 @@ describe("native workflows under .agents/skills/<name>/SKILL.md", () => {
     writeWorkflow(root, "deepinit", "---\nname: deepinit\n---\nold\n");
     const claudeDir = join(root, ".claude", "skills", "deepinit");
     mkdirSync(claudeDir, { recursive: true });
-    symlinkSync(
+    seedFileLink(
       join(root, ".agents", "workflows", "deepinit.md"),
       join(claudeDir, "SKILL.md"),
-      "file",
     );
     rmSync(join(root, ".agents", "workflows"), { recursive: true });
 
@@ -415,10 +414,9 @@ describe("native workflows under .agents/skills/<name>/SKILL.md", () => {
     );
     // Symlink in .agents/skills/work/SKILL.md -> ../../workflows/work.md
     mkdirSync(join(root, ".agents", "skills", "work"), { recursive: true });
-    symlinkSync(
+    seedFileLink(
       "../../workflows/work.md",
       join(root, ".agents", "skills", "work", "SKILL.md"),
-      "file",
     );
     // User's own custom skill with the name of a workflow (`review`)
     mkdirSync(join(root, ".agents", "skills", "review"), { recursive: true });

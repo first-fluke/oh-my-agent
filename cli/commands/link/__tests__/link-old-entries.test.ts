@@ -15,6 +15,10 @@ import {
   _resetInstallContext,
   setInstallContext,
 } from "../../../platform/install-context.js";
+import {
+  canCreateFileSymlink,
+  seedFileLink,
+} from "../../../test/link-assertions.js";
 import { link } from "../run.js";
 
 /**
@@ -80,10 +84,9 @@ function workflowLink(vendorSkills: string, name: string): string {
   const dir = join(root, vendorSkills, name);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "SKILL.md");
-  symlinkSync(
+  seedFileLink(
     relative(dir, join(root, ".agents", "workflows", `${name}.md`)),
     file,
-    "file",
   );
   return file;
 }
@@ -92,8 +95,9 @@ function skillLink(vendorSkills: string, name: string): string {
   const dir = join(root, vendorSkills);
   mkdirSync(dir, { recursive: true });
   const linkPath = join(dir, name);
+  const target = join(root, ".agents", "skills", name);
   symlinkSync(
-    relative(dir, join(root, ".agents", "skills", name)),
+    process.platform === "win32" ? target : relative(dir, target),
     linkPath,
     "junction",
   );
@@ -191,6 +195,13 @@ describe("link removes oma's old entries in every vendor folder", () => {
   );
 
   it("changes nothing the second time", () => {
+    // Without file symlinks, use a native workflow so live links can be
+    // directory junctions. A host retries Git link-text on every link.
+    if (!canCreateFileSymlink())
+      write(
+        join(root, ".agents", "skills", LIVE_WORKFLOW, "SKILL.md"),
+        `---\nname: ${LIVE_WORKFLOW}\ndescription: Live\nmetadata:\n  oma-kind: workflow\n---\nsteps\n`,
+      );
     for (const folder of [...READ_SHARED, ...READ_THEIR_OWN])
       seedVendor(folder);
     const entries = (): string[] =>
@@ -246,7 +257,7 @@ describe("link removes oma's old entries in every vendor folder", () => {
     // A user's own dangling link that does not point into `.agents/`.
     mkdirSync(join(root, ".qwen", "skills"), { recursive: true });
     const userLink = join(root, ".qwen", "skills", "scratch");
-    symlinkSync("../../not-there", userLink);
+    seedFileLink("../../not-there", userLink);
 
     run();
 

@@ -14,7 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canCreateFileSymlink, linkedFile } from "../test/link-assertions.js";
+import {
+  canCreateFileSymlink,
+  linkedFile,
+  seedFileLink,
+} from "../test/link-assertions.js";
 import { createPersistentFixture } from "../test/persistent-fixture.js";
 import { stampWorkflowWrapper } from "../test/workflow-wrapper.js";
 import { hostFolder } from "../utils/host-folder.js";
@@ -85,10 +89,9 @@ function workflowLink(vendorSkills: string, name: string): string {
   const dir = join(root, vendorSkills, name);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "SKILL.md");
-  symlinkSync(
+  seedFileLink(
     relative(dir, join(root, ".agents", "workflows", `${name}.md`)),
     file,
-    "file",
   );
   return file;
 }
@@ -247,10 +250,9 @@ describe("old entries in a project", () => {
     write(join(root, ".pi/prompts/work.md"), piPrompt("work"));
     mkdirSync(join(root, ".zcode/commands"), { recursive: true });
     for (const name of ["work", "ralph"])
-      symlinkSync(
+      seedFileLink(
         `../../.agents/workflows/${name}.md`,
         join(root, ".zcode/commands", `${name}.md`),
-        "file",
       );
 
     expect(removeOldEntries(root).map(label)).toEqual([
@@ -308,9 +310,9 @@ describe("old entries in a project", () => {
       skillLink(".cursor/skills", "alias", "oma-live"),
     ];
     const elsewhere = join(root, ".claude", "skills", "their-skill");
-    symlinkSync(join(base, "other", ".agents", "skills", "x"), elsewhere);
+    seedFileLink(join(base, "other", ".agents", "skills", "x"), elsewhere);
     const local = join(root, ".codex", "skills", "local");
-    symlinkSync("../../tools/missing", local);
+    seedFileLink("../../tools/missing", local);
 
     expect(removeOldEntries(root)).toEqual([]);
     for (const path of [...mine, elsewhere, local])
