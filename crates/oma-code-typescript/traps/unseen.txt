@@ -31,8 +31,8 @@ export const g = ({ total }: Pick<Both, "total">) => total; // use:Cart/total qu
 export const h = (of: Some<Both, "total">) => of.total; // use:Cart/total
 export const i = (of: Omit<Both, "kind">) => of.total; // use:Cart/total
 export const j = (of: Pick<Cart & Parameters<typeof Button>[0], "total">) => of.total; // use:Cart/total quoted:Cart/total
-export const k = (of: Both) => pick(of, "total").total; // use:Cart/total
-export const l = (of: Both) => take(of, "total").total; // use:Cart/total
+export const k = (of: Both) => pick(of, "total").total; // use:Cart/total quoted:Cart/total
+export const l = (of: Both) => take(of, "total").total; // use:Cart/total quoted:Cart/total
 export const m = (of?: Pick<Both, "total">) => of?.total; // use:Cart/total quoted:Cart/total
 export const n = (of: Pick<Both, "total"> & { full: boolean }) => of.total; // use:Cart/total quoted:Cart/total
 export interface Named extends Pick<Both, "total"> { full: boolean } // quoted:Cart/total for:others

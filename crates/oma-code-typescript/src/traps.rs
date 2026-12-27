@@ -586,6 +586,8 @@ fn references_in_lines_that_begin_like_a_comment() {
 fn references_in_texts() {
     check(include_str!("../traps/sight.txt"), false);
     check(include_str!("../traps/texts.txt"), false);
+    check(include_str!("../traps/keyof.txt"), false);
+    each_alone(include_str!("../traps/keyof.txt"));
 }
 
 /// The same in every form in which somebody can write it, and no other file says that the two have to do with each
