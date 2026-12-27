@@ -362,3 +362,88 @@ fn only_the_import_itself_can_stand_for_a_namespace() {
     other.1.clear();
     assert!(check(&context, &other).is_none());
 }
+
+#[test]
+fn a_forwarded_keyword_must_reach_a_written_parameter() {
+    let project = Project::new(&[
+        (
+            "shop.py",
+            "from dataclasses import dataclass\n@dataclass\nclass Cart:\n    total: int\n",
+        ),
+        (
+            "app.py",
+            r#"
+from shop import Cart
+class Order:
+    def __init__(self, *, total): self.total = total
+class Forward:
+    def __init__(self, **kw): super().__init__(**kw)
+class Special(Forward, Order): pass
+class Basket(Forward, Cart): pass
+def make(**kw): return Special(**kw)
+def both(**kw):
+    Cart(**kw)
+    return Order(**kw)
+def escape(**kw):
+    Cart(**locals()["kw"])
+    return Order(**kw)
+def drop(**kw):
+    kw.pop("total")
+    return Order(**kw)
+Special(total=1)
+make(total=2)
+Basket(total=3)
+both(total=4)
+drop(total=5)
+escape(total=6)
+"#,
+        ),
+    ]);
+    let check = |place, found| explanation(&project, "Cart/total", place, Why::Untyped, found);
+    for place in ["Special(|total", "make(|total"] {
+        assert!(check(place, false).unwrap().contains("app.py:4:"));
+        assert!(check(place, true).is_none());
+    }
+    for place in [
+        "Basket(|total",
+        "both(|total",
+        "drop(|total",
+        "escape(|total",
+    ] {
+        assert!(check(place, false).is_none());
+    }
+}
+
+#[test]
+fn a_text_lookup_must_lead_outside_the_project() {
+    let project = Project::new(&[
+        (
+            "shop.py",
+            "from typing import IO\nclass Cart:\n    name = 'Cart'\nclass File(IO[bytes]):\n    name = 'File'\n",
+        ),
+        (
+            "app.py",
+            r#"
+from typing import IO
+from shop import Cart
+def read(fp: IO[bytes], cart: Cart, other):
+    hasattr(fp, "name")
+    hasattr(cart, "name")
+    hasattr(other, "name")
+def shadow(fp: IO[bytes], hasattr):
+    return hasattr(fp, 'name')
+"#,
+        ),
+    ]);
+    let check = |place, found| explanation(&project, "Cart/name", place, Why::Text, found);
+    assert!(
+        check("fp, \"|name", false)
+            .unwrap()
+            .contains("typing.IO.name")
+    );
+    assert!(check("fp, \"|name", true).is_none());
+    assert!(explanation(&project, "File/name", "fp, \"|name", Why::Text, false).is_none());
+    for place in ["cart, \"|name", "other, \"|name", "fp, '|name"] {
+        assert!(check(place, false).is_none());
+    }
+}
