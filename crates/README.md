@@ -90,7 +90,8 @@ worth a look. It has read most of it by then. From a look on, files can have ano
 there at all.
 
 `dependents` names the files in which something can be wrong because others have changed, those with the fewest imports
-in between first. It decides at what the compiler looks, so it has to cost much less than the compiler. A language that
+in between first. TypeScript follows imports, re-exports and the types of declarations that use a changed name.
+It compares signatures before reading the rest of the project. A language that
 does not have it says of each changed file that nobody knows who uses it.
 
 `references_of_files` has the uses of whole files: each import that names one of them, and each use of a name that
@@ -545,6 +546,8 @@ Where Python can take one module or another, every place that depends on it is n
 An answer names nearly everything that it does not know. These things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
+- `dependents` in TypeScript follows the syntax of declarations. A function body counts when the return type is
+  inferred, except when the function returns only JSX elements or literals, or returns nothing.
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
   when the place leads to a declaration without them. They are looked for only when a type on the way asks for all that
   the cart has, as in `Cart extends { total: number } ? Full : Empty`. So the answer for `Cart` itself has only the
