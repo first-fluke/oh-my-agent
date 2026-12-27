@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.10.4](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.3...web-v20.10.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **hooks:** notice what a command changes in large repositories ([#1796](https://github.com/first-fluke/oh-my-agent/issues/1796)) ([a236a12](https://github.com/first-fluke/oh-my-agent/commit/a236a12aa59cc758ef1b79789855c4b453a3bd62))
+
 ## [20.10.3](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.2...web-v20.10.3) (2026-12-26)
 
 
