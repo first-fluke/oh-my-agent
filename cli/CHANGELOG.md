@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.16.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.4...cli-v29.16.5) (2026-12-27)
+
+
+### Performance
+
+* **hooks:** let the installed code tool handle quiet npm hooks ([#1829](https://github.com/first-fluke/oh-my-agent/issues/1829)) ([695ca25](https://github.com/first-fluke/oh-my-agent/commit/695ca25015f36b316445b5d4f97846a1ce6db569))
+
 ## [29.16.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.3...cli-v29.16.4) (2026-12-27)
 
 
