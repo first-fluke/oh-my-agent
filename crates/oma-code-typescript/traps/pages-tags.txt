@@ -1,0 +1,158 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+  key: string; // is:Cart/key
+  time: number; // is:Cart/time
+}
+export interface Field {
+  modelValue: string; // is:Field/modelValue
+}
+export const item = 1; // is:item
+export const vTip = {}; // is:vTip
+=== src/all.ts
+// With this every page can have a cart, also without an import.
+import type { Cart, Field } from "./cart";
+declare global {
+  interface Window { shop: Cart; field: Field }
+}
+=== src/Element.vue
+<script setup lang="ts">
+const cart = window.shop, a = 1, go = () => a;
+</script>
+<template>
+  <p total="1" :total="1" .total="1" @total="go" aria-total="1" data-total="1" class="total" title="a total"></p>
+  <p :total></p> <!-- open:Cart/total -->
+  <p v-tip:total></p> <!-- open:Cart/total -->
+  <p slot="total"></p> <!-- open:Cart/total -->
+  <p :title="cart.total"></p> <!-- open:Cart/total -->
+  <p is="vue:row" total="1"></p> <!-- open:Cart/total -->
+  <p v-for="one in 3" :key="one"><time>1</time></p>
+  <template #total></template> <!-- open:Cart/total -->
+  <template #a.total></template>
+  <cart-view total="1"></cart-view> <!-- open:Cart/total -->
+  <total></total> <!-- open:Cart/total -->
+  <Time></Time>
+  <slot total="1" :total="1" name="total"></slot>
+</template>
+=== src/Component.vue
+<script setup lang="ts">
+const a = 1, go = () => a;
+</script>
+<template>
+  <Row total="1"></Row> <!-- open:Cart/total -->
+  <Row :total="1"></Row> <!-- open:Cart/total -->
+  <Row @total="go"></Row> <!-- open:Cart/total -->
+  <Row @update:total="go"></Row> <!-- open:Cart/total -->
+  <Row #total="one"></Row> <!-- open:Cart/total -->
+  <Row v-model:total="a"></Row> <!-- open:Cart/total -->
+  <Row v-model.total="a"></Row> <!-- open:Cart/total open:Field/modelValue -->
+  <Row class="total"></Row> <!-- open:Cart/total -->
+  <Row aria-total="1" :data-total="1" @click.total="go" title="a total"></Row>
+  <shop.Row total="1"></shop.Row> <!-- open:Cart/total -->
+  <Row v-for="one in 3" :key="one" key="1"></Row>
+  <component :is="a" total="1"></component> <!-- open:Cart/total -->
+  <Row v-model="a"></Row> <!-- open:Field/modelValue -->
+  <Row v-model.trim="a"></Row> <!-- open:Field/modelValue -->
+  <Row model-value="a"></Row> <!-- open:Field/modelValue -->
+  <Row v-model:sum="a"></Row>
+  <input v-model="a" />
+</template>
+=== src/Slots.vue
+<script setup lang="ts">
+defineSlots<{ default(cart: Window["shop"]): any }>();
+</script>
+<template>
+  <slot :total="1"></slot> <!-- open:Cart/total -->
+</template>
+=== src/Element.svelte
+<script lang="ts">
+  let a = $state(window.shop);
+</script>
+<p total="1" total={1} aria-total={1} class="total" title="a total"></p>
+<p bind:total={a} on:total={a} on:total class:total={a} style:total={a}></p>
+<p bind:total></p> <!-- open:Cart/total -->
+<p class:total></p> <!-- open:Cart/total -->
+<p in:total></p> <!-- open:Cart/total -->
+<p transition:a.total></p> <!-- open:Cart/total -->
+<p slot="total"></p> <!-- open:Cart/total -->
+<cart-view total={1}></cart-view> <!-- open:Cart/total -->
+<p is="cart-view" total={1}></p> <!-- open:Cart/total -->
+<box total={1}></box>
+<a.Row total={1}></a.Row> <!-- open:Cart/total -->
+<svelte:component this={a} total={1} /> <!-- open:Cart/total -->
+<slot total={1} name="total"></slot>
+<Row total={1}></Row> <!-- open:Cart/total -->
+<Row bind:total={a}></Row> <!-- open:Cart/total -->
+<Row on:total={a}></Row> <!-- open:Cart/total -->
+<Row let:total></Row> <!-- open:Cart/total -->
+<Row aria-total={1} --total={1} data-total={1}></Row>
+=== src/Slots.svelte
+<script lang="ts">
+  interface $$Slots { default: Window["shop"] }
+</script>
+<slot total={1}></slot> <!-- open:Cart/total -->
+=== src/Element.astro
+---
+import box from "./Slots.astro";
+const a = window.shop, Dynamic = "p";
+---
+<box total={1}></box>
+<Dynamic total={1}></Dynamic> <!-- open:Cart/total -->
+<p total="1" total={1} aria-total={1} transition:total="a" class="total" title="a total"></p>
+<cart-view total={1}></cart-view> <!-- open:Cart/total -->
+<slot total={1} name="total"></slot>
+<Row total={1}></Row> <!-- open:Cart/total -->
+<Row aria-total={1} data-total={1}></Row>
+{a && <p total={1} aria-total={1}><time>1</time></p>}
+{a && <p title={a.total}></p>} <!-- open:Cart/total -->
+{a && <p is="cart-view" total={1}></p>} <!-- open:Cart/total -->
+{a && <cart-view total={1}></cart-view>} <!-- open:Cart/total -->
+{a && <Row total={1}></Row>} <!-- open:Cart/total -->
+=== src/Slots.astro
+<slot />
+=== src/element.mdx
+<p total="1" total={1} aria-total={1} class="total">a</p>
+
+<Row total={1}>a</Row> {/* open:Cart/total */}
+
+<Row aria-total={1} data-total={1}>a</Row>
+
+{1 && <p total={1}>a</p>}
+=== src/Item.vue
+<script setup lang="ts">
+import { item } from "./cart"; // open:item
+const go = () => 1;
+</script>
+<template>
+  <Row item="1" :item="1" @item="go" #item="one" v-model:item="one" aria-item="1"></Row>
+  <Row :item="item"></Row> <!-- open:item -->
+  <Row :item></Row> <!-- open:item -->
+  <Row :[item]="1"></Row> <!-- open:item -->
+  <p ref="item"></p> <!-- open:item -->
+</template>
+=== src/Item.svelte
+<script lang="ts">
+  import { item } from "./cart"; // open:item
+</script>
+<Row item={1} on:item={1} on:item bind:item={a} aria-item={1}></Row>
+<Row bind:item></Row> <!-- open:item -->
+<p in:item></p> <!-- open:item -->
+<p in:a="item"></p> <!-- open:item -->
+<Row {item}></Row> <!-- open:item -->
+=== src/Item.astro
+---
+import { item } from "./cart"; // open:item
+---
+<Row item={1} aria-item={1}></Row>
+<Row item={item}></Row> <!-- open:item -->
+{1 && <Row item={1}></Row>}
+{1 && <Row item={item}></Row>} <!-- open:item -->

@@ -11,7 +11,8 @@ use std::ops::Range;
 use oma_code_core::{ProjectPath, SourceText};
 
 use super::attributes::{Attribute, attributes, bound, can_run, name_of, until};
-use super::{Reach, outside, pieces, tag};
+use super::tags::{Tags, Taker};
+use super::{MODEL, Reach, outside, pieces, tag};
 use crate::statements::in_name;
 
 pub struct Module {
@@ -78,6 +79,7 @@ pub fn vue<'n>(
     reach: Reach,
 ) -> Option<Modules<'n>> {
     let text = source.as_str();
+    let tags = Tags::new(path, text, reach);
     let (mut texts, mut runs) = (BTreeSet::new(), Vec::new());
     let (mut ending, mut is_setup) = (None, false);
     let mut script = Canvas::new(source);
@@ -130,7 +132,14 @@ pub fn vue<'n>(
             if tag_name == Some("template") && attributes(text, part.clone(), false).any(has_lang) {
                 return None;
             }
-            for Attribute { name, value } in attributes(text, part.clone(), false) {
+            let own = name_of(text, part.start);
+            if tags.is_element(&text[own.clone()]) && !reach.elements {
+                texts.extend(names.range(own).map(|(at, _)| *at));
+            }
+            let taker = tags.taker(part.clone());
+            for attribute in attributes(text, part.clone(), false) {
+                texts.extend(tags.settled(taker, &attribute, names));
+                let Attribute { name, value } = attribute;
                 let called = &text[name];
                 let Some(value) = value else { continue };
                 if is_bound(called) || BOUND.contains(&called) {
@@ -142,8 +151,10 @@ pub fn vue<'n>(
                 if reach.everyone && can_run(called, &text[value.clone()]) {
                     continue;
                 }
-                // `name="total"` can be the name of a slot, but `class="a total"` is only a text.
-                let is_text = |(at, name): &(&usize, &&str)| value != (**at..**at + name.len());
+                // `column="total"` can be a key of a type, but `class="a total"` is only a text.
+                let has_type = taker == Taker::Somebody || ["ref", "slot"].contains(&called);
+                let is_text =
+                    |(at, name): &(&usize, &&str)| !has_type || value != (**at..**at + name.len());
                 let inside = names.range(value.clone()).filter(is_text);
                 texts.extend(inside.map(|(at, _)| *at));
             }
@@ -318,6 +329,7 @@ impl<'t> Canvas<'t> {
         for Attribute { name, value } in attributes(text, tag, false) {
             let called = &text[name.clone()];
             if called.starts_with("v-")
+                && !called.starts_with(MODEL)
                 && let Some(directive) = names.get(&name.start)
             {
                 self.name(name.start, directive);
@@ -554,6 +566,7 @@ mod tests {
     /// Only those who import the symbol know it.
     const REACH: Reach = Reach {
         elements: false,
+        by_value: true,
         everyone: false,
     };
 

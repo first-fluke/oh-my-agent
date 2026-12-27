@@ -864,6 +864,14 @@ fn references_beside_the_own_names_of_pages() {
     check(include_str!("../traps/pages-own.txt"), false);
 }
 
+/// An element of the browser takes what the types of the framework say, and an attribute has one name. So `<p title>` and
+/// `<Cart aria-title>` have nothing to do with a member `title`, but `<Cart title>` can have it.
+#[test]
+fn references_beside_the_tags_of_pages() {
+    check(include_str!("../traps/pages-tags.txt"), false);
+    check(include_str!("../traps/pages-elements.txt"), false);
+}
+
 /// In SvelteKit a page gets what the `load` beside it returns, and those of the layouts above. Its types say no more.
 #[test]
 fn references_in_the_files_of_a_route() {

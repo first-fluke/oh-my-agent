@@ -17,7 +17,7 @@ use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, W
 use crate::config::Configs;
 use crate::filled::Filled;
 use crate::graph::{Graph, Modules, given_in, is_mixed};
-use crate::mixed::other_name;
+use crate::mixed::other_names;
 use crate::statements::{ALL, DEFAULT, Loaded, Passed, Statements, defaults_in, goes_on};
 
 mod supplied;
@@ -744,7 +744,7 @@ impl Finder<'_> {
             .collect();
         let has = |file: &&ProjectPath| {
             let text = self.texts.text(file);
-            let mut others = list.iter().filter_map(|name| other_name(file, name));
+            let mut others = list.iter().flat_map(|name| other_names(file, name));
             compiled.iter().any(|word| word.is_in(text.as_str()))
                 || others.any(|other| text.as_str().contains(&other))
         };

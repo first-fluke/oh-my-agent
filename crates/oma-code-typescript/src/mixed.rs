@@ -17,11 +17,13 @@ mod declared;
 mod markdown;
 mod module;
 mod page;
+mod tags;
 
 pub use attributes::can_run;
 use attributes::{Attribute, attributes, bound, end_of_comment, end_of_quote, name_of};
 pub use declared::Declared;
 pub use module::Modules;
+pub use tags::{Tags, extends, is_of_elements};
 
 /// Who knows the symbol of a question without an import.
 #[derive(Debug, Clone, Copy)]
@@ -29,6 +31,8 @@ pub struct Reach {
     /// The elements of a browser: the repository says something about them and their attributes, so a name of this one
     /// can be among them.
     pub elements: bool,
+    /// Whoever has a value with it, as with a member of a type. All others need its name.
+    pub by_value: bool,
     /// Everyone, so also the code that a browser takes from the text of an attribute: `onclick="total()"`.
     pub everyone: bool,
 }
@@ -72,29 +76,34 @@ pub fn places<'n>(
                 found.insert(at, *name);
             }
         }
-        let Some(other) = other_name(path, name) else {
-            continue;
-        };
-        for at in Word::new(&other, Language::TypeScript).places(text) {
-            let is_whole = !text[..at].ends_with('-') && !text[at + other.len()..].starts_with('-');
-            let is_used = |part: &Range<usize>| match other.contains('-') {
-                true => is_whole && is_attribute(&text[part.start..at]),
-                false => true,
-            };
-            if part(at).is_some_and(is_used) {
-                found.insert(at, *name);
+        for other in other_names(path, name) {
+            for at in Word::new(&other, Language::TypeScript).places(text) {
+                let behind = &text[at + other.len()..];
+                // `v-model:total` is the prop `total`.
+                let ends: &[char] = if other == MODEL { &['-', ':'] } else { &['-'] };
+                let is_whole = !text[..at].ends_with('-') && !behind.starts_with(ends);
+                let is_used = |part: &Range<usize>| match other.contains('-') {
+                    true => is_whole && is_attribute(&text[part.start..at]),
+                    false => true,
+                };
+                if part(at).is_some_and(is_used) {
+                    found.insert(at, *name);
+                }
             }
         }
     }
     found
 }
 
-/// How such a file can write a name in another way. In Svelte `$cart` is what the store `cart` holds, and in a
-/// template of Vue `cart-total` is the attribute `cartTotal`.
-pub fn other_name(path: &ProjectPath, name: &str) -> Option<String> {
-    match path.extension()? {
-        "svelte" => Some(format!("${name}")),
-        "vue" => {
+/// What gives a component of Vue its prop `modelValue`, when it does not name another one.
+const MODEL: &str = "v-model";
+
+/// How such a file can write a name in other ways. In Svelte `$cart` is what the store `cart` holds, and in a template
+/// of Vue `cart-total` is the attribute `cartTotal`, and `v-model` is `modelValue`.
+pub fn other_names(path: &ProjectPath, name: &str) -> Vec<String> {
+    match path.extension() {
+        Some("svelte") => vec![format!("${name}")],
+        Some("vue") => {
             let mut other = String::new();
             for sign in name.chars() {
                 if sign.is_uppercase() && !other.is_empty() {
@@ -102,9 +111,11 @@ pub fn other_name(path: &ProjectPath, name: &str) -> Option<String> {
                 }
                 other.extend(sign.to_lowercase());
             }
-            other.contains('-').then_some(other)
+            let model = (name == "modelValue").then(|| MODEL.to_owned());
+            let other = other.contains('-').then_some(other);
+            other.into_iter().chain(model).collect()
         }
-        _ => None,
+        _ => Vec::new(),
     }
 }
 
