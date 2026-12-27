@@ -53,7 +53,7 @@ pub fn in_paths(
                         uses.insert(mention.spot.clone());
                     }
                     Verdict::Text => open.push(Left::text(mention.clone())),
-                    Verdict::Other | Verdict::Unclear => {}
+                    Verdict::Unknown | Verdict::Other | Verdict::Unclear => {}
                 }
             }
         }

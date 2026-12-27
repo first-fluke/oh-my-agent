@@ -16,6 +16,7 @@ use toml::Table;
 use crate::mentions::module_path;
 use crate::near::Near;
 use crate::search_path::{self, Changing};
+use crate::stubs::Stubs;
 use crate::submodules::Further;
 use crate::tokens::{Kind, LOADERS, Tokens, in_name};
 
@@ -40,6 +41,8 @@ pub struct Files<'c> {
     /// Modules that `ty` got for a file, although the file does not import them itself.
     pub further: RefCell<HashMap<ProjectPath, Further>>,
     pub folders: Rc<Folders<'c>>,
+    /// The modules of Python, by the types that `ty` brings along.
+    pub stubs: Rc<Stubs>,
 }
 
 /// Where a build tool is told that a package is called otherwise than its folder.
@@ -646,6 +649,7 @@ impl<'c> Files<'c> {
             own_names: OnceCell::new(),
             further: RefCell::default(),
             folders: Rc::new(Folders::new(context)),
+            stubs: Rc::default(),
         }
     }
 
@@ -684,6 +688,7 @@ impl<'c> Files<'c> {
         let mut files = Self::new(self.context);
         files.near.clone_from(&self.near);
         files.folders = Rc::clone(&self.folders);
+        files.stubs = Rc::clone(&self.stubs);
         for (path, text) in texts {
             files.keep(path, Tokens::of(text));
         }

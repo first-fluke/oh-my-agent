@@ -74,6 +74,13 @@ pub(super) fn reason(
             let is_missing = open.why == Why::Missing && !found;
             led.and_then(settled)
                 .or_else(|| is_missing.then(|| receiver(&origins, &read, token, &asked))?)
+                .or_else(|| {
+                    // What a module makes is taken from the module, and not from an object.
+                    let classes = text::classes(&files, &open.path, token)?;
+                    let shown = text::shown(&files, &classes);
+                    (!asked.is_member() && !found)
+                        .then(|| format!("the whole value in front is an object of {shown}"))
+                })
         }
         (Why::Untyped, _)
             if asked.is_member()

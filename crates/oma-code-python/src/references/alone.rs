@@ -16,6 +16,7 @@ use rustc_hash::FxHashSet as HashSet;
 pub use self::paths::in_paths;
 
 use super::Left;
+use crate::definition::unknown;
 use crate::environment::{Alike, Group};
 use crate::files::Files;
 use crate::kin::is_exact;
@@ -24,7 +25,7 @@ use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
 use crate::tokens::{Kind, Role, in_name};
 use crate::ty::Spot;
-use crate::values::{Value, Values};
+use crate::values::{Nature, Value, Values};
 
 /// Functions of `unittest` and of the package `mock` that find what they replace by its path.
 const BY_PATH: [&str; 3] = ["mock.patch", "mock.patch.dict", "mock.patch.multiple"];
@@ -35,15 +36,17 @@ pub enum Verdict {
     Use,
     /// The name is given as text, and something looks for it when the program runs.
     Text,
+    /// Nobody says what the value in front of the name is, so no type can tell it.
+    Unknown,
     Other,
     Unclear,
 }
 
-/// Known uses, names given as text and places that still need a type.
+/// Known uses, places that nobody can settle and those that still need a type.
 #[derive(Default)]
 pub struct Told {
     pub uses: BTreeSet<Spot>,
-    pub texts: Vec<Left>,
+    pub open: Vec<Left>,
     pub unclear: Vec<Mention>,
 }
 
@@ -131,7 +134,11 @@ pub fn told<'f>(
                     Verdict::Use => {
                         told.uses.insert(mention.spot.clone());
                     }
-                    Verdict::Text => told.texts.push(Left::text(mention.clone())),
+                    Verdict::Text => told.open.push(Left::text(mention.clone())),
+                    Verdict::Unknown => {
+                        let (why, message) = unknown(&read.tokens, mention.spot.offset);
+                        told.open.push(Left::new(mention.clone(), why, message));
+                    }
                     Verdict::Other => {}
                     Verdict::Unclear => {
                         // A quoted name can lead to a different module too. Ask ty
@@ -162,7 +169,7 @@ pub fn told<'f>(
                     Verdict::Use => {
                         told.uses.insert(spot.clone());
                     }
-                    Verdict::Text | Verdict::Other => {}
+                    Verdict::Text | Verdict::Unknown | Verdict::Other => {}
                     Verdict::Unclear => return None,
                 }
             }
@@ -300,7 +307,14 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             {
                 Some(false)
             }
-            (Look::Name, Role::Attribute) => is_of(self.values.before(read, token - 1)),
+            (Look::Name, Role::Attribute) => {
+                let value = self.values.before(read, token - 1);
+                let is_known = || self.values.nature(read, token - 1) != Nature::Unknown;
+                if value.is_none() && !is_known() {
+                    return Verdict::Unknown;
+                }
+                is_of(value)
+            }
             (Look::Name, Role::Argument) if !tokens.in_pattern(token) => {
                 let called = tokens.called(token);
                 called.and_then(|called| {
@@ -699,6 +713,24 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             })
     }
 
+    /// The same for a name that is taken from a value: `cart.total`. What a module makes is taken from the module, or from
+    /// what stands for it.
+    fn behind(&self, read: &Read, token: usize) -> Verdict {
+        let origin = match self.values.before(read, token - 1) {
+            Some(Value::Module(there)) => Origin::Module(there),
+            Some(Value::Foreign(whole)) => Origin::Foreign(whole),
+            _ => {
+                return match self.values.nature(read, token - 1) {
+                    Nature::Thing => Verdict::Other,
+                    Nature::Unknown => Verdict::Unknown,
+                    Nature::Unclear => Verdict::Unclear,
+                };
+            }
+        };
+        let taken = self.origins.member(&origin, read.tokens.text(token));
+        taken.map_or(Verdict::Unclear, |origin| self.of(&origin))
+    }
+
     fn verdict(&self, read: &Read, mention: &Mention) -> Verdict {
         if mention.look == Look::Text
             && let Some(known) = self.in_path(read, mention)
@@ -729,7 +761,12 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
                         return Verdict::Unclear;
                     }
                 }
-                self.of(&self.origins.at(read, token))
+                match self.of(&self.origins.at(read, token)) {
+                    Verdict::Unclear if tokens.role_of(token) == Role::Attribute => {
+                        self.behind(read, token)
+                    }
+                    known => known,
+                }
             }
             Look::Listed => {
                 let own = self.origins.own(&read.path, content);

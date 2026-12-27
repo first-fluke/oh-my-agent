@@ -73,9 +73,9 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         search.uses = told.uses;
         if told.unclear.is_empty() {
             // Only this process has read the files.
-            return search.finish(told.texts, &[]);
+            return search.finish(told.open, &[]);
         }
-        rest.open = told.texts;
+        rest.open = told.open;
         mentions.all = told.unclear;
     }
     if !asked.kin.above.places.is_empty() {

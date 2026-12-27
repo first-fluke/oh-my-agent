@@ -6,6 +6,7 @@ mod alone;
 mod bodies;
 mod entries;
 mod kin;
+mod natures;
 mod traps;
 mod unreachable;
 mod whole;

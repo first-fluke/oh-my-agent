@@ -4,6 +4,7 @@
 //! parameter or a function. Where the way of the program decides what a value is, nothing is told.
 
 mod members;
+mod natures;
 mod parents;
 mod types;
 
@@ -15,11 +16,14 @@ use oma_code_core::ProjectPath;
 use rustc_hash::FxHashMap as HashMap;
 
 use self::members::{Line, Own};
+pub use self::natures::Nature;
+use self::natures::View;
 use self::types::text_of;
 use crate::influence::is_builtin;
 use crate::origins::{Origin, Origins, Read};
 use crate::quoted::typing;
 use crate::scopes::Scope;
+use crate::stubs::Stubs;
 use crate::tokens::{Kind, Role, Tokens};
 use crate::ty::Spot;
 
@@ -40,7 +44,9 @@ pub enum Value {
     Signature(Box<Value>),
     /// Something in a package as it is there, by its whole name.
     Foreign(String),
-    /// An object of a class of Python itself, like a text or a list.
+    /// An object of a class of Python, by the whole name of the class.
+    Outside(String),
+    /// The same for one that everybody knows, like a text or a list.
     Builtin(Inside),
     /// It gives this one behind `with`.
     Manager(Box<Value>),
@@ -94,6 +100,8 @@ struct Changes {
     narrowed: HashMap<String, Vec<usize>>,
     /// Where an attribute with a name gets a value: `cart` in `shop.cart = Cart()`.
     set: HashMap<String, Vec<usize>>,
+    /// Names that can stand for the same as another one: `cart` in `if cart is shop.cart`.
+    compared: HashMap<String, Vec<usize>>,
 }
 
 type Members = HashMap<(Spot, String), Option<Rc<Own>>>;
@@ -107,6 +115,8 @@ pub struct Values<'o, 'f> {
     /// The classes in the brackets behind others.
     parents: RefCell<HashMap<Spot, Rc<Vec<Spot>>>>,
     owns: RefCell<Members>,
+    /// What names get at their places, and what stands for a type there.
+    natures: RefCell<HashMap<(Spot, View), Option<Nature>>>,
     depth: Cell<usize>,
 }
 
@@ -119,8 +129,13 @@ impl<'o, 'f> Values<'o, 'f> {
             lines: RefCell::default(),
             parents: RefCell::default(),
             owns: RefCell::default(),
+            natures: RefCell::default(),
             depth: Cell::default(),
         }
+    }
+
+    fn stubs(&self) -> &Stubs {
+        self.origins.stubs()
     }
 
     /// The value that ends in front of a token, like that of `cart.total` in front of its dot. Nothing when more than the
@@ -438,9 +453,9 @@ impl<'o, 'f> Values<'o, 'f> {
             return given(value?);
         }
         let class = tokens.class_around(name);
-        let class = class.map(|class| self.spot(read, class));
+        let itself = class.map(|class| Value::Object(self.spot(read, class)));
         let text = text_of(tokens, &types)?;
-        let typed = self.typed(read, types.start, text, class.as_ref())?;
+        let typed = self.typed(read, types.start, text, itself.as_ref())?;
         // The value can belong to a class that is made from this one.
         let is_same = is_far
             || matches!(typed, Value::Builtin(_))
@@ -462,7 +477,8 @@ impl<'o, 'f> Values<'o, 'f> {
         if tokens.is(name + 1, ":") {
             let types = name + 2..tokens.end_of_part(name + 2, &[",", "=", ")"])?;
             let text = text_of(tokens, &types)?;
-            return self.typed(read, types.start, text, class.as_ref());
+            let itself = class.map(Value::Object);
+            return self.typed(read, types.start, text, itself.as_ref());
         }
         let has = |name: &str| tokens.decorators(function).any(|at| tokens.is(at, name));
         if name != open + 1 || has("staticmethod") {
@@ -537,6 +553,7 @@ impl<'o, 'f> Values<'o, 'f> {
                 return is_itself.then(|| Value::Object(class.clone()));
             }
             Value::Function(function, of) => (function, of),
+            Value::Foreign(whole) => return same(self.forms(whole, is_awaited).into_iter()),
             _ => return None,
         };
         let read = self.origins.read(&function.path)?;
@@ -547,13 +564,38 @@ impl<'o, 'f> Values<'o, 'f> {
         if !decorators.iter().all(|one| is_plain(one)) {
             return None;
         }
-        let given = self.written(&read, name, of.as_ref())?;
+        let itself = of.clone().map(Value::Object);
+        let given = self.written(&read, name, itself.as_ref())?;
         if is_manager {
             let one = Box::new(given.each()?);
             return (!is_awaited).then_some(Value::Manager(one));
         }
         let is_async = tokens.is(tokens.statement(name), "async");
         (is_async == is_awaited).then_some(given)
+    }
+
+    /// What a function or a class of Python gives when it is called, in each of its forms.
+    fn forms(&self, whole: &str, is_awaited: bool) -> Vec<Option<Value>> {
+        let Some(there) = self.stubs().find(whole) else {
+            return vec![None];
+        };
+        if there.is_class() {
+            let is_itself = !is_awaited && self.stubs().makes_itself(&there);
+            return vec![is_itself.then(|| Value::Outside(whole.to_owned()))];
+        }
+        let class = whole.rsplit_once('.');
+        let itself = class.map(|(class, _)| Value::Outside(class.to_owned()));
+        let tokens = &there.read.tokens;
+        let forms = there.places.iter().map(|at| {
+            let is_async = tokens.is(tokens.statement(*at), "async");
+            let given = self.written(&there.read, *at, itself.as_ref())?;
+            if there.is_manager(*at) {
+                let one = Box::new(given.each()?);
+                return (!is_awaited).then_some(Value::Manager(one));
+            }
+            (is_async == is_awaited).then_some(given)
+        });
+        forms.collect()
     }
 
     /// The whole names of the decorators of a function or a method, with `()` behind those that are called. Nothing when
@@ -580,12 +622,16 @@ impl<'o, 'f> Values<'o, 'f> {
 
     /// What `with` gives from this value.
     fn entered(&self, given: &Value, is_async: bool) -> Option<Value> {
+        let name = if is_async { "__aenter__" } else { "__enter__" };
         let class = match given {
             Value::Manager(one) => return Some((**one).clone()),
             Value::Object(class) => class,
+            Value::Outside(class) => {
+                let forms = self.forms(&format!("{class}.{name}"), is_async);
+                return same(forms.into_iter());
+            }
             _ => return None,
         };
-        let name = if is_async { "__aenter__" } else { "__enter__" };
         let (place, own) = self.places(given, name)?;
         let [function] = own.declared[..] else {
             return None;
@@ -692,6 +738,26 @@ impl Changes {
         }
     }
 
+    /// Both names of `cart is shop.cart`. With `None` nobody learns what the other one is.
+    fn compare(&mut self, tokens: &Tokens, sign: usize) {
+        let mut behind = sign + 1 + usize::from(tokens.is(sign + 1, "not"));
+        if matches!(tokens.text(behind), "None" | "True" | "False") {
+            return;
+        }
+        while tokens.is(behind + 1, ".") {
+            behind += 2;
+        }
+        let before = sign.saturating_sub(1);
+        // `(cart := make()) is shop.cart`
+        let open = tokens.bracket(before).filter(|_| tokens.is(before, ")"));
+        for name in [open.map_or(before, |open| open + 1), behind] {
+            if tokens.kind(name) == Some(Kind::Name) {
+                let known = self.compared.entry(tokens.text(name).to_owned());
+                known.or_default().push(name);
+            }
+        }
+    }
+
     fn of(tokens: &Tokens) -> Self {
         let mut all = Self::default();
         for at in 0..tokens.len() {
@@ -702,6 +768,10 @@ impl Changes {
                 continue;
             }
             let word = tokens.text(at);
+            if word == "is" {
+                all.compare(tokens, at);
+                continue;
+            }
             if word == "__class__" && tokens.before(at) == "." {
                 all.narrow(tokens, at - 1);
             }

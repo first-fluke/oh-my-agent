@@ -162,7 +162,9 @@ pub fn uses(
                             });
                         }
                         Verdict::Other => {}
-                        Verdict::Text | Verdict::Unclear => open.push(as_text(path, at)),
+                        Verdict::Text | Verdict::Unknown | Verdict::Unclear => {
+                            open.push(as_text(path, at));
+                        }
                     }
                 }
             }
