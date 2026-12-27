@@ -1,0 +1,32 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{"compilerOptions":{"strict":true,"module":"esnext","moduleResolution":"bundler","target":"es2022","types":[],"allowJs":true}}
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare function isCart(one: unknown): one is Cart;
+=== src/Own.vue
+<script setup lang="ts">
+import { isCart, type Cart } from "./cart";
+import { make, type Other } from "missing";
+const row = { total: 1, detail: make() };
+const sum = row.total;
+const another = { ...make(), total: 2 };
+const last = { total: 3, ...make() };
+const typed: Other = { total: 4 }; // open:Cart/total
+const guarded = { total: "new" };
+const rows: Cart[] = [];
+</script>
+<template>
+  <p>{{ row.total }}</p>
+  <p>{{ another.total + last.total + typed.total }}</p> <!-- open:Cart/total -->
+  <p v-if="isCart(guarded)">{{ guarded.total }}</p> <!-- open:Cart/total -->
+  <p v-for="one in rows">{{ one.total }}</p> <!-- open:Cart/total -->
+</template>
+=== src/Comment.vue
+<script setup>
+import { isCart } from "./cart";
+/** @type {import("./cart").Cart} */
+const row = { total: 1 }; // use:Cart/total
+</script>
+<template><p>{{ row.total }}</p></template> <!-- open:Cart/total -->
