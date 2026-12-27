@@ -160,7 +160,7 @@ pub struct PlaceOfName {
 }
 
 /// Every place that means a symbol. The symbol is given by the file that declares it and its name, or
-/// by a place where its name stands.
+/// by a place where its name stands. A file alone stands for itself: then these are the places that mean it as a whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct References {
@@ -245,10 +245,15 @@ impl Body {
 }
 
 impl References {
+    /// Nothing when it is about the file as a whole.
+    ///
     /// # Errors
     /// The fields name no symbol.
-    pub fn target(&self) -> Result<Target<'_>, Refusal> {
-        target(self.name.as_deref(), self.line, self.column)
+    pub fn target(&self) -> Result<Option<Target<'_>>, Refusal> {
+        if self.name.is_none() && self.line.is_none() && self.column.is_none() {
+            return Ok(None);
+        }
+        target(self.name.as_deref(), self.line, self.column).map(Some)
     }
 }
 
@@ -318,7 +323,8 @@ mod tests {
             panic!("{question:?}");
         };
         let name = "Cart/total";
-        assert_eq!(asked.target(), Ok(Target::Name { name, line: None }));
+        let target = Target::Name { name, line: None };
+        assert_eq!(asked.target(), Ok(Some(target)));
         let search = read(r#"{"operation":"search","pattern":"a+","ignoreCase":true}"#).unwrap();
         assert_eq!(search.operation(), Operation::Search);
         assert!(matches!(search, Question::Search(asked) if asked.ignore_case && !asked.literal));
@@ -402,6 +408,24 @@ mod tests {
             r#"{"operation":"rename","path":"a.ts"}"#,
         ] {
             assert!(read(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    /// Only a path alone means the whole file. With an empty name, or a line alone, something was forgotten.
+    #[test]
+    fn the_uses_of_a_file() {
+        let target = |fields: &str| {
+            let json = format!(r#"{{"operation":"references","path":"a.py"{fields}}}"#);
+            let Question::References(asked) = read(&json).unwrap() else {
+                panic!("{json}");
+            };
+            asked.target().map(|target| target.is_none()).ok()
+        };
+        assert_eq!(target(""), Some(true));
+        assert_eq!(target(r#","name":null,"limit":3"#), Some(true));
+        assert_eq!(target(r#","name":"total""#), Some(false));
+        for forgotten in [r#","name":"""#, r#","line":3"#] {
+            assert_eq!(target(forgotten), None, "{forgotten}");
         }
     }
 

@@ -1,8 +1,9 @@
 //! Finds out what a question is about, and gives it to whoever can answer it.
 
 use std::collections::BTreeMap;
+use std::mem;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use oma_code_core::question::{self, Target};
@@ -102,15 +103,37 @@ struct Desk<'a> {
 /// cost as much as a question of its own.
 const MOST_SYMBOLS: usize = 8;
 
-/// What a name means. Nearly always that is one symbol. In TypeScript `{ total }` in a pattern names a property and
-/// makes a variable, and `cart.total` is a property of each class that `cart` can be.
+/// What a question about uses is about. Nearly always that is one symbol. In TypeScript `{ total }` in a pattern names a
+/// property and makes a variable, and `cart.total` is a property of each class that `cart` can be.
 #[derive(Default)]
-struct Meant {
+struct Subject {
+    /// The name that stands for all of it. A question about a file alone has none.
+    name: String,
     symbols: Vec<Symbol>,
+    /// These are meant as a whole.
+    files: Vec<ProjectPath>,
     /// A file outside of the project that declares it, too. Nobody here lists the uses of that.
     elsewhere: Option<PathBuf>,
-    /// The file that it stands for as a whole.
-    module: Option<ProjectPath>,
+    /// Why nobody can tell whether it is more than that.
+    unknown: Option<String>,
+}
+
+impl Subject {
+    fn symbol(symbol: Symbol) -> Found<Self> {
+        let subject = Self {
+            symbols: vec![symbol],
+            ..Self::default()
+        };
+        Found::new(subject, vec![])
+    }
+
+    fn file(path: ProjectPath) -> Found<Self> {
+        let subject = Self {
+            files: vec![path],
+            ..Self::default()
+        };
+        Found::new(subject, vec![])
+    }
 }
 
 impl<'a> Desk<'a> {
@@ -302,17 +325,15 @@ impl<'a> Desk<'a> {
         self.allow(Operation::References, [language]);
         // The engine can be asked twice: what the name means, and for its uses.
         self.context.set_followed(true);
-        let symbols = match target {
-            Target::Name { name, line } => self.by_name(&path, language, name, line),
-            Target::Place(at) => self.by_place(language, Place { path, at }),
-        }?;
-        // An engine can start anew for each of several symbols.
-        self.context.set_followed(items(&symbols).len() > 1);
-        let engine = self.engine(language);
-        let uses = symbols.and_then(|symbols| match &*symbols {
-            [symbol] => engine.references(self.context, symbol),
-            symbols => engine.references_of_all(self.context, symbols),
-        })?;
+        let subject = match target {
+            Some(Target::Name { name, line }) => self.by_name(&path, language, name, line)?,
+            Some(Target::Place(at)) => {
+                let path = path.clone();
+                self.by_place(language, Place { path, at })?
+            }
+            None => Subject::file(path.clone()),
+        };
+        let uses = subject.and_then(|subject| self.uses(&path, language, subject))?;
         let uses = uses.map(unique).cut(asked.limit.unwrap_or(usize::MAX));
         Ok(uses.map(|uses| {
             let show = |found: Use| Shown {
@@ -323,6 +344,103 @@ impl<'a> Desk<'a> {
         }))
     }
 
+    /// Every use of what a question in this file is about.
+    fn uses(
+        &mut self,
+        path: &ProjectPath,
+        language: Language,
+        mut subject: Subject,
+    ) -> Answer<Vec<Use>> {
+        let engine = self.engine(language);
+        let mut unlisted = Vec::new();
+        if !engine.lists_uses_of_files() {
+            let nobody = self.nobody_lists_files(language);
+            // The uses of the others are an answer, too.
+            unlisted = mem::take(&mut subject.files);
+            if let ([], [file, ..]) = (&subject.symbols[..], &unlisted[..]) {
+                let message = match &*subject.name {
+                    "" => format!(
+                        "{nobody}. Say which symbol: with `name`, or with `line` and `column`"
+                    ),
+                    name => format!(
+                        "`{name}` stands for the whole file {file}, and {nobody}. `search` finds its places in {path}"
+                    ),
+                };
+                return Err(Refusal::new(Reason::Unsupported, message));
+            }
+        }
+        let Subject { symbols, files, .. } = &subject;
+        // An engine can start anew for each of several.
+        self.context
+            .set_followed(symbols.len() > 1 || !files.is_empty());
+        let mut uses = match &symbols[..] {
+            [] => Found::new(vec![], vec![]),
+            [symbol] => engine.references(self.context, symbol)?,
+            symbols => engine.references_of_all(self.context, symbols)?,
+        };
+        if !files.is_empty() {
+            self.context.set_followed(false);
+            let more = engine.references_of_files(self.context, files)?;
+            uses = uses.join(more).settled();
+        }
+        self.note = self.note_about(&subject, language, &unlisted);
+        Ok(uses)
+    }
+
+    /// The uses alone do not say that they are those of several things, or that something more is meant whose uses are
+    /// not among them.
+    fn note_about(
+        &self,
+        subject: &Subject,
+        language: Language,
+        unlisted: &[ProjectPath],
+    ) -> Option<String> {
+        let Subject {
+            name,
+            symbols,
+            files,
+            elsewhere,
+            unknown,
+        } = subject;
+        let symbols = symbols.iter();
+        let symbols = symbols.map(|symbol| format!("{} ({})", symbol.name, symbol.place));
+        let whole = files.iter().map(|path| format!("the whole file {path}"));
+        let all: Vec<_> = symbols.chain(whole).collect();
+        let mut said = vec![match &all[..] {
+            [one] => format!("These are the uses of {one}"),
+            _ => format!(
+                "`{name}` stands for several things at once, and these are the uses of all: {}",
+                all.join(", ")
+            ),
+        }];
+        said.extend(elsewhere.iter().map(|path| {
+            format!(
+                "`{name}` is also declared outside of the project, in {}, and nobody here lists the uses of that",
+                path.display()
+            )
+        }));
+        said.extend(unlisted.iter().map(|path| {
+            let nobody = self.nobody_lists_files(language);
+            format!("`{name}` also stands for the whole file {path}, and {nobody}")
+        }));
+        said.extend(unknown.clone());
+        // Of one symbol the question itself says that.
+        let is_plain = said.len() == 1 && all.len() == 1 && files.is_empty();
+        (!is_plain).then(|| said.join("; "))
+    }
+
+    /// Why there are no uses of a whole file in this language, for a sentence.
+    fn nobody_lists_files(&self, language: Language) -> String {
+        let able = Language::ALL.into_iter();
+        let able = able.filter(|one| self.engine(*one).lists_uses_of_files());
+        let able: Vec<_> = able.map(|one| one.to_string()).collect();
+        let only = match &able[..] {
+            [] => String::new(),
+            able => format!(", only in {}", able.join(" and ")),
+        };
+        format!("nobody here lists the uses of a whole file in {language}{only}")
+    }
+
     /// The symbol that a file declares. A name that is not declared in the line that the question gives, but
     /// stands there, means what it means at that place.
     fn by_name(
@@ -331,7 +449,7 @@ impl<'a> Desk<'a> {
         language: Language,
         name: &str,
         line: Option<u32>,
-    ) -> Answer<Vec<Symbol>> {
+    ) -> Answer<Subject> {
         let found = match language {
             // Its engine takes from the parser also in what a name lies, and behind a mistake that can be wrong.
             Language::Python => {
@@ -362,11 +480,11 @@ impl<'a> Desk<'a> {
         }
         found.and_then(|found| {
             let symbol = choose(found, path, name, line)?;
-            Ok(Found::new(vec![symbol], vec![]))
+            Ok(Subject::symbol(symbol))
         })
     }
 
-    fn by_place(&mut self, language: Language, place: Place) -> Answer<Vec<Symbol>> {
+    fn by_place(&self, language: Language, place: Place) -> Answer<Subject> {
         let name = self.name(&place)?;
         let text = self.context.read(&place.path)?;
         let begin = name_at(&text, place.at).map_or(place.at, |name| text.position(name.start));
@@ -375,7 +493,7 @@ impl<'a> Desk<'a> {
         let mut declared = items(&declared).iter();
         match declared.find(|symbol| symbol.place.at == begin) {
             Some(symbol) if !symbol.flags.contains(&Flag::Shorthand) => {
-                Ok(Found::new(vec![symbol.clone()], vec![]))
+                Ok(Subject::symbol(symbol.clone()))
             }
             _ => {
                 let path = place.path;
@@ -386,27 +504,27 @@ impl<'a> Desk<'a> {
 
     /// What a name means at these places of a line. In `{ total: total }` it is a property and a variable, and nobody
     /// knows which of them is asked for, so it is both.
-    fn meant_by(
-        &mut self,
-        language: Language,
-        name: &str,
-        places: &[Place],
-    ) -> Answer<Vec<Symbol>> {
+    fn meant_by(&self, language: Language, name: &str, places: &[Place]) -> Answer<Subject> {
         let lists = self.engine(language).meanings(self.context, places)?;
         let lists = one_each(lists, places.len())?;
         let open = match &lists {
             Found::Complete(_) => Vec::new(),
             Found::Incomplete(some) => some.open().to_vec(),
         };
-        let meant = self.meant(language, places, items(&lists).concat())?;
-        let symbols = meant.symbols;
+        let mut subject = self.meant(language, places, items(&lists).concat())?;
+        let Subject { symbols, files, .. } = &subject;
         let refuse = |reason, message| Err(Refusal::new(reason, message));
-        if symbols.len() > MOST_SYMBOLS {
-            let message = format!("`{name}` can mean several symbols: {}", names(&symbols));
-            let places = symbols.into_iter().map(|symbol| symbol.place).collect();
+        if symbols.len() + files.len() > MOST_SYMBOLS {
+            let names = symbols.iter().map(|symbol| symbol.name.as_str());
+            let names: Vec<_> = names.chain(files.iter().map(ProjectPath::as_str)).collect();
+            let message = format!("`{name}` can mean several symbols: {}", names.join(", "));
+            let at = Position::START;
+            let files = files.iter().cloned().map(|path| Place { path, at });
+            let places = symbols.iter().map(|symbol| symbol.place.clone());
+            let places = places.chain(files).collect();
             return Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places));
         }
-        if !symbols.is_empty() {
+        if symbols.len() + files.len() > 0 {
             // Of `const { total } = gone()` the variable is known, and which property it takes is not. No place of the
             // answer is in doubt because of that.
             let is_declared = |open: &Open| {
@@ -414,18 +532,11 @@ impl<'a> Desk<'a> {
                 places.any(|place| place.path == open.path && Some(place.at) == open.at)
             };
             let (unknown, open): (Vec<_>, Vec<_>) = open.into_iter().partition(is_declared);
-            self.note = note(name, &symbols, meant.elsewhere.as_deref(), unknown.first());
-            return Ok(Found::new(symbols, open));
+            name.clone_into(&mut subject.name);
+            subject.unknown = unknown.into_iter().next().map(|open| open.message);
+            return Ok(Found::new(subject, open));
         }
-        if let Some(module) = meant.module {
-            let message = format!(
-                "`{name}` stands for the whole module {module}, and nobody here lists the uses of one. \
-                 `search` finds its places in {}",
-                places[0].path
-            );
-            return refuse(Reason::Unsupported, message);
-        }
-        if let Some(path) = meant.elsewhere {
+        if let Some(path) = subject.elsewhere {
             let path = path.display();
             let message = format!(
                 "`{name}` is declared outside of the project, in {path}, and nobody here lists \
@@ -446,9 +557,9 @@ impl<'a> Desk<'a> {
         language: Language,
         places: &[Place],
         declared: Vec<Declaration>,
-    ) -> Result<Meant, Refusal> {
+    ) -> Result<Subject, Refusal> {
         let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
-        let mut meant = Meant::default();
+        let mut meant = Subject::default();
         for declaration in unique(declared) {
             let path = match declaration.path {
                 Location::Project(path) => path,
@@ -461,14 +572,14 @@ impl<'a> Desk<'a> {
             let place = Place { path, at };
             let mut symbol = self.symbol_at(&place)?;
             if at == Position::START && symbol.is_some() {
-                // It can be that this only stands first in the module that is meant.
+                // It can be that this only stands first in the file that is meant.
                 let engine = self.engine(language);
                 if engine.means_file(self.context, places, &place.path)? {
                     symbol = None;
                 }
             }
             let Some(symbol) = symbol else {
-                meant.module = Some(place.path);
+                meant.files.push(place.path);
                 continue;
             };
             // Overloads are one symbol. The names inside of functions do not say where they belong, and there the
@@ -498,8 +609,8 @@ impl<'a> Desk<'a> {
 
     /// What is declared at a place. The outline of a file does not have the names inside of functions; about these the
     /// place says all there is to know. Nothing for the beginning of a file where nothing is declared: there the whole
-    /// module is meant, as with `import * as cart from "./cart"`. Only `export = cart` in TypeScript begins there and has
-    /// no name of its own.
+    /// file is meant, as with `import * as cart from "./cart"`. Only `export = cart` in TypeScript begins there and has no
+    /// name of its own.
     fn symbol_at(&self, place: &Place) -> Result<Option<Symbol>, Refusal> {
         let outline = self.experts.outline(self.context, &place.path)?;
         if let Some(symbol) = items(&outline).iter().find(|symbol| symbol.place == *place) {
@@ -834,33 +945,6 @@ fn choose(
     let message = format!("{path} declares several `{name}`: {}", names(&found));
     let places = found.into_iter().map(|symbol| symbol.place).collect();
     Err(Refusal::new(Reason::AmbiguousSymbol, message).with_places(places))
-}
-
-/// The uses alone do not say that they are those of several things, or that something more is meant whose uses are not
-/// among them.
-fn note(
-    name: &str,
-    symbols: &[Symbol],
-    elsewhere: Option<&Path>,
-    unknown: Option<&Open>,
-) -> Option<String> {
-    let show = |symbol: &Symbol| format!("{} ({})", symbol.name, symbol.place);
-    let all: Vec<_> = symbols.iter().map(show).collect();
-    let all = all.join(", ");
-    let mut said = vec![match symbols {
-        [_] => format!("These are the uses of {all}"),
-        _ => format!(
-            "`{name}` stands for several things at once, and these are the uses of all: {all}"
-        ),
-    }];
-    said.extend(elsewhere.map(|path| {
-        format!(
-            "`{name}` is also declared outside of the project, in {}, and nobody here lists the uses of that",
-            path.display()
-        )
-    }));
-    said.extend(unknown.map(|open| open.message.clone()));
-    (said.len() > 1 || symbols.len() > 1).then(|| said.join("; "))
 }
 
 fn names(symbols: &[Symbol]) -> String {

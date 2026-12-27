@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::{
     Answer, Context, Declaration, Diagnostic, EngineStatus, Found, Limits, Open, Operation, Place,
-    ProjectPath, Refusal, Symbol, Use,
+    ProjectPath, Reason, Refusal, Symbol, Use,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -99,18 +99,26 @@ pub trait Engine: Sync {
         for symbol in symbols {
             all = all.join(self.references(context, symbol)?);
         }
-        Ok(match all {
-            // A use of one of them is in no doubt because of the others.
-            Found::Incomplete(some) => {
-                let uses = some.items().iter();
-                let uses: HashSet<_> = uses.map(|one| (&one.place.path, one.place.at)).collect();
-                let is_open =
-                    |open: &&Open| open.at.is_none_or(|at| !uses.contains(&(&open.path, at)));
-                let open = some.open().iter().filter(is_open).cloned().collect();
-                Found::new(some.into_items(), open)
-            }
-            complete => complete,
-        })
+        Ok(all.settled())
+    }
+
+    /// Does [`references_of_files`](Self::references_of_files) answer for this language?
+    fn lists_uses_of_files(&self) -> bool {
+        false
+    }
+
+    /// Every place that means one of these files as a whole: each import that names it, and each use of a name that stands
+    /// for it, like `cart` in Python's `cart.total` behind `from shop import cart`. Who takes something out of a file names
+    /// it, too, so every file that imports one of these has at least one place here. That holds as well for a file that is
+    /// gone by now.
+    ///
+    /// # Errors
+    /// There is no answer at all, not even an incomplete one. It is [`Unsupported`](Reason::Unsupported) as long as nobody
+    /// does this for the language.
+    fn references_of_files(&self, context: &Context, files: &[ProjectPath]) -> Answer<Vec<Use>> {
+        let _ = (context, files);
+        let message = format!("nobody lists the uses of files in {}", self.language());
+        Err(Refusal::new(Reason::Unsupported, message))
     }
 
     /// Where the name at each place is declared, in the order of the places: never an import on the way,
@@ -156,6 +164,23 @@ pub trait Engine: Sync {
     /// # Errors
     /// There is no answer at all.
     fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>>;
+}
+
+impl Found<Vec<Use>> {
+    /// The uses of several things together: what is a use of one of them is in no doubt because of the others.
+    pub fn settled(self) -> Self {
+        match self {
+            Self::Incomplete(some) => {
+                let uses = some.items().iter();
+                let uses: HashSet<_> = uses.map(|one| (&one.place.path, one.place.at)).collect();
+                let is_open =
+                    |open: &&Open| open.at.is_none_or(|at| !uses.contains(&(&open.path, at)));
+                let open = some.open().iter().filter(is_open).cloned().collect();
+                Self::new(some.into_items(), open)
+            }
+            complete => complete,
+        }
+    }
 }
 
 /// A file that a compiler is asked about.

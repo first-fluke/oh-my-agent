@@ -82,6 +82,9 @@ For `diagnostics` a language says about each file what the compiler found, or th
 project exclude it. Dart gets `pubspec.yaml` and `analysis_options.yaml` there, too; see
 `Language::checking`.
 
+`references_of_files` has the uses of whole files: each import that names one of them, and each use of a name that
+stands for it. A language that does not have it yet leaves it out. The refusal then names the languages that do.
+
 ## Programs that a question starts
 
 A program ends when its `Process` is dropped, together with everything that it started. It ends as well when
