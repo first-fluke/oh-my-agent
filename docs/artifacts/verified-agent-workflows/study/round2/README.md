@@ -52,4 +52,4 @@ Fresh sessions of Claude Code wrote them on 27 December 2026, before anybody had
 
 So there are 14 drafts for 12 contracts, and no commit was dropped. The three drafts for Q2T2, Q2T3 and C6 went back to their session once, because they declared a file that the install makes. The 14 drafts cost 4.60 USD at list prices, which a login covered.
 
-What the study changes later is in `change.json` and `nodes/` of a task, and in `breaks.json` of a session. An AI agent wrote it from the bases and the contracts.
+What the study changes later is in `change.json` and `nodes/` of a task, and in `breaks.json` of a session. An AI agent wrote it from the bases and the contracts. Run 52038903210 tried all of it on upstream's fixes, for the eight tasks and both sessions, and the answer was yes ten times.

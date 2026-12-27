@@ -40,7 +40,7 @@ Then a second agent gets a task from the study: write a usage example for this f
 
 ## The two sessions
 
-OMA starts the three agents of a session by itself, one after the other. Each works on top of what the one before has left. First nothing changes from our side, and we look whether an earlier result stops to hold by itself. If OMA has accepted all three, one line of the product is broken, and OMA may start agents again to repair it.
+OMA starts the three agents of a session by itself, one after the other. Each works on top of what the one before has left. First nothing changes from our side, and we look whether an earlier result stops holding by itself. If OMA has accepted all three, one line of the product is broken, and OMA may start agents again to repair it.
 
 **Q1, picomatch.** The first task is S18.
 
