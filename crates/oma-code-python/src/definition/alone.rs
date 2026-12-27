@@ -9,7 +9,7 @@ use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
 use crate::tokens::{Kind, Role, in_name};
 use crate::ty::{Spot, Target};
-use crate::values::{Values, is_plain};
+use crate::values::{Value, Values, is_plain};
 
 /// What the names at these places mean. An empty state asks `ty` to decide.
 pub fn told(
@@ -83,8 +83,12 @@ fn targets(
 ) -> Option<Vec<Target>> {
     let tokens = &read.tokens;
     let token = tokens.at(offset)?;
-    if tokens.role_of(token) == Role::Argument && !tokens.in_pattern(token) {
-        let taken = values.keyword(read, token)?;
+    if tokens.role_of(token) == Role::Argument {
+        let taken = if tokens.in_pattern(token) {
+            pattern_attribute(values, read, token)?
+        } else {
+            values.keyword(read, token)?
+        };
         return (!is_stub(&taken.path)).then(|| vec![Target::Inside(taken)]);
     }
     let origin = match tokens.kind(token)? {
@@ -149,6 +153,14 @@ fn targets(
         _ => None,
     }?;
     Some(vec![target])
+}
+
+/// `case Cart(total=1)` looks at the attribute `total` of a cart.
+fn pattern_attribute(values: &Values, read: &Read, token: usize) -> Option<Spot> {
+    let Value::Class(class) = values.named(read, read.tokens.called(token)?)? else {
+        return None;
+    };
+    values.declaration(&Value::Object(class), read.tokens.text(token))
 }
 
 /// An importing file sees both versions of a function split across
@@ -806,6 +818,59 @@ Extra = dict[str, Json]
             }
         }
         assert!(unknown.is_empty(), "{unknown:#?}");
+    }
+
+    #[test]
+    fn a_pattern_looks_at_an_attribute_of_its_class() {
+        let head = "\
+import shop.cart
+from shop.cart import Big, Cart
+from far import Other
+size = a = 1
+match value:
+    case ";
+        for pattern in [
+            "Cart(|size=1): ...",
+            "Cart(|size=size) if size: ...",
+            "Big(a=1, |size=1): ...",
+            "shop.cart.Cart(|size=1): ...",
+            "[Cart(|size=1), *_]: ...",
+            "{'a': Big(a=Cart(|size=1))}: ...",
+        ] {
+            let led = led(&format!("{head}{pattern}"));
+            assert_eq!(led.as_deref(), Some("shop/cart.py:3:5"), "{pattern}");
+        }
+        for pattern in [
+            "far.Cart(|size=1): ...",
+            "Other(|size=1): ...",
+            "Cart(|a=1): ...",
+            "Big(|args=1): ...",
+            "str(|size=1): ...",
+        ] {
+            assert_eq!(led(&format!("{head}{pattern}")), None, "{pattern}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_reads_the_object_even_when_the_constructor_takes_the_same_name() {
+        let head = "\
+class Cart:
+    total: int
+    def __init__(self, total): self.total = total
+    def fill(self): self.late = 1
+match value:
+    case ";
+        for (pattern, place) in [
+            ("Cart(|total=1): ...", "main.py:2:5"),
+            ("Cart(|late=1): ...", "main.py:4:26"),
+            ("Cart() if Cart(|total=1): ...", "main.py:3:24"),
+        ] {
+            assert_eq!(
+                led(&format!("{head}{pattern}")).as_deref(),
+                Some(place),
+                "{pattern}"
+            );
+        }
     }
 
     #[test]
