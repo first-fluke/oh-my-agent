@@ -4,6 +4,8 @@
 use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
+use std::ops::Range;
+use std::rc::Rc;
 
 use oma_code_core::{
     Answer, Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word,
@@ -394,6 +396,14 @@ pub struct Mention {
     pub look: Look,
 }
 
+/// A name in a path. When several pieces give the text, keep the joined path and the position of the
+/// name in it. The spot is always that of the name as written in the file.
+#[derive(Debug)]
+pub struct InPath {
+    pub mention: Mention,
+    pub joined: Option<(Rc<str>, usize)>,
+}
+
 /// What a place looks like.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
@@ -440,7 +450,7 @@ pub struct Mentions {
     pub plain: HashSet<ProjectPath>,
     pub open: Vec<Open>,
     /// Names behind a dot in other texts that can be the whole path of something. Nobody has looked yet where it leads.
-    pub paths: Vec<Mention>,
+    pub paths: Vec<InPath>,
     /// Where a text names one of the asked files among other words.
     pub named: Vec<Spot>,
 }
@@ -558,7 +568,7 @@ struct Search<'f> {
     asked: &'f Asked,
     /// The name of the question, and all that imports give it.
     names: BTreeSet<String>,
-    seen: BTreeMap<ProjectPath, std::rc::Rc<Tokens>>,
+    seen: BTreeMap<ProjectPath, Rc<Tokens>>,
     renamed: BTreeSet<Spot>,
 }
 
@@ -675,7 +685,7 @@ impl Search<'_> {
         path: &ProjectPath,
         tokens: &Tokens,
         modules: &[Vec<&str>],
-        (all, paths): (&mut Vec<Mention>, &mut Vec<Mention>),
+        (all, paths): (&mut Vec<Mention>, &mut Vec<InPath>),
     ) {
         let declared = self.asked.declared.iter();
         let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
@@ -762,7 +772,10 @@ impl Search<'_> {
                                     && self.can_begin(text, at)
                                     && !tokens.is_bytes(token)
                                 {
-                                    paths.push(mention(content.start + at, Look::Text));
+                                    paths.push(InPath {
+                                        mention: mention(content.start + at, Look::Text),
+                                        joined: None,
+                                    });
                                 }
                                 let of = subscripted(tokens, token);
                                 match of.map(|of| tokens.kind(of) == Some(Kind::Name)) {
@@ -779,8 +792,67 @@ impl Search<'_> {
                         }
                     }
                 }
+                Some(Kind::Sign)
+                    if can_be_behind
+                        && tokens.is(token, "(")
+                        && token > 0
+                        && tokens.kind(token - 1) == Some(Kind::Name) =>
+                {
+                    self.joined(tokens, token, path, paths);
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// A path in the first argument of a call, such as `patch('shop.cart' '.cart.size')`.
+    fn joined(&self, tokens: &Tokens, open: usize, path: &ProjectPath, paths: &mut Vec<InPath>) {
+        let first = open + 1;
+        let Some(pieces) = pieces(tokens, first) else {
+            return;
+        };
+        let source = tokens.source().as_str();
+        let mut text = String::new();
+        for piece in &pieces {
+            let part = &source[piece.clone()];
+            if !part.chars().all(|c| c == '.' || in_name(c)) {
+                return;
+            }
+            text.push_str(part);
+        }
+        if !text.contains('.') || !is_dotted(&text) {
+            return;
+        }
+        let text = Rc::<str>::from(text);
+        let can_be_first = matches!(self.asked.scope, Scope::File(_)) && !tokens.is(first, "{");
+        let mut start = 0;
+        let mut pieces = pieces.into_iter();
+        let Some(mut piece) = pieces.next() else {
+            return;
+        };
+        let mut at = 0;
+        for (count, name) in text.split('.').enumerate() {
+            while at >= start + piece.len() {
+                start += piece.len();
+                let Some(next) = pieces.next() else { return };
+                piece = next;
+            }
+            // Only point at names that are written in one piece.
+            if self.names.contains(name)
+                && at + name.len() <= start + piece.len()
+                && (count > 0 || can_be_first)
+            {
+                let mention = Mention {
+                    spot: Spot::new(path, piece.start + at - start),
+                    token: first,
+                    look: Look::Text,
+                };
+                paths.push(InPath {
+                    mention,
+                    joined: Some((Rc::clone(&text), count)),
+                });
+            }
+            at += name.len() + 1;
         }
     }
 
@@ -957,6 +1029,59 @@ impl Search<'_> {
             Scope::Member(_) => text[..at].ends_with('.') || self.asked.is_class && is_inside(),
             Scope::Parameter | Scope::Local => false,
         }
+    }
+}
+
+/// The complete first argument, when it joins plain texts or begins with the name of the module.
+/// A template without braces has no tokens. Check the gaps as well so none of its text is lost.
+fn pieces(tokens: &Tokens, first: usize) -> Option<Vec<Range<usize>>> {
+    let source = tokens.source().as_str();
+    let mut begin = tokens.range(first - 1).end;
+    let mut at = first;
+    let mut pieces = Vec::new();
+    if tokens.is(first, "{") && tokens.is(first + 1, "__name__") && tokens.is(first + 2, "}") {
+        let end = tokens.range(first).start;
+        let prefix = &source[tokens.next_code(begin..end)..end];
+        let quotes = prefix.trim_start_matches(['f', 'F', 'r', 'R']);
+        let field = tokens.range(first).end..tokens.range(first + 2).start;
+        if !prefix.contains(['f', 'F'])
+            || !matches!(quotes, "'" | "\"" | "'''" | "\"\"\"")
+            || source[field].trim() != "__name__"
+        {
+            return None;
+        }
+        let rest = tokens.piece(tokens.range(first + 2).end)?;
+        if !source[rest.clone()].starts_with('.') || !source[rest.end..].starts_with(quotes) {
+            return None;
+        }
+        begin = rest.end + quotes.len();
+        at += 3;
+        pieces.extend([tokens.range(first + 1), rest]);
+    } else if tokens.kind(first) != Some(Kind::Text)
+        || tokens.kind(first + 1) != Some(Kind::Text) && !tokens.is(first + 1, "+")
+    {
+        return None;
+    }
+    loop {
+        tokens.kind(at)?;
+        let end = tokens.range(at).start;
+        if tokens.next_code(begin..end) != end {
+            return None;
+        }
+        if matches!(tokens.text(at), ")" | ",") {
+            return Some(pieces);
+        }
+        if tokens.is(at, "+") && tokens.kind(at + 1) == Some(Kind::Text) {
+            begin = tokens.range(at).end;
+            at += 1;
+            continue;
+        }
+        if tokens.kind(at) != Some(Kind::Text) || tokens.is_bytes(at) {
+            return None;
+        }
+        pieces.push(tokens.content(at));
+        begin = tokens.range(at).end;
+        at += 1;
     }
 }
 

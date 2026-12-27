@@ -26,7 +26,10 @@ pub fn in_paths(
 ) -> Result<(BTreeSet<Spot>, Vec<Left>), Refusal> {
     let (mut uses, mut open) = (BTreeSet::new(), Vec::new());
     let all = &mentions.paths;
-    let mut paths: Vec<_> = all.iter().map(|one| one.spot.path.clone()).collect();
+    let mut paths: Vec<_> = all
+        .iter()
+        .map(|one| one.mention.spot.path.clone())
+        .collect();
     paths.dedup();
     if paths.is_empty() {
         return Ok((uses, open));
@@ -39,8 +42,13 @@ pub fn in_paths(
             let Some(read) = origins.read(&paths[number]) else {
                 continue;
             };
-            for mention in all.iter().filter(|one| one.spot.path == read.path) {
-                match judge.elsewhere(&read, mention) {
+            for one in all.iter().filter(|one| one.mention.spot.path == read.path) {
+                let mention = &one.mention;
+                let verdict = match &one.joined {
+                    Some((text, count)) => judge.joined(&read, mention.token, text, *count),
+                    None => judge.elsewhere(&read, mention),
+                };
+                match verdict {
                     Verdict::Use => {
                         uses.insert(mention.spot.clone());
                     }
@@ -54,6 +62,31 @@ pub fn in_paths(
 }
 
 impl Judge<'_, '_, '_> {
+    /// A path put together in the call itself. In `f"{__name__}.cart.size"` the first name
+    /// gives the module directly, unless a parameter or another binding hides it.
+    fn joined(&self, read: &Read, first: usize, text: &str, count: usize) -> Verdict {
+        if !self.follows(read, first - 2) {
+            return Verdict::Other;
+        }
+        let parts: Vec<_> = text.split('.').collect();
+        let known = if read.tokens.is(first, "{") {
+            let here = self.origins.at(read, first + 1);
+            if !matches!(here, Origin::Foreign(name) if name == "builtins.__name__") {
+                return Verdict::Text;
+            }
+            let module = Origin::Module(module_path(&read.path).to_owned());
+            self.lead((module, 1), &parts, count)
+        } else {
+            self.on_path(&parts, count, |names| {
+                self.origins.in_path(&read.path, names)
+            })
+        };
+        match known {
+            Some(known @ (Verdict::Use | Verdict::Other)) => known,
+            _ => Verdict::Text,
+        }
+    }
+
     /// What a name in such a text means. Most of them have nothing to do with the project.
     pub(super) fn elsewhere(&self, read: &Read, mention: &Mention) -> Verdict {
         let Some((parts, count)) = names_around(read, mention) else {
