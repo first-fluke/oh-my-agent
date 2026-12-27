@@ -15,7 +15,7 @@ export function hide() {} // is:hide
 <script>
   // This can show and hide a cart.
   import { hide } from "./hide"; // open:hide
-  const text = "<button onclick='show(); hide()'>show or hide</button>"; // open:show
+  const text = "<button onclick='show(); hide()'>show or hide</button>";
 </script>
 <button onclick="show(); hide()">show or hide</button> <!-- open:show -->
 <button title="to show or to hide">show or hide</button>
@@ -53,4 +53,84 @@ import { hide } from "./hide"; // open:hide
   <button @click="show(); /* or */ hide()">show or hide</button> <!-- open:show open:hide -->
   <button :title="1 /* show or hide */">show or hide</button>
   <button title="to show or to hide">show or hide</button>
+</template>
+=== src/cart.json
+{ "show": 1 }
+=== src/told.ts
+export const t = (key: string) => key;
+export const at = "a.show";
+=== src/Texts.svelte
+<script lang="ts">
+  import cart from "./cart.json";
+  import { t } from "../src/told";
+  import * as all from "./show/all";
+  const title = t("cart.show it");
+  const other = `to show ${title}, not to hide`;
+  const is = /to show/.test(other);
+  let one = $state(1);
+</script>
+{t("cart.show it")}
+{#if t("cart.show it")}{t(`show ${one}`)}{/if}
+{#each ["to show", "to hide"] as one}{one}{/each}
+<b class="a {one ? 'b show' : ''}" title={t("cart.show it")} aria-label={t("cart.show it")} aria-description="to show it"></b>
+<b class:a={t("cart.show it")} on:click={() => t("cart.show it")} in:t={"cart.show it"} style:color={"a show"}></b>
+<b onclick={`show(${one})`}></b> <!-- open:show -->
+<b onclick="{one ? 'show(1)' : ''}"></b> <!-- open:show -->
+<b {...{ onclick: "show(1)" }}></b> <!-- open:show -->
+<b x-on:click={`show(${one})`}></b> <!-- open:show -->
+<a href={`javascript:show(${one})`}>a</a> <!-- open:show -->
+<a href={`/show/${one}`}>a</a>
+{@html "<b onclick='show()'></b>"} <!-- open:show -->
+=== src/show/all.ts
+export const all = 1;
+=== src/Texts.astro
+---
+import cart from "./cart.json";
+import { t } from "../src/told";
+import * as all from "./show/all";
+const title = t("cart.show it");
+---
+<p class:list={["a show", { "b show": title }]} title={t("cart.show it")} data-title=`to show ${title}`></p> <!-- open:show -->
+<p class:list={["a show", { "b show": title }]} title={t("cart.show it")}>{t("cart.show it")}</p>
+<p set:html={"<b onclick='show()'></b>"}></p> <!-- open:show -->
+<p x-on:click={`show(${1})`}></p> <!-- open:show -->
+{title && <p title={t("cart.show it")} aria-label={`to show ${title}`}>{t("cart.show it")}</p>}
+{title && <p onclick={`show(${1})`}></p>} <!-- open:show -->
+{title && <a href={`javascript:show(${1})`}>a</a>} <!-- open:show -->
+{title && <a href={`/show/${1}`}>a</a>}
+{title && <p set:html={"<b onclick='show()'></b>"}></p>} <!-- open:show -->
+{title && <script>{`show(${1})`}</script>} <!-- open:show -->
+<script>
+  import { t } from "../src/told";
+  t("cart.show it");
+</script>
+=== src/texts.mdx
+import { t } from "./told"
+import * as all from "./show/all"
+export const title = t("cart.show it")
+
+{t("cart.show it")}
+
+<b title={t("cart.show it")}>a</b>
+
+<b onclick={`show(${1})`}>a</b> {/* open:show */}
+
+<script>{`show(${1})`}</script> {/* open:show */}
+=== src/Texts.vue
+<script setup lang="ts">
+import cart from "./cart.json";
+import { t } from "./told";
+import * as all from "./show/all";
+const title = t("cart.show it");
+</script>
+<template>
+  <p v-if="t('cart.show it')" :key="`show-${title}`" :title="t('cart.show it')" @click="t('cart.show it')">{{ t("cart.show it") }}</p>
+  <p v-for="one in ['to show', 'to hide']" :key="one" :class="['a show', { 'b show': one }]" :aria-label="t('cart.show it')"></p>
+  <p :onclick="`show(${title})`"></p> <!-- open:show -->
+  <p v-bind:onclick="`show(${title})`"></p> <!-- open:show -->
+  <p v-bind="{ onclick: 'show(1)' }"></p> <!-- open:show -->
+  <p v-html="'<b onclick=show(1)></b>'"></p> <!-- open:show -->
+  <p :[title]="'show(1)'"></p> <!-- open:show -->
+  <a :href="`javascript:show(${title})`">a</a> <!-- open:show -->
+  <a :href="`/show/${title}`">a</a>
 </template>
