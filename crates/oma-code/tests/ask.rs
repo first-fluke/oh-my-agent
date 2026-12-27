@@ -84,7 +84,7 @@ fn a_python_module_and_what_stands_first_in_it() {
         &project,
         br#"{"operation": "references", "path": "main.py", "line": 3, "column": 7}"#,
     );
-    let message = "`cart` stands for the whole module cart.py, and nobody here lists the uses of one. \
+    let message = "`cart` stands for the whole file cart.py, and nobody here lists the uses of a whole file in Python. \
                    `search` finds its places in main.py";
     assert_eq!(
         (&module["reason"], &module["message"]),

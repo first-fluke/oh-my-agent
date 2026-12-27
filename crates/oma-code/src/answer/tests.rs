@@ -2,7 +2,8 @@
 //! a name out of a method, and every other place with the name uses it. In `total: total` the method stands in front and
 //! the local name behind it. Nobody knows if `maybe total` is the method. The compiler complains about lines with `wrong`
 //! and `careful`, and when one begins with `perhaps`, only by some settings. It is not installed for a language when one of
-//! the files begins with `# nobody`, and it falls over a name with `crash`.
+//! the files begins with `# nobody`, and it falls over a name with `crash`. A name with `module` stands for the whole file
+//! `cart`. Only the one for Python lists the uses of files: each place with such a name or with that of the file.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -180,6 +181,37 @@ impl Engine for Engines {
         })
     }
 
+    fn lists_uses_of_files(&self) -> bool {
+        self.0 == Language::Python
+    }
+
+    fn references_of_files(&self, context: &Context, files: &[ProjectPath]) -> Answer<Vec<Use>> {
+        self.is_asked(context);
+        let (mut uses, mut open) = (Vec::new(), Vec::new());
+        let sources = items(&context.files()?).clone().into_iter();
+        let sources = sources.filter(|path| Language::of(path) == Some(self.0));
+        for path in sources {
+            let text = context.read(&path)?;
+            for file in files.iter().filter(|file| **file != path) {
+                let name = file.name().split('.').next().unwrap();
+                let module = format!("module_{name}");
+                let words = [name, module.as_str()].map(|name| Word::new(name, self.0));
+                let places = words.iter().flat_map(|word| word.places(text.as_str()));
+                uses.extend(places.map(|at| Use {
+                    place: Place {
+                        path: path.clone(),
+                        at: text.position(at),
+                    },
+                    kind: UseKind::Use,
+                }));
+            }
+            if files.contains(&path) {
+                open.extend(broken(&text, &path));
+            }
+        }
+        Ok(Found::new(uses, open))
+    }
+
     fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         self.is_asked(context);
         let (mut lists, mut open) = (Vec::new(), Vec::new());
@@ -199,8 +231,10 @@ impl Engine for Engines {
                 });
             }
             if name.starts_with("module") {
+                let ending = self.0.extensions()[0];
+                let path = ProjectPath::new(&format!("cart.{ending}")).unwrap();
                 list.push(Declaration {
-                    path: Location::Project(ProjectPath::new("cart.ts").unwrap()),
+                    path: Location::Project(path),
                     at: Position::START,
                 });
             }
@@ -415,13 +449,62 @@ fn a_name_for_a_whole_module() {
         let project = Project::new(&[("cart.ts", first), ("a.ts", "module_cart total\n")]);
         references(&project, json!({"path": "a.ts", "line": 1, "column": 1}))
     };
-    let message = "`module_cart` stands for the whole module cart.ts, and nobody here lists the uses of one. \
-                   `search` finds its places in a.ts";
+    let message = "`module_cart` stands for the whole file cart.ts, and nobody here lists the uses of a whole file in \
+                   TypeScript, only in Python. `search` finds its places in a.ts";
     let found = ask("export default () => 1;\n");
     assert_eq!(refused(&found), ("unsupported", message));
     // This one has no name, and begins there itself.
     let found = ask("export = () => 1;\n");
     assert_eq!(found["status"], "complete", "{found}");
+}
+
+/// Its name in another file says which one it is, and so does its path alone.
+#[test]
+fn the_uses_of_a_whole_file() {
+    let text = "module_cart\ncart cart\n";
+    let project = Project::new(&[("cart.py", "def total\n"), ("a.py", text), ("a.ts", text)]);
+    let by_name = references(&project, json!({"path": "a.py", "line": 1, "column": 1}));
+    assert_eq!(places(&by_name), ["a.py:1:1", "a.py:2:1", "a.py:2:6"]);
+    let note = "These are the uses of the whole file cart.py";
+    assert_eq!(by_name["note"], note);
+    assert_eq!(references(&project, json!({"path": "cart.py"})), by_name);
+    let some = references(&project, json!({"path": "cart.py", "limit": 1}));
+    assert_eq!(
+        (some["partial"].as_array().unwrap().len(), &some["omitted"]),
+        (1, &json!(2))
+    );
+
+    let nobody = "nobody here lists the uses of a whole file in TypeScript, only in Python. Say which symbol: with `name`, \
+                  or with `line` and `column`";
+    let alone = references(&project, json!({"path": "a.ts"}));
+    assert_eq!(refused(&alone), ("unsupported", nobody));
+    let missing = references(&project, json!({"path": "b.py"}));
+    assert_eq!(refused(&missing).0, "noSuchFile");
+
+    let project = Project::new(&[("cart.py", "???\n"), ("a.py", text)]);
+    let open = references(&project, json!({"path": "cart.py"}));
+    assert_eq!(open["open"][0]["message"], "this is no code", "{open}");
+}
+
+/// `try: import cart` with `except ImportError: cart = None` behind it.
+#[test]
+fn a_name_for_a_file_and_for_something_else() {
+    let text = "def Order/module_cart\nmaybe module_cart\npay module_cart\n";
+    let files = ["cart.py", "cart.ts"].map(|path| (path, ""));
+    let project = Project::new(&[files[0], files[1], ("a.py", text), ("a.ts", text)]);
+    let at = |path| references(&project, json!({"path": path, "line": 3, "column": 5}));
+    // A use of the file is in no doubt because of the other.
+    let both = at("a.py");
+    assert_eq!(places(&both), ["a.py:1:11", "a.py:2:7", "a.py:3:5"]);
+    let said = "`module_cart` stands for several things at once, and these are the uses of all: \
+                Order/module_cart (a.py:1:11), the whole file cart.py";
+    assert_eq!(both["note"], said);
+    let one = at("a.ts");
+    let found = [&one["partial"][0]["line"], &one["open"][0]["message"]];
+    assert_eq!(found, [&json!(3), &json!("who knows")], "{one}");
+    let said = "These are the uses of Order/module_cart (a.ts:1:11); `module_cart` also stands for the whole file cart.ts, \
+                and nobody here lists the uses of a whole file in TypeScript, only in Python";
+    assert_eq!(one["note"], said);
 }
 
 /// In TypeScript a variable can stand beside a member with its name, and `{ total }` means both.
