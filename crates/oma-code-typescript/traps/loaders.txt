@@ -22,6 +22,9 @@ export const sum = (pages[key] as any).total; // open:total
 === src/alias.ts
 const pages = import.meta.glob("@/pages/*.ts"); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total
+=== src/slashes.ts
+const pages = import.meta.glob("@/pages//*.ts"); // open:CartPage
+export const sum = (pages[key] as any).total; // open:total
 === src/list.ts
 const pages = import.meta.glob(["./other/*.ts", "./pages/*.ts", "!./pages/off.ts"]); // open:CartPage
 export const sum = (pages[key] as any).total; // open:total

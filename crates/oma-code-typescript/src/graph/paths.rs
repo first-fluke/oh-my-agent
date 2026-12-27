@@ -22,6 +22,54 @@ pub(super) fn add(importers: &mut Importers, file: usize, sort: Sort) {
     }
 }
 
+/// Who imports what, by the keys of the import paths. Each of these lists of files has a number.
+#[derive(Default)]
+pub(super) struct Keys {
+    numbers: HashMap<String, usize>,
+    lists: Vec<Importers>,
+}
+
+impl Keys {
+    /// The list for a key, and a new one when it has none yet.
+    pub fn list(&mut self, key: String) -> &mut Importers {
+        let new = self.lists.len();
+        let number = *self.numbers.entry(key).or_insert(new);
+        if number == new {
+            self.lists.push(Importers::new());
+        }
+        &mut self.lists[number]
+    }
+
+    /// Adds a list without a key, and says its number.
+    pub fn add(&mut self, files: Importers) -> usize {
+        self.lists.push(files);
+        self.lists.len() - 1
+    }
+
+    pub fn number(&self, key: &str) -> Option<usize> {
+        self.numbers.get(key).copied()
+    }
+
+    pub fn at(&self, number: usize) -> &Importers {
+        &self.lists[number]
+    }
+
+    pub fn at_mut(&mut self, number: usize) -> &mut Importers {
+        &mut self.lists[number]
+    }
+
+    /// The keys, each with the number of its list.
+    pub fn all(&self) -> impl Iterator<Item = (&str, usize)> {
+        let all = self.numbers.iter();
+        all.map(|(key, number)| (key.as_str(), *number))
+    }
+
+    /// How many lists are there?
+    pub fn len(&self) -> usize {
+        self.lists.len()
+    }
+}
+
 /// The paths, and who has them.
 #[derive(Default)]
 pub(super) struct Paths {
