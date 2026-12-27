@@ -164,9 +164,12 @@ at once. After an answer the process ends without taking the compiler apart. Whe
 same question, as for the errors in a folder with several languages, the compiler gives its memory back first.
 
 Most questions about names need a few files of a project. When one needs the whole project, all files that these import are
-loaded at once, unless they have more text than a 32nd of the memory limit, about 40 MB. Then the checker gets each file only
-when it asks for it (`oma-code-typescript/src/late.rs`), and the project is loaded again with these files in their order,
-until no other one comes.
+loaded at once, unless they have more text than a 32nd of the memory limit, about 40 MB. All projects of a question share this
+text, because it can need a hundred of them. Those with thousands of asked places take little of it. In any other project the
+checker gets each file only when it asks for it (`oma-code-typescript/src/late.rs`), and the project is loaded again with
+these files in their order, until no other one comes. So it looks at each place twice. When very many files have a name like
+`id`, they are looked at a few at a time, with about 10 MB of text, and so are the projects of a repository with hundreds of
+configs.
 
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and

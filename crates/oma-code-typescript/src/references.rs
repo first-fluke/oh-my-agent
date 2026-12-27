@@ -584,6 +584,18 @@ impl<'q> Search<'q> {
         let pages = self.pages(compiler, around, &names, subject)?;
         let mut mixed = pages.open;
         mixed.extend(self.unimported(compiler, &names)?);
+        if subject.is_member && subject.reach == Reach::Holders {
+            // What a template says is not for this compiler. A look at a long file needs much memory for a moment, so it comes
+            // before the compiler has anything.
+            let graph = around.graph;
+            let open = templates::open(
+                self.context,
+                &graph.templates(&subject.name),
+                graph.components(),
+                &subject.name,
+            );
+            mixed.extend(open);
+        }
         wanted.extend(pages.known);
         names.pages = pages.scripts;
         if stays {
@@ -647,17 +659,6 @@ impl<'q> Search<'q> {
         }
         pages.positions.restore(&mut known);
         known.open.extend(mixed);
-        if subject.is_member && subject.reach == Reach::Holders {
-            // What a template says is not for this compiler.
-            let graph = around.graph;
-            let open = templates::open(
-                self.context,
-                &graph.templates(&subject.name),
-                graph.components(),
-                &subject.name,
-            );
-            known.open.extend(open);
-        }
         Ok(known)
     }
 
@@ -783,22 +784,27 @@ impl<'q> Search<'q> {
                 };
                 if level == Level::Late {
                     let rest = left.entry(config.clone()).or_default();
-                    for project in projects {
+                    for mut project in projects {
                         let mut places = places.clone();
                         places.retain(|file, _| project.files.contains(file));
-                        let mut more =
-                            self.at_once(compiler, question, &project, &places, &moved)?;
-                        if more.is_none() {
-                            more = self.on_demand(compiler, question, project, &places, &moved)?;
+                        project.places = places.values().map(Vec::len).sum();
+                        let whole = self.at_once(compiler, question, &project, &places, &moved)?;
+                        if let Some(whole) = whole {
+                            found.join(whole);
+                            continue;
                         }
-                        match more {
-                            Some(more) => {
-                                let doubts = more.doubts.iter();
-                                let open = places_of(doubts.filter(|doubt| !doubt.is_final));
-                                rest.extend(open);
-                                found.join(more);
+                        for part in divided(question, project, compiler.at_a_time)? {
+                            let mut places = places.clone();
+                            places.retain(|file, _| part.files.contains(file));
+                            match self.on_demand(compiler, question, part, &places, &moved)? {
+                                Some(more) => {
+                                    let doubts = more.doubts.iter();
+                                    let open = places_of(doubts.filter(|doubt| !doubt.is_final));
+                                    rest.extend(open);
+                                    found.join(more);
+                                }
+                                None => rest.extend(places),
                             }
-                            None => rest.extend(places),
                         }
                     }
                     continue;
@@ -859,7 +865,7 @@ impl<'q> Search<'q> {
     }
 
     /// Asks about places in a whole project that is there at once. Nothing when it is too large for that, see
-    /// [`Compiler::at_once`].
+    /// [`Compiler::room`].
     fn at_once(
         &self,
         compiler: &mut Compiler,
@@ -875,7 +881,7 @@ impl<'q> Search<'q> {
             ..
         } = question;
         let graph = around.graph;
-        if graph.length_behind(project)? > compiler.at_once {
+        if graph.length_behind(project)? > compiler.room(project) {
             return Ok(None);
         }
         // No file comes later, so each of them has its place by the way of the compiler.
@@ -1310,6 +1316,42 @@ fn set_aside(places: &mut Places, verdicts: &mut Vec<Verdict>, moved: &Places, l
     });
 }
 
+/// A project in parts, so that the asked files of none have more text than this. The checker asks for what else it needs.
+fn divided(
+    question: Question<'_, '_>,
+    project: Project,
+    most: usize,
+) -> Result<Vec<Project>, Refusal> {
+    let Around { graph, ways, .. } = question.around;
+    let mut parts = vec![BTreeSet::new()];
+    let mut length = 0;
+    for file in &project.files {
+        let own = graph.length(file);
+        length += own;
+        if length > most && !parts.last().unwrap().is_empty() {
+            parts.push(BTreeSet::new());
+            length = own;
+        }
+        parts.last_mut().unwrap().insert(file.clone());
+    }
+    if parts.len() == 1 {
+        return Ok(vec![project]);
+    }
+    let config = project.elsewhere();
+    let part = |files| {
+        let order = graph.arrange(config, &files, &project.others, false)?;
+        let mut part = Project {
+            files,
+            order: question.in_turn(order),
+            ..project.clone()
+        };
+        let followed = graph.guests(config, &part.files)?;
+        part.guests = ways.guests(&part, followed);
+        Ok(part)
+    };
+    parts.into_iter().map(part).collect()
+}
+
 /// Those of these places that are not among the others.
 fn without(places: &Places, others: &[&Places]) -> Places {
     let mut left = places.clone();
@@ -1389,25 +1431,29 @@ mod tests {
         );
     }
 
-    /// Follows what the first of these files declares by each of these names. How many uses are there, was any
-    /// config read, and how much was loaded at last? No project is too small here for files on demand.
-    fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
-        follow_with(files, names, Some(0))
+    /// How many uses are there, was any config read, and how much was loaded at last?
+    type Followed = (usize, bool, Level);
+
+    /// Follows what the first of these files declares by each of these names. No project is too small here for files on demand.
+    fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<Followed> {
+        let found = follow_with(files, names, |compiler| compiler.at_once = 0);
+        found.into_iter().map(|(found, _)| found).collect()
     }
 
-    /// The same with this limit for projects that are there at once, or with that of a question.
+    /// The same with these limits. How many projects were loaded at last, and how many files did somebody ask in the first of
+    /// them?
     fn follow_with(
         files: &[(&str, &str)],
         names: &[&str],
-        at_once: Option<usize>,
-    ) -> Vec<(usize, bool, Level)> {
+        limit: impl Fn(&mut Compiler),
+    ) -> Vec<(Followed, (usize, usize))> {
         let folder = Folder::new(files);
         let context = folder.context();
         let (disk, texts) = (Disk::new(&context), Texts::new(&context));
         let path = ProjectPath::new(files[0].0).unwrap();
         let (text, statements) = (texts.text(&path), texts.statements(&path));
         let mut compiler = Compiler::start(&context, &disk).unwrap();
-        compiler.at_once = at_once.unwrap_or(compiler.at_once);
+        limit(&mut compiler);
         let follow = |name: &&str| {
             let file = compiler.tree_of(&path).unwrap();
             let source = Source {
@@ -1430,10 +1476,12 @@ mod tests {
             assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
             let uses = found.uses.values().map(Vec::len).sum::<usize>();
             let is_read = known.configs.get().is_some();
-            let level = compiler.programs()[0].level;
+            let programs = compiler.programs();
+            let level = programs[0].level;
             // A whole project can need nearly all the memory there is.
-            assert!(level < Level::Small || compiler.programs().len() == 1);
-            (uses, is_read, level)
+            assert!(level < Level::Small || programs.len() == 1);
+            let loaded = (programs.len(), programs[0].project().files.len());
+            ((uses, is_read, level), loaded)
         };
         names.iter().map(follow).collect()
     }
@@ -1590,8 +1638,49 @@ mod tests {
             });
             let files = files.each_ref();
             let files = files.map(|(path, text)| (*path, text.as_str()));
-            let found = follow_with(&files, &["total"], at_once);
-            assert_eq!(found, [(1, true, level)], "{large} {at_once:?}");
+            let found = follow_with(&files, &["total"], |compiler| {
+                compiler.at_once = at_once.unwrap_or(compiler.at_once);
+            });
+            assert_eq!(found[0].0, (1, true, level), "{large} {at_once:?}");
+        }
+    }
+
+    /// When many files have the name, only some are looked at at a time, those of one project as well as those of several.
+    /// They find the same as all together.
+    #[test]
+    fn many_files_a_few_at_a_time() {
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+        let inner = "import type { Cart } from \"./cart\"; export interface Inner { cart: Cart }";
+        let near =
+            "import type { Cart } from \"../cart\"; export const sum = (cart: Cart) => cart.total;";
+        let far = "import { get, type Shelf } from \"../shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+        // These say something else about imports in each folder. Otherwise all projects would be one here.
+        let options = r#"{"compilerOptions": {"paths": {"own/*": ["./*"]}}}"#;
+        for (uses, is_one, at_a_time, loaded, level) in [
+            (near, false, 0, (1, 1), Level::Files),
+            (near, false, usize::MAX, (5, 1), Level::Files),
+            (far, true, 0, (1, 1), Level::Late),
+            (far, true, 2 * far.len(), (1, 1), Level::Late),
+            (far, true, usize::MAX, (1, 5), Level::Late),
+        ] {
+            let folder = |one| format!("app{}", if is_one { 0 } else { one });
+            let path = |one| format!("{}/uses{one}.ts", folder(one));
+            let config = |one| format!("{}/tsconfig.json", folder(one));
+            let paths: Vec<_> = (0..5).map(|one| (path(one), config(one))).collect();
+            let mut files = vec![
+                ("cart.ts", "export interface Cart { total: number }"),
+                ("shelf.ts", shelf),
+                ("inner.ts", inner),
+            ];
+            for (path, config) in &paths {
+                files.extend([(path.as_str(), uses), (config, options)]);
+            }
+            let found = follow_with(&files, &["total"], |compiler| {
+                (compiler.at_once, compiler.at_a_time) = (0, at_a_time);
+            });
+            assert_eq!(found, [((5, true, level), loaded)], "{uses} {at_a_time}");
         }
     }
 
@@ -1629,8 +1718,8 @@ mod tests {
                     ("shelf.ts", shelf),
                     ("uses.ts", uses),
                 ];
-                let found = follow_with(&files, &["total"], Some(at_once));
-                assert_eq!(found, [(uses_of_rich, true, level)], "{index}");
+                let found = follow_with(&files, &["total"], |compiler| compiler.at_once = at_once);
+                assert_eq!(found[0].0, (uses_of_rich, true, level), "{index}");
             }
         }
     }

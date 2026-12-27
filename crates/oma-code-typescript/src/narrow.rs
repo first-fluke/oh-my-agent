@@ -32,6 +32,9 @@ const MOST_OUTSIDE: usize = 350;
 /// Another file on the way costs as much as so many steps.
 const STEPS_OF_FILE: usize = 10;
 
+/// A program needs as much memory as so much text, whatever its files are.
+const TEXT_OF_PROGRAM: usize = 1 << 20;
+
 /// A question about such names.
 struct Narrow<'n, 'q> {
     search: &'n Search<'q>,
@@ -188,9 +191,11 @@ impl<'q> Narrow<'_, 'q> {
                     .at_most(MOST_STEPS, MOST_OUTSIDE),
             )
         };
-        let mut loaded: Vec<_> = parts.into_iter().map(new).collect();
+        let mut waiting: Vec<_> = parts.into_iter().map(new).collect();
         let mut left = Vec::new();
-        while !loaded.is_empty() {
+        while !waiting.is_empty() {
+            let rest = waiting.split_off(self.how_many(&waiting, compiler.at_a_time));
+            let mut loaded = std::mem::replace(&mut waiting, rest);
             for (part, _) in loaded.iter_mut().filter(|(part, _)| part.needs_order) {
                 let project = &part.project;
                 let (files, others) = (&project.files, &project.others);
@@ -206,13 +211,13 @@ impl<'q> Narrow<'_, 'q> {
                 Project { guests, ..project }
             });
             compiler.load(level, projects.collect())?;
-            for (number, (mut part, mut walk)) in
-                std::mem::take(&mut loaded).into_iter().enumerate()
-            {
+            // What these need comes first, because a walk keeps its files until it ends.
+            let mut next = Vec::new();
+            for (number, (mut part, mut walk)) in loaded.into_iter().enumerate() {
                 let checker = Checker::new(compiler, &compiler.programs()[number]);
                 match self.walked(checker, for_everyone, &mut part, &mut walk, all)? {
-                    Next::More => loaded.push((part, walk)),
-                    Next::Again(parts) => loaded.extend(parts.into_iter().map(new)),
+                    Next::More => next.push((part, walk)),
+                    Next::Again(parts) => next.extend(parts.into_iter().map(new)),
                     Next::Leave => all.leave(&part.project, part.places),
                     Next::Judge => {
                         let has_order = part.needs_order;
@@ -221,15 +226,31 @@ impl<'q> Narrow<'_, 'q> {
                             continue;
                         }
                         match part.needs_order && !has_order {
-                            true => loaded.push(new(part)),
+                            true => next.push(new(part)),
                             false => left.push(part),
                         }
                     }
                 }
             }
-            loaded.extend(all.begun.drain(..).map(new));
+            next.append(&mut waiting);
+            next.extend(all.begun.drain(..).map(new));
+            waiting = next;
         }
         Ok(left)
+    }
+
+    /// How many of these parts can be loaded at a time, when that is to be no more text than this? One in any case.
+    fn how_many(&self, parts: &[(Part, Walk)], most: usize) -> usize {
+        let (mut length, mut known) = (0, HashSet::default());
+        let is_too_much = |(part, _): &(Part, Walk)| {
+            let files = part.project.files.iter().chain(&part.project.others);
+            let files = files.filter(|file| known.insert((*file).clone()));
+            let own = files.map(|file| self.around.graph.length(file));
+            length += TEXT_OF_PROGRAM + own.sum::<usize>();
+            length > most
+        };
+        let many = parts.iter().position(is_too_much);
+        many.unwrap_or(parts.len()).max(1)
     }
 
     /// Where the walk has to begin for each of these places.
