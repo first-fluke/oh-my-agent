@@ -179,6 +179,13 @@ impl<'c> There<'c> {
             || adds.any(|words| line.contains(words))
     }
 
+    /// An interface goes on in other files of the repository, and the engine has these parts, too.
+    fn goes_on(&self) -> bool {
+        let mut words = ["class ", "enum ", "interface ", "namespace "].iter();
+        let is_own = matches!(self.place.path, Location::Project(_));
+        is_own && words.any(|word| self.before.ends_with(word))
+    }
+
     /// A mapped type can make a name from `"full"`, from `string` or from its own `K in Kind`.
     fn is_made(&self, word: &str) -> bool {
         let text = self.behind.strip_prefix(['"', '\'', '`']);
@@ -290,7 +297,8 @@ impl Case {
         let is_added = mine.iter().any(|one| There::read(context, one).is_added());
         more.iter().all(|one| one.is_added() || is_known(one))
             && less.iter().all(|one| {
-                one.is_added() || is_added || self.is_called() || more.iter().any(is_known)
+                let is_there = is_added || self.is_called() || more.iter().any(is_known);
+                (is_this || !one.goes_on()) && (one.is_added() || is_there)
             })
     }
 

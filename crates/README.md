@@ -545,10 +545,11 @@ Where Python can take one module or another, every place that depends on it is n
 An answer names nearly everything that it does not know. These things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
-- `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
-  when the place leads to a declaration without them. They are looked for only when a type on the way asks for all that
-  the cart has, as in `Cart extends { total: number } ? Full : Empty`. So the answer for `Cart` itself has only the
-  declaration in `./cart`, and one more form of a function, or a member that hides the one of a base, does not count.
+- `definition` in TypeScript: members that other files add with `declare module "./cart" { interface Cart { … } }`, when
+  the place leads to a declaration without them. The answer for `Cart` itself has every file that adds to it. For a
+  member they are looked for only when nothing else declares it, or when a type on the way asks for all that the cart
+  has, as in `Cart extends { total: number } ? Full : Empty`. So one more form of a function, or a member that hides the
+  one of a base, does not count.
 - `definition` and `references` in TypeScript: what an installed package adds to a type of another package, and what a
   file adds to a module as a whole. Such a type can choose something else because of it, and then a member behind it
   belongs to another type.

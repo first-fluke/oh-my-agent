@@ -412,6 +412,134 @@ declare module "./b" { interface Register { cart: { ^total: number } } }
 import type { Current } from "./b";
 declare const cart: Current;
 cart.~total;
+##### an interface that goes on in another file
+searches all files
+=== b.ts
+export interface ^Cart { price: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface ^Cart { total: number } }
+=== other.ts
+import "./c";
+declare module "./c" { interface Cart { weight: number } }
+=== c.ts
+export interface Cart { price: number }
+=== a.ts
+import type { ~Cart } from "./b";
+##### the same under another name
+searches all files
+=== b.ts
+export interface ^Cart { price: number }
+=== more.ts
+import "./b";
+declare module "./b" { interface ^Cart { total: number } }
+=== a.ts
+import type { Cart as Own } from "./b";
+export declare const cart: ~Own;
+##### the original import does not name what another module adds under an alias
+searches all files
+=== b.ts
+export interface ^Inner { price: number }
+=== shop.ts
+export { Inner as Outer } from "./b";
+=== more.ts
+import "./shop";
+declare module "./shop" { interface Outer { total: number } }
+=== a.ts
+import type { ~Inner } from "./b";
+##### an interface that a shop passes on by another name
+searches all files
+=== b.ts
+export interface ^Inner { price: number }
+=== shop.ts
+export { Inner as Outer } from "./b";
+=== more.ts
+import "./shop";
+declare module "./shop" { interface ^Outer { total: number } }
+=== a.ts
+import type { ~Outer } from "./shop";
+##### a class with an interface that another file adds
+searches all files
+=== b.ts
+export class ^Cart { price = 1 }
+=== more.ts
+import "./b";
+declare module "./b" { interface ^Cart { total: number } }
+=== a.ts
+import { Cart } from "./b";
+export const cart = new ~Cart();
+##### a namespace inside of another one
+searches all files
+=== b.ts
+export namespace Shop { export namespace ^Tags { export const one = 1; } }
+=== more.ts
+import "./b";
+declare module "./b" { namespace Shop { namespace ^Tags { const two: 2; } } }
+=== a.ts
+import { Shop } from "./b";
+Shop.~Tags.one;
+##### an interface of a package
+searches all files
+=== node_modules/kit/index.d.ts
+export interface ^Session { name: string }
+=== kit.d.ts
+import "kit";
+declare module "kit" { interface ^Session { role: string } }
+=== a.ts
+import type { ~Session } from "kit";
+##### a part that another file adds, asked where it stands
+searches all files
+=== b.ts
+export interface ^Cart { price: number }
+=== a.ts
+export {};
+declare module "./b" { interface ~^Cart { total: number } }
+=== more.ts
+import "./b";
+declare module "./b" { interface ^Cart { weight: number } }
+##### the same inside of a namespace
+searches all files
+=== b.ts
+export namespace Shop { export namespace ^Tags { export const one = 1; } }
+=== a.ts
+export {};
+declare module "./b" { namespace Shop { namespace ~^Tags { const two: 2; } } }
+##### parts from two projects, for a file that only they bring in
+lists all files
+searches all files
+=== core/b.ts
+export interface ^Cart { price: number }
+=== core/a.ts
+import type { ~Cart } from "./b";
+export declare const cart: Cart;
+=== left/tsconfig.json
+{ "include": ["."] }
+=== left/more.ts
+import "../core/a";
+declare module "../core/b" { interface ^Cart { total: number } }
+=== right/tsconfig.json
+{ "include": ["."] }
+=== right/more.ts
+import "../core/a";
+declare module "../core/b" { interface ^Cart { weight: number } }
+=== other/tsconfig.json
+{ "include": ["."] }
+=== other/more.ts
+declare module "../core/c" { interface Cart { size: number } }
+=== core/c.ts
+export interface Cart { price: number }
+##### an interface that its module keeps for itself
+=== more.ts
+export {};
+declare module "./a" { interface Cart { total: number } }
+=== a.ts
+interface ^Cart { price: number }
+export declare const cart: ~Cart;
+##### a type that has no other part
+=== b.ts
+export type ^Cart = { price: number };
+=== a.ts
+import type { ~Cart } from "./b";
 ##### a key for such a type
 lists all files
 loads the library
@@ -460,6 +588,7 @@ export function show() { return this.~total; }
 ##### a constructor at its own word
 class Cart { ^~constructor() {} }
 ##### a constructor that is called
+searches all files
 class ^Cart { constructor() {} }
 new ~Cart();
 ##### a function with several forms

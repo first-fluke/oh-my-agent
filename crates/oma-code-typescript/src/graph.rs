@@ -1626,6 +1626,12 @@ impl<'q> Graph<'q> {
         self.declared.get(name).map_or(&[], Vec::as_slice)
     }
 
+    /// All of these names, each with a file.
+    pub fn declaring(&self) -> impl Iterator<Item = (&str, &ProjectPath)> {
+        let all = self.declared.iter();
+        all.flat_map(|(name, files)| files.iter().map(move |file| (name.as_str(), file)))
+    }
+
     /// Can one of these files say that a class or an interface with this name, which another file declares, is made from
     /// something: `declare module "./row" { interface Row extends Cart {} }`?
     pub fn adds_bases(&self, name: &str) -> bool {

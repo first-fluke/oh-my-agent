@@ -83,7 +83,7 @@ fn compare(case: &str) -> String {
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
-    let search = Search::new(&context, &disk, &own, &configs, &ways);
+    let search = Search::new(&context, &disk, &own, &configs, &ways, &texts);
     let Said {
         declared: found,
         open,

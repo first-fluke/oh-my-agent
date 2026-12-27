@@ -8,10 +8,10 @@
 //!
 //! What a small project says counts when nothing that is missing can change it. One thing it does not show: another
 //! file can add to a type, with `declare module "./cart"` for example. To find these files all are read, and that costs
-//! more than most answers. So it happens only when a type on the way asks for all that the cart has, like
-//! `Cart extends { total: number } ? Full : Empty`, or when nothing else declares the name, see [`Search::grown`].
-//! Otherwise a declaration without them is enough: more of the same name are not looked for, and no further forms of a
-//! function.
+//! more than most answers. It happens for the name of an interface, a class, an enum or a namespace. It also happens
+//! when a type on the way asks for all that the cart has, like `Cart extends { total: number } ? Full : Empty`, or
+//! when nothing else declares the name, see [`Search::grown`]. For a member or a function, one declaration is usually
+//! enough.
 //!
 //! Nothing declares a name that only a mapped type makes. The answer is the text or the key that it comes from, see
 //! `made.rs`.
@@ -35,20 +35,31 @@ use crate::config::Configs;
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
 use crate::engine::Failure;
-use crate::graph::{self, Graph, Speaking, can_count, described, fits, has_only_declarations};
-use crate::names::Texts;
+use crate::graph::{
+    self, Graph, Speaking, can_count, described, fits, has_only_declarations, modules_in,
+};
+use crate::names::{Reach, Texts};
 use crate::own::Own;
 use crate::packages;
 use crate::pinned::{self, Kind, Part};
 use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::reach::Tour;
 use crate::role::{Role, is_import_path};
+use crate::subject::Source;
 use crate::tree::{Node, Tree};
 use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
-use crate::ways::{Followed, Ways};
+use crate::ways::{Followed, Import, Ways};
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
 use made::{Unseen, Unseens};
 use place::Places;
+
+/// These declarations can have parts in other modules. Extra overloads of a function are left out.
+const GROWING: [Kind; 4] = [
+    Kind::CLASS_DECLARATION,
+    Kind::ENUM_DECLARATION,
+    Kind::INTERFACE_DECLARATION,
+    Kind::MODULE_DECLARATION,
+];
 
 /// So many places are looked at together. Each has a project of its own, and these take memory.
 const TOGETHER: usize = 64;
@@ -87,7 +98,7 @@ fn declared(context: &Context, places: &[Place], for_uses: bool) -> Answer<Vec<V
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let search = Search {
         for_uses,
-        ..Search::new(context, &disk, &own, &configs, &ways)
+        ..Search::new(context, &disk, &own, &configs, &ways, &texts)
     };
     let (mut all, mut open) = (Vec::new(), Vec::new());
     for (place, said) in places.iter().zip(search.all(&mut compiler, places)?) {
@@ -120,6 +131,10 @@ struct Said {
     open: Option<Doubt>,
     /// Which of two files the compiler reads first decides this, and one of them is in the repository.
     needs_order: bool,
+    /// The names of those that can go on in other files, each with the path of its own file, see [`Search::growing`].
+    growing: BTreeSet<(String, String)>,
+    /// What those that add to a module declare more of.
+    added_to: Vec<Import>,
     /// The import paths on the way of which a file of the repository says what they mean, with `declare module "cart"`
     /// for example. A package can say the same. With everything loaded also those of which nobody says it.
     modules: BTreeSet<String>,
@@ -183,6 +198,7 @@ struct Search<'q> {
     own: &'q Own<'q>,
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
+    texts: &'q Texts<'q>,
     /// See [`meanings`].
     for_uses: bool,
     described: OnceCell<Vec<String>>,
@@ -197,6 +213,7 @@ impl<'q> Search<'q> {
         own: &'q Own<'q>,
         configs: &'q Configs<'q>,
         ways: &'q Ways<'q>,
+        texts: &'q Texts<'q>,
     ) -> Self {
         Self {
             context,
@@ -204,6 +221,7 @@ impl<'q> Search<'q> {
             own,
             configs,
             ways,
+            texts,
             for_uses: false,
             described: OnceCell::new(),
             speaking: OnceCell::new(),
@@ -236,7 +254,7 @@ impl<'q> Search<'q> {
         for (number, place) in places.iter().enumerate() {
             match self.asked(number, place) {
                 Ok(asked) => left.push(asked),
-                Err(none) => said[number] = none,
+                Err(doubt) => said[number].open = Some(doubt),
             }
         }
         let mut whole = Vec::new();
@@ -257,12 +275,12 @@ impl<'q> Search<'q> {
         Ok(said)
     }
 
-    fn asked(&self, number: usize, place: &Place) -> Result<Asked<'q>, Said> {
+    fn asked(&self, number: usize, place: &Place) -> Result<Asked<'q>, Doubt> {
         let text = self.context.read(&place.path);
-        let text = text.map_err(|unread| Said::unknown(Why::Unread, unread.message))?;
+        let text = text.map_err(|unread| Doubt::new(Why::Unread, unread.message))?;
         let name = name_at(&text, place.at);
         let (Some(name), Some(at)) = (name, text.offset(place.at)) else {
-            return Err(Said::unknown(Why::NoName, "no name stands here"));
+            return Err(Doubt::new(Why::NoName, "no name stands here"));
         };
         let config = self.configs.of(&place.path);
         Ok(Asked {
@@ -360,11 +378,19 @@ impl<'q> Search<'q> {
                     itself.is_ok_and(|itself| said.declared == [itself])
                 }
             };
-            if !is_plain
-                && (is_free || one.walk.takes_all())
-                && let Some(step) = self.grown(one)?
-            {
+            if self.ways.extend(&mut one.project, said.added_to.iter()) {
+                one.walk = Walk::new(self.ways);
+                return Ok(Step::Again);
+            }
+            let names = self.added_as(&said.growing)?;
+            if let Some(step) = self.grown(one, &names, true)? {
                 return Ok(step);
+            }
+            if !is_plain && (is_free || one.walk.takes_all()) {
+                let names = one.walk.declares().map(str::to_owned).collect();
+                if let Some(step) = self.grown(one, &names, false)? {
+                    return Ok(step);
+                }
             }
             return Ok(match said.needs_order || !said.modules.is_empty() {
                 true => Step::Whole,
@@ -398,7 +424,10 @@ impl<'q> Search<'q> {
             self.graph()?;
             let grown = match is_plain {
                 true => None,
-                false => self.grown(one)?,
+                false => {
+                    let names = one.walk.declares().map(str::to_owned).collect();
+                    self.grown(one, &names, false)?
+                }
             };
             return Ok(grown.unwrap_or(Step::Whole));
         }
@@ -406,9 +435,56 @@ impl<'q> Search<'q> {
         Ok(Step::Next)
     }
 
-    /// What to do when files of the same project declare more under names on the way. Nothing has to import them.
-    fn grown(&self, one: &mut Asked<'q>) -> Result<Option<Step>, Refusal> {
-        let adding = self.adding(one)?;
+    /// All names by which other files can add to these declarations. With `export { Inner as Outer } from "./inner"` in
+    /// the shop `declare module "./shop" { interface Outer { … } }` adds to `Inner`. Whether it does is for the
+    /// compiler to say.
+    fn added_as(&self, growing: &BTreeSet<(String, String)>) -> Result<BTreeSet<String>, Refusal> {
+        let own = growing.iter().map(|(name, _)| name.clone());
+        let mut names: BTreeSet<_> = own.collect();
+        if names.is_empty() {
+            return Ok(names);
+        }
+        let mut all: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        if let Some(graph) = self.graph.get() {
+            for (name, file) in graph.declaring() {
+                all.entry(file).or_default().push(name);
+            }
+        } else {
+            for (file, names) in self.speaking()? {
+                let names = names.iter().map(String::as_str);
+                all.entry(file).or_default().extend(names);
+            }
+        }
+        for (file, declared) in all {
+            let (full, text) = (self.disk.full(file), self.texts.text(file));
+            let modules: Vec<_> = modules_in(text.as_str()).collect();
+            for name in declared {
+                if names.contains(name) {
+                    continue;
+                }
+                let mut imports = modules.iter().map(|path| Import::new(&full, path, name));
+                let leads = imports.any(|import| {
+                    let is_home = |(_, home): &(String, String)| {
+                        self.ways.follow(&import).files.contains(home)
+                    };
+                    !self.ways.is_elsewhere(&import) && growing.iter().any(is_home)
+                });
+                if leads {
+                    names.insert(name.to_owned());
+                }
+            }
+        }
+        Ok(names)
+    }
+
+    /// What to do when files of the same project declare more under these names. Nothing has to import them.
+    fn grown(
+        &self,
+        one: &mut Asked<'q>,
+        names: &BTreeSet<String>,
+        in_any: bool,
+    ) -> Result<Option<Step>, Refusal> {
+        let adding = self.adding(one, names, in_any)?;
         if adding.is_empty() {
             return Ok(None);
         }
@@ -424,9 +500,15 @@ impl<'q> Search<'q> {
         Ok(Some(Step::Again))
     }
 
-    /// The files of the same project that declare more under names on the way, and that are not loaded yet.
-    fn adding(&self, one: &Asked) -> Result<BTreeMap<&ProjectPath, BTreeSet<String>>, Refusal> {
-        let names: BTreeSet<_> = one.walk.declares().collect();
+    /// The files of the same project that declare more under these names, and that are not loaded yet. No config lists
+    /// some files: only what others import brings them into a project, and that can be several. `in_any`: what one of
+    /// these has counts, too. For a type that would mix what holds in two of them, but a declaration is one in each.
+    fn adding(
+        &self,
+        one: &Asked,
+        names: &BTreeSet<String>,
+        in_any: bool,
+    ) -> Result<BTreeMap<&ProjectPath, BTreeSet<String>>, Refusal> {
         let mut adding: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
         let mut add = |file, name: &str| {
             let names = adding.entry(file).or_default();
@@ -439,8 +521,7 @@ impl<'q> Search<'q> {
             }
         } else if !names.is_empty() {
             for (file, declared) in self.speaking()? {
-                let declared = declared.iter().map(String::as_str);
-                let more = declared.filter(|name| names.contains(name));
+                let more = declared.iter().filter(|name| names.contains(*name));
                 more.for_each(|name| add(file, name));
             }
         }
@@ -456,10 +537,67 @@ impl<'q> Search<'q> {
             None => self.configs.of(file).is_none(),
         };
         if !adding.keys().all(|file| is_listed(file)) {
-            let around = self.graph()?.around(&one.file)?;
-            adding.retain(|file, _| is_listed(file) || around.speaking.contains(file));
+            let graph = self.graph()?;
+            let mut around = vec![graph.around(&one.file)?];
+            let is_own = |config: &str| self.configs.contains(config, &self.disk.full(&one.file));
+            if in_any && !config.as_deref().is_some_and(is_own) {
+                let files = slice::from_ref(&one.file);
+                let leading = graph.loading(files.iter().cloned())?;
+                for config in graph.projects(files, &leading)? {
+                    around.push(graph.around_in(Some(&config), &one.file)?);
+                }
+            }
+            let holds = |file: &ProjectPath| around.iter().any(|one| one.speaking.contains(file));
+            adding.retain(|file, _| is_listed(file) || holds(file));
         }
         Ok(adding)
+    }
+
+    /// Those of these declarations that can have more parts, as with
+    /// `declare module "./cart" { interface Cart { … } }`: the names by which other files can add some, and what the
+    /// parts that stand in such a module add to. One that its module keeps for itself has no more.
+    fn growing(&self, checker: Checker, declared: &[Handle], said: &mut Said) -> Reply<()> {
+        for one in declared.iter().filter(|one| GROWING.contains(&one.kind())) {
+            let file = checker.file_by(one.file())?;
+            let node = file.node(one);
+            let name = node.child(Part::Name);
+            if !name.is_word() {
+                continue;
+            }
+            if self.is_passed_on(&file, name) {
+                let name = name.text().into_owned();
+                said.growing.insert((name, checker.full(&file)));
+            }
+            // `declare module "./shop" { namespace Shop { namespace Tags { … } } }` adds to the `Shop` of that module.
+            let mut outer = name;
+            for above in node.above().filter(|_| file.tree.is_module()) {
+                let module = above.child(Part::Name);
+                if above.kind() == Kind::MODULE_DECLARATION && module.is_quoted() {
+                    let import = Import::new(&checker.full(&file), &module.text(), &outer.text());
+                    said.added_to.push(import);
+                } else if above.kind() == Kind::MODULE_DECLARATION {
+                    outer = module;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Can others get what has its name here? That of a package can always be.
+    fn is_passed_on(&self, file: &File, name: Node) -> bool {
+        let Some(path) = &file.path else {
+            return true;
+        };
+        let text = self.texts.text(path);
+        let source = Source {
+            path,
+            text: &text,
+            tree: &file.tree,
+            statements: &self.texts.statements(path),
+        };
+        let asked = source.asked(text.position(text.from_utf16(name.word().start)));
+        let own = [Reach::File, Reach::Renamed];
+        asked.is_ok_and(|asked| asked.subjects.iter().any(|one| !own.contains(&one.reach)))
     }
 
     /// `import "./cart.css"` names a file that is no module for the compiler, `./cart.svg?url` one for a bundler.
@@ -543,7 +681,10 @@ impl<'q> Search<'q> {
             said.open = said.open.or(doubt);
             let declared = match self.for_uses {
                 true => one_of_each(lead.checker, &meaning.declared)?,
-                false => meaning.declared.iter().collect(),
+                false => {
+                    self.growing(lead.checker, &meaning.declared, &mut said)?;
+                    meaning.declared.iter().collect()
+                }
             };
             for one in declared {
                 said.declared.push(places.of(one)?);
