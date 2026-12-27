@@ -269,7 +269,7 @@ export const text = "total"; // other:Cart/total
 type T = Cart["total"]; // use:Cart/total
 export const p = (c: Pick<Cart, "total">) => c.total; // use:Cart/total quoted:Cart/total
 declare function pluck<T, K extends keyof T>(of: T, key: K): T[K];
-pluck(cart, "total"); // other:Cart/total
+pluck(cart, "total"); // quoted:Cart/total
 const names: (keyof Cart)[] = ["total"]; // other:Cart/total
 === packages/core/src/parts/neighbour.ts
 export interface Profile { nick: string; } // is:Profile/nick

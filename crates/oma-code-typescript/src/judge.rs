@@ -204,10 +204,52 @@ pub fn member<'f>(file: &'f File, place: &Range<u32>, graph: Option<&Graph>) -> 
     let is_member = match Role::of(name) {
         _ if name.is_missing() => false,
         Role::Name => graph.is_some_and(|graph| can_override(declared_by(name), graph)),
-        Role::Value => false,
+        Role::Value => {
+            // The chosen signature can bind a quoted key. Follow the callee to its declaration first.
+            let (call, _) = key_argument(file, name)?;
+            let called = call.child(Part::Expression);
+            return match called.kind() {
+                Kind::PROPERTY_ACCESS_EXPRESSION => Some(called.child(Part::Name)),
+                Kind::IDENTIFIER => Some(called),
+                _ => None,
+            };
+        }
         _ => true,
     };
     is_member.then_some(name)
+}
+
+/// A string literal can supply a key directly, as one branch of a choice or in a list.
+fn key_argument<'t>(file: &File, text: Node<'t>) -> Option<(Node<'t>, usize)> {
+    if !text.is_quoted()
+        || file.path.as_ref().is_some_and(crate::graph::is_mixed)
+        || crate::role::is_import_path(text)
+    {
+        return None;
+    }
+    let mut value = text;
+    while matches!(
+        value.parent().kind(),
+        Kind::ARRAY_LITERAL_EXPRESSION
+            | Kind::CONDITIONAL_EXPRESSION
+            | Kind::PARENTHESIZED_EXPRESSION
+    ) {
+        if value.parent().kind() == Kind::CONDITIONAL_EXPRESSION
+            && value.parent().children().next() == Some(value)
+        {
+            return None;
+        }
+        value = value.parent();
+    }
+    let call = value.parent();
+    if !matches!(call.kind(), Kind::CALL_EXPRESSION | Kind::NEW_EXPRESSION) {
+        return None;
+    }
+    let index = call
+        .child(Part::Arguments)
+        .children()
+        .position(|one| one == value)?;
+    Some((call, index))
 }
 
 impl<'q> Judge<'q> {
@@ -976,6 +1018,9 @@ impl<'q> Judge<'q> {
             Role::Value if is_component(name) && self.can_be_supplied(file.path.as_ref(), None) => {
                 Ok(BROUGHT)
             }
+            Role::Value if self.subject.is_member && name.is_quoted() => {
+                self.by_key_argument(file, name)
+            }
             Role::Value => Ok(Verdict::Other),
             Role::Told(of) if can_be_property => self.by_text(file, name, of),
             Role::Name if self.subject.is_member => Ok(Verdict::Other),
@@ -984,6 +1029,182 @@ impl<'q> Judge<'q> {
             Role::Property(of) | Role::Indexed(of) => self.property(file, name, of, symbol),
             _ => self.key(file, name, role, &mut Vec::new()),
         }
+    }
+
+    /// A quoted argument names a member only when the selected signature takes its key.
+    /// A union of literal strings can have the same spelling without ever referring to the type.
+    fn by_key_argument(&self, file: &File, text: Node) -> Reply<Verdict> {
+        let Some((call, index)) = key_argument(file, text) else {
+            return Ok(Verdict::Other);
+        };
+        let Some(form) = self.checker.called_at(file, call)? else {
+            return Ok(Verdict::Other);
+        };
+        let written = self.checker.written_parameters(&form)?;
+        let Some(at) = written
+            .get(index)
+            .or(written.last())
+            .and_then(|param| param.declarations.first())
+        else {
+            return Ok(Verdict::Other);
+        };
+        let home = self.checker.file_by(at.file())?;
+        let parameter = home.node(at);
+        if index >= written.len() && parameter.child(Part::DotDotDotToken).is_missing() {
+            return Ok(Verdict::Other);
+        }
+        let Some(of) = self.source_of_keys(&home, parameter.child(Part::Type), 5)? else {
+            return Ok(Verdict::Other);
+        };
+        // A key of an imported type can be inherited. Follow the name of that type before ruling the text out.
+        if !self.is_complete && crate::doubt::is_missing(&of) {
+            let names = parameter
+                .child(Part::Type)
+                .below()
+                .filter(|one| one.is_word() && one.parent().kind() == Kind::TYPE_REFERENCE);
+            return Ok(Verdict::undeclared(
+                names.map(|one| Handle::new(&home, one)).collect(),
+            ));
+        }
+        let of = if of.flags.has(types::TYPE_PARAMETER) {
+            self.filled_key(file, call, &form, &written, &of)?
+        } else {
+            Some(of)
+        };
+        // An intersection with a type from an unloaded package can make the inferred type any.
+        if !self.is_complete
+            && !self.checker.has_library()
+            && of.as_ref().is_some_and(|of| of.flags.has(types::ANY))
+        {
+            return Ok(Verdict::Open(
+                Why::Missing,
+                "the argument can take its type from a package",
+            ));
+        }
+        if self.leads(file, text, of.as_ref(), true)? == Verdict::Use {
+            return Ok(Verdict::Named(UseKind::Text));
+        }
+        Ok(Verdict::Other)
+    }
+
+    /// Follow the written constraint: K extends keyof T, including an array of such keys.
+    fn source_of_keys(&self, file: &File, node: Node, depth: u8) -> Reply<Option<Type>> {
+        let Some(depth) = depth.checked_sub(1) else {
+            return Ok(None);
+        };
+        let mut parts = node.children();
+        let Some(first) = parts.next() else {
+            return Ok(None);
+        };
+        match node.kind() {
+            Kind::TYPE_OPERATOR => {
+                let Some(path) = file.path.as_ref() else {
+                    return Ok(None);
+                };
+                let source = self.checker.text(path);
+                let start = source.from_utf16(node.begin());
+                let word = source.as_str()[start..].trim_start();
+                if word.starts_with("keyof") {
+                    self.checker.type_at(file, first)
+                } else if word.starts_with("readonly") {
+                    self.source_of_keys(file, first, depth)
+                } else {
+                    Ok(None)
+                }
+            }
+            Kind::ARRAY_TYPE | Kind::PARENTHESIZED_TYPE | Kind::INTERSECTION_TYPE => {
+                self.source_of_keys(file, first, depth)
+            }
+            Kind::TYPE_REFERENCE if first.text() == "Extract" => {
+                // A local alias with this name need not preserve any keys.
+                let Some(symbol) = self
+                    .checker
+                    .symbol_at(file, first.end().saturating_sub(1))?
+                else {
+                    return Ok(None);
+                };
+                if !symbol
+                    .declarations
+                    .iter()
+                    .any(|at| self.checker.is_built_in(at.file()))
+                {
+                    return Ok(None);
+                }
+                let Some(target) = node.child(Part::TypeArguments).children().next() else {
+                    return Ok(None);
+                };
+                self.source_of_keys(file, target, depth)
+            }
+            Kind::TYPE_REFERENCE => {
+                let Some(symbol) = self
+                    .checker
+                    .symbol_at(file, first.end().saturating_sub(1))?
+                else {
+                    return Ok(None);
+                };
+                let Some(declared) = symbol
+                    .declarations
+                    .iter()
+                    .find(|at| at.kind() == Kind::TYPE_PARAMETER)
+                else {
+                    return Ok(None);
+                };
+                let from = self.checker.file_by(declared.file())?;
+                self.source_of_keys(&from, from.node(declared).child(Part::Constraint), depth)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// A parameter used as T in the written signature carries the inferred type in the selected signature.
+    /// For a method of Table<T> the receiver supplies T, even in a chain of calls.
+    fn filled_key(
+        &self,
+        file: &File,
+        call: Node,
+        form: &crate::program::Signature,
+        written: &[Symbol],
+        of: &Type,
+    ) -> Reply<Option<Type>> {
+        let actual = self.checker.parameters(form)?;
+        for (before, after) in written.iter().zip(&actual) {
+            let Some(expected) = self.checker.type_of(before)? else {
+                continue;
+            };
+            if expected == *of {
+                return self.checker.type_of(after);
+            }
+            if self.checker.arguments(&expected)?.as_slice() == std::slice::from_ref(of)
+                && let Some(given) = self.checker.type_of(after)?
+                && let [argument] = self.checker.arguments(&given)?.as_slice()
+            {
+                return Ok(Some(argument.clone()));
+            }
+        }
+        let member = call.child(Part::Expression);
+        if member.kind() != Kind::PROPERTY_ACCESS_EXPRESSION {
+            return Ok(None);
+        }
+        let Some(receiver) = self.checker.type_at(file, member.child(Part::Expression))? else {
+            return Ok(None);
+        };
+        let Some(symbol) = self.checker.symbol_of(&receiver)? else {
+            return Ok(None);
+        };
+        let args = self.checker.arguments(&receiver)?;
+        for at in &symbol.declarations {
+            let from = self.checker.file_by(at.file())?;
+            let params = from
+                .node(at)
+                .children()
+                .filter(|part| part.kind() == Kind::TYPE_PARAMETER);
+            for (param, argument) in params.zip(&args) {
+                if self.checker.type_at(&from, param)?.as_ref() == Some(of) {
+                    return Ok(Some(argument.clone()));
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// `cart.total`
@@ -1686,7 +1907,9 @@ impl<'q> Judge<'q> {
                 }
             };
         }
-        let symbol = self.checker.symbol_at(file, first.end() - 1)?;
+        let symbol = self
+            .checker
+            .symbol_at(file, first.end().saturating_sub(1))?;
         let Some(symbol) = symbol.filter(|symbol| !symbol.is_made_up()) else {
             // A tool can bring it in, and a framework, like `Astro.props`.
             let is_supplied = |path: &ProjectPath| {

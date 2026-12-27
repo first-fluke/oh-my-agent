@@ -568,10 +568,12 @@ of them would cost more than the rest of the answer:
 - `references` in TypeScript: most names that stand in a text. Those in `Pick<Cart, "total">`, `Omit<Cart, "total">`,
   `"total" in cart` and `vi.spyOn(cart, "total")` count when the type of the cart says so, with `"kind": "text"`, and the
   keys of a mock like `vi.mock("./cart", () => ({ total: … }))` with `"kind": "mock"`. When no type says so, such a text
-  is not named as open, either. Left out are `pick(cart, "total")`, `const key: keyof Cart = "total"`, `cart[key]` with
-  such a key, and the keys of `Record<keyof Cart, string>`. The language server leaves all of them out. The same goes for
-  whoever gets a whole module and takes a named export out of it, like a router with `lazy: () => import("./cart")`.
-  Only a default export is named there. `cart["total"]` and `Cart["total"]` are uses like any other.
+  is not named as open, either. In a call like `pick(cart, "total")` the text can count when the selected signature
+  checks the key against `keyof T` and the compiler says that `T` is `Cart`. Left out are `const key: keyof Cart = "total"`,
+  `cart[key]` with such a key, and the keys of `Record<keyof Cart, string>`. The language server leaves all of them out.
+  The same goes for whoever gets a whole module and takes a named export out of it, like a router with
+  `lazy: () => import("./cart")`. Only a default export is named there.
+  `cart["total"]` and `Cart["total"]` are uses like any other.
 - `references` in TypeScript: which signature a call takes, when the function has several and nobody knows the type of an
   argument, because a package is not there. The compiler takes the first one that fits. `make(one).total` and
   `make(one).cart.total` are open then. Where the value goes on through a function or a second variable, as in

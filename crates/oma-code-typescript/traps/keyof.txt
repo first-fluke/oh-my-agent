@@ -1,0 +1,59 @@
+=== package.json
+{ "name": "keys", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "noEmit": true }, "include": ["src"] }
+=== src/cart.ts
+export interface Base { total: number } // is:Base/total
+export interface Cart extends Base { price: number } // is:Cart/price
+export interface Order { total: number; price: number } // other:Base/total other:Cart/price
+export declare const cart: Cart;
+export declare const order: Order;
+=== src/pick.ts
+import type { Cart } from "./cart"; import type { Sale } from "./sale";
+export declare function pick<T, K extends keyof T>(of: T, key: K): T[K];
+export declare function all<T, K extends keyof T>(of: T, ...keys: K[]): T[K][];
+export declare function list<T>(of: T, keys: readonly (keyof T)[]): void;
+export declare function text<T, K extends keyof T & string>(of: T, key: K): void;
+export declare function only<T>(of: T, key: Extract<keyof T, string>): void;
+export declare function column(key: keyof Cart): void;
+export declare function sorted(key: keyof Sale): void;
+export declare function say(text: string): void;
+export declare function either(text: "total" | "price"): void;
+export declare class Table<T> { constructor(of: T[], key: keyof T); by(key: keyof T): this; }
+=== src/sale.ts
+import type { Cart } from "./cart";
+export interface Sale extends Cart { rate: number }
+=== src/events.ts
+// The keys of what somebody can wait for.
+export interface Events { opened: number; closed: string } // is:Events/opened
+export class Bus { send<E extends keyof Events>(event: E, value: Events[E]) {} }
+export class Shop { bus = new Bus(); }
+=== src/send.ts
+import type { Shop } from "./events";
+export function open(shop: Shop) { shop.bus.send("opened", 1); } // quoted:Events/opened
+export function close(shop: Shop) { shop.bus.send("closed", "opened"); } // other:Events/opened
+=== src/use.ts
+import { all, column, either, list, only, pick, say, sorted, Table, text } from "./pick"; import { cart, order } from "./cart";
+export const first = pick(cart, "total"); // quoted:Base/total
+export const second = all(cart, "price", "total"); // quoted:Base/total quoted:Cart/price
+list(cart, ["total"]); // quoted:Base/total
+text(cart, "total"); // quoted:Base/total
+only(cart, "price"); // quoted:Cart/price
+column("price"); // quoted:Cart/price
+sorted("price"); // quoted:Cart/price
+new Table([cart], "total").by("price"); // quoted:Base/total quoted:Cart/price
+column(cart ? "total" : "price"); // quoted:Base/total quoted:Cart/price
+// These are the names of something else, or only texts.
+pick(order, "total"); // other:Base/total
+declare const unknownRow: any;
+pick(unknownRow, "total"); // other:Base/total
+say("total"); // other:Base/total
+either("price"); // other:Cart/price
+=== src/custom.ts
+import { cart } from "./cart";
+type Extract<T, U> = string;
+declare function plain<T>(obj: T, key: Extract<keyof T, string>): void;
+plain(cart, "total"); // other:Base/total
+declare function overloaded(obj: typeof cart, key: string): number;
+declare function overloaded(obj: typeof cart, key: keyof typeof cart): boolean;
+overloaded(cart, "total"); // other:Base/total
