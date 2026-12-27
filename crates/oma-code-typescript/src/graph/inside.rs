@@ -440,10 +440,12 @@ impl Graph<'_> {
                 }
             }
             for (number, imports) in self.imports.iter().enumerate() {
-                let names = imports.iter().filter_map(|(written, _)| match written {
-                    Written::Types(name) => Some(name),
-                    _ => None,
-                });
+                let names = imports
+                    .iter()
+                    .filter_map(|(at, _)| match &**self.paths.at(*at) {
+                        Written::Types(name) => Some(name),
+                        _ => None,
+                    });
                 for path in names.filter(|_| is_read(number)) {
                     let foreign = Foreign {
                         file: &self.files[number],
@@ -768,8 +770,8 @@ struct Follower<'f, 'q> {
     /// Does an import also lead to a file that the compiler does not load?
     takes_all: bool,
     /// Where import paths without a dot in front lead by what the config says about paths, without and with
-    /// `takes_all`.
-    by_config: [HashMap<String, Option<usize>>; 2],
+    /// `takes_all`. By their numbers.
+    by_config: [HashMap<usize, Option<usize>>; 2],
     /// Where imports lead by other configs, for the files about which these decide.
     others: HashMap<Rc<str>, Self>,
 }
@@ -889,7 +891,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         let configs = [&self.config, &other.config];
         let [this, that] = configs.map(|config| config.clone().unwrap_or_default());
         // Without its config nobody knows from what a build makes `./dist/cart.js`.
-        let is_inner = |(written, _): &(Written, Sort)| match written {
+        let is_inner = |(at, _): &(usize, Sort)| match &**graph.paths.at(*at) {
             Written::Other(spec) => spec.starts_with('#'),
             _ => false,
         };
@@ -905,18 +907,18 @@ impl<'f, 'q> Follower<'f, 'q> {
     fn by_own_config(&mut self, file: usize) -> Vec<Import<'f>> {
         let graph = self.graph;
         let mut imports = Vec::new();
-        for (written, sort) in &graph.imports[file] {
-            let mut found = self.lead(file, written);
+        for (at, sort) in &graph.imports[file] {
+            let mut found = self.lead(file, *at);
             let is_loaded = found.is_some();
             if !is_loaded {
                 self.takes_all = true;
-                found = self.lead(file, written);
+                found = self.lead(file, *at);
                 self.takes_all = false;
             }
             imports.extend(found.map(|to| Import {
                 to,
                 is_loaded,
-                unsure: (*sort < Sort::Import).then_some(written),
+                unsure: (*sort < Sort::Import).then(|| &**graph.paths.at(*at)),
             }));
         }
         imports
@@ -961,22 +963,22 @@ impl<'f, 'q> Follower<'f, 'q> {
         file.or_else(|| own.leads(spec).iter().find_map(|path| self.at(path)))
     }
 
-    /// The file to which an import of another one leads.
-    fn lead(&mut self, from: usize, written: &Written) -> Option<usize> {
+    /// The file to which an import of another one leads, by the number of its path.
+    fn lead(&mut self, from: usize, at: usize) -> Option<usize> {
         let own = self.graph.own;
         let from = &self.graph.files[from];
-        match written {
+        match &**self.graph.paths.at(at) {
             Written::Relative(path) => self.found(self.graph.source_of(path)),
             Written::Runtime(spec) if self.runtime.as_ref() != Some(spec) => None,
             Written::Other(spec) | Written::Runtime(spec) => {
                 let way = usize::from(self.takes_all);
-                let known = self.by_config[way].get(spec).copied();
+                let known = self.by_config[way].get(&at).copied();
                 let found = known.unwrap_or_else(|| {
                     let configs = self.graph.configs;
                     let leads = self.config.iter();
                     let leads = leads.flat_map(|config| configs.leads(config, spec));
                     let found = leads.into_iter().find_map(|path| self.at(&path));
-                    self.by_config[way].insert(spec.clone(), found);
+                    self.by_config[way].insert(at, found);
                     found
                 });
                 if found.is_some() {

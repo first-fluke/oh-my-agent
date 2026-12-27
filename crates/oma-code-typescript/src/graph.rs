@@ -16,7 +16,7 @@ use std::rc::Rc;
 use memchr::memmem::Finder;
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
 use oma_code_core::{Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
-use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::{Built, Config, Configs};
 use crate::disk::{
@@ -33,12 +33,14 @@ mod inside;
 mod loaders;
 mod made;
 mod page;
+mod paths;
 mod routes;
 
 pub use inside::{Ambient, Foreign, Rivals, can_count};
 use inside::{Order, Projects};
 use made::Sources;
 use page::Page;
+use paths::{Importers, Paths, add};
 use routes::Routes;
 
 /// No import path is longer.
@@ -56,7 +58,9 @@ pub struct Scanned {
 
 struct Seen {
     /// In the order in which the compiler follows them. With each comes whether it brings in names.
-    paths: Vec<(Written, Sort, bool)>,
+    imports: Vec<(Written, Sort, bool)>,
+    /// What else looks like an import path. Some tool can take it for one, but not the compiler.
+    texts: Vec<(Written, Sort)>,
     /// What it describes with `declare module "name"`. Who imports that has this file, too.
     describes: Vec<Written>,
     /// It has the name that the scan looked for.
@@ -101,7 +105,7 @@ enum Sort {
 }
 
 /// An import path as it stands in a file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Written {
     /// A relative one, already joined with the folder of the file.
     Relative(String),
@@ -121,6 +125,14 @@ impl Written {
                 Self::Relative(key(&join(folder, spec)))
             }
             false => Self::Other(spec.trim_end_matches('/').to_owned()),
+        }
+    }
+
+    /// One without a dot in front that is no pattern.
+    fn free(&self) -> Option<&str> {
+        match self {
+            Self::Other(spec) if !spec.contains('*') => Some(spec),
+            _ => None,
         }
     }
 
@@ -189,17 +201,17 @@ impl<'n> Sought<'n> {
 impl Seen {
     fn new(path: &ProjectPath, text: &str, sought: &Sought) -> Self {
         // The compiler begins with the tags, goes on with all statements, and ends with calls.
-        let (mut paths, mut calls) = (Vec::new(), Vec::new());
+        let (mut imports, mut calls, mut texts) = (Vec::new(), Vec::new(), Vec::new());
         let tags: Vec<_> = referred(text).collect();
         for told in tags.iter().flat_map(|tag| told(tag)) {
             let written = match told {
                 Told::File(there) => Written::new(&format!("./{there}"), path),
                 Told::Types(name) => Written::Types(name.to_owned()),
             };
-            paths.push((written, Sort::Import, false));
+            imports.push((written, Sort::Import, false));
         }
         // First the files, then the packages.
-        paths.sort_by_key(|(written, ..)| matches!(written, Written::Types(_)));
+        imports.sort_by_key(|(written, ..)| matches!(written, Written::Types(_)));
         let mut describes = Vec::new();
         let mut before = Before::new(path.as_str(), text);
         let page = (path.extension() == Some("mdx")).then(|| Page::new(text));
@@ -224,10 +236,6 @@ impl Seen {
                     true => Some(Sort::Quoted),
                     false => before.sort(spec, front),
                 };
-                let paths = match front {
-                    Front::Import | Front::Alone => &mut paths,
-                    _ => &mut calls,
-                };
                 let has_names = front.is_import() && front != Front::Alone;
                 if let Some(sort) = sort {
                     let sort = if sort == Sort::Quoted && !loaders::is_path(text, spec) {
@@ -235,21 +243,26 @@ impl Seen {
                     } else {
                         sort
                     };
-                    let written = match sort {
-                        Sort::Quoted => Written::pattern(spec, path),
-                        _ => Written::new(spec, path),
-                    };
-                    paths.push((written, sort, has_names));
+                    match (sort, front) {
+                        (Sort::Quoted, _) => texts.push((Written::pattern(spec, path), sort)),
+                        (Sort::Literal | Sort::Text, _) => {
+                            texts.push((Written::new(spec, path), sort))
+                        }
+                        (_, Front::Import | Front::Alone) => {
+                            imports.push((Written::new(spec, path), sort, has_names));
+                        }
+                        _ => calls.push((Written::new(spec, path), sort, has_names)),
+                    }
                     // In other marks `import("./${name}")` is a part of a text that has code in it.
                     let before = &text[..spec.as_ptr().addr() - text.as_ptr().addr()];
                     let is_computed = front.is_import() && before.ends_with('`');
                     if let Some(spec) = loaders::computed(spec).filter(|_| is_computed) {
-                        paths.push((Written::pattern(&spec, path), Sort::Quoted, false));
+                        texts.push((Written::pattern(&spec, path), Sort::Quoted));
                     }
                 }
             }
         }
-        paths.append(&mut calls);
+        imports.append(&mut calls);
         let for_everyone =
             !is_mixed(path) && (!describes.is_empty() || is_for_everyone(path.as_str(), text));
         let is_own = !is_mixed(path) && !is_declaration(path.as_str());
@@ -265,7 +278,8 @@ impl Seen {
                     || text.contains("output(")
                     || text.contains("model(")));
         Self {
-            paths,
+            imports,
+            texts,
             describes,
             named: sought.is_in(path, text),
             elements: is_declared(&sought.elements, text),
@@ -328,9 +342,59 @@ pub fn is_mixed(path: &ProjectPath) -> bool {
     path.extension().is_some_and(|end| MIXED.contains(&end))
 }
 
-/// Files that seem to import something, by their numbers in the graph, and how certain it is. A file can be in it twice
-/// when it imports the same by two paths.
-type Importers = Vec<(usize, Sort)>;
+/// A file on its way into the graph.
+struct File {
+    path: ProjectPath,
+    seen: Seen,
+    /// What it imports, by the numbers of the paths, see [`Paths`].
+    imports: Vec<(usize, Sort, bool)>,
+}
+
+impl File {
+    fn new(path: ProjectPath, mut seen: Seen, paths: &mut Paths) -> Self {
+        let imports = std::mem::take(&mut seen.imports).into_iter();
+        let imports = imports.map(|(written, sort, has_names)| {
+            let number = paths.number(written);
+            (number, sort, has_names)
+        });
+        let imports = imports.collect();
+        Self {
+            path,
+            seen,
+            imports,
+        }
+    }
+}
+
+/// The files of one folder that belong to the same projects.
+#[derive(Debug, Clone, Copy)]
+struct Group {
+    number: usize,
+    /// The number of these projects.
+    projects: usize,
+}
+
+/// The groups of the files that somebody has asked about.
+#[derive(Default)]
+struct Groups {
+    by_file: HashMap<usize, Group>,
+    known: HashMap<(ProjectPath, usize), usize>,
+    projects: HashMap<Rc<[Rc<str>]>, usize>,
+}
+
+impl Groups {
+    /// The group of a file. `number`: that of the file.
+    fn of(&mut self, number: usize, file: &ProjectPath, configs: &Configs) -> Group {
+        *self.by_file.entry(number).or_insert_with(|| {
+            let new = self.projects.len();
+            let projects = self.projects.entry(configs.projects_of(file));
+            let projects = *projects.or_insert(new);
+            let new = self.known.len();
+            let number = *self.known.entry((file.folder(), projects)).or_insert(new);
+            Group { number, projects }
+        })
+    }
+}
 
 /// The importers of one file, and whether the compiler can take each of them for one.
 type Near = Rc<[(usize, bool)]>;
@@ -348,16 +412,6 @@ struct Meant {
 
 /// The same by import path. Hardly a folder has files of several projects.
 type ByPath = HashMap<String, Vec<Rc<Meant>>>;
-
-/// What a relative import path stands for.
-struct Relative {
-    keys: Vec<String>,
-    /// Is there a file that can be imported by it?
-    is_known: bool,
-    /// See [`Graph::is_there`].
-    is_there: bool,
-    importers: Importers,
-}
 
 /// How can an import path name a file?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -407,9 +461,10 @@ pub struct Graph<'q> {
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
     files: Vec<ProjectPath>,
+    paths: Paths,
     /// What the compiler can find with the imports of each file, by the number of the file, in the order in which it
     /// follows them.
-    imports: Vec<Vec<(Written, Sort)>>,
+    imports: Vec<Vec<(usize, Sort)>>,
     /// Those that a program has made and nobody has listed, see [`add_made`](Self::add_made).
     made: BTreeSet<ProjectPath>,
     /// All paths, without their endings, by which files can be imported.
@@ -440,8 +495,6 @@ pub struct Graph<'q> {
     near: RefCell<HashMap<ProjectPath, Near>>,
     /// The files that somebody has asked about, see [`has_noted`](Self::has_noted).
     noted: RefCell<HashMap<usize, bool>>,
-    /// Import paths without a dot in front, without their endings, and the files with them.
-    others: BTreeMap<String, Importers>,
     /// Files that import a package with many declaration files behind its entry.
     large: OnceCell<Vec<usize>>,
     leads: RefCell<HashMap<String, Rc<Leads>>>,
@@ -482,11 +535,7 @@ impl<'q> Graph<'q> {
         disk: &'q Disk<'q>,
         own: &'q Own<'q>,
         configs: &'q Configs<'q>,
-        Scanned {
-            name,
-            mut files,
-            open,
-        }: Scanned,
+        Scanned { name, files, open }: Scanned,
     ) -> Self {
         let has_suffixes = |config: String| {
             let config = configs.read(&config);
@@ -497,12 +546,13 @@ impl<'q> Graph<'q> {
             disk,
             own,
             configs,
-            aliases: Aliases::new(aliases(disk, configs)),
+            aliases: Aliases::new(aliases(disk, configs), disk),
             own_aliases: RefCell::default(),
             shared_aliases: RefCell::default(),
             has_suffixes: configs.all().any(has_suffixes),
             unsure: BTreeMap::new(),
             files: Vec::new(),
+            paths: Paths::default(),
             imports: Vec::new(),
             made: BTreeSet::new(),
             known: HashMap::default(),
@@ -519,7 +569,6 @@ impl<'q> Graph<'q> {
             importers: HashMap::default(),
             near: RefCell::default(),
             noted: RefCell::default(),
-            others: BTreeMap::new(),
             large: OnceCell::new(),
             leads: RefCell::default(),
             meant: RefCell::default(),
@@ -539,8 +588,12 @@ impl<'q> Graph<'q> {
             routes: Routes::default(),
             open,
         };
+        let mut paths = Paths::default();
+        let files = files.into_iter();
+        let files = files.map(|(path, seen)| File::new(path, seen, &mut paths));
+        let mut files: Vec<_> = files.collect();
         graph.know(&files);
-        (graph.made, graph.built) = graph.add_made(&mut files);
+        (graph.made, graph.built) = graph.add_made(&mut files, &mut paths);
         // Somebody has asked already, and nobody knew these files then.
         graph.meant.take();
         if !graph.made.is_empty() {
@@ -548,21 +601,18 @@ impl<'q> Graph<'q> {
         }
         graph.unsure = files
             .iter()
-            .filter_map(|(path, seen)| Some((path.clone(), graph.hidden_from(path, seen)?)))
+            .filter_map(|file| Some((file.path.clone(), graph.hidden_from(file, &paths)?)))
             .collect();
-        graph.has_elements = files.iter().any(|(_, seen)| seen.elements);
-        graph.templates = files
-            .iter()
-            .filter(|(_, seen)| seen.has_template)
-            .map(|(path, _)| path.clone())
-            .collect();
-        graph.components = files
-            .iter()
-            .filter(|(_, seen)| seen.is_component)
-            .map(|(path, _)| path.clone())
-            .collect();
-        for (_, seen) in &files {
-            let patterns = seen.describes.iter().filter_map(|module| match module {
+        graph.has_elements = files.iter().any(|file| file.seen.elements);
+        let of = |is: fn(&Seen) -> bool| {
+            let files = files.iter().filter(|file| is(&file.seen));
+            files.map(|file| file.path.clone()).collect::<Vec<_>>()
+        };
+        graph.templates = of(|seen| seen.has_template);
+        graph.components = of(|seen| seen.is_component);
+        for file in &files {
+            let patterns = file.seen.describes.iter();
+            let patterns = patterns.filter_map(|module| match module {
                 Written::Other(name) => name.split_once('*'),
                 _ => None,
             });
@@ -573,11 +623,19 @@ impl<'q> Graph<'q> {
             .all()
             .filter_map(|config| configs.read(&config).runtime());
         let runtimes: BTreeSet<_> = runtimes.collect();
+        let runtimes = runtimes.into_iter().map(|spec| {
+            let added = paths.number(Written::Runtime(spec.clone()));
+            (paths.number(Written::Other(spec)), added)
+        });
+        let runtimes: Vec<_> = runtimes.collect();
         let mut loaders = loaders::Loaders::default();
-        // Many files import the same, and what a relative path stands for is the same for all of them.
-        let mut relative: HashMap<String, Relative> =
-            HashMap::with_capacity_and_hasher(files.len(), FxBuildHasher);
-        for (number, (path, mut seen)) in files.into_iter().enumerate() {
+        let mut there = HashMap::default();
+        for (number, file) in files.into_iter().enumerate() {
+            let File {
+                path,
+                seen,
+                mut imports,
+            } = file;
             if seen.takes_data {
                 graph.routes.add(number, path.folder().as_str());
             }
@@ -599,86 +657,51 @@ impl<'q> Graph<'q> {
                     graph.adding_blindly.insert(path.clone());
                 }
             }
-            let mut imports = Vec::new();
+            let mut found = Vec::new();
             if let Some(from) = seen.tags_from {
                 // Whatever the configs say about this counts less.
                 let config = configs.of(&path).map(|config| configs.read(&config));
                 let spec = config.unwrap_or_default().runtime_from(&from);
-                let runtime = (Written::new(&spec, &path), Sort::Import, false);
-                seen.paths.insert(0, runtime);
+                let runtime = paths.number(Written::new(&spec, &path));
+                imports.insert(0, (runtime, Sort::Import, false));
             } else if can_have_tags(&path) {
-                for spec in &runtimes {
-                    let files = graph.others.entry(spec.clone()).or_default();
+                for (spec, added) in &runtimes {
                     // Not every config adds it.
-                    add(files, number, Sort::Likely);
-                    imports.push((Written::Runtime(spec.clone()), Sort::Import));
+                    paths.add(*spec, number, Sort::Likely);
+                    found.push((*added, Sort::Import));
                 }
             }
-            for (mut written, sort, has_names) in seen.paths {
+            for (at, sort, has_names) in imports {
+                paths.add(at, number, sort);
+                let written = paths.at(at);
+                if let Written::Relative(to) = &**written {
+                    // What it stands for is the same for all files that have it.
+                    let (is_known, is_there) = *there.entry(at).or_insert_with(|| {
+                        let source = graph.source_of(to);
+                        (graph.known.contains_key(source), graph.is_there(source))
+                    });
+                    if has_names && (!is_there || graph.built.is_more(&path, to)) {
+                        for key in graph.lost(written, &path) {
+                            add(graph.importers.entry(key).or_default(), number, sort);
+                        }
+                    }
+                    if !is_known {
+                        continue;
+                    }
+                }
+                found.push((at, sort));
+            }
+            graph.imports.push(found);
+            for (mut written, sort) in seen.texts {
                 if sort == Sort::Quoted {
                     loaders.add(&graph, &written, number);
                     if let Written::Relative(path) = &mut written {
                         *path = key(path);
                     }
                 }
-                if let Written::Other(spec) = &written {
-                    // Many files have the same.
-                    let spec = without_file_ending(spec);
-                    match graph.others.get_mut(spec) {
-                        Some(files) => add(files, number, sort),
-                        None => {
-                            graph.others.insert(spec.to_owned(), vec![(number, sort)]);
-                        }
-                    }
-                    if sort > Sort::Text {
-                        imports.push((Written::Other(spec.to_owned()), sort));
-                    }
-                    continue;
-                }
-                if let Written::Relative(to) = &written {
-                    if let Some(route) = graph.route_at(to) {
-                        graph.routes.add(number, route);
-                    }
-                    let known = match relative.get_mut(to) {
-                        Some(known) => known,
-                        None => {
-                            let new = graph.relative(to);
-                            relative.entry(to.clone()).or_insert(new)
-                        }
-                    };
-                    add(&mut known.importers, number, sort);
-                    let can_be_lost = !known.is_there || graph.built.is_more(&path, to);
-                    if has_names && sort > Sort::Text && can_be_lost {
-                        for key in graph.lost(&written, &path) {
-                            add(graph.importers.entry(key).or_default(), number, sort);
-                        }
-                    }
-                    if known.is_known && sort > Sort::Text {
-                        imports.push((written, sort));
-                    }
-                    continue;
-                }
-                let mut keys = graph.keys(&written);
-                if let Written::Types(name) = &written
-                    && own.folder(package(name)).is_none()
-                {
-                    // A file with the same name has nothing to do with what comes from elsewhere.
-                    keys.retain(|key| graph.known.contains_key(key));
-                }
-                if sort <= Sort::Quoted {
-                    keys.retain(|key| !is_guess(key));
-                }
-                if has_names && sort > Sort::Text {
-                    keys.extend(graph.lost(&written, &path));
-                }
-                for key in keys {
-                    add(graph.importers.entry(key).or_default(), number, sort);
-                }
-                if sort > Sort::Text {
-                    imports.push((written, sort));
-                }
+                let at = paths.number(written);
+                paths.add(at, number, sort);
             }
-            graph.imports.push(imports);
             for name in seen.declares {
                 let files = graph.declared.entry(name).or_default();
                 files.push(path.clone());
@@ -699,42 +722,66 @@ impl<'q> Graph<'q> {
                 graph.named.insert(path);
             }
         }
-        graph.loaders = loaders;
-        for known in relative.into_values() {
-            graph.import(known.keys, &known.importers);
-        }
+        let mut groups = Groups::default();
         let mut elsewhere = HashSet::default();
-        let others = std::mem::take(&mut graph.others);
-        for (spec, files) in &others {
-            let written = Written::Other(spec.clone());
-            let keys = graph.keys(&written);
-            if !keys.iter().any(|key| graph.known.contains_key(key)) {
-                elsewhere.insert(spec.clone());
-            }
-            if graph.leads(spec).found < Found::Everywhere {
-                // It is the same for all files of a folder and a project, and these come one after the other.
-                let mut last = None;
-                for (file, sort) in files.iter().filter(|(_, sort)| *sort > Sort::Text) {
-                    let importer = &graph.files[*file];
-                    let here = (importer.folder(), configs.projects_of(importer));
-                    if last.as_ref().is_none_or(|(at, _)| *at != here) {
-                        last = Some((here, graph.missed(&written, importer)));
-                    }
-                    for key in last.iter().flat_map(|(_, keys)| keys) {
-                        let importers = graph.importers.entry(key.clone()).or_default();
-                        add(importers, *file, *sort);
+        for (at, (written, files)) in paths.all().enumerate() {
+            let mut keys = graph.keys(written);
+            match written {
+                Written::Relative(path) => {
+                    if let Some(route) = graph.route_at(path) {
+                        for (file, _) in files {
+                            graph.routes.add(*file, route);
+                        }
                     }
                 }
+                // A file with the same name has nothing to do with what comes from elsewhere.
+                Written::Types(name) if own.folder(package(name)).is_none() => {
+                    keys.retain(|key| graph.known.contains_key(key));
+                }
+                Written::Other(spec) => {
+                    if !keys.iter().any(|key| graph.known.contains_key(key)) {
+                        elsewhere.insert(at);
+                    }
+                    if graph.can_be_missed(spec) {
+                        // It is the same for all files of a group, and these come one after the other. In nearly all
+                        // projects something is there, and then the folder does not matter.
+                        let (mut last, mut there) = (None, HashMap::default());
+                        for (file, sort) in files.iter().filter(|(_, sort)| *sort > Sort::Text) {
+                            let importer = &graph.files[*file];
+                            let Group { number, projects } = groups.of(*file, importer, configs);
+                            if last.as_ref().is_none_or(|(at, _)| *at != number) {
+                                let is_there = !spec.starts_with('#')
+                                    && *there
+                                        .entry(projects)
+                                        .or_insert_with(|| !graph.is_missing(spec, importer));
+                                let keys = match is_there {
+                                    true => Vec::new(),
+                                    false => graph.missed(written, importer),
+                                };
+                                last = Some((number, keys));
+                            }
+                            for key in last.iter().flat_map(|(_, keys)| keys) {
+                                let importers = graph.importers.entry(key.clone()).or_default();
+                                add(importers, *file, *sort);
+                            }
+                        }
+                    }
+                }
+                Written::Types(_) | Written::Runtime(_) => {}
             }
             graph.import(keys, files);
         }
-        graph.others = others;
-        for imports in &mut graph.imports {
-            imports.retain(|(written, _)| match written {
-                Written::Other(spec) | Written::Runtime(spec) => !elsewhere.contains(spec),
-                Written::Relative(_) | Written::Types(_) => true,
-            });
+        // What nobody writes is added where it is there.
+        for (spec, added) in runtimes {
+            if elsewhere.contains(&spec) {
+                elsewhere.insert(added);
+            }
         }
+        for imports in &mut graph.imports {
+            imports.retain(|(at, _)| !elsewhere.contains(at));
+        }
+        graph.paths = paths;
+        graph.loaders = loaders;
         graph
     }
 
@@ -748,16 +795,6 @@ impl<'q> Graph<'q> {
             if files.peek().is_some() {
                 self.importers.entry(key).or_default().extend(files);
             }
-        }
-    }
-
-    /// What a relative import path stands for, whoever has it.
-    fn relative(&self, path: &str) -> Relative {
-        Relative {
-            keys: self.keys(&Written::Relative(path.to_owned())),
-            is_known: self.known.contains_key(self.source_of(path)),
-            is_there: self.is_there(self.source_of(path)),
-            importers: Importers::new(),
         }
     }
 
@@ -780,7 +817,15 @@ impl<'q> Graph<'q> {
 
     /// The keys of all that a free import of this file can mean because a config is not there or cannot be read. Nothing
     /// when the configs say enough.
-    fn hidden_from(&self, path: &ProjectPath, seen: &Seen) -> Option<Vec<String>> {
+    fn hidden_from(
+        &self,
+        File {
+            path,
+            seen,
+            imports,
+        }: &File,
+        paths: &Paths,
+    ) -> Option<Vec<String>> {
         let gaps = self.configs.with_gaps(path);
         let folders = gaps.iter().filter_map(|config| config.blind());
         let folders = folders.map(|folder| self.disk.inside(folder).unwrap_or(ProjectPath::root()));
@@ -792,14 +837,10 @@ impl<'q> Graph<'q> {
             return None;
         }
         // To see which imports are free costs more, and most projects have no gaps.
-        let imports = seen.paths.iter().filter(|(_, sort, _)| *sort > Sort::Text);
-        let imports = imports.map(|(written, ..)| written);
-        let free = imports
-            .chain(&seen.describes)
-            .filter_map(|written| match written {
-                Written::Other(spec) if !spec.contains('*') => Some(spec),
-                _ => None,
-            });
+        let imports = imports.iter();
+        let imports = imports.filter_map(|(at, ..)| paths.at(*at).free());
+        let described = seen.describes.iter().filter_map(Written::free);
+        let free = imports.chain(described.map(without_file_ending));
         let is_there = |lead: &String| {
             let lead = self.disk.inside(lead);
             lead.is_some_and(|lead| self.is_there(&key(lead.as_str())))
@@ -807,7 +848,6 @@ impl<'q> Graph<'q> {
         let is_unknown =
             |config: &&Rc<Config>| config.blind().is_some() || config.begins_anywhere();
         let is_usual = |spec: &str| {
-            let spec = without_file_ending(spec);
             // Each of them can be the one that counts for this file.
             let mut unknown = gaps.iter().filter(is_unknown);
             let explains = |config: &Rc<Config>| {
@@ -824,19 +864,20 @@ impl<'q> Graph<'q> {
             for spec in &free {
                 keys.extend(self.ending_with(spec));
                 // Its own `paths` begin elsewhere, too, when nothing is where they lead.
-                let spec = without_file_ending(spec);
                 if !config.leads(spec).iter().any(is_there) {
                     let ends = config.ends(spec);
-                    keys.extend(ends.iter().flat_map(|end| self.ending_with(end)));
+                    let ends = ends.iter().map(|end| without_file_ending(end));
+                    keys.extend(ends.flat_map(|end| self.ending_with(end)));
                 }
             }
         }
         (!keys.is_empty()).then_some(keys)
     }
 
-    /// The keys of all files with a path that ends with this import path, like `web/src/cart/total` for `cart/total`.
+    /// The keys of all files with a path that ends with this import path, like `web/src/cart/total` for `cart/total`. It
+    /// has no ending of a file.
     fn ending_with(&self, spec: &str) -> Vec<String> {
-        let spec = without_file_ending(spec).to_lowercase();
+        let spec = spec.to_lowercase();
         if !self.has_name(&spec) {
             return Vec::new();
         }
@@ -848,10 +889,10 @@ impl<'q> Graph<'q> {
     }
 
     /// Takes the files, and the names by which they can be imported.
-    fn know(&mut self, files: &[(ProjectPath, Seen)]) {
-        self.files = files.iter().map(|(path, _)| path.clone()).collect();
+    fn know(&mut self, files: &[File]) {
+        self.files = files.iter().map(|file| file.path.clone()).collect();
         self.known.clear();
-        for (number, (path, _)) in files.iter().enumerate() {
+        for (number, File { path, .. }) in files.iter().enumerate() {
             let is_product = is_script(path.as_str()) && self.is_made(path);
             let is_written = !is_product && !self.context.is_ignored(path);
             for (form, name) in import_names(path.as_str()) {
@@ -886,7 +927,7 @@ impl<'q> Graph<'q> {
         let fits = |(begin, end): &&(String, String)| {
             // A pattern fits itself.
             let rest = text.strip_prefix(begin.as_str());
-            rest.is_some_and(|rest| rest.to_lowercase().ends_with(end.as_str()))
+            rest.is_some_and(|rest| ends_with(rest, end))
         };
         let fitting = self.patterns.iter().filter(fits);
         keys.extend(fitting.map(|(begin, end)| format!("{begin}*{end}")));
@@ -1020,6 +1061,21 @@ impl<'q> Graph<'q> {
         keys
     }
 
+    /// Can [`missed`](Self::missed) say anything about this import path in some file? For the name of a package that comes
+    /// from elsewhere it says nothing, and most files have such ones.
+    fn can_be_missed(&self, spec: &str) -> bool {
+        match self.leads(spec).found {
+            Found::Everywhere => false,
+            Found::Somewhere => true,
+            Found::Nowhere => {
+                let targets = self.aliases.targets(without_file_ending(spec));
+                spec.starts_with('#')
+                    || self.own.folder(package(spec)).is_some()
+                    || targets.iter().any(|(length, _)| *length > 0)
+            }
+        }
+    }
+
     /// Does an import path without a dot in front lead to no source in this file? What the config of another project
     /// says about it does not count: in `apps/web` the path `@/cart` means another file than in `apps/shop`.
     fn is_missing(&self, spec: &str, importer: &ProjectPath) -> bool {
@@ -1061,7 +1117,7 @@ impl<'q> Graph<'q> {
             let shared = shared.entry((read.number_of_paths(), roots));
             let aliases = shared.or_insert_with_key(|(_, roots)| {
                 let all = by_paths(self.disk, &read).chain(roots.iter().cloned());
-                Rc::new(Aliases::new(all.collect()))
+                Rc::new(Aliases::new(all.collect(), self.disk))
             });
             let mut own = self.own_aliases.borrow_mut();
             own.insert(config.clone(), aliases.clone());
@@ -1449,7 +1505,7 @@ impl<'q> Graph<'q> {
                 rest.is_some_and(|rest| rest.to_lowercase().ends_with(end.as_str()))
             })
         };
-        let imports = self.others.iter().filter(|(spec, _)| fits(spec));
+        let imports = self.paths.free().filter(|(spec, _)| fits(spec));
         let imports = imports.flat_map(|(spec, files)| {
             let files = files.iter().map(|(file, _)| &self.files[*file]);
             files.map(move |file| (spec, file))
@@ -1609,11 +1665,11 @@ impl<'q> Graph<'q> {
 
     /// The import paths that begin with a package of the repository, without endings, and their files.
     pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
-        let own = self.others.iter();
+        let own = self.paths.free();
         let own = own.filter(|(spec, _)| self.own.folder(package(spec)).is_some());
         own.map(|(spec, files)| {
             let files = files.iter().map(|(file, _)| self.files[*file].clone());
-            (spec.clone(), files.collect())
+            (spec.to_owned(), files.collect())
         })
         .collect()
     }
@@ -1633,12 +1689,11 @@ impl<'q> Graph<'q> {
             self.imports.len()
         };
         (0..files).flat_map(|file| {
-            let built = self.imports[file]
-                .iter()
-                .filter_map(|(written, _)| match written {
-                    Written::Relative(path) => self.built.get(path),
-                    _ => None,
-                });
+            let imports = self.imports[file].iter();
+            let built = imports.filter_map(|(at, _)| match &**self.paths.at(*at) {
+                Written::Relative(path) => self.built.get(path),
+                _ => None,
+            });
             built.map(move |(_, built)| (file, built.clone()))
         })
     }
@@ -1657,21 +1712,16 @@ impl<'q> Graph<'q> {
         })
     }
 
-    /// The same with the numbers of the files, and how certain each import is.
+    /// The same with the numbers of the files, and how certain each import is. They come in the order of the paths.
     fn foreign(&self) -> impl Iterator<Item = (&str, impl Iterator<Item = (usize, Sort)>)> {
-        let others = self.others.iter();
+        let others = self.paths.free();
         let others = others.filter(|(spec, _)| self.own.folder(package(spec)).is_none());
-        others.map(|(spec, files)| {
+        let mut others: Vec<_> = others.collect();
+        others.sort_unstable_by_key(|(spec, _)| *spec);
+        others.into_iter().map(|(spec, files)| {
             let files = files.iter().copied();
-            (spec.as_str(), files.filter(|(_, sort)| *sort > Sort::Text))
+            (spec, files.filter(|(_, sort)| *sort > Sort::Text))
         })
-    }
-}
-
-fn add(importers: &mut Importers, file: usize, sort: Sort) {
-    match importers.last_mut() {
-        Some((last, known)) if *last == file => *known = sort.max(*known),
-        _ => importers.push((file, sort)),
     }
 }
 
@@ -1769,6 +1819,9 @@ struct Aliases {
     whole: HashMap<String, Vec<usize>>,
     /// The others by the text in front of the star.
     begun: HashMap<String, Vec<usize>>,
+    /// For `"*": ["./src/*"]`: how everything begins that lies in `src`, up to the first dot and in lower case. Most
+    /// names of packages lead nowhere in there.
+    begins: HashMap<usize, HashSet<String>>,
     /// How long these texts are.
     lengths: BTreeSet<usize>,
     known: RefCell<HashMap<String, Targets>>,
@@ -1784,12 +1837,20 @@ type Targets = Rc<[Lead]>;
 type Rules = (usize, Vec<(String, String)>);
 
 impl Aliases {
-    fn new(all: BTreeSet<(String, String)>) -> Self {
+    fn new(all: BTreeSet<(String, String)>, disk: &Disk) -> Self {
         let mut out = Self {
             all: all.into_iter().collect(),
             ..Self::default()
         };
-        for (place, (pattern, _)) in out.all.iter().enumerate() {
+        for (place, (pattern, target)) in out.all.iter().enumerate() {
+            let folder = target.strip_suffix('*').filter(|_| pattern == "*");
+            let folder =
+                folder.filter(|at| !at.contains('*') && (at.is_empty() || at.ends_with('/')));
+            let names = folder.and_then(|at| disk.names(&join(disk.root(), at)));
+            if let Some(names) = names {
+                let begins = names.iter().map(|name| begin_of(name));
+                out.begins.insert(place, begins.collect());
+            }
             match pattern.split_once('*') {
                 None => out
                     .whole
@@ -1814,7 +1875,15 @@ impl Aliases {
             .iter()
             .filter_map(|length| self.begun.get(spec.get(..*length)?));
         let places = begun.chain(self.whole.get(spec)).flatten();
-        let places: BTreeSet<_> = places.copied().collect();
+        let begin = begin_of(spec.split('/').next().unwrap_or_default());
+        // Other signs can stand for more than themselves, and a disk can know other letters by several spellings.
+        let is_plain = |sign: char| sign.is_ascii_alphanumeric() || "@_-~#$+:".contains(sign);
+        let is_name = !begin.is_empty() && begin.chars().all(is_plain) && !spec.contains("..");
+        let can_be_there = |place: &&usize| {
+            let begins = self.begins.get(*place).filter(|_| is_name);
+            begins.is_none_or(|begins| begins.contains(&begin))
+        };
+        let places: BTreeSet<_> = places.filter(can_be_there).copied().collect();
         let targets = places.into_iter();
         let targets: Targets = targets
             .filter_map(|place| target(&self.all[place], spec))
@@ -1826,10 +1895,32 @@ impl Aliases {
     }
 }
 
+/// A name in lower case, up to its first dot.
+fn begin_of(name: &str) -> String {
+    name.split('.').next().unwrap_or_default().to_lowercase()
+}
+
 /// Paths are compared without endings and without regard to upper and lower case, because some disks do not
 /// care about it.
 fn key(path: &str) -> String {
     bare(path).to_lowercase()
+}
+
+/// Does a text end like this, whatever its letters are? `end` has only small ones.
+fn ends_with(text: &str, end: &str) -> bool {
+    // The last sign alone rules out nearly everything.
+    let last = text.bytes().last().filter(u8::is_ascii);
+    if last.is_some_and(|last| {
+        !end.is_empty() && !end.as_bytes().ends_with(&[last.to_ascii_lowercase()])
+    }) {
+        return false;
+    }
+    let at = text.len().checked_sub(end.len());
+    // Some letters have another length when they are small.
+    match text.is_ascii() && end.is_ascii() {
+        true => at.is_some_and(|at| text[at..].eq_ignore_ascii_case(end)),
+        false => text.to_lowercase().ends_with(end),
+    }
 }
 
 /// Stands for every file in this folder with the last part of the path as its name.
@@ -2618,12 +2709,14 @@ mod tests {
             ("a.ts", "`\n/* @a ${import('./b')} */`", NOTED),
         ] {
             let seen = Seen::new(&path(file), text, &Sought::new(None));
-            let is_wanted = |(written, ..): &&(Written, Sort, bool)| match written {
+            let imports = seen.imports.iter().map(|(path, sort, _)| (path, *sort));
+            let texts = seen.texts.iter().map(|(path, sort)| (path, *sort));
+            let is_wanted = |(written, _): &(&Written, Sort)| match written {
                 Written::Relative(path) => path == "b",
                 _ => false,
             };
-            let found = seen.paths.iter().find(is_wanted);
-            assert_eq!(found.map(|(_, sort, _)| *sort), expected, "{file}: {text}");
+            let found = imports.chain(texts).find(is_wanted);
+            assert_eq!(found.map(|(_, sort)| sort), expected, "{file}: {text}");
         }
     }
 
@@ -3273,7 +3366,7 @@ mod tests {
             .map(|(file, _)| file.as_str())
             .collect();
         assert_eq!(files, ["a.js", "b.vue", "c.ts"]);
-        assert!(!scanned.files[0].1.paths.is_empty());
+        assert!(!scanned.files[0].1.imports.is_empty());
         for file in files {
             project.write(file, "changed");
             let text = context.read(&path(file)).unwrap();
@@ -3294,13 +3387,33 @@ mod tests {
             ("é/*", "other/*"),
         ];
         let all = patterns.map(|(from, to)| (from.to_owned(), to.to_owned()));
-        let aliases = Aliases::new(all.into_iter().collect());
-        for spec in ["@ui/cart", "@ui/cart.css", "é/cart", "éé", "", "cart"] {
-            let expected: Vec<_> = aliases
-                .all
-                .iter()
-                .filter_map(|alias| target(alias, spec))
-                .collect();
+        let project = Project::new(&[
+            ("root/Cart.old/index.ts", ""),
+            ("root/total.d.ts", ""),
+            ("root/node_modules/x/index.d.ts", ""),
+        ]);
+        let context = project.context();
+        let aliases = Aliases::new(all.into_iter().collect(), &Disk::new(&context));
+        for (spec, is_there) in [
+            ("@ui/cart", false),
+            ("@ui/cart.css", false),
+            ("é/cart", true),
+            ("éé", true),
+            ("", true),
+            ("cart", true),
+            ("cart.old", true),
+            ("CART.new/other", true),
+            ("total?raw", true),
+            ("Total/of", true),
+            ("node_modules/x", true),
+            ("carts/../cart", true),
+            ("carts", false),
+            ("shop/cart", false),
+            ("@acme/cart", false),
+        ] {
+            let all = aliases.all.iter();
+            let all = all.filter(|(pattern, _)| is_there || pattern != "*");
+            let expected: Vec<_> = all.filter_map(|alias| target(alias, spec)).collect();
             assert_eq!(&*aliases.targets(spec), &expected, "{spec}");
         }
     }

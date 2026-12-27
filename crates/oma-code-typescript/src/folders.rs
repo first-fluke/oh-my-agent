@@ -76,6 +76,13 @@ impl Folders {
         *write(&self.kinds).entry(full.to_owned()).or_insert(kind)
     }
 
+    /// The names of everything in a folder. Nothing where nobody may list it.
+    pub fn names(&self, path: &str) -> Option<Vec<String>> {
+        let folder = self.folder(path);
+        let names = folder.names.get_or_init(|| list(path)).as_ref()?;
+        Some(names.keys().cloned().collect())
+    }
+
     /// The path without links, by which the compiler knows a file of a package. The same path when nothing is there.
     pub fn real(&self, full: &str) -> String {
         match self.listed(full) {

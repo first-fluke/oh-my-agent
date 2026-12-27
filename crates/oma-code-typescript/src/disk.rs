@@ -209,6 +209,11 @@ impl<'c> Disk<'c> {
         self.folders.kind(full) == Kind::Folder
     }
 
+    /// The names of everything in a folder, in lower case. Nothing where nobody may list it.
+    pub fn names(&self, full: &str) -> Option<Vec<String>> {
+        self.folders.names(full)
+    }
+
     /// The source file at a path, which can lack its ending or name a folder.
     pub fn source(&self, path: &str) -> Option<String> {
         let with_ending =
