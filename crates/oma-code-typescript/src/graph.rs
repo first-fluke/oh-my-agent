@@ -95,6 +95,8 @@ struct Seen {
     is_closed: bool,
     /// It has a template in it, or the values of a `host` object.
     has_template: bool,
+    /// It says in which file a template is.
+    leads_to_template: bool,
     /// It declares a component or a directive.
     is_component: bool,
     /// See [`routes::takes`].
@@ -174,6 +176,7 @@ struct Sought<'n> {
     /// The type of all elements that a tag can name.
     elements: Word<'n>,
     template: Finder<'static>,
+    leading: Finder<'static>,
 }
 
 /// What the words of Angular say about a file.
@@ -208,6 +211,7 @@ impl<'n> Sought<'n> {
             name: name.map(word),
             elements: word("IntrinsicElements"),
             template: Finder::new("template"),
+            leading: Finder::new("templateUrl"),
         }
     }
 
@@ -296,6 +300,7 @@ impl Seen {
             true => Said::new(text),
             false => Said::default(),
         };
+        let says_template = is_own && sought.template.find(text.as_bytes()).is_some();
         let is_component = said.is_angular
             || said.has_inputs
             || (said.imports_angular
@@ -319,9 +324,8 @@ impl Seen {
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
             is_closed: page.is_some_and(|page| !page.is_open()),
-            has_template: is_own
-                && (sought.template.find(text.as_bytes()).is_some()
-                    || (said.is_angular && text.contains("host"))),
+            has_template: says_template || said.is_angular && text.contains("host"),
+            leads_to_template: says_template && sought.leading.find(text.as_bytes()).is_some(),
             is_component,
             takes_data: routes::takes(path, text),
         }
@@ -585,6 +589,8 @@ pub struct Graph<'q> {
     has_elements: bool,
     /// The files with a template in them, or the values of a `host` object.
     templates: Vec<ProjectPath>,
+    /// Those of them that say in which file a template is.
+    leading: HashSet<ProjectPath>,
     /// The files that declare a component or a directive.
     components: Vec<ProjectPath>,
     for_everyone: BTreeSet<ProjectPath>,
@@ -658,6 +664,7 @@ impl<'q> Graph<'q> {
             named: BTreeSet::new(),
             has_elements: false,
             templates: Vec::new(),
+            leading: HashSet::default(),
             components: Vec::new(),
             for_everyone: BTreeSet::new(),
             ambient: BTreeSet::new(),
@@ -694,6 +701,7 @@ impl<'q> Graph<'q> {
             files.map(|file| file.path.clone()).collect::<Vec<_>>()
         };
         graph.templates = of(|seen| seen.has_template);
+        graph.leading = of(|seen| seen.leads_to_template).into_iter().collect();
         graph.components = of(|seen| seen.is_component);
         for file in &files {
             let patterns = file.seen.describes.iter();
@@ -1682,9 +1690,14 @@ impl<'q> Graph<'q> {
         self.has_elements
     }
 
-    /// The files with a template in them, or the values of a `host` object.
-    pub fn templates(&self) -> &[ProjectPath] {
-        &self.templates
+    /// The files with a template, or the values of a `host` object, that can have this name: in themselves, or in the
+    /// file to which they lead.
+    pub fn templates(&self, name: &str) -> Vec<ProjectPath> {
+        let named = self.named(name);
+        let files = self.templates.iter().filter(|file| {
+            named.is_none_or(|named| named.contains(*file)) || self.leading.contains(*file)
+        });
+        files.cloned().collect()
     }
 
     /// The files that declare a component or a directive.
@@ -3802,6 +3815,31 @@ mod tests {
             let named = ["b.vue", "d.mdx", "e.astro"].map(path);
             assert_eq!(graph.named("total"), Some(&BTreeSet::from(named)));
             assert!(!graph.speaks_for_everyone(&path("b.vue")));
+        });
+    }
+
+    #[test]
+    fn templates_that_can_have_a_name() {
+        let project = Project::new(&[
+            ("a.ts", "@Component({ template: '{{ total }}' }) class A {}"),
+            ("b.ts", "@Component({ template: '{{ price }}' }) class B {}"),
+            // What the other file says is not known here.
+            ("c.ts", "@Component({ templateUrl: './c.html' }) class C {}"),
+            (
+                "d.ts",
+                "@Directive({ host: { '(click)': 'add(total)' } }) class D {}",
+            ),
+            (
+                "e.ts",
+                "@Directive({ host: { '(click)': 'add(price)' } }) class E {}",
+            ),
+            ("f.ts", "const total = 1"),
+        ]);
+        with_graph(&project, "total", |graph| {
+            assert_eq!(graph.templates("total"), ["a.ts", "c.ts", "d.ts"].map(path));
+            // The scan did not look for this one.
+            let all = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"].map(path);
+            assert_eq!(graph.templates("price"), all);
         });
     }
 
