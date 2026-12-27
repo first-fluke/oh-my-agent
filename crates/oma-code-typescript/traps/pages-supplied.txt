@@ -1,0 +1,33 @@
+=== .gitignore
+.nuxt
+=== package.json
+{"name":"shop","devDependencies":{"nuxt":"4"}}
+=== tsconfig.json
+{"extends":"./.nuxt/tsconfig.json"}
+=== .nuxt/tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] },
+  "include": ["./types/*.d.ts","../**/*"]
+}
+=== .nuxt/types/imports.d.ts
+export {}
+declare global {
+  const useCart: typeof import('../../composables/cart')['current']
+  const useRow: typeof import('../../composables/cart').current
+  type Order = import('../../composables/cart').Cart
+}
+=== composables/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare function current(): Cart; // is:current
+=== pages/shop.vue
+<script setup lang="ts">
+const a = useCart().total; // use:Cart/total open:current
+const b = useRow().total; // use:Cart/total open:current
+const price = (row: Order) => row.total; // use:Cart/total
+const c = useMissing().total; // open:Cart/total
+</script>
+=== pages/local.vue
+<script setup lang="ts">
+const useCart = () => ({ total: "local" });
+const sum = useCart().total;
+</script>

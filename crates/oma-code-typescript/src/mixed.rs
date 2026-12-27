@@ -25,7 +25,7 @@ pub use called::{Given, Said, calls_itself, flat, own_name, sayings};
 pub use declared::{
     Declared, bases, framework, given_in_tags, gives_name, has_twice, is_option, is_whole,
 };
-pub use module::Modules;
+pub use module::{Modules, TAIL};
 pub use tags::{ANY, Tags, components, extends, is_of_elements};
 
 /// Who knows the symbol of a question without an import.

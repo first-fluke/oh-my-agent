@@ -1,0 +1,29 @@
+=== package.json
+{"name":"shop","devDependencies":{"unplugin-auto-import":"20"}}
+=== tsconfig.json
+{
+  "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] },
+  "include": ["composables/**/*", "pages/**/*"]
+}
+=== auto-imports.d.ts
+export {}
+declare global {
+  const useCart: typeof import('./composables/cart')['current']
+  const useRow: typeof import('./composables/cart').current
+  type Order = import('./composables/cart').Cart
+}
+=== composables/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare function current(): Cart;
+=== pages/shop.vue
+<script setup lang="ts">
+const a = useCart().total; // open:Cart/total
+const b = useRow().total; // open:Cart/total
+const price = (row: Order) => row.total; // open:Cart/total
+const c = useMissing().total; // open:Cart/total
+</script>
+=== pages/own.vue
+<script setup lang="ts">
+import { current as useCart } from "../composables/cart";
+const total = useCart().total; // use:Cart/total
+</script>

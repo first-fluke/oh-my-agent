@@ -61,6 +61,120 @@ impl Search<'_> {
     }
 }
 
+/// The generated declarations identify a source module even when nobody imports it in the script itself.
+/// Ignore anything that can refer to several exports, and never guess a module from a file name.
+pub(super) fn imports(
+    disk: &crate::disk::Disk,
+    compiler: &Compiler,
+    around: super::Around,
+    page: &ProjectPath,
+    script: &crate::tree::Tree,
+    parts: &[Range<u32>],
+) -> Result<String, Failure> {
+    let graph = around.graph;
+    let home = graph.own().app(page);
+    let headers = [
+        ".nuxt/types/imports.d.ts",
+        "auto-imports.d.ts",
+        "src/auto-imports.d.ts",
+    ];
+    let Some(project) = around.configs.of(page) else {
+        return Ok(String::new());
+    };
+    let mut known = HashMap::default();
+    for header in headers {
+        let Ok(path) = home.join(header) else {
+            continue;
+        };
+        if !disk.is_listed(&path) {
+            continue;
+        }
+        // A tool can have a project of its own. Only declarations included by the page's project bind names there.
+        let included = around.configs.contains(&project, &disk.full(&path));
+        let file = compiler.tree_of(&path)?;
+        let root = file.tree.root();
+        if root.has_mistake() {
+            return Ok(String::new());
+        }
+        for one in root.below() {
+            let Some(there) = crate::role::stands_for(one, true) else {
+                continue;
+            };
+            let global = |node: Node| {
+                node.kind() == Kind::MODULE_DECLARATION && node.child(Part::Name).text() == "global"
+            };
+            if !one.above().any(global) || there.parent().kind() == Kind::QUALIFIED_NAME {
+                continue;
+            }
+            let Some(from) = one.child(Part::Type).below().find(|word| word.is_quoted()) else {
+                continue;
+            };
+            let spec = from.text();
+            if !spec.starts_with('.') || graph.targets(&spec, &path).len() != 1 {
+                continue;
+            }
+            let Ok(target) = path.folder().join(&spec) else {
+                continue;
+            };
+            let here = one.child(Part::Name).text().into_owned();
+            if !there.text().chars().all(in_name) || here.is_empty() {
+                continue;
+            }
+            let is_type = one.kind() == Kind::TYPE_ALIAS_DECLARATION;
+            let import = (target, there.text().into_owned(), is_type, included);
+            known
+                .entry(here)
+                .and_modify(|first| *first = None)
+                .or_insert(Some(import));
+        }
+    }
+    let mut extra = String::new();
+    if known.is_empty() {
+        return Ok(extra);
+    }
+    let mut used = std::collections::BTreeSet::new();
+    for name in script.root().below().filter(|name| name.is_word()) {
+        let word = name.text();
+        if !known.contains_key(&*word)
+            || !parts.iter().any(|part| part.contains(&name.word().start))
+        {
+            continue;
+        }
+        let one = name.parent();
+        if crate::mixed::gives_name(one) && one.child(Part::Name) == name {
+            known.remove(&*word);
+        } else if Role::of(name) == Role::Name {
+            used.insert(word);
+        }
+    }
+    for name in used {
+        let Some(Some((target, there, is_type, included))) = known.get(&*name) else {
+            continue;
+        };
+        if !*included {
+            // The compiler may also have read a sibling header. Keep a missing binding open in this page.
+            if *is_type {
+                extra.push_str(&format!("\ntype {name} = any;"));
+            } else {
+                extra.push_str(&format!("\ndeclare const {name}: any;"));
+            }
+            continue;
+        }
+        let depth = page.as_str().matches('/').count();
+        let front = if depth == 0 {
+            "./".to_owned()
+        } else {
+            "../".repeat(depth)
+        };
+        let from = serde_json::Value::String(format!("{front}{target}"));
+        let kind = if *is_type { "type " } else { "" };
+        extra.push_str(&format!(
+            "\nimport {kind}{{ {there} as {name} }} from {from};"
+        ));
+    }
+    Ok(extra)
+}
+
 /// Those of the places in some modules at which a name stands by itself, and nothing there says what it is.
 fn unsaid(checker: Checker, places: &Places) -> Result<Vec<(ProjectPath, Range<u32>)>, Refusal> {
     let mut all = Vec::new();

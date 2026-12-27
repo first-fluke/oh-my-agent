@@ -300,10 +300,26 @@ impl<'q> Search<'q> {
             if matches!(script.module.extension(), Some("ts" | "tsx")) {
                 let file = compiler.tree_of(&script.module)?;
                 let source = self.texts.text(page);
-                if let Some(text) =
-                    mixed::framework(page, source.as_str(), &file.tree, &script.parts)
-                {
-                    compiler.write(&script.module, &text);
+                let globals = mixed::framework(page, source.as_str(), &file.tree, &script.parts);
+                let supplied = if names.supplied.contains(page) {
+                    super::unimported::imports(
+                        self.disk,
+                        compiler,
+                        around,
+                        page,
+                        &file.tree,
+                        &script.parts,
+                    )?
+                } else {
+                    String::new()
+                };
+                if globals.is_some() || !supplied.is_empty() {
+                    let original = file.tree.root().text();
+                    let code = globals.as_deref().unwrap_or(&original);
+                    if let Some(code) = code.strip_suffix(mixed::TAIL) {
+                        let text = format!("{code}{supplied}{}", mixed::TAIL);
+                        compiler.write(&script.module, &text);
+                    }
                 }
             }
             compiler.stand_in(page, script.module.clone());
