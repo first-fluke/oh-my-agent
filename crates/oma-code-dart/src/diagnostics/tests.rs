@@ -80,6 +80,39 @@ fn say(project: &Project, files: &[&str]) -> (Vec<String>, Vec<String>) {
 }
 
 #[test]
+fn a_deleted_library_is_missing_again_after_the_baseline() {
+    let import = "import 'cart.dart';\nCart? cart;\n";
+    let project = package(&[("lib/a.dart", import), ("lib/b.dart", import)]);
+    let cart = ProjectPath::new("lib/cart.dart").unwrap();
+    let first = Look {
+        files: vec![ProjectPath::new("lib/a.dart").unwrap()],
+        is_compared: true,
+        ..Look::default()
+    };
+    let mut before = first.clone();
+    before.texts.insert(
+        cart.clone(),
+        Some(Arc::new(SourceText::new("class Cart {}\n"))),
+    );
+    let second = Look {
+        files: vec![ProjectPath::new("lib/b.dart").unwrap()],
+        texts: BTreeMap::from([(cart, None)]),
+        is_compared: true,
+    };
+    let mut looks = [before, second].into_iter();
+    let mut missing = Vec::new();
+    let end = diagnostics(&project.context(), first, &mut |found| {
+        let (said, open) = show(Ok(found));
+        assert!(open.is_empty(), "{open:?}");
+        missing.push(said[0].contains("uri_does_not_exist"));
+        Ok(looks.next())
+    })
+    .unwrap();
+    assert!(matches!(end, Found::Complete(_)));
+    assert_eq!(missing, [true, false, true]);
+}
+
+#[test]
 fn what_the_analyzer_finds() {
     let project = package(&[
         (
