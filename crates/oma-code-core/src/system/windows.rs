@@ -20,7 +20,7 @@ use windows_sys::Win32::System::JobObjects::{
     TerminateJobObject,
 };
 use windows_sys::Win32::System::ProcessStatus::{
-    K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
+    K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2,
 };
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, GetCurrentProcess};
@@ -111,19 +111,33 @@ pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
 
 /// How much memory this process uses, in bytes.
 pub(crate) fn own_memory() -> u64 {
-    let mut found = PROCESS_MEMORY_COUNTERS_EX::default();
-    let size = size_of_val(&found) as u32;
-    // SAFETY: the pointer leads to one of the structures that belong here, and `size` says which.
-    let told =
-        unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut found).cast(), size) };
-    if told == 0 {
-        0
-    } else {
-        // Private usage counts committed pages before we touch them. The peak working set
-        // limits that charge even when Windows later pages memory out. Private usage falls
-        // again when we release the allocation.
-        found.PrivateUsage.min(found.PeakWorkingSetSize) as u64
+    let mut found = PROCESS_MEMORY_COUNTERS_EX2::default();
+    let mut ask = |size: usize| {
+        // SAFETY: the pointer leads to the larger one of the structures that belong here. The smaller one is its beginning,
+        // and `size` says which is meant.
+        let told = unsafe {
+            K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut found).cast(), size as u32)
+        };
+        told != 0
+    };
+    // Windows before the autumn of 2023 only knows the smaller one.
+    if !ask(size_of::<PROCESS_MEMORY_COUNTERS_EX2>())
+        && !ask(size_of::<PROCESS_MEMORY_COUNTERS_EX>())
+    {
+        return 0;
     }
+    // Pages of files belong to the working set as well, above all those of Git's packs. They are no memory that we need:
+    // Windows takes them for others without a word, as macOS does. Where it does not say how many pages are private, zero
+    // stands there, and all of them count.
+    let of_files = match found.PrivateWorkingSetSize {
+        0 => 0,
+        private => found.WorkingSetSize.saturating_sub(private),
+    };
+    // Private usage counts committed pages before we touch them. The peak working set
+    // limits that charge even when Windows later pages memory out. Private usage falls
+    // again when we release the allocation.
+    let touched = found.PeakWorkingSetSize.saturating_sub(of_files);
+    found.PrivateUsage.min(touched) as u64
 }
 
 /// Is our output a pipe that nobody reads any more?
@@ -189,21 +203,30 @@ fn memory_committed_touched_and_released() {
 
     const MIB: usize = 1024 * 1024;
     const SIZE: usize = 300 * MIB;
+    let project = crate::testing::Project::new(&[("file", &"a".repeat(8 * MIB))]);
     let before = own_memory();
     // SAFETY: Windows chooses the address of a new private block.
     let block =
         unsafe { VirtualAlloc(ptr::null(), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
     assert!(!block.is_null());
     let committed = own_memory();
+    // Each page counts once for each place at which it lies, so the file need not be large.
+    let file = project.root().path().join("file");
+    let files: Vec<_> = (0..10).map(|_| super::map(&file).unwrap()).collect();
+    let pages = files.iter().flat_map(|file| file.iter().step_by(4096));
+    assert_eq!(pages.filter(|byte| **byte == b'a').count(), 80 * MIB / 4096);
+    let with_files = own_memory();
     // SAFETY: the whole block is writable and belongs to this test until VirtualFree.
     unsafe { ptr::write_bytes(block.cast::<u8>(), 1, SIZE) };
     let touched = own_memory();
     // SAFETY: the base address and a size of zero release the whole allocation.
     assert_ne!(unsafe { VirtualFree(block, 0, MEM_RELEASE) }, 0);
     let released = own_memory();
+    drop(files);
     // Allow for the test runner and the pages of the program itself.
     let small = before + 32 * MIB as u64;
     assert!(committed < small, "{committed} after committing");
+    assert!(with_files < small, "{with_files} after reading files");
     assert!(touched >= SIZE as u64, "{touched} after writing");
     assert!(released < small, "{released} after releasing");
 }

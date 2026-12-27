@@ -185,7 +185,9 @@ The parser of tree-sitter is C code and gets its memory from there as well.
 
 Small ones stay in the process until it ends. So what the process has does not fall when a compiler gives its memory
 back, and the limit of a question counts all of it. Whoever wants to know whether there is room for more takes off
-what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it forgets the files of a project.
+what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it forgets the files of a project. Git's packs
+lie in memory as well while a question reads them, and do not count: the system takes them back when somebody needs the
+room.
 
 ## Ask it
 
