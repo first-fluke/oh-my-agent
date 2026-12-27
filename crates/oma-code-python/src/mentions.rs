@@ -1084,6 +1084,11 @@ fn first_before(text: &str, at: usize) -> Option<&str> {
 
 /// Could this be a type between quotes? In a sentence two words follow each other with nothing but a space between them.
 fn is_type(text: &str) -> bool {
+    // A route like `/schema/openapi.json` cannot be a type. A slash inside a
+    // type can belong to a literal or to the metadata of `Annotated`.
+    if text.trim_start().starts_with('/') {
+        return false;
+    }
     let words = text.split_whitespace().collect::<Vec<_>>();
     words.windows(2).all(|pair| {
         !(pair[0].ends_with(in_name) && pair[1].starts_with(in_name))
@@ -1502,6 +1507,8 @@ class Cart:
             ("dict[str, Cart]", true),
             ("list [ Cart ] | None", true),
             ("Cart if x else None", true),
+            ("Annotated[Cart, '/shop']", true),
+            (" /schema/cart.json", false),
             ("a Cart here", false),
             ("The Cart, it", false),
         ] {
