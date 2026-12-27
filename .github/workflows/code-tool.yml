@@ -173,6 +173,12 @@ jobs:
           python check/check.py tools "$RUNNER_TEMP/tools"
           echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
 
+      # What a change breaks in other files is measured by hand, because it takes
+      # ten projects with all that they need. This only tries whether the script
+      # measures right, on each system.
+      - name: Check the measure of what breaks elsewhere
+        run: python check/elsewhere.py selftest
+
       # Dart is asked in the version that a project has. The tests take the one of
       # the PATH.
       - uses: dart-lang/setup-dart@v1

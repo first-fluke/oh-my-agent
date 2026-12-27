@@ -88,3 +88,49 @@ Version 4 differed from version 3, with which the prototype was measured, in two
 `packages/codemod/test/transforms/v1/fixtures/column-unsigned-numeric/` as neutral. These files import `typeorm` by the name of the package, which leads nowhere
 without a build, and all other questions had such lines as neutral already. A program then applied the rule to all 159 questions about typeorm: these two lines
 were the only ones that had been forgotten.
+
+## What breaks in other files
+
+This is another measure with a script of its own. One file has changed: what is wrong in other files now that was not wrong before? An agent wants to know that
+after it has changed a declaration.
+
+`elsewhere.json` names 81 changes in commits of ten public projects. Of each commit only the file with the declaration is put on top of the commit before, so that
+everybody who uses it is broken, as after the first edit of a larger change. The truth is what the compiler reports in other files then and did not report before:
+the `tsc` that the project has, the `ty` that `oma-code` has inside, and `dart analyze`. In 18 of them only a body changes, or something is added. Nobody can see
+that from outside, and the right answer is nothing.
+
+| | Projects | A parameter, a type or a field | Renamed or moved | Nobody can see it |
+|---|---|---|---|---|
+| TypeScript | excalidraw, playwright, vitest | 17 | 7 | 8 |
+| Python | litestar, mypy, pip, sphinx | 15 | 6 | 5 |
+| Dart | dartdoc, localsend, pub | 14 | 4 | 5 |
+
+```sh
+python crates/check/elsewhere.py prepare                                # once for each computer: about 2 GB and half an hour
+python crates/check/elsewhere.py run --binary crates/target/release/oma-code --lang py
+```
+
+`prepare` fetches the projects, installs what they need, and asks their compilers. It needs git, `bun`, `uv` and Flutter 3.50.3, which has to be on the PATH, or
+`OMA_CODE_DART` has the path of its `dart`.
+
+`run` takes about a minute for each language. It asks as a hook does: one question about the changed file with its old text, right after the change, in a project
+that somebody has asked about before. It counts which places are found, missed and wrong, and says how long the answer took and how much memory `oma-code` had,
+together with all that it starts. The grades are those of the known questions. A place is a file, a line and a column. Another code there is only noted, because
+two versions of a compiler can give the same mistake different ones. Two things are not judged: what an answer says about a file that no compiler has looked at,
+and an error that was there before and only says something else now.
+
+- `--also '{"…": true}'` puts more fields into the question, for an option that is still being built.
+- `--direct` asks about the broken files themselves, before and after the change. That is what `oma-code` can find when it knows where to look.
+- `--trees DIR` says where the projects lie, `--only` takes projects or beginnings of commits, and `--out` names the file for every single answer.
+
+For one more change, write it into `elsewhere.json` with `"truth": [0, 0]`. `prepare` says how many errors in how many files belong there. When it finds other
+numbers for a change than the ones written there, the compiler sees something else on this computer. The ones there are from Windows. `ty` comes to the same ones
+when it is told to check for macOS or Linux; `tsc` and `dart analyze` have not been tried there.
+
+| | |
+|---|---|
+| `elsewhere.py` | the commands and the grades |
+| `elsewhere.json` | the projects with their addresses, licences and commits, and the changes |
+| `elsewhere_compilers.py` | asks `tsc`, `ty` and `dart analyze` |
+| `elsewhere_measure.py` | runs a program and says how long it took and how much memory it had |
+| `elsewhere_test.py` | is the measure right? `elsewhere.py selftest` needs neither `oma-code` nor a network, and `code-tool.yml` runs it on each system |

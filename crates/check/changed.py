@@ -4,13 +4,14 @@ import json
 LANGUAGES = {"ts": "TypeScript", "py": "Python", "dart": "Dart"}
 CRATES = {"crates/oma-code-typescript/": "ts", "crates/oma-code-python/": "py", "crates/oma-code-ty/": "py", "crates/oma-code-dart/": "dart"}
 WORKFLOW = ".github/workflows/code-tool-known.yml"
+ELSEWHERE = "crates/check/elsewhere"  # Its files measure something else and ask none of the known questions.
 
 
 def languages(files):
-    """All of them when one of the files is shared, and when nobody knows what has changed. Markdown changes no answer."""
+    """All of them when one of the files is shared, and when nobody knows what has changed. Markdown changes no answer, and neither does the other measure."""
     found = set()
     for file in files:
-        if file == WORKFLOW or file.startswith("crates/") and not file.endswith(".md"):
+        if file == WORKFLOW or file.startswith("crates/") and not file.endswith(".md") and not file.startswith(ELSEWHERE):
             found.add(next((language for crate, language in CRATES.items() if file.startswith(crate)), "shared"))
     return [language for language in LANGUAGES if not found or "shared" in found or language in found]
 
