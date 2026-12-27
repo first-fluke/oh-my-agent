@@ -35,6 +35,7 @@ oma-code-typescript = { path = "oma-code-typescript" }
 
 ignore = "0.4.35"
 libc = "0.2.192"
+libdeflater = "1.27.1"
 memchr = "2.8.4"
 regex = "1.13.2"
 # The parser of Python. It comes from the same commit as `ty` in oma-code-ty, so both change together.
@@ -62,7 +63,6 @@ tsrs_sourcemap = "=7.1.0"
 tsrs_tsoptions = "=7.1.0"
 tsrs_vfs = "=7.1.0"
 windows-sys = "0.61.2"
-zlib-rs = { version = "0.6.10", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

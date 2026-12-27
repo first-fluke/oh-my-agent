@@ -10,6 +10,8 @@ mod elsewhere;
 mod macos;
 #[cfg(windows)]
 mod ntfs;
+#[cfg(any(target_os = "macos", windows))]
+mod packed;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -20,9 +22,11 @@ pub(crate) use elsewhere::{Mapped, exact_disk, inside, map, there, unpack};
 #[cfg(target_os = "macos")]
 pub use macos::clone_file;
 #[cfg(target_os = "macos")]
-pub(crate) use macos::{Mapped, exact_disk, inside, map, there, unpack};
+pub(crate) use macos::{Mapped, exact_disk, inside, map, there};
 #[cfg(windows)]
-pub(crate) use ntfs::{Mapped, exact_disk, inside, map, there, unpack};
+pub(crate) use ntfs::{Mapped, exact_disk, inside, map, there};
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) use packed::unpack;
 #[cfg(unix)]
 pub use unix::own_folder;
 #[cfg(unix)]
