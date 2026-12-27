@@ -8,7 +8,7 @@ use crate::attributes::ATTRIBUTES;
 use crate::git::{Blob, Repository, Tracked};
 use crate::gitignore::Gitignore;
 use crate::packs::Packs;
-use crate::system::{Kind, State, There, apfs, inside, there};
+use crate::system::{COUNTS_ENTRIES, Kind, State, There, exact_disk, inside, there};
 use crate::threads::parallel_from;
 use crate::{Context, Found, Open, ProjectPath, Refusal, Why};
 
@@ -46,6 +46,16 @@ pub(crate) fn list(
     within: &[ProjectPath],
     everything: bool,
 ) -> Result<Listed, Refusal> {
+    let is_file = |path: &ProjectPath| context.root().absolute(path).is_file();
+    if !within.is_empty() && within.iter().all(is_file) {
+        // Nobody has to look for what has a name already.
+        let mut files = within.to_vec();
+        sort(&mut files);
+        return Ok(Listed {
+            files,
+            ..Listed::default()
+        });
+    }
     Walk::new(context, everything).list(within)
 }
 
@@ -163,7 +173,7 @@ struct Walk<'a> {
     /// What Git tracks in it. Nothing when nobody needs it or can read it.
     tracked: Option<Tracked>,
     /// The number of the disk on which it begins. Only of one that says without opening them what lies in folders and
-    /// what state the files have, see [`apfs`].
+    /// what state the files have, see [`exact_disk`].
     disk: Option<u32>,
     everything: bool,
 }
@@ -187,7 +197,7 @@ impl<'a> Walk<'a> {
             prefix,
             repository,
             tracked: None,
-            disk: apfs(top),
+            disk: exact_disk(top),
             everything,
         }
     }
@@ -349,7 +359,7 @@ impl<'a> Walk<'a> {
             state,
         } in entries
         {
-            // On most Macs the disk gives it out under any spelling.
+            // On Windows and on most Macs the disk gives it out under any spelling.
             if name.eq_ignore_ascii_case(ATTRIBUTES) {
                 seen.attributes.push(begin.clone());
             }
@@ -500,7 +510,8 @@ impl<'a> Walk<'a> {
     /// What lies in a folder, when that is only what Git tracks. To open a folder costs more than to ask how many
     /// entries it has, and whether these few are there.
     fn only_tracked(&self, folder: &Folder, full: &Path, begin: &str) -> Option<Vec<Entry>> {
-        let tracked = self.tracked.as_ref().filter(|_| self.disk.is_some())?;
+        let tracked = self.tracked.as_ref();
+        let tracked = tracked.filter(|_| COUNTS_ENTRIES && self.disk.is_some())?;
         let mut entries = tracked_in(&tracked.files, begin)?;
         let count = match folder.entries {
             Some(count) => count,
@@ -542,8 +553,7 @@ impl<'a> Walk<'a> {
 
     /// The state of a file on this disk. Another one can have times that are not as exact.
     fn state(&self, there: &There) -> Option<State> {
-        let is_ours = there.kind == Kind::File && Some(there.disk) == self.disk;
-        is_ours.then_some(there.state)
+        there.state.filter(|_| Some(there.disk) == self.disk)
     }
 
     fn project_path(&self, path: &str) -> ProjectPath {
@@ -852,7 +862,7 @@ mod tests {
 
         let context = project.context();
         assert_eq!(list_in(&context), known_to_git_and_there(&project));
-        if cfg!(target_os = "macos") {
+        if COUNTS_ENTRIES {
             let mut walk = Walk::new(&context, false);
             walk.read_index();
             let is_known = |folder: &str| {
@@ -1058,6 +1068,8 @@ mod tests {
         };
         assert_eq!(within(&["src"], false), ["src/a.ts", "src/deep/b.ts"]);
         assert_eq!(within(&["src/deep", "src/a.out", "src"], false).len(), 3);
+        let files = ["src/a.ts", "gen/c.out", "src/a.ts"];
+        assert_eq!(within(&files, false), ["gen/c.out", "src/a.ts"]);
         // Who names an ignored folder wants to see it.
         assert_eq!(within(&["gen"], false), ["gen/c.out", "gen/c.ts"]);
         assert_eq!(within(&[], true).len(), 6);

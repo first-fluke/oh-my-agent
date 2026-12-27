@@ -29,9 +29,10 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
    the same proof. Nothing is left out in silence.
 2. Every started program ends with its question, also when the caller is killed. Memory and time are
    limited; reaching a limit is a refusal with that reason.
-3. Files are read as they are on disk now. On a Mac the text of a small file that nobody has changed since Git looked
-   at it comes out of Git's packs: it is the same, and to open the file would take longer. Lines and columns count from
-   1, a column is one character. Paths are relative to the root of the project, with `/` on every system.
+3. Files are read as they are on disk now. On a Mac and on Windows the text of a file that nobody has changed since Git
+   looked at it comes out of Git's packs, unless it is a large one: it is the same, and to open the file would take
+   longer. Lines and columns count from 1, a column is one character. Paths are relative to the root of the project,
+   with `/` on every system.
 4. Nothing is written into the project, and no question needs the network.
 
 ## Which files count
@@ -184,7 +185,9 @@ The parser of tree-sitter is C code and gets its memory from there as well.
 
 Small ones stay in the process until it ends. So what the process has does not fall when a compiler gives its memory
 back, and the limit of a question counts all of it. Whoever wants to know whether there is room for more takes off
-what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it forgets the files of a project.
+what lies free, `free_mb()`: `ty` before it begins anew, and `tsrs` before it forgets the files of a project. Git's packs
+lie in memory as well while a question reads them, and do not count: the system takes them back when somebody needs the
+room.
 
 ## Ask it
 
@@ -569,9 +572,12 @@ of them would cost more than the rest of the answer:
 - `references` in Dart: files that are not Dart, like `build.yaml`, `dartPluginClass` in `pubspec.yaml`, and the keys
   of `.arb` files.
 - `diagnostics` in Dart: errors in `lib/fix_data.yaml`.
-- Everything on a Mac: that a program has changed a text at the checkout (`filter` in `.gitattributes`), when it kept the
-  size of the text, and nobody has checked the file out again since the rule for it is gone. As long as the rule is there,
-  such a file is opened.
+- Everything on a Mac and on Windows: that a program has changed a text at the checkout (`filter` in `.gitattributes`),
+  when it kept the size of the text, and nobody has checked the file out again since the rule for it is gone. As long as
+  the rule is there, such a file is opened.
+- Everything on Windows: what a program has written into a file that it still has open, or under a second name of the
+  file (a hard link). The folder shows the old state of the file then, and `git status` can miss it as well, unless
+  somebody has turned `core.fscache` off.
 
 ## Benchmark
 

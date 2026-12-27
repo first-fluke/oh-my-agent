@@ -123,11 +123,17 @@ impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
 #[derive(Debug)]
 struct Texts {
     kept: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
-    /// Another way to them than to open the files, as soon as these are listed.
+    /// Another way to them than to open the files, as soon as all of these are listed.
     packs: OnceLock<Packs>,
+    /// The same for a part of the project that the question is about, when only that is listed.
+    packs_of_part: OnceLock<Packs>,
 }
 
 impl Texts {
+    fn packs(&self) -> Option<&Packs> {
+        self.packs.get().or_else(|| self.packs_of_part.get())
+    }
+
     fn read(&self, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.kept.get(path, || {
             let bytes = self.bytes(root, path, Vec::new())?;
@@ -142,7 +148,7 @@ impl Texts {
     /// The bytes of a file, in memory that can be there already.
     fn bytes(&self, root: &Root, path: &ProjectPath, mut room: Vec<u8>) -> Result<Vec<u8>, Unread> {
         let file = root.absolute(path);
-        let packs = self.packs.get();
+        let packs = self.packs();
         let found = packs.and_then(|packs| packs.read(path, &mut room));
         if found.is_some() {
             return Ok(room);
@@ -156,7 +162,7 @@ impl Texts {
 
     /// Somebody is going to read so many files.
     fn expect(&self, files: usize) {
-        if let Some(packs) = self.packs.get() {
+        if let Some(packs) = self.packs() {
             packs.expect(files);
         }
     }
@@ -218,6 +224,7 @@ impl Context {
             texts: Arc::new(Texts {
                 kept: Store::new(),
                 packs: OnceLock::new(),
+                packs_of_part: OnceLock::new(),
             }),
             outside: Store::new(),
         }
@@ -452,7 +459,13 @@ impl Context {
     }
 
     pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
-        let listed = self.listed.get_or_init(|| self.list(&[], false));
+        let listed = self.listed.get_or_init(|| {
+            let mut listed = files::list(self, &[], false)?;
+            if let Some(packs) = listed.packs.take() {
+                let _ = self.texts.packs.set(packs);
+            }
+            Ok(listed)
+        });
         listed.as_ref().map_err(Clone::clone)
     }
 
@@ -460,8 +473,8 @@ impl Context {
     pub(crate) fn list(&self, within: &[ProjectPath], everything: bool) -> Result<Listed, Refusal> {
         let mut listed = files::list(self, within, everything)?;
         if let Some(packs) = listed.packs.take() {
-            // Hardly any question has two lists, and what the first one says stays right.
-            let _ = self.texts.packs.set(packs);
+            // Hardly any question has two of these, and what the first one says stays right.
+            let _ = self.texts.packs_of_part.set(packs);
         }
         Ok(listed)
     }
@@ -729,6 +742,33 @@ mod tests {
 
     fn path(text: &str) -> ProjectPath {
         ProjectPath::new(text).unwrap()
+    }
+
+    /// To say what is wrong in one folder, somebody can need all files of the project.
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn a_question_about_a_part_that_needs_everything() {
+        for needs_all in [false, true] {
+            let files = [path("a/b.ts"), path("c.ts")];
+            let project = Project::new(&[("a/b.ts", "one"), ("c.ts", "two")]);
+            let commit = "commit -q --no-verify --no-gpg-sign -m a";
+            for arguments in ["init -q", "add .", commit, "repack -adq"] {
+                crate::testing::git(&project, "", arguments);
+            }
+            let context = project.context();
+            context.list(&[path("a")], false).unwrap();
+            if needs_all {
+                context.listed().unwrap();
+            }
+            context.texts.expect(1000);
+            let has_text = files.map(|file| {
+                // Now only the pack has it.
+                std::fs::remove_file(project.root().absolute(&file)).unwrap();
+                let text = context.texts.bytes(project.root(), &file, Vec::new());
+                text.is_ok()
+            });
+            assert_eq!(has_text, [true, needs_all]);
+        }
     }
 
     #[test]

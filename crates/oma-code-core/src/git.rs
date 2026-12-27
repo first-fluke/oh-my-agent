@@ -39,8 +39,9 @@ pub(crate) struct Blob {
 /// The name of an object, which is the SHA-1 of what is in it.
 pub(crate) type Id = [u8; 20];
 
-/// To unpack a larger file costs as much as to open it.
-const LARGEST: u32 = 32 * 1024;
+/// To unpack a larger file costs as much as to open it. On Windows that is only so for one that was opened before: the first
+/// time a virus scanner reads it, which takes far longer than to unpack it, and most questions come soon after a checkout.
+pub(crate) const LARGEST: u32 = if cfg!(windows) { 512 } else { 32 } * 1024;
 
 impl Repository {
     /// The repository whose worktree begins in this folder.

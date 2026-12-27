@@ -2,22 +2,27 @@
 //! user, and files that need not be opened.
 
 #[cfg(not(target_os = "macos"))]
+use std::{io, path::Path};
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod elsewhere;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(windows)]
+mod ntfs;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(not(target_os = "macos"))]
-pub use elsewhere::clone_file;
-#[cfg(not(target_os = "macos"))]
-pub(crate) use elsewhere::{Mapped, apfs, inside, map, there, unpack};
+#[cfg(not(any(target_os = "macos", windows)))]
+pub(crate) use elsewhere::{Mapped, exact_disk, inside, map, there, unpack};
 #[cfg(target_os = "macos")]
 pub use macos::clone_file;
 #[cfg(target_os = "macos")]
-pub(crate) use macos::{Mapped, apfs, inside, map, there, unpack};
+pub(crate) use macos::{Mapped, exact_disk, inside, map, there, unpack};
+#[cfg(windows)]
+pub(crate) use ntfs::{Mapped, exact_disk, inside, map, there, unpack};
 #[cfg(unix)]
 pub use unix::own_folder;
 #[cfg(unix)]
@@ -26,6 +31,18 @@ pub(crate) use unix::{Group, nobody_reads, own_memory, spawn, total_memory};
 pub use windows::own_folder;
 #[cfg(windows)]
 pub(crate) use windows::{Group, nobody_reads, own_memory, spawn, total_memory};
+
+/// Only a disk of a Mac can do this for certain without a copy of the whole content.
+///
+/// # Errors
+/// Always.
+#[cfg(not(target_os = "macos"))]
+pub fn clone_file(_: &Path, _: &Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+/// Does the system say how many entries a folder has, see [`There::entries`]?
+pub(crate) const COUNTS_ENTRIES: bool = cfg!(target_os = "macos");
 
 /// What a name in a folder stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +54,11 @@ pub(crate) enum Kind {
 }
 
 /// What is not the same any more when somebody has written to a file or has put another one in its place. Git's index has
-/// all of this too, with 32 bits for each number.
+/// all of this too, with 32 bits for each number. On Windows Git writes down when a file was made where others write down
+/// when it was changed, and there it has no number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct State {
-    /// When somebody has done anything with it, in seconds and nanoseconds. Nobody can set this back.
+    /// When somebody has done anything with it, in seconds and nanoseconds. No program sets this back.
     pub(crate) changed: [u32; 2],
     /// When somebody has written to it.
     pub(crate) written: [u32; 2],
@@ -55,9 +73,10 @@ pub(crate) struct There {
     pub(crate) kind: Kind,
     /// How many entries a folder has.
     pub(crate) entries: u32,
-    /// The number of the disk on which it lies, see [`apfs`].
+    /// The number of the disk on which it lies, see [`exact_disk`].
     pub(crate) disk: u32,
-    pub(crate) state: State,
+    /// The state of a file. Nothing when it does not show for sure whether somebody has changed the file.
+    pub(crate) state: Option<State>,
 }
 
 /// How much memory this process uses, in MB. Above its limit [`guard`](crate::Context::guard) ends the question, and
