@@ -202,6 +202,19 @@ impl Tokens {
             .partition_point(|token| (token.from as usize) < offset)
     }
 
+    /// The next place where something stands, behind spaces and comments.
+    pub fn next_code(&self, all: Range<usize>) -> usize {
+        let mut rest = &self.source.as_str()[all.clone()];
+        loop {
+            // A backslash joins two lines.
+            rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\\');
+            if !rest.starts_with('#') {
+                return all.end - rest.len();
+            }
+            rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
+        }
+    }
+
     /// What stands between these signs, where no bracket is around them.
     fn parts(&self, all: &Range<usize>, signs: &[&str]) -> Vec<Range<usize>> {
         let tokens = self.from(all.start)..self.from(all.end);
@@ -329,13 +342,13 @@ impl<'t> Texts<'t> {
             return self.of(inside);
         }
         let mut pieces = Vec::new();
-        let mut at = self.next(all.clone());
+        let mut at = tokens.next_code(all.clone());
         while at < all.end {
             let Some((piece, end)) = self.text(at) else {
                 return BTreeSet::new();
             };
             pieces.push(piece);
-            at = self.next(end..all.end);
+            at = tokens.next_code(end..all.end);
         }
         self.joined(pieces)
     }
@@ -362,19 +375,6 @@ impl<'t> Texts<'t> {
             }
         }
         texts
-    }
-
-    /// The next place where something stands, behind spaces and comments.
-    fn next(&self, all: Range<usize>) -> usize {
-        let mut rest = &self.tokens.source.as_str()[all.clone()];
-        loop {
-            // A backslash joins two lines.
-            rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\\');
-            if !rest.starts_with('#') {
-                return all.end - rest.len();
-            }
-            rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
-        }
     }
 
     /// The text between quotes that begins here, and where it ends. Nothing when it can be no name of a module.

@@ -907,8 +907,11 @@ impl Search<'_> {
                 }
                 UseKind::Declaration
             } else {
-                let token = tokens.at(spot.offset);
-                token.map_or(UseKind::Use, |token| kind::kind(&tokens, token, self.asked))
+                match tokens.at(spot.offset) {
+                    Some(token) => kind::kind(&tokens, token, self.asked),
+                    None if tokens.piece(spot.offset).is_some() => UseKind::Text,
+                    None => UseKind::Use,
+                }
             };
             let place = Place {
                 path: spot.path.clone(),

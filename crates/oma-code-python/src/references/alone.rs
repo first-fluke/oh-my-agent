@@ -356,21 +356,27 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         (builtin && !tokens.is(comma + 1, "*") && next < token).then_some(false)
     }
 
-    /// Does a known function look for what this text says, by its whole path?
-    fn is_followed(&self, read: &Read, token: usize) -> bool {
-        let tokens = &read.tokens;
-        let is_known = |called| match self.origins.at(read, called) {
+    /// Does this function look for the first argument by its whole path?
+    fn follows(&self, read: &Read, called: usize) -> bool {
+        match self.origins.at(read, called) {
             Origin::Foreign(whole) => {
                 BY_PATH.contains(&whole.strip_prefix("unittest.").unwrap_or(&whole))
             }
             _ => crate::fixtures::patches(read, called) == Some(true),
-        };
+        }
+    }
+
+    /// Does a known function look for what this text says, by its whole path?
+    fn is_followed(&self, read: &Read, token: usize) -> bool {
+        let tokens = &read.tokens;
         let open = tokens.bracket(token);
         open.is_some_and(|open| {
             token == open + 1
                 && tokens.is(open, "(")
                 && matches!(tokens.text(token + 1), ")" | ",")
-                && open.checked_sub(1).is_some_and(is_known)
+                && open
+                    .checked_sub(1)
+                    .is_some_and(|called| self.follows(read, called))
         })
     }
 

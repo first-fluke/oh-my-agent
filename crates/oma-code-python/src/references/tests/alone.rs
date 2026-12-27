@@ -841,6 +841,77 @@ def test_others(): ...
     ]);
 }
 
+/// The position of a name in the answer is in the piece that contains it, even on another line.
+#[test]
+fn a_path_in_pieces() {
+    check(&[
+        ("shop/__init__.py", ""),
+        (
+            "shop/cart.py",
+            r"
+class Cart:
+    size = 1  # is:Cart/size
+cart = Cart()  # is:cart
+class Other:
+    size = 2
+other = Other()
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch as replace
+replace('shop.cart' '.cart.size')  # use:cart use:Cart/size
+replace(
+    'shop.'  # first the package
+    'cart.cart'  # use:cart
+    '.size', 1  # use:Cart/size
+)
+replace('sho' + 'p.cart.' + 'cart.size')  # use:cart use:Cart/size
+replace('shop.cart' '.other.size')
+replace('shop.cart' '.cart.size' 's')  # use:cart
+replace('shop.cart' f'.other' '.cart.size')
+replace('shop.cart', '.cart.size')
+",
+        ),
+    ]);
+}
+
+#[test]
+fn a_path_that_begins_with_the_name_of_this_module() {
+    check(&[
+        (
+            "test_first.py",
+            r"
+from unittest.mock import patch
+class Cart:
+    size = 1  # is:Cart/size
+cart = Cart()  # is:cart
+patch(f'{__name__}.cart.size')  # use:cart use:Cart/size
+patch(f'{__name__}.cart' '.size')  # use:cart use:Cart/size
+def test_cart(monkeypatch):
+    monkeypatch.setattr(f'{__name__}.cart.size', 2)  # use:cart use:Cart/size
+print(f'{__name__}.cart.size')
+patch(f'other.{__name__}.cart.size')
+patch(f'{__name__!r}.cart.size')
+patch(f'{__name__}.cart.size{suffix}')
+def change(__name__):
+    patch(f'{__name__}.cart.size')  # open:cart open:Cart/size
+",
+        ),
+        (
+            "test_second.py",
+            r"
+from unittest.mock import patch
+class Cart:
+    size = 2
+cart = Cart()
+patch(f'{__name__}.cart.size')
+",
+        ),
+    ]);
+}
+
 /// The first names of a path are modules, and these are no members of anything.
 #[test]
 fn a_package_with_the_name_of_a_member() {
