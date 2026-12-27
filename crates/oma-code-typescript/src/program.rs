@@ -19,7 +19,7 @@ use oma_code_memory::free_mb;
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
-use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
+use tsrs_checker::{ContextFlags, MappedType, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
 use tsrs_core::{CheckerLifetime, P, with_checker_lifetime};
@@ -251,6 +251,13 @@ impl Handle {
     /// The path of the file, see [`File`].
     pub fn file(&self) -> &str {
         self.parsed.file.path().as_str()
+    }
+
+    /// Does it stand somewhere in the other one?
+    pub fn is_inside(&self, other: &Self) -> bool {
+        let (file, begin, Reverse(end), _) = self.place();
+        let (outer, from, Reverse(to), _) = other.place();
+        file == outer && from <= begin && end <= to
     }
 
     fn place(&self) -> (&str, u32, Reverse<u32>, u32) {
@@ -1485,6 +1492,65 @@ impl<'c> Checker<'c> {
         })
     }
 
+    /// Is this the type of one name, like `"total"`?
+    pub fn is_name(&self, of: &Type) -> bool {
+        tsrs_checker::is_type_usable_as_property_name_exported(of.it)
+    }
+
+    /// The property that such a name means.
+    pub fn property_by(&self, of: &Type, name: &Type) -> Reply<Option<Symbol>> {
+        let name = tsrs_checker::get_property_name_from_type_exported(name.it);
+        let found = self.ask_about(&of.of, "property", |checker| {
+            checker.get_property_of_type_exported(of.it, &name)
+        })?;
+        Ok(found.map(|symbol| self.symbol(symbol)))
+    }
+
+    /// The shop and the key in `Shop[K]`, as long as only a call says what they are.
+    pub fn indexed(&self, of: &Type) -> Option<[Type; 2]> {
+        let is_indexed = of.it.flags().intersects(TypeFlags::IndexedAccess);
+        let both = is_indexed.then(|| of.it.as_indexed_access_type())?;
+        Some([both.object_type()?, both.index_type()?].map(|it| self.type_(it)))
+    }
+
+    /// The `S` of `keyof S`, as long as only a call says what it is.
+    pub fn named_by(&self, of: &Type) -> Option<Type> {
+        let is_named = of.it.flags().intersects(TypeFlags::Index);
+        let it = is_named.then(|| of.it.as_index_type().target())??;
+        Some(self.type_(it))
+    }
+
+    /// The names of a mapped type and what each of them has: `keyof S` and `S[N]` for `{ [N in keyof S]: S[N] }`. Only as long
+    /// as a call says which names these are: until then the type has no member.
+    pub fn mapped(&self, of: &Type) -> Reply<Vec<Type>> {
+        let found = self.ask_about(&of.of, "a mapped type", |checker| {
+            if !checker.is_generic_mapped_type(of.it) {
+                return [None, None];
+            }
+            MappedType::resolve_components(checker, of.it);
+            let mapped = of.it.as_mapped_type();
+            [mapped.constraint_type(), mapped.template_type()]
+        })?;
+        Ok(found
+            .into_iter()
+            .flatten()
+            .map(|it| self.type_(it))
+            .collect())
+    }
+
+    /// The type `S` where a condition stands around it, as in `S extends Shop ? S["cart"] : never`, and what that says about
+    /// it.
+    pub fn behind_condition(&self, of: &Type) -> Option<[Type; 2]> {
+        let is_behind = of.it.flags().intersects(TypeFlags::Substitution);
+        let both = is_behind.then(|| of.it.as_substitution_type())?;
+        Some([both.base_type()?, both.subst_constraint()?].map(|it| self.type_(it)))
+    }
+
+    /// Does a type parameter still decide which of two types it is, as in `ReturnType<T>`?
+    pub fn is_undecided(&self, of: &Type) -> bool {
+        of.it.flags().intersects(TypeFlags::Conditional)
+    }
+
     pub fn indexes(&self, of: &Type) -> Reply<Vec<Index>> {
         let ask =
             |checker: &mut tsrs_checker::Checker| checker.get_index_infos_of_type_exported(of.it);
@@ -1534,6 +1600,39 @@ impl<'c> Checker<'c> {
         }
         let ask = |checker: &mut tsrs_checker::Checker| checker.get_type_arguments_exported(of.it);
         Ok(self.all_types(self.ask_about(&of.of, "arguments", ask)?))
+    }
+
+    /// The type parameters for which these arguments stand.
+    pub fn written_for(&self, of: &Type) -> Vec<Type> {
+        let written = of
+            .target()
+            .and_then(|target| target.try_as_interface_type());
+        written.map_or(Vec::new(), |written| {
+            self.all_types(written.type_parameters())
+        })
+    }
+
+    /// The type parameters of a class, an interface or another name for a type.
+    pub fn parameters_of(&self, of: &Symbol) -> Reply<Vec<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_local_type_parameters_of_class_or_interface_or_type_alias_exported(of.it)
+        };
+        Ok(self.all_types(&self.ask_about(&of.of, "type parameters", ask)?))
+    }
+
+    /// The type parameters of a function, and what the compiler has put in their place for a call.
+    pub fn filled_in(&self, of: &Signature) -> Reply<[Vec<Type>; 2]> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_type_arguments_for_resolved_signature(of.it)
+        };
+        let given = self.ask_about(&of.of, "type arguments", ask)?;
+        Ok([self.type_parameters(of), self.all_types(&given)])
+    }
+
+    /// The type parameters of a function, as somebody has written it.
+    pub fn type_parameters(&self, of: &Signature) -> Vec<Type> {
+        let written = of.it.target().unwrap_or(of.it);
+        self.all_types(written.type_parameters())
     }
 
     /// What comes back from a function.
@@ -1615,6 +1714,16 @@ impl<'c> Checker<'c> {
         };
         Ok(self
             .ask_about(&of.of, "constraint", ask)?
+            .map(|it| self.type_(it)))
+    }
+
+    /// What stands for a type parameter when nobody gives anything for it: `T = Cart`.
+    pub fn default_of(&self, of: &Type) -> Reply<Option<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_default_from_type_parameter_exported(of.it)
+        };
+        Ok(self
+            .ask_about(&of.of, "default", ask)?
             .map(|it| self.type_(it)))
     }
 
@@ -1949,8 +2058,9 @@ mod tests {
             for member in tree.root().below() {
                 let owner = member.parent();
                 let is_named = [Kind::METHOD_SIGNATURE, Kind::PROPERTY_SIGNATURE];
+                let is_made = member.kind() == Kind::CONSTRUCT_SIGNATURE;
                 let (of, name) = (owner.child(Part::Name), member.child(Part::Name));
-                if !is_named.contains(&member.kind()) || of.is_missing() {
+                if !(is_named.contains(&member.kind()) || is_made) || of.is_missing() {
                     continue;
                 }
                 let (of, name) = (of.text(), name.text());
@@ -1964,11 +2074,17 @@ mod tests {
                     format!("<{types}>")
                 };
                 let number = names.len();
-                probe += &format!("declare const a{number}: {of}{types}; a{number}.");
+                probe += &format!("declare const a{number}: {of}{types}; ");
+                // `new Promise(…)` has no name of its own: then the value itself is asked for.
+                let (before, asked) = match is_made {
+                    true => (String::new(), format!("a{number}")),
+                    false => (format!("a{number}."), name.to_string()),
+                };
+                probe += &before;
                 let begin = u32::try_from(probe.len()).unwrap();
-                places.push(begin..begin + u32::try_from(name.len()).unwrap());
-                probe += &format!("{name};\n");
-                names.push(format!("{of}/{name}"));
+                places.push(begin..begin + u32::try_from(asked.len()).unwrap());
+                probe += &format!("{asked};\n");
+                names.push(format!("{of}/{}", if is_made { "new" } else { &name }));
             }
         }
         let folder = Folder::new(&[("a.ts", &probe)]);
@@ -1988,6 +2104,12 @@ mod tests {
             let count = |symbol: &Option<Symbol>| {
                 let symbol = symbol.as_ref();
                 let forms = symbol.map_or(&[][..], |symbol| &symbol.declarations);
+                if let Some(value) =
+                    symbol.filter(|_| forms[0].kind() == Kind::VARIABLE_DECLARATION)
+                {
+                    let type_ = checker.type_of(value)?.unwrap();
+                    return Ok((checker.signatures(&type_, true)?.len(), 0));
+                }
                 let mut guards = 0;
                 for form in forms {
                     let file = checker.file_by(form.file())?;
@@ -2008,8 +2130,13 @@ mod tests {
         let all = names.iter().zip(small.iter().zip(&real));
         for (name, (small, real)) in all {
             // The other form takes an `Iterable`, which is no name of the small library. Such a call has the
-            // type `unknown` there, and then the question goes on.
-            let less = usize::from(name == "PromiseConstructor/all");
+            // type `unknown` there, and then the question goes on. And whatever makes a date or an error, the same comes out.
+            let known = [
+                "PromiseConstructor/all",
+                "DateConstructor/new",
+                "ErrorConstructor/new",
+            ];
+            let less = usize::from(known.contains(&&**name));
             assert_eq!(
                 (small.0 + less, small.1),
                 *real,

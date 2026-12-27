@@ -6,6 +6,7 @@ mod calls;
 mod forms;
 mod found;
 mod joined;
+mod keyed;
 mod kin;
 mod picked;
 
@@ -13,6 +14,7 @@ use calculated::is_calculated;
 use forms::returned;
 pub use forms::{called, parameters};
 use found::can_find;
+pub use keyed::Given;
 
 use std::rc::Rc;
 use std::slice;
@@ -21,7 +23,7 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::branch::BRANCHES;
 use super::compare::{Sides, is_known};
-use super::guards::{By, Test, member, owner, reference, way};
+use super::guards::{By, Test, field, member, owner, reference, way};
 use super::{Choice, Lack, Ordered, Seen, Step, Typed, Walk};
 use crate::class::is_class;
 use crate::doubt::is_missing;
@@ -29,7 +31,9 @@ use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
 use crate::property::Proposed;
-use crate::role::{Role, bare_key, import_path, is_import_path, is_pattern, key};
+use crate::role::{
+    Role, bare_key, import_path, is_import_path, is_pattern, is_spelled, key, spelled,
+};
 use crate::statements::{ALL, DEFAULT};
 use crate::tree::Node;
 use crate::ways::{FILE, Import, Way};
@@ -66,15 +70,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Declared(_) => look.declared(node),
         Step::Parameters(_) => look.parameters(node)?,
         Step::Call(_) => look.call(node)?,
-        Step::Taken(_, name) => {
-            let type_ = checker.type_at(&file, node)?;
-            if look.typed(type_.as_ref())? {
-                look.go(Step::Declared, node.parent());
-            }
-            let lack = look.without(type_.as_ref(), name)?;
-            let found = look.property(type_, name, lack)?;
-            look.narrowed(taken_apart(node), Some((name, &found)))?;
-        }
+        Step::Taken(_, name) => look.taken_out(node, name)?,
         Step::Expected(_, name) => {
             let type_ = checker.expected_at(&file, node)?;
             if look.typed(type_.as_ref())? {
@@ -127,8 +123,9 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         Step::Calculated(_) => look.calculated(node)?,
         Step::Constant(_) => look.constant(node)?,
         Step::Kin(_) => look.kin(node)?,
-        // These are for `Walk::branch`.
-        Step::Branch(_) => {}
+        Step::Through(_) => look.through(node)?,
+        // These are for `Walk::branch` and `Walk::keys`.
+        Step::Branch(_) | Step::Keyed(_) => {}
     }
     Ok(look.seen)
 }
@@ -170,6 +167,8 @@ pub const TYPES: [Kind; 6] = [
     Kind::JS_TYPE_ALIAS_DECLARATION,
     Kind::ENUM_DECLARATION,
 ];
+
+const CLASSES: [Kind; 2] = [Kind::CLASS_DECLARATION, Kind::CLASS_EXPRESSION];
 
 /// What several files can declare together.
 const GROWING: [Kind; 5] = [
@@ -213,6 +212,9 @@ const JOINING: [Kind; 4] = [
 
 /// The types that say what a tag gives, and which tags there are.
 const TAGS: [&str; 2] = ["Element", "IntrinsicElements"];
+
+/// The functions that give something in a loop, and that take what `yield` gives back.
+const STEPS: [&str; 3] = ["next", "return", "throw"];
 
 /// Names that nobody declares.
 pub const WITHOUT_DECLARATION: [&str; 4] = ["undefined", "globalThis", "arguments", "const"];
@@ -301,7 +303,14 @@ impl<'l> Look<'l, '_> {
                 if name.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
                     self.go(Step::Shorthand, name.parent());
                 }
-                if !is_pattern(object) {
+                if is_pattern(object) {
+                    for type_ in self.apart(object)? {
+                        self.typed(Some(&type_))?;
+                        let found = self.checker.declared_in(Some(type_), &name.text())?;
+                        self.belong(&found)?;
+                        self.meant_all(&found)?;
+                    }
+                } else {
                     let found = self.keyed(object, &name.text())?;
                     self.meant_all(&found)?;
                 }
@@ -327,6 +336,34 @@ impl<'l> Look<'l, '_> {
             Role::Value => {}
         }
         Ok(())
+    }
+
+    /// Goes on at the property that a pattern takes out of something.
+    fn taken_out(&mut self, pattern: Node<'l>, name: &str) -> Reply<()> {
+        let mut all = Vec::new();
+        for type_ in self.apart(pattern)? {
+            // From a pattern without a declaration the way goes on upwards by itself.
+            if self.typed(Some(&type_))? && !is_pattern(pattern) {
+                self.go(Step::Declared, pattern.parent());
+            }
+            let lack = self.without(Some(&type_), name)?;
+            all.extend(self.property(Some(type_), name, lack)?);
+        }
+        self.narrowed(taken_apart(pattern), Some((name, &all)))
+    }
+
+    /// The types that a pattern takes apart. One without a declaration, as in `({ cart } = shop)`, can have several.
+    fn apart(&mut self, pattern: Node<'l>) -> Reply<Vec<Type>> {
+        if !is_pattern(pattern) {
+            return Ok(Vec::from_iter(self.checker.type_at(self.file, pattern)?));
+        }
+        let taken = self.checker.taken_apart(self.file, pattern)?;
+        let all = taken.exact.into_iter().chain(taken.defaults);
+        let all: Vec<_> = all.chain(taken.loose).collect();
+        if all.is_empty() {
+            self.seen.lacks.push(Lack::Unknown);
+        }
+        Ok(all)
     }
 
     /// Goes on at the type of a value whose members matter. The compiler finds it also where no name leads to it: by a
@@ -383,6 +420,14 @@ impl<'l> Look<'l, '_> {
                 Kind::CLASS_EXPRESSION,
                 Kind::INTERFACE_DECLARATION,
             ];
+            let class = declared.iter().filter(is_own);
+            let class = class.filter(|one| CLASSES.contains(&one.kind()));
+            for class in class.take(1) {
+                // `typeof Shop`: what `new` takes belongs to it, too.
+                if !self.checker.signatures(&part, true)?.is_empty() {
+                    typed.steps.push(Step::Parameters(class.clone()));
+                }
+            }
             let mut own = declared.iter().filter(is_own);
             if let Some(own) = own.find(|one| has_bases.contains(&one.kind())) {
                 typed.steps.push(self.by_name(own)?);
@@ -439,7 +484,7 @@ impl<'l> Look<'l, '_> {
         }
         self.names(object);
         for entry in object.children() {
-            let expected = Step::Expected(self.at(object), key(entry).text().into_owned());
+            let expected = Step::Expected(self.at(object), spelled(entry));
             self.seen.next.push(expected);
         }
         Ok(())
@@ -577,6 +622,11 @@ impl<'l> Look<'l, '_> {
     /// Goes on at what a name means.
     fn name(&mut self, name: Node<'l>, is_called: bool) -> Reply<()> {
         let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
+        let declared = name.parent();
+        self.seen.is_by_value = TYPES.contains(&declared.kind())
+            && declared.child(Part::Name) == name
+            && !self.checker.is_built_in(&self.file.key)
+            && !is_taken_by_name(self.file, declared);
         if let Role::Property(left) = Role::of(name) {
             self.seen.is_typed = true;
             self.typed_owner(left)?;
@@ -586,6 +636,10 @@ impl<'l> Look<'l, '_> {
                 self.names(left);
             }
         } else {
+            if let Role::Indexed(of) = Role::of(name) {
+                self.seen.is_typed = true;
+                self.by_spelled(of)?;
+            }
             self.tested(name, symbol.as_ref())?;
         }
         let value = match Role::of(name) {
@@ -625,10 +679,19 @@ impl<'l> Look<'l, '_> {
     }
 
     fn leads(&mut self, symbol: Option<Symbol>, name: Node<'l>, is_called: bool) -> Reply<()> {
-        match self.target(symbol, name)? {
-            Some(target) => self.declarations(&target, is_called),
-            None => Ok(()),
+        let Some(target) = self.target(symbol, name)? else {
+            return Ok(());
+        };
+        self.declarations(&target, is_called)?;
+        if !is_called && is_given(name) {
+            let own = |one: &Handle| !self.checker.is_built_in(one.file());
+            let mut classes = target.declarations;
+            classes.retain(|one| CLASSES.contains(&one.kind()) && own(one));
+            self.seen
+                .next
+                .extend(classes.into_iter().map(Step::Parameters));
         }
+        Ok(())
     }
 
     /// What is missing when a type has no property with this name that somebody declares?
@@ -1051,10 +1114,7 @@ impl<'l> Look<'l, '_> {
             if !parent.child(Part::Type).is_missing() {
                 return false;
             }
-            if !parent.child(Part::AsteriskToken).is_missing() && !self.checker.has_library() {
-                // `function* load()` gives a type of the library, and the small one does not have it.
-                self.seen.lacks.push(Lack::Global("Generator".to_owned()));
-            }
+            self.yields(parent);
             if !can_find(self.file, parent).is_empty() {
                 self.go(Step::Found, parent);
             }
@@ -1065,12 +1125,26 @@ impl<'l> Look<'l, '_> {
                 return false;
             }
         }
+        if parent.kind() == Kind::TYPE_LITERAL && is_step(node) {
+            self.go(Step::Through, node);
+        }
         match node.kind() {
             Kind::IDENTIFIER | Kind::PRIVATE_IDENTIFIER => self.word(node),
             Kind::STRING_LITERAL | Kind::NO_SUBSTITUTION_TEMPLATE_LITERAL => self.text(node),
             Kind::ELEMENT_ACCESS_EXPRESSION => {
                 self.pick(node);
                 self.as_whole(node);
+                let key = member(node);
+                if !key.is_quoted() && key.kind() != Kind::NUMERIC_LITERAL {
+                    self.go(Step::Keyed, node);
+                }
+            }
+            // Those of the small library pass on what the shelf has by its names.
+            Kind::INDEXED_ACCESS_TYPE
+                if !is_spelled(node.child(Part::IndexType))
+                    && !self.checker.is_small_library(&self.file.key) =>
+            {
+                self.go(Step::Keyed, node);
             }
             Kind::THIS_KEYWORD => {
                 self.as_whole(node);
@@ -1130,7 +1204,12 @@ impl<'l> Look<'l, '_> {
             Kind::YIELD_EXPRESSION => {
                 // Whoever takes what is given away says what comes back.
                 let function = node.above().find(|outer| FUNCTIONS.contains(&outer.kind()));
-                self.names(function.unwrap_or(node.missing()).child(Part::Type));
+                let function = function.unwrap_or(node.missing());
+                let result = function.child(Part::Type);
+                self.names(result);
+                if result.is_missing() && is_inline(function) {
+                    self.go(Step::Around, function);
+                }
                 // `yield* load()`
                 return !node.child(Part::AsteriskToken).is_missing();
             }
@@ -1155,6 +1234,14 @@ impl<'l> Look<'l, '_> {
             _ => {}
         }
         true
+    }
+
+    /// `function* () {}` gives a type of the library, and the small one does not have it. The compiler needs it also to know
+    /// what is expected of what the function yields.
+    fn yields(&mut self, function: Node) {
+        if !function.child(Part::AsteriskToken).is_missing() && !self.checker.has_library() {
+            self.seen.lacks.push(Lack::Global("Generator".to_owned()));
+        }
     }
 
     fn word(&mut self, word: Node<'l>) {
@@ -1337,9 +1424,10 @@ impl<'l> Look<'l, '_> {
                 self.join(node);
                 let pattern = node.parent();
                 if pattern.kind() == Kind::OBJECT_BINDING_PATTERN {
-                    let taken = Step::Taken(self.at(pattern), key(node).text().into_owned());
+                    let taken = Step::Taken(self.at(pattern), spelled(node));
                     self.seen.next.push(taken);
                 }
+                self.by_entry(node);
                 self.go(Step::Declared, pattern.parent());
             }
             Kind::SHORTHAND_PROPERTY_ASSIGNMENT => self.go(Step::Shorthand, node),
@@ -1384,33 +1472,93 @@ impl<'l> Look<'l, '_> {
         }
     }
 
+    /// What a loop goes through. `for await (const cart of carts)` waits for each of them, too: as the library says.
+    fn looped(&mut self, whole: Node<'l>) {
+        let holder = whole.parent();
+        let is_loop = holder.kind() == Kind::FOR_OF_STATEMENT;
+        let is_waiting =
+            is_loop && holder.children().next() != Some(holder.child(Part::Initializer));
+        if is_waiting && !self.checker.has_library() {
+            self.seen
+                .lacks
+                .push(Lack::Global("AsyncIterable".to_owned()));
+        }
+        self.names(whole);
+    }
+
     /// Goes on at the members that somebody can use without writing their names: `[name: string]: Cart`,
-    /// `(cart: Cart): void`, `[names.total]: number`, `*[Symbol.iterator]()`.
+    /// `(cart: Cart): void`, `[names.total]: number`, `*[Symbol.iterator]()`. `await` calls `then`, and a loop calls [`STEPS`].
+    /// What stands in a list has a number, and the `length` of a type says whether it is like a tuple.
     fn nameless(&mut self, type_: Node<'l>) {
+        let is_own = !self.checker.is_built_in(&self.file.key);
         for member in type_.children() {
             let name = member.child(Part::Name);
             let is_computed = name.kind() == Kind::COMPUTED_PROPERTY_NAME;
             if is_computed {
                 self.computed(name);
             }
+            let spelled = spelled(member);
+            let is_waited = is_own && spelled == "then";
+            let is_step = is_own && is_step(member);
+            let is_number = spelled.starts_with(|first: char| first.is_ascii_digit());
+            let is_in_list = is_own && (is_number || spelled == "length");
             let is_called =
                 [Kind::CALL_SIGNATURE, Kind::CONSTRUCT_SIGNATURE].contains(&member.kind());
+            let is_called = is_called || is_waited || is_step;
             if is_called {
                 self.go(Step::Parameters, member);
             }
-            if is_computed || is_called || member.kind() == Kind::INDEX_SIGNATURE {
+            if is_computed || is_called || is_in_list || member.kind() == Kind::INDEX_SIGNATURE {
                 self.go(Step::Declared, member);
+            }
+            if is_step {
+                self.go(Step::Through, member);
             }
         }
     }
 
+    /// Goes on at the `value` of what comes out of `[Symbol.iterator]()` and `next()`, also when a loop waits for that. `done`
+    /// says whether the loop gets it.
+    fn through(&mut self, member: Node<'l>) -> Reply<()> {
+        self.seen.is_typed = true;
+        let mut functions = Vec::from_iter(self.checker.type_at(self.file, member)?);
+        let mut seen = HashSet::default();
+        while let Some(function) = functions.pop() {
+            let mut given = Vec::new();
+            for form in self.checker.signatures(&function, false)? {
+                given.extend(self.checker.result(&form)?);
+            }
+            for one in std::mem::take(&mut given) {
+                given.extend(self.checker.arguments(&one)?);
+                given.push(one);
+            }
+            for one in given.into_iter().filter(|one| seen.insert(one.clone())) {
+                self.typed(Some(&one))?;
+                for name in ["value", "done"] {
+                    self.property(Some(one.clone()), name, None)?;
+                }
+                for name in STEPS {
+                    let next = self.checker.property(&one, name)?;
+                    let next = next.map_or(Ok(None), |next| self.checker.type_of(&next))?;
+                    functions.extend(next);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// `[names.total]` can hide a member of the class above. When nobody knows `names`, the compiler takes that
-    /// one.
+    /// one. Loops and lists call `[Symbol.iterator]`, and only the library says that this is its name. Without the
+    /// library the compiler knows what comes out of a real list, and for everything else it says `any`.
     fn computed(&mut self, name: Node<'l>) {
         let of = name.child(Part::Expression);
         if of.child(Part::Expression).text() != "Symbol" {
             self.choose(Choice::Here);
             self.names(of);
+        } else if self.checker.has_library() {
+            self.go(Step::Through, name.parent());
+        } else {
+            self.seen.lacks.push(Lack::Global("Symbol".to_owned()));
         }
     }
 
@@ -1429,17 +1577,21 @@ impl<'l> Look<'l, '_> {
                 self.go(step, node.parent());
             }
             Kind::PARAMETER if node.parent().kind() == Kind::SET_ACCESSOR => {
-                let name = node.parent().child(Part::Name).text();
+                // `[KEY]` has the same name when it is written in the same way.
+                let name = |accessor: Node<'l>| match spelled(accessor) {
+                    name if name.is_empty() => key(accessor).source().to_owned(),
+                    name => name,
+                };
                 let members = node.parent().parent().children();
                 let mut getters = members.filter(|one| one.kind() == Kind::GET_ACCESSOR);
-                if let Some(getter) = getters.find(|one| one.child(Part::Name).text() == name) {
+                if let Some(getter) = getters.find(|one| name(*one) == name(node.parent())) {
                     self.go(Step::Declared, getter);
                 }
             }
             Kind::VARIABLE_DECLARATION
                 if [Kind::FOR_OF_STATEMENT, Kind::FOR_IN_STATEMENT].contains(&holder.kind()) =>
             {
-                self.names(holder.child(Part::Expression));
+                self.looped(holder.child(Part::Expression));
             }
             // `let cart; cart = load();`, `const carts = []; carts.push(load());`
             Kind::VARIABLE_DECLARATION if says_nothing(value) => {
@@ -1448,7 +1600,9 @@ impl<'l> Look<'l, '_> {
             }
             Kind::PROPERTY_DECLARATION if value.is_missing() => {
                 self.join(node);
-                self.assigned(&format!("this.{}", node.child(Part::Name).text()));
+                if let Some(way) = field(node) {
+                    self.assigned(&way);
+                }
             }
             _ => {}
         }
@@ -1456,8 +1610,13 @@ impl<'l> Look<'l, '_> {
 
     /// Everything that the file assigns to a variable or a field.
     fn assigned(&mut self, way: &str) {
-        for value in self.file.guards().assigned(way) {
-            self.names(self.file.tree.node(*value));
+        let guards = self.file.guards();
+        for value in guards.assigned(way) {
+            // Also for `for (cart of carts)`.
+            self.looped(self.file.tree.node(*value));
+        }
+        for target in guards.placed(way) {
+            self.go(Step::Around, self.file.tree.node(*target));
         }
     }
 }
@@ -1483,6 +1642,35 @@ pub fn plain(node: Node) -> Node {
         inner = inner.child(Part::Expression);
     }
     inner
+}
+
+/// Does somebody get what has this name, as in `make(Shop)`, or is it about all of its type: `typeof Shop`? Then it also counts
+/// what `new` takes. It does not for a shop that is there already, see [`by_name`](Look::by_name).
+fn is_given(name: Node) -> bool {
+    let mut whole = name;
+    while matches!(Role::of(whole), Role::Property(_)) {
+        whole = whole.parent();
+    }
+    let outer = whole.parent();
+    match outer.kind() {
+        Kind::CLASS_DECLARATION
+        | Kind::CLASS_EXPRESSION
+        | Kind::TYPE_REFERENCE
+        | Kind::EXPRESSION_WITH_TYPE_ARGUMENTS
+        | Kind::QUALIFIED_NAME
+        | Kind::PROPERTY_ACCESS_EXPRESSION
+        | Kind::ELEMENT_ACCESS_EXPRESSION => false,
+        Kind::IMPORT_TYPE => outer.is_typeof(),
+        Kind::BINARY_EXPRESSION => {
+            outer.child(Part::OperatorToken).kind() != Kind::INSTANCE_OF_KEYWORD
+        }
+        _ => true,
+    }
+}
+
+/// Is this member one of [`STEPS`]?
+fn is_step(member: Node) -> bool {
+    STEPS.contains(&&*bare_key(member).text())
 }
 
 /// Does more of a value matter than the member that is named behind it? Nobody names one in `carts[0]`.
@@ -1532,6 +1720,16 @@ pub fn holds_for_everyone(checker: Checker, declared: &Handle) -> Reply<bool> {
     }
     let file = checker.file_by(declared.file())?;
     Ok(is_global(&file, file.node(declared)))
+}
+
+/// Does the compiler itself ask for this type by its name, as it does for tags, or its library, as for the `Window` of a
+/// document? No file on the way writes the name then.
+fn is_taken_by_name(file: &File, declared: Node) -> bool {
+    let mut above = declared.above();
+    let holder = above.find(|outer| outer.kind() == Kind::MODULE_DECLARATION);
+    let is_for_tags = holder.is_some_and(|holder| holder.child(Part::Name).text() == "JSX");
+    let name = declared.child(Part::Name).text();
+    is_for_tags || pinned::in_library(&name) && is_global(file, declared)
 }
 
 /// Does this declaration hold for every file?

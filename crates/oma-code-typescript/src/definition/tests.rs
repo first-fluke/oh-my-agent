@@ -156,6 +156,26 @@ fn everywhere_with_a_guess() {
 }
 
 #[test]
+fn everywhere_with_a_key() {
+    check(include_str!("../../traps/picked-by-key.txt"));
+    each_alone(include_str!("../../traps/picked-by-key.txt"));
+    check(include_str!("../../traps/several-keys.txt"));
+    each_alone(include_str!("../../traps/several-keys.txt"));
+}
+
+#[test]
+fn everywhere_without_a_name() {
+    check(include_str!("../../traps/nameless.txt"));
+    each_alone(include_str!("../../traps/nameless.txt"));
+}
+
+#[test]
+fn everywhere_that_a_place_decides() {
+    check(include_str!("../../traps/in-place.txt"));
+    each_alone(include_str!("../../traps/in-place.txt"));
+}
+
+#[test]
 fn everywhere_with_a_type_that_grows() {
     check(include_str!("../../traps/switched.txt"));
     each_alone(include_str!("../../traps/switched.txt"));

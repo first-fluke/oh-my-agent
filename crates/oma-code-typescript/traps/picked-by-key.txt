@@ -1,0 +1,155 @@
+=== package.json
+{ "name": "picked-by-key", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== src/base.ts
+import type { Rich } from "./shelf";
+export interface Base { rich: true; }
+export interface More { box: Rich; }
+=== src/shelf.ts
+import type { Base, More } from "./base";
+export interface Register extends Base {}
+export interface Rich { total: number; more?: 1; } // is:Rich/total
+export interface Plain { total: number; less?: 1; } // is:Plain/total
+/** Without the base of the register this is a plain one, and the compiler does not say that something is missing. */
+export type Held = Register extends { rich: true } ? Rich : Plain;
+export interface Shelf { box: Held; }
+export interface Shop { shelves: Shelf; open(): Held; }
+export interface Two { one: Held; two: Held; }
+/** Without its base the box is a plain one, too. */
+export interface Bag extends More { [name: string]: Plain; }
+export type Name = "box";
+export declare const shelf: Shelf;
+export declare const bag: Bag;
+export declare const list: Held[];
+export declare function load(): Held;
+export declare function shelves(): Shelf;
+export class Made { box = load(); }
+export const object = { box: load() };
+=== src/functions.ts
+import type { Held, Shelf, Shop } from "./shelf";
+export declare function get<K extends keyof Shelf>(name: K): Shelf[K];
+export declare function from<S, K extends keyof S>(shelf: S, name: K): S[K];
+export declare function listen<K extends keyof Shelf>(name: K, by: (box: Shelf[K]) => void): void;
+export declare function set<K extends keyof Shelf>(name: K, box: Shelf[K]): void;
+export declare function call(name: "open"): ReturnType<Shop["open"]>;
+export declare function open<S extends { box: unknown }>(shelf: S): S["box"];
+export declare function boxed<T>(shelf: { box: T }): T;
+export declare function every<T>(of: { [name: string]: T }): T[];
+export declare function mapped<T>(of: { [K in string]: T }): T[];
+export declare function sure<K extends keyof Shelf>(name: K): NonNullable<Shelf[K]>;
+export declare function inner<A extends "shelves", K extends keyof Shop[A]>(one: A, name: K): Shop[A][K];
+export declare function part<K extends "box">(name: K): Pick<Shelf, "box">[K];
+export function again<N extends keyof Shelf>(name: N) { return get(name); }
+export type Getter<S> = <K extends keyof S>(name: K) => S[K];
+export declare const getter: Getter<Shelf>;
+export declare class Store<S = Shelf> {
+  get<K extends keyof S>(name: K): S[K];
+  listen<K extends keyof S>(name: K, by: (box: S[K]) => void): void;
+}
+export declare class Shelves extends Store<Shelf> {}
+export declare class Row<S, K extends keyof S> { readonly value: S[K]; }
+export declare class Box<K extends keyof Shelf> { constructor(name: K); value: Shelf[K]; }
+/** The member of a ring is what its key picks out of the ring. */
+export interface Ring<K extends keyof Ring<K>> { box: Ring<K>[K]; held: Held; }
+export declare function round<K extends keyof Ring<K>>(name: K): Ring<K>[K];
+=== src/calls.ts
+import { again, boxed, call, every, from, get, getter, inner, listen, mapped, open, part, round, set, sure } from "./functions";
+import { Made, bag, object, shelf, shelves } from "./shelf";
+export const first = get("box").total; // use:Rich/total
+export const second = from(shelf, "box").total; // use:Rich/total
+export const third = from(shelves(), "box").total; // use:Rich/total
+export const fourth = from(new Made(), "box").total; // use:Rich/total
+export const fifth = from(object, "box").total; // use:Rich/total
+export const sixth = from(bag, "box").total; // use:Rich/total
+export const seventh = open(shelf).total; // use:Rich/total
+export const eighth = boxed(shelf).total; // use:Rich/total
+export const ninth = every({ ...shelf })[0]!.total; // use:Rich/total
+export const tenth = mapped({ ...shelf })[0]!.total; // use:Rich/total
+export const eleventh = call("open").total; // use:Rich/total
+export const twelfth = sure("box").total; // use:Rich/total
+export const thirteenth = inner("shelves", "box").total; // use:Rich/total
+export const fourteenth = part("box").total; // use:Rich/total
+export const fifteenth = again("box").total; // use:Rich/total
+export const sixteenth = getter("box").total; // use:Rich/total
+export const seventeenth = round("held").total; // use:Rich/total
+export const eighteenth = Object.values({ ...shelf })[0]!.total; // use:Rich/total
+listen("box", (box) => box.total); // use:Rich/total
+listen("box", ({ total: sum }) => sum); // use:Rich/total
+set("box", { total: 1 }); // use:Rich/total
+=== src/classes.ts
+import { Box, type Row, type Shelves, Store } from "./functions";
+import type { Shelf } from "./shelf";
+declare const store: Store<Shelf>;
+declare const usual: Store;
+declare const above: Shelves;
+declare const row: Row<Shelf, "box">;
+export const first = store.get("box").total; // use:Rich/total
+export const second = usual.get("box").total; // use:Rich/total
+export const third = above.get("box").total; // use:Rich/total
+export const fourth = row.value.total; // use:Rich/total
+export const fifth = new Box("box").value.total; // use:Rich/total
+store.listen("box", (box) => box.total); // use:Rich/total
+=== src/values.ts
+import { type Name, type Plain, type Shelf, type Two, bag, list, shelf } from "./shelf";
+const name = "box";
+const { [name]: box } = shelf;
+declare const typed: Shelf[Name];
+declare const written: Shelf["box"];
+declare const either: Two["one" | "two"];
+declare const any: Shelf[keyof Shelf];
+declare const one: (typeof list)[number];
+declare const plain: Plain;
+declare const ok: boolean;
+export const first = shelf[name].total; // use:Rich/total
+export const second = box.total; // use:Rich/total
+export const third = typed.total; // use:Rich/total
+export const fourth = written.total; // use:Rich/total
+export const fifth = any.total; // use:Rich/total
+export const sixth = one.total; // use:Rich/total
+export const seventh = bag[name]!.total; // use:Rich/total
+export const eighth = bag.other!.total; // use:Plain/total
+export const ninth = (ok ? plain : bag[name]!).total; // use:Rich/total use:Plain/total
+for (const key of ["box"] as const) shelf[key].total; // use:Rich/total
+export const tenth = either.total; // use:Rich/total
+export function eleventh<K extends keyof Shelf>(key: K) { return shelf[key].total; } // use:Rich/total
+export function twelfth<K extends keyof Shelf>(held: Shelf[K]) { return held.total; } // use:Rich/total
+export function thirteenth(key: string) { return bag[key]!.total; } // use:Plain/total
+=== src/made.ts
+import type { Shelf } from "./shelf";
+type Opened<T> = { [K in keyof T]: { of: T[K] } };
+type Getters<T> = { [K in keyof T]: () => T[K] };
+type Named<T> = { [K in keyof T as `get_${K & string}`]: () => T[K] };
+type Boxed<T> = T extends { box: infer B } ? B : never;
+declare const picked: Pick<Shelf, "box">;
+declare const opened: Opened<Shelf>;
+declare const getters: Getters<Shelf>;
+declare const named: Named<Shelf>;
+declare const boxed: Boxed<Shelf>;
+export const first = picked.box.total; // use:Rich/total
+export const second = opened.box.of.total; // use:Rich/total
+export const third = getters.box().total; // use:Rich/total
+export const fourth = named.get_box().total; // use:Rich/total
+export const fifth = boxed.total; // use:Rich/total
+=== src/chosen.ts
+import type { Plain, Register, Rich } from "./shelf";
+interface Known { kind: "rich"; count: number; } // is:Known/count
+interface Other { kind: "other"; count: number; } // is:Other/count
+interface Kinds { of: Register; kind: Register extends { rich: true } ? "rich" : "other"; }
+declare function told<K extends "of">(name: K): Kinds[K] extends { rich: true } ? Rich : Plain;
+declare function kind<K extends "kind">(name: K): Kinds[K];
+declare const kinds: Kinds;
+declare const known: Known | Other;
+const key = "kind";
+export const first = told("of").total; // use:Rich/total
+if (known.kind === kind("kind")) known.count; // use:Known/count
+if (known.kind === kinds[key]) known.count; // use:Known/count
+=== src/later.ts
+import type { Held } from "./shelf";
+/** The compiler finds what comes back in what its `then` takes. No name leads there. */
+declare class Later { then(done: (box: Held) => void): void; }
+declare class Shelved { [Symbol.iterator](): { next(): { done: false; value: Held } }; }
+declare const later: Later;
+declare const shelved: Shelved;
+export const first = async () => (await later).total; // use:Rich/total
+for (const box of shelved) box.total; // use:Rich/total

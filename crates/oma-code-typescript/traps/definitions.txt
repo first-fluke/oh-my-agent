@@ -422,6 +422,17 @@ declare module "./b" { interface Cart { ^total: number } }
 import type { Cart } from "./b";
 declare const cart: Cart;
 cart.~total;
+##### a member behind each key of a type to which another file adds one
+searches all files
+=== b.ts
+export interface Shelf { box: { ^total: number } }
+export declare const shelf: Shelf;
+=== more.ts
+import "./b";
+declare module "./b" { interface Shelf { tax: { ^total: number } } }
+=== a.ts
+import { shelf, type Shelf } from "./b";
+export function open<K extends keyof Shelf>(name: K) { return shelf[name].~total; }
 ##### a member of a type that another file registers
 lists all files
 loads the library
@@ -485,6 +496,16 @@ class Cart { ^~constructor() {} }
 ##### a constructor that is called
 class ^Cart { constructor() {} }
 new ~Cart();
+##### what a class needs to make a shop says nothing about one that is there
+import { shop } from "./shop";
+shop.box.~total;
+=== shop.ts
+import type { Town } from "./town";
+export interface Box { ^total: number }
+export declare class Shop { constructor(town: Town); box: Box }
+export declare const shop: Shop;
+=== town.ts
+export interface Town extends Map<string, Box> {}
 ##### a function with several forms
 export function ^pick(a: string): void;
 export function ^pick(a: number): void;
@@ -1296,6 +1317,20 @@ export declare const cart: Cart;
 === node_modules/more/index.d.ts
 import "kit";
 declare module "kit" { interface Cart { ^total: number } }
+##### a package adds a member to what a file declares for everyone, and it is a key there
+lists all files
+loads the project
+=== tsconfig.json
+{ "compilerOptions": { "types": [] } }
+=== begin.ts
+import "more";
+=== use.ts
+import "./begin";
+declare global { interface Options { size?: number } }
+const options: Options = { ~total: 1 };
+=== node_modules/more/index.d.ts
+declare global { interface Options { ^total: number } }
+export {};
 ##### of two places with the same type the one that is nearest
 type Cart = { total: number };
 declare function pick<T>(of: T): T;
@@ -1321,8 +1356,9 @@ import type { Register } from "./register";
 import type { Rich } from "./rich";
 import type { Plain } from "./plain";
 export interface Shelf { box: Register extends { rich: true } ? Rich : Plain }
-export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
+export declare function get(from: Shelf, by: 1): Shelf["box"];
+export declare function get(from: Shelf, by: 2): number;
 === a.ts
 import { get, type Shelf } from "./b";
 declare const shelf: Shelf;
-get(shelf, "box").~total;
+get(shelf, null! as any).~total;

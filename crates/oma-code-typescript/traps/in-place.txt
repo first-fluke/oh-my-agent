@@ -1,0 +1,91 @@
+=== package.json
+{ "name": "in-place", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022", "esnext.decorators"], "types": [] }, "include": ["src"] }
+=== src/base.ts
+export interface Base { rich: true; }
+=== src/shelf.ts
+import type { Base } from "./base";
+export interface Register extends Base {}
+/** Without the base of the register the compiler takes the second one and does not say that something is missing. */
+export type Held = Register extends { rich: true }
+  ? { total: number; more?: 1; } // is:Rich/total
+  : { total: number; less?: 1; }; // is:Plain/total
+export interface Shelf { box: Held; inner: { box: Held; }; pair: [number, Held]; }
+export declare const shelf: Shelf;
+export declare const shelves: Shelf[];
+export declare function load(): Held;
+=== src/classes.ts
+import type { Held } from "./shelf";
+/** What `instanceof` says is the prototype, and only without one what `new` makes. */
+export declare const Made: { new (): { total: number; }; readonly prototype: Held; };
+export declare class Taking { constructor(held: Held); }
+=== src/tests.ts
+import { Made, Taking } from "./classes";
+declare const held: unknown;
+export const all: ConstructorParameters<typeof Taking> = [{ total: 1 }]; // use:Rich/total
+export const first = held instanceof Made && held.total; // use:Rich/total
+=== src/patterns.ts
+import { load, shelf, shelves } from "./shelf";
+/** Nobody declares anything in these patterns. */
+let count: number;
+let first, second, box, fourth, fifth, sixth, eighth;
+const seventh = [];
+const name = "box";
+({ box: first } = shelf);
+({ inner: { box: second } } = shelf);
+({ box } = shelf);
+({ pair: [, fourth] } = shelf);
+({ [name]: fifth } = shelf);
+for ({ box: sixth } of shelves) {}
+({ box: eighth = load() } = shelf);
+seventh[0] = load();
+({ box: { total: count } } = shelf); // use:Rich/total
+({ inner: { box: { total: count } } } = shelf); // use:Rich/total
+[{ box: { total: count } }] = shelves; // use:Rich/total
+export class Shop {
+  held;
+  constructor() { ({ box: this.held } = shelf); }
+  show() { return this.held.total; } // use:Rich/total
+}
+export const all = [
+  first.total, // use:Rich/total
+  second.total, // use:Rich/total
+  box.total, // use:Rich/total
+  fourth.total, // use:Rich/total
+  fifth.total, // use:Rich/total
+  sixth!.total, // use:Rich/total
+  seventh[0].total, // use:Rich/total
+  eighth.total, // use:Rich/total
+  count,
+];
+=== src/decorators.ts
+import { load } from "./shelf";
+/** What stands behind a decorator says what this function gets. */
+export class Shop {
+  @((make, context) => { make().total; }) // use:Rich/total
+  make() { return load(); }
+  @((none, context) => (held) => ({ ...held, total: held.total })) // use:Rich/total
+  box = load();
+}
+=== src/runs.ts
+import type { Held, Register } from "./shelf";
+/** What `yield` gives back is what `next` takes, and `return` can give something, too. */
+export interface Run { next(held: Held): { done?: boolean; value: void; }; [Symbol.iterator](): Run; }
+export interface Ends { next(): { done: false; value: 1; }; return(): { done: false; value: Held; }; [Symbol.iterator](): Ends; }
+type Yes = Register extends { rich: true } ? false : true;
+type No = Register extends { rich: true } ? true : false;
+/** Only what is not done comes out of a loop. */
+export interface Parts {
+  next():
+    | { done: Yes; value: { total: string; }; } // is:Text/total
+    | { done: No; value: { total: boolean; }; }; // is:Flag/total
+  [Symbol.iterator](): Parts;
+}
+export declare const ends: Ends;
+export declare const parts: Parts;
+=== src/steps.ts
+import { type Run, ends, parts } from "./runs";
+export function* run(): Run { const held = yield; held.total; } // use:Rich/total
+for (const held of ends) if (held !== 1) held.total; // use:Rich/total
+for (const held of parts) held.total; // use:Text/total

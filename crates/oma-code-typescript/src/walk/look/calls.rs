@@ -9,7 +9,7 @@ use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
 use crate::walk::compare::is_known;
-use crate::walk::guards::{By, Test, asserting, is_constructor, owner, root, way};
+use crate::walk::guards::{By, Test, asserting, deciding, is_constructor, owner, root, way};
 use crate::walk::{Choice, Lack, Step};
 
 /// What a declaration is for somebody who calls it.
@@ -68,8 +68,9 @@ impl<'l> Look<'l, '_> {
         self.function(called(call));
         let written = call.child(Part::TypeArguments);
         self.names(written);
-        let forms = self.forms(call)?;
+        let mut forms = self.forms(call)?;
         if forms.is_open(written, Form::is_echo) && !forms.is_same() {
+            self.makers(call, &mut forms)?;
             self.choose(forms.choice());
             self.takes(&forms);
             self.given(call, call.missing());
@@ -100,6 +101,7 @@ impl<'l> Look<'l, '_> {
     /// The functions that a call or a tag can mean. Nothing when nobody knows what it calls.
     pub fn forms(&mut self, call: Node<'l>) -> Reply<Forms> {
         let function = called(call);
+        self.seen.calls.push(self.at(call));
         self.seen.is_typed |= function.kind() != Kind::IDENTIFIER;
         let mut forms = Forms::default();
         let symbol = self.symbol(function)?;
@@ -117,6 +119,16 @@ impl<'l> Look<'l, '_> {
         }
         self.in_order(forms.all.iter().map(Form::handle).collect())?;
         Ok(forms)
+    }
+
+    /// Adds the constructors that a call of a class can mean. Somebody who only wants to know what comes back does not ask.
+    pub fn makers(&self, call: Node<'l>, forms: &mut Forms) -> Reply<()> {
+        if forms.all.iter().any(Form::is_class) {
+            let class = self.checker.type_at(self.file, called(call))?;
+            let makers = self.functions(call, class)?.into_iter();
+            forms.makers = makers.filter_map(|maker| maker.declaration).collect();
+        }
+        Ok(())
     }
 
     /// The same by the type of what is called: `const run: Runner = …`, `load()(cart)`.
@@ -137,7 +149,7 @@ impl<'l> Look<'l, '_> {
     }
 
     /// The functions in the type of what is called.
-    fn functions(&self, call: Node<'l>, type_: Option<Type>) -> Reply<Vec<Signature>> {
+    pub fn functions(&self, call: Node<'l>, type_: Option<Type>) -> Reply<Vec<Signature>> {
         let with_new = match call.kind() {
             Kind::CALL_EXPRESSION | Kind::TAGGED_TEMPLATE_EXPRESSION => &[false][..],
             Kind::NEW_EXPRESSION | Kind::EXPRESSION_WITH_TYPE_ARGUMENTS => &[true],
@@ -200,9 +212,6 @@ impl<'l> Look<'l, '_> {
         let makers: Vec<_> = members
             .filter(|one| one.kind() == Kind::CONSTRUCTOR)
             .collect();
-        if makers.len() > 1 {
-            self.choose(Choice::Here);
-        }
         for maker in &makers {
             self.go(Step::Parameters, *maker);
         }
@@ -214,6 +223,15 @@ impl<'l> Look<'l, '_> {
                 self.takes(&forms);
             }
         }
+        Ok(())
+    }
+
+    /// `shape instanceof Derived`: the `prototype` that the class declares says what the shape is. When it declares none, that is
+    /// what the class makes.
+    fn by_class(&mut self, class: Node<'l>) -> Reply<()> {
+        self.names(class);
+        let type_ = self.checker.type_at(self.file, class)?;
+        self.property(type_, "prototype", None)?;
         Ok(())
     }
 
@@ -230,9 +248,10 @@ impl<'l> Look<'l, '_> {
         // `const found = find(cart); show(found);`: most functions like `find` are no tests. As long as nobody knows
         // this one, `show` does not matter.
         if says && !(is_unknown && conditions != [test]) {
-            // `ok(shape instanceof Derived)` says it only when `ok` does.
+            // `ok(shape instanceof Derived)` says it only when `ok` does. In `log(isFull(cart) && cart.total)` the
+            // test says something for itself.
             let outer: Vec<_> = conditions.into_iter().map(asserting).collect();
-            says = outer.contains(&None);
+            says = outer.contains(&None) || deciding(test).is_some();
             for call in outer.into_iter().flatten() {
                 let forms = self.testing(call, By::Given)?;
                 says |= forms.is_some();
@@ -248,7 +267,7 @@ impl<'l> Look<'l, '_> {
             // `#total in cart`: which class around it has this name?
             Kind::PRIVATE_IDENTIFIER => self.seen.lacks.push(Lack::Unknown),
             _ if is_call => {}
-            _ => self.names(class_of(test)),
+            _ => self.by_class(class_of(test))?,
         }
         for (call, forms) in asked {
             if forms.is_empty() {

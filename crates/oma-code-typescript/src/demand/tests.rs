@@ -231,7 +231,7 @@ fn every_word_of_the_traps() {
     let mut files: Vec<_> = files
         .filter(|path| {
             // These have many small repositories in one file, and tests of their own.
-            let several = ["definitions.txt", "errors.txt"];
+            let several = ["definitions.txt", "errors.txt", "ways.txt"];
             !several.iter().any(|name| path.ends_with(name))
         })
         .collect();

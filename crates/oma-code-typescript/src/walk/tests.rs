@@ -15,7 +15,7 @@ use crate::disk::Disk;
 use crate::graph::{Graph, scan};
 use crate::names::Texts;
 use crate::own::Own;
-use crate::pinned::{Part, symbols, types};
+use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Compiler, File, Level, Project, Reply};
 use crate::random::Sample;
 use crate::role::{Role, is_pattern};
@@ -588,9 +588,98 @@ fn types_that_are_alike() {
 fn guessed_types() {
     check(include_str!("../../traps/guessed.txt"), Level::Library, 15);
     check(include_str!("../../traps/indexed.txt"), Level::Library, 20);
-    // The walk does not see which type a key picks. As long as the file of that type is not loaded, it says that it
-    // does not know.
     check(include_str!("../../traps/keyed.txt"), Level::Library, 25);
+}
+
+/// The traps for what the compiler finds without its name: a key can mean it, or it is a constructor, a `then`, or what a tag
+/// takes.
+#[test]
+fn types_without_a_name() {
+    // Of `const { [name]: box } = shelf` the walk says that it does not know the box.
+    check(
+        include_str!("../../traps/picked-by-key.txt"),
+        Level::Library,
+        1,
+    );
+    // What a tag takes only the types for tags say, and no file names these.
+    check(
+        include_str!("../../traps/several-keys.txt"),
+        Level::Library,
+        10,
+    );
+    check(include_str!("../../traps/nameless.txt"), Level::Library, 5);
+    check(include_str!("../../traps/in-place.txt"), Level::Library, 5);
+}
+
+/// A key leads to each member that it can mean, but not to one that somebody writes out. Where a type takes over each member of
+/// another one, the name leads to it.
+#[test]
+fn members_that_a_key_can_mean() {
+    let shelf = "export interface Cart { total: number }
+        export interface Shelf { bag: Cart; box: Cart; count: number; side: \"left\" | null; tax: Cart }";
+    let cases = [
+        ("declare const one: Shelf[\"box\"];", "box"),
+        ("declare const one: Shelf[\"box\" | \"tax\"];", "box tax"),
+        ("declare const one: Shelf[keyof Shelf & \"box\"];", "box"),
+        (
+            "declare const one: Extract<Shelf[keyof Shelf], Cart>;",
+            "bag box tax",
+        ),
+        (
+            "declare function get<K extends keyof Shelf>(name: K): Shelf[K]; const one = get(\"tax\");",
+            "tax",
+        ),
+        (
+            "declare function get<S, K extends keyof S>(of: S, name: K): S[K];
+            const one = get(null! as Shelf, \"bag\");",
+            "bag",
+        ),
+        (
+            "declare const shelf: Shelf; const name = \"box\"; const one = shelf[name];",
+            "box",
+        ),
+        (
+            "type Open<T> = { [K in keyof T]: T[K] }; declare const open: Open<Shelf>; const one = open.box;",
+            "box",
+        ),
+        (
+            "type Open<T> = { [K in keyof T]: () => T[K] }; declare const open: Open<Shelf>; const one = open.tax();",
+            "tax",
+        ),
+        (
+            "type By<K> = K extends keyof Shelf ? Shelf[K] : never; declare const one: By<\"box\">;",
+            "box",
+        ),
+    ];
+    for (uses, wanted) in cases {
+        let uses = format!("import type {{ Cart, Shelf }} from \"./shelf\"; {uses} one.total;");
+        let folder = Folder::new(&[("shelf.ts", shelf), ("uses.ts", &uses)]);
+        let path = ProjectPath::new("uses.ts").unwrap();
+        let found = partly(folder.context(), Level::Library, |partial| {
+            let project = Project {
+                files: BTreeSet::from([path.clone()]),
+                ..Project::default()
+            };
+            partial.compiler.load(partial.level, vec![project]).unwrap();
+            let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+            let names = checker.decide(&[()], |()| Ok(names(&*checker.file(&path)?)));
+            let names = names.unwrap().remove(0).unwrap();
+            let (meaning, walk) = partial.ask(&path, names.last().unwrap());
+            assert_eq!(meaning.declarations.len(), 1, "{uses}");
+            assert!(walk.behind(names.last().unwrap()).is_certain(), "{uses}");
+            let checker = Checker::new(&partial.compiler, &partial.compiler.programs()[0]);
+            let is_member = |one: &&Handle| one.kind() == Kind::PROPERTY_SIGNATURE;
+            let members: Vec<_> = walk.places().filter(is_member).collect();
+            let names = checker.decide(&members, |member| {
+                let file = checker.file_by(member.file())?;
+                Ok(file.node(member).child(Part::Name).text().into_owned())
+            });
+            let names: Result<BTreeSet<_>, _> = names.unwrap().into_iter().collect();
+            names.unwrap()
+        });
+        let found: Vec<_> = found.into_iter().filter(|name| name != "total").collect();
+        assert_eq!(found.join(" "), wanted, "{uses}");
+    }
 }
 
 /// The walk stops behind so many steps, and in packages behind fewer. It says so.

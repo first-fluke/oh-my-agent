@@ -15,7 +15,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::look::{FUNCTIONS, called, plain};
 use crate::pinned::{Kind, Part};
-use crate::role::Role;
+use crate::role::{Role, key, spelled};
 use crate::tree::{At, Node, Tree};
 
 #[derive(Debug, Default)]
@@ -30,6 +30,8 @@ pub struct Guards {
     together: Vec<Group>,
     /// Values, by the way to what they are assigned to.
     assigned: HashMap<String, Vec<At>>,
+    /// The places of these in patterns that give them something, as in `({ cart: this.cart } = shop)`.
+    placed: HashMap<String, Vec<At>>,
     /// For each test that a variable holds, as in `const is = isText(node)`, that variable.
     held: HashMap<At, At>,
     /// For each such variable the conditions that depend on it.
@@ -111,6 +113,8 @@ pub struct Test {
     place: Range<u32>,
     /// The loop or the `switch` around it. Only there it also says something about what stands in front of it.
     around: Range<u32>,
+    /// Outside of this it says nothing.
+    within: Range<u32>,
 }
 
 impl Test {
@@ -129,6 +133,7 @@ impl Test {
             node: by.at(),
             place: place.begin()..place.end(),
             around: around.unwrap_or_default(),
+            within: 0..u32::MAX,
         })
     }
 
@@ -161,7 +166,7 @@ impl Test {
     /// Can it say something about a value with a sign at this place in its function?
     fn holds_at(&self, at: u32) -> bool {
         let is_before = self.place.end <= at || self.around.contains(&at);
-        !self.place.contains(&at) && is_before
+        !self.place.contains(&at) && is_before && self.within.contains(&at)
     }
 }
 
@@ -329,9 +334,17 @@ impl Guards {
                 Says::Whole => (By::Given, tested.child(Part::Expression)),
                 _ => (By::Given, tested),
             };
+            // Behind `return isText(node);` nothing stands for which it counts.
+            let is_followed =
+                |one: &Node| !is_result(*one) || is_condition(*one) || is_optional(*one);
+            let within = match conditions.iter().any(is_followed) {
+                true => Some(0..u32::MAX),
+                false => deciding(test).map(|outer| outer.begin()..outer.end()),
+            };
             let new = |tested| {
                 Some(Test {
                     by,
+                    within: within.clone().unwrap_or_default(),
                     ..Test::new(number, tested, test, test)?
                 })
             };
@@ -354,10 +367,7 @@ impl Guards {
                     }));
                 }
             }
-            // Behind `return isText(node);` nothing stands for which it counts.
-            let is_followed =
-                |one: &Node| !is_result(*one) || is_condition(*one) || is_optional(*one);
-            if conditions.iter().any(is_followed) {
+            if within.is_some() {
                 let inside = out.inside(test);
                 match says {
                     Says::Type | Says::Own => {
@@ -441,11 +451,23 @@ impl Guards {
         ];
         let ways: Vec<_> = match patterns.contains(&target.kind()) {
             // `[cart] = carts`
-            true => target.below().filter_map(way).collect(),
-            // `carts[next()] = cart`
+            true => {
+                let all = target.below();
+                let all: Vec<_> = all.filter_map(|one| Some((way(one)?, one))).collect();
+                for (way, one) in &all {
+                    let entry = one.parent();
+                    if entry.kind() != Kind::PROPERTY_ASSIGNMENT || key(entry) != *one {
+                        self.placed.entry(way.clone()).or_default().push(one.at());
+                    }
+                }
+                all.into_iter().map(|(way, _)| way).collect()
+            }
+            // The list in `carts[0] = cart` and `carts[next()] = cart` gets its type from that, too.
             false => {
-                let list = || way(target.child(Part::Expression));
-                way(target).or_else(list).into_iter().collect()
+                let is_list = target.kind() == Kind::ELEMENT_ACCESS_EXPRESSION;
+                let is_list = is_list && !member(target).is_quoted();
+                let list = way(target.child(Part::Expression)).filter(|_| is_list);
+                way(target).into_iter().chain(list).collect()
             }
         };
         for way in ways {
@@ -541,6 +563,12 @@ impl Guards {
     /// a list.
     pub fn assigned(&self, way: &str) -> &[At] {
         self.assigned.get(way).map_or(&[], Vec::as_slice)
+    }
+
+    /// Where patterns give something to a variable or a field. What a key in front of it means, or its place in a list, says
+    /// what that is.
+    pub fn placed(&self, way: &str) -> &[At] {
+        self.placed.get(way).map_or(&[], Vec::as_slice)
     }
 }
 
@@ -659,9 +687,19 @@ const WHOLE: [Kind; 5] = [
     Kind::SATISFIES_EXPRESSION,
 ];
 
-/// `shape.constructor`
+/// What stands behind one of these runs after what stands in front of it, or only when that says so.
+const DECIDING: [Kind; 4] = [
+    Kind::AMPERSAND_AMPERSAND_TOKEN,
+    Kind::BAR_BAR_TOKEN,
+    Kind::COMMA_TOKEN,
+    Kind::QUESTION_QUESTION_TOKEN,
+];
+
+/// `shape.constructor`, `shape["constructor"]`
 pub fn is_constructor(value: Node) -> bool {
-    value.child(Part::Name).text() == "constructor"
+    let name = member(value);
+    let is_name = value.kind() == Kind::PROPERTY_ACCESS_EXPRESSION || name.is_quoted();
+    is_name && name.text() == "constructor"
 }
 
 /// What gets the meaning of a test.
@@ -760,6 +798,19 @@ fn is_condition(value: Node) -> bool {
     }
 }
 
+/// The largest expression in which something behind a test depends on it: `isFull(cart) && cart.total` in
+/// `const total = isFull(cart) && cart.total;`, and `ok(cart), cart.total`.
+pub fn deciding(test: Node) -> Option<Node> {
+    let all = successors(Some(test), |inner| Some(inner.parent()));
+    let all = all.take_while(|inner| WHOLE.contains(&inner.parent().kind()));
+    let first = all.filter(|inner| {
+        let outer = inner.parent();
+        let operator = outer.child(Part::OperatorToken).kind();
+        DECIDING.contains(&operator) && outer.child(Part::Left) == *inner
+    });
+    first.last().map(|inner| inner.parent())
+}
+
 /// `cart.items ?? cart.total`, `cart.items?.with(cart.total)`: does something depend on whether there is such a
 /// value?
 fn is_optional(value: Node) -> bool {
@@ -851,6 +902,12 @@ fn last(value: Node) -> Option<String> {
         Role::Property(_) => Some(name.text().into_owned()),
         _ => Some(format!("[{}]", way(name)?.replace('.', ":"))),
     }
+}
+
+/// The way to a field for its own class: `this.total`. For `[KEY]` without a type the compiler looks at no value.
+pub fn field(declared: Node) -> Option<String> {
+    let name = spelled(declared);
+    (!name.is_empty()).then(|| format!("this.{name}"))
 }
 
 /// What stands behind the point or in the brackets of `cart.total` and `cart["total"]`.
@@ -966,6 +1023,15 @@ mod tests {
                 &[],
             ),
             ("const is = c && a instanceof B; a|.total;", &[]),
+            // What a variable holds counts for the rest of the expression, and for nothing behind that.
+            ("const b = isB(a) && a|.total;", &["isB(a)"]),
+            ("const b = c && !(isB(a) && d) && a|.total;", &["isB(a)"]),
+            ("const b = isB(a) && a.total; a|.total;", &[]),
+            ("const b = isB(a) && a.total; if (b) a|.total;", &["isB(a)"]),
+            ("while (c) { a|.total; const b = isB(a) && a.total; }", &[]),
+            ("while (c) { const b = a|.total && isB(a); }", &[]),
+            ("const b = (ok(a), a|.total);", &["ok(a)"]),
+            ("function f() { return ok(a), a|.total; }", &["ok(a)"]),
             ("const b = c ? isB(a) : 1; a|.total;", &[]),
             ("load(load(a)); a|.total;", &["load(a)"]),
             ("a.load(); a|.total;", &["a.load()"]),
@@ -1084,8 +1150,16 @@ mod tests {
             ("let a: B = c; a|.total;", "a: B = c"),
             ("let a = c; a|.total;", ""),
             ("for (a of b) a|.total;", "b"),
+            // A variable holds what the whole expression says.
+            (
+                "const b = a.kind === \"b\" && a|.total;",
+                "a.kind === \"b\"",
+            ),
+            ("const b = a.kind === \"b\" && a.total; a|.total;", ""),
+            ("const b = a.c ?? a|.total;", "a.c"),
             // One name says something about the others.
             ("const { b, a } = c; if (b === 1) a|.total;", "b === 1"),
+            ("const { b, a } = c, d = b && a|.total;", "b"),
             ("const { b, a } = c; if (b) c|.total;", "b"),
             ("const [b, a] = c; b && a|.total;", "b"),
             ("const { b, ...a } = c; if (b) a|.total;", ""),
@@ -1259,7 +1333,7 @@ mod tests {
     #[test]
     fn values_that_are_assigned() {
         let text = "a = 1; b.c ??= 2; this.d = 3; e.push(4, 5); e[f()] = 6; [g, h] = 7; for (g of 8) {} \
-                    ({ i: j } = 9); a === 10;";
+                    ({ i: j } = 9); a === 10; k[0] = 11; k[\"l\"] = 12; ({ m, n: [this.o] } = 13);";
         let tree = tree("a.ts", text);
         let guards = Guards::read(&tree);
         for (way, wanted) in [
@@ -1271,10 +1345,38 @@ mod tests {
             ("h", &["7"]),
             ("j", &["9"]),
             ("b", &[]),
+            ("k", &["11"]),
+            ("k.0", &["11"]),
+            ("k.l", &["12"]),
+            ("m", &["13"]),
+            ("this.o", &["13"]),
         ] {
             let values = guards.assigned(way).iter();
             let values = values.map(|value| tree.node(*value).text().into_owned());
             assert_eq!(values.collect::<Vec<_>>(), wanted, "{way}");
         }
+        // Only patterns give something by a key or by a place in a list.
+        for (way, wanted) in [
+            ("g", &["g"][..]),
+            ("j", &["j"]),
+            ("m", &["m"]),
+            ("this.o", &["this.o"]),
+            ("a", &[]),
+            ("i", &[]),
+            ("n", &[]),
+        ] {
+            let places = guards.placed(way).iter();
+            let places = places.map(|place| tree.node(*place).source());
+            assert_eq!(places.collect::<Vec<_>>(), wanted, "{way}");
+        }
+    }
+
+    #[test]
+    fn fields_of_a_class() {
+        let tree = tree("a.ts", "class A { b; [\"c\"]; 0; [D]; #e; }");
+        let fields = tree.root().below();
+        let fields = fields.filter(|node| node.kind() == Kind::PROPERTY_DECLARATION);
+        let fields: Vec<_> = fields.map(|node| field(node).unwrap_or_default()).collect();
+        assert_eq!(fields, ["this.b", "this.c", "this.0", "", "this.#e"]);
     }
 }

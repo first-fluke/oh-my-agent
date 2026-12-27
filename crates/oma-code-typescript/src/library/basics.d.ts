@@ -143,6 +143,12 @@ interface Promise<T> {
   finally(f?: (() => void) | null): Promise<T>;
 }
 interface PromiseConstructor {
+  new <T>(
+    f: (
+      ok: (value: T | PromiseLike<T>) => void,
+      no: (reason?: any) => void,
+    ) => void,
+  ): Promise<T>;
   all<T extends readonly unknown[] | []>(
     values: T,
   ): Promise<{ -readonly [P in keyof T]: Awaited<T[P]> }>;

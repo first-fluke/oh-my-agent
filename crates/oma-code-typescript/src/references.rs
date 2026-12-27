@@ -1473,7 +1473,8 @@ mod tests {
             let at = text.position(text.as_str().find(name).unwrap());
             let subject = &source.asked(at).unwrap().subjects[0];
             let found = search.follow(&mut compiler, subject).unwrap();
-            assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
+            let is_open = !found.doubts.is_empty() || !found.open.is_empty();
+            assert!(!is_open, "{name} in {files:?}");
             let uses = found.uses.values().map(Vec::len).sum::<usize>();
             let is_read = known.configs.get().is_some();
             let programs = compiler.programs();
@@ -1529,7 +1530,9 @@ mod tests {
             export interface Box { cart: Cart; order: Order }
             declare global { interface Window { cart: Cart } }";
         let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];
+            export declare function either(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function either(from: Shelf, by: 2): number;";
         let kit = "export declare function pick<T>(one: T, other: { total: string }): T;
             export declare function hold<T>(one: T): Held<T>;";
         // One of them needs the other one.
@@ -1578,12 +1581,17 @@ mod tests {
             ("() => document.defaultView!.cart.total;", Level::Browser),
             (
                 "(shelf: Shelf) => get(shelf, \"box\").cart.total;",
+                Level::Files,
+            ),
+            // Nobody knows which of the two the compiler takes.
+            (
+                "(shelf: Shelf) => either(shelf, null! as any).cart.total;",
                 Level::Late,
             ),
         ] {
             let uses = format!(
                 "import {{ hold, pick }} from \"kit\";
-                import type {{ Box }} from \"./boxes\"; import {{ get, type Shelf }} from \"./shelf\";
+                import type {{ Box }} from \"./boxes\"; import {{ either, get, type Shelf }} from \"./shelf\";
                 export const sum = {code}"
             );
             let files = [
@@ -1611,11 +1619,12 @@ mod tests {
         const MOST: usize = 512 << 10;
         let config = r#"{"compilerOptions": {"lib": ["es5"], "types": []}}"#;
         let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
         let inner = "import type { Cart } from \"./cart\"; import type { Held } from \"kit\";
             export interface Inner { cart: Held<Cart> }";
         let uses = "import { get, type Shelf } from \"./shelf\";
-            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).cart.total;";
         for (large, at_once, level) in [
             ("", Some(MOST), Level::Small),
             ("beside.ts", Some(MOST), Level::Small),
@@ -1650,12 +1659,13 @@ mod tests {
     #[test]
     fn many_files_a_few_at_a_time() {
         let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
         let inner = "import type { Cart } from \"./cart\"; export interface Inner { cart: Cart }";
         let near =
             "import type { Cart } from \"../cart\"; export const sum = (cart: Cart) => cart.total;";
         let far = "import { get, type Shelf } from \"../shelf\";
-            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).cart.total;";
         // These say something else about imports in each folder. Otherwise all projects would be one here.
         let options = r#"{"compilerOptions": {"paths": {"own/*": ["./*"]}}}"#;
         for (uses, is_one, at_a_time, loaded, level) in [
@@ -1684,6 +1694,89 @@ mod tests {
         }
     }
 
+    /// The first lines of each program in `traps/ways.txt`, and two types without a name when it has none of its own.
+    const HEAD: &str =
+        "import type { Base } from \"./base\"; export interface Register extends Base {}\n";
+    const HELD: &str = "export type Held = Register extends { rich: true } ? { total: number } : { total: number; };\n";
+
+    /// Only `base.ts` decides which of two types without a name a value has, and nobody names that file on the way. So when
+    /// the walk does not see how the value gets its type, the other one counts, and the answer has no word about it.
+    #[test]
+    fn types_that_nobody_names() {
+        let cases = include_str!("../traps/ways.txt");
+        let cases: Vec<_> = cases.split("##### ").skip(1).collect();
+        let wrong: String = std::thread::scope(|scope| {
+            let parts = cases.chunks(cases.len().div_ceil(4));
+            let parts =
+                parts.map(|part| scope.spawn(|| part.iter().map(|case| wrong_in(case)).collect()));
+            let parts: Vec<_> = parts.collect();
+            let parts = parts.into_iter().map(|part| part.join().unwrap());
+            parts.collect::<Vec<String>>().concat()
+        });
+        assert!(wrong.is_empty(), "{wrong}");
+    }
+
+    /// What is wrong in the answers about both types of a program? The first one has a use, and the other one has none. With
+    /// `[whole]` nobody can follow the way, and the whole project has to decide.
+    fn wrong_in(case: &str) -> String {
+        let title = case.lines().next().unwrap();
+        let mut parts = case[title.len()..].split("\n=== ");
+        let shelf = parts.next().unwrap();
+        let held = [HELD, ""][usize::from(shelf.contains("{ total: number }"))];
+        let shelf = format!("{HEAD}{held}{shelf}");
+        let mut files = vec![
+            ("shelf.ts", shelf.as_str()),
+            ("base.ts", "export interface Base { rich: true }"),
+        ];
+        files.extend(parts.map(|part| part.split_once('\n').unwrap()));
+        if files.iter().all(|(path, _)| *path != "tsconfig.json") {
+            let options = r#"{"compilerOptions": {"strict": true, "types": [], "jsx": "preserve", "allowJs": true}}"#;
+            files.push(("tsconfig.json", options));
+        }
+        let found = follow(&files, &["total: number }", "total: number; }"]);
+        let uses: Vec<_> = found.iter().map(|(uses, ..)| *uses).collect();
+        let is_whole = found.iter().any(|(.., level)| *level >= Level::Small);
+        match uses == [1, 0] && is_whole == title.starts_with("[whole]") {
+            true => String::new(),
+            false => format!("{title}: {found:?}\n"),
+        }
+    }
+
+    /// Which of two declarations counts depends on the order of the files in the config. Each part of a project keeps it.
+    #[test]
+    fn the_order_of_files_that_come_a_few_at_a_time() {
+        let two = "export interface Shop { total: string } export interface Cart { total: number }";
+        let opened = |name: &str| {
+            format!(
+                "import type {{ {name} }} from \"./two\"; declare global {{ var opened: {name} }}"
+            )
+        };
+        let (shop, cart) = (opened("Shop"), opened("Cart"));
+        let uses = "interface Shelf { box: typeof opened }
+            declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            declare function get(from: Shelf, by: 2): number;
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).total;";
+        for (first, second, count) in [("shop.ts", "cart.ts", 2), ("cart.ts", "shop.ts", 0)] {
+            let config =
+                format!(r#"{{"files": ["two.ts", "{first}", "{second}", "one.ts", "other.ts"]}}"#);
+            let files = [
+                ("two.ts", two),
+                ("tsconfig.json", &config),
+                ("shop.ts", &shop),
+                ("cart.ts", &cart),
+                ("one.ts", uses),
+                ("other.ts", uses),
+            ];
+            for (at_a_time, asked) in [(0, 1), (usize::MAX, 2)] {
+                let found = follow_with(&files, &["total"], |compiler| {
+                    (compiler.at_once, compiler.at_a_time) = (0, at_a_time);
+                });
+                let expected = ((count, true, Level::Late), (1, asked));
+                assert_eq!(found, [expected], "{first} {at_a_time}");
+            }
+        }
+    }
+
     /// `declare module "./index"` does not make the compiler load that file, but the project has it. What it only passes on gets more
     /// by that, also for those who import it from elsewhere. That counts when all files are there at once, too.
     #[test]
@@ -1691,9 +1784,10 @@ mod tests {
         let shelf = "import type { Rich } from \"./rich\"; import type { Plain } from \"./plain\";
             import type { Register } from \"./register\";
             export interface Shelf { box: Register extends { rich: true } ? Rich : Plain }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
         let uses = "import { get, type Shelf } from \"./shelf\";
-            export const sum = (shelf: Shelf) => get(shelf, \"box\").total;";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).total;";
         let more = "export {}; declare module \"./index\" { interface Register { rich: true } }";
         for (index, uses_of_rich) in [
             ("export { Register } from \"./register\";", 1),
@@ -1809,12 +1903,13 @@ mod tests {
     #[test]
     fn a_member_in_two_whole_projects() {
         let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
         let inner = "import type { Cart } from \"./cart\"; export interface Inner { cart: Cart }";
         let uses = "import { get, type Shelf } from \"../shelf\";
-            export const sum = (shelf: Shelf) => get(shelf, \"box\").cart.total;";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).cart.total;";
         let copy = "import { get, type Shelf } from \"../shelf\";
-            export const sum = (shelf: Shelf) => clone(get(shelf, \"box\")).cart.total;";
+            export const sum = (shelf: Shelf) => clone(get(shelf, null! as any)).cart.total;";
         let kit = "export {}; declare global { function clone<T>(one: T): T }";
         let files = [
             ("cart.ts", "export interface Cart { total: number }"),
@@ -1837,9 +1932,10 @@ mod tests {
     fn an_order_that_only_the_whole_project_has() {
         let two = "export interface Shop { total: string } export interface Cart { total: number }";
         let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
-            export declare function get<K extends keyof Shelf>(from: Shelf, name: K): Shelf[K];";
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
         let uses = "import { get, type Shelf } from \"./shelf\";
-            export const sum = (shelf: Shelf) => get(shelf, \"box\").total;";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).total;";
         let a = "import \"./b\"; import type { Cart } from \"./two\";
             declare global { var opened: Cart }";
         for (refers, level) in [

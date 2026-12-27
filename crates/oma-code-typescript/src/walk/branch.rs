@@ -13,6 +13,7 @@ use super::look::{TYPES, VALUES};
 use super::{Seen, Step, Walk};
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
+use crate::role::spelled;
 use crate::tree::Node;
 
 /// Types of the library that depend on what somebody gives them for both sides.
@@ -352,7 +353,7 @@ impl Checker<'_> {
         let of = loop {
             let outer = inner.parent();
             match outer.kind() {
-                Kind::PROPERTY_SIGNATURE => names.push(outer.child(Part::Name).text()),
+                Kind::PROPERTY_SIGNATURE => names.push(spelled(outer)),
                 Kind::TYPE_LITERAL => {}
                 Kind::CONDITIONAL_TYPE => break outer.children().next(),
                 _ => return Ok(None),
@@ -364,6 +365,10 @@ impl Checker<'_> {
         let (Some(type_), false) = (type_?, side?.is_any) else {
             return Ok(None);
         };
+        if names.iter().any(String::is_empty) {
+            // Only the compiler knows the name of `[KEY]`.
+            return Ok(None);
+        }
         let mut types = vec![type_];
         for name in names.iter().rev() {
             let mut inner = Vec::new();

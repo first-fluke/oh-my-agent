@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rustc_hash::FxHashSet as HashSet;
 
 use super::found::finds;
-use super::{FUNCTIONS, plain};
+use super::{FUNCTIONS, extended, plain};
 use crate::class::is_class;
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
@@ -52,6 +52,23 @@ impl Form {
         }
     }
 
+    pub fn is_class(&self) -> bool {
+        is_class(self.node())
+    }
+
+    /// Is it for `new`?
+    pub fn makes(&self) -> bool {
+        let makers = [Kind::CONSTRUCT_SIGNATURE, Kind::CONSTRUCTOR_TYPE];
+        self.is_class() || makers.contains(&self.node().kind())
+    }
+
+    /// `class Order extends Cart {}`: whoever makes an order calls the constructor of the cart.
+    fn has_makers_from_above(&self) -> bool {
+        let mut parts = self.node().children();
+        let is_below = parts.any(|one| one.kind() == Kind::HERITAGE_CLAUSE && !one.implements());
+        self.is_class() && is_below && self.takers().is_empty()
+    }
+
     /// Can more than one value say what stands for one of its type parameters, as in `<T>(one: T, other: T) => T`?
     fn is_mixed(&self) -> bool {
         let mut names = HashSet::default();
@@ -65,9 +82,13 @@ impl Form {
         })
     }
 
-    /// How deep does the compiler look into a value to find out what stands for a type parameter? Not at all for `T`,
-    /// once for `T[]` and `{ cart: T }`, twice for `{ carts: T[] }`.
+    /// How deep does the compiler look into a value to find out what stands for a type parameter? Not at all for `T`, and
+    /// once for `T[]`. It is more for `{ cart: T }`, because there the type of a member says it.
     fn depth(&self, is_built_in: bool) -> usize {
+        if self.has_makers_from_above() && self.is_generic() {
+            // They have other names for it.
+            return 2;
+        }
         let parameters = self.takers().into_iter().flat_map(parameters);
         let depths = parameters.filter_map(|one| self.depth_in(one.child(Part::Type), is_built_in));
         depths.max().unwrap_or(0)
@@ -91,6 +112,7 @@ impl Form {
             | Kind::INDEX_SIGNATURE => inner,
             // `readonly T[]`, `keyof T`
             Kind::TYPE_OPERATOR => inner.max(1),
+            Kind::TYPE_LITERAL | Kind::MAPPED_TYPE => inner + 2,
             // Nobody has looked where it stands in `Shelf<T>`.
             Kind::TYPE_REFERENCE if !is_built_in => inner + 2,
             _ => inner + 1,
@@ -156,6 +178,9 @@ pub struct Forms {
     pub all: Vec<Form>,
     /// There are more, and nobody has written them: the compiler made them up.
     pub has_more: bool,
+    /// The constructors of a class, for somebody who gives them something. A class without one has those of the class above.
+    /// It says nothing when nobody has asked for them.
+    pub makers: Vec<Handle>,
 }
 
 impl Forms {
@@ -172,7 +197,7 @@ impl Forms {
 
     /// Does the compiler have to choose between them?
     pub fn are_many(&self) -> bool {
-        self.has_more || self.all.len() > 1
+        self.has_more || self.all.len() > 1 || self.makers.len() > 1
     }
 
     /// What the compiler does with them when they are open. A class can have several constructors.
@@ -185,7 +210,8 @@ impl Forms {
 
     /// Those that take something. The one with the body behind the others is not for calls.
     pub fn takers(&self) -> Vec<Handle> {
-        let all = self.all.iter();
+        let is_told = |form: &&Form| form.is_class() && !self.makers.is_empty();
+        let all = self.all.iter().filter(|form| !is_told(form));
         let all = all.flat_map(|form| form.takers().into_iter().map(|one| (&form.file, one)));
         let all: Vec<_> = all.collect();
         let has_body = |one: Node| !one.child(Part::Body).is_missing();
@@ -195,7 +221,8 @@ impl Forms {
                 && others.any(|(_, other)| !has_body(*other) && other.parent() == one.parent())
         };
         let takers = all.iter().filter(|one| !is_behind(one));
-        takers.map(|(file, one)| Handle::new(file, *one)).collect()
+        let takers = takers.map(|(file, one)| Handle::new(file, *one));
+        takers.chain(self.makers.iter().cloned()).collect()
     }
 
     /// Does the compiler compare what they take with what they are given?
@@ -384,6 +411,16 @@ fn says_same(one: Node, other: Node) -> bool {
         && both.all(|(one, other)| says_same(*one, *other))
 }
 
+/// Which node says what a call means? For `super(…)` it is what the class extends.
+pub fn naming(call: Node) -> Node {
+    let function = called(call);
+    let mut above = function.above();
+    let class = above.find(|outer| function.kind() == Kind::SUPER_KEYWORD && is_class(*outer));
+    class
+        .and_then(|class| extended(class).next())
+        .unwrap_or(call)
+}
+
 /// What a call calls, or what a tag names.
 pub fn called(call: Node) -> Node {
     plain(match call.kind() {
@@ -424,14 +461,15 @@ mod tests {
             ("...one: T[]", 1),
             ("one: readonly T[]", 1),
             ("one: keyof T", 1),
-            ("one: { cart: T }", 1),
-            ("one: { cart?: T; tax: number }", 1),
-            ("one: { [name: string]: T }", 1),
+            ("one: { cart: T }", 2),
+            ("one: { cart?: T; tax: number }", 2),
+            ("one: { [name: string]: T }", 2),
+            ("one: { [K in string]: T }", 2),
             ("one: () => T", 1),
             ("one: (cart: T) => void", 1),
             ("one: [T, number]", 1),
-            ("one: T, other: { carts: T[] }", 2),
-            ("one: { held: { cart: T } }", 2),
+            ("one: T, other: { carts: T[] }", 3),
+            ("one: { held: { cart: T } }", 4),
             ("one: { held: { cart: number } }", 0),
             ("one: Shelf<T>", 2),
             ("one: Shelf<number>", 0),
@@ -443,7 +481,7 @@ mod tests {
             let function = file.tree.root().children().next().unwrap();
             let forms = Forms {
                 all: vec![Form::new(&file, function)],
-                has_more: false,
+                ..Forms::default()
             };
             assert_eq!(forms.depth(|_| false), wanted, "{takes}");
         }
@@ -453,11 +491,30 @@ mod tests {
         let class = file.tree.root().children().next().unwrap();
         let forms = Forms {
             all: vec![Form::new(&file, class)],
-            has_more: false,
+            ..Forms::default()
         };
         assert_eq!(
             [true, false].map(|is_built_in| forms.depth(|_| is_built_in)),
             [1, 2]
         );
+    }
+
+    /// Without a constructor a class takes what the one above it does.
+    #[test]
+    fn how_deep_a_class_above_looks() {
+        for (text, wanted) in [
+            ("class Box<T> extends Case<T> {}", 2),
+            ("class Box extends Case<number> {}", 0),
+            ("class Box<T> implements Case<T> {}", 0),
+            ("class Box<T> extends Case<T> { constructor(one: T); }", 0),
+        ] {
+            let file = file("a.ts", text);
+            let class = file.tree.root().children().next().unwrap();
+            let forms = Forms {
+                all: vec![Form::new(&file, class)],
+                ..Forms::default()
+            };
+            assert_eq!(forms.depth(|_| false), wanted, "{text}");
+        }
     }
 }
