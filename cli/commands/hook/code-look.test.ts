@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGitProject } from "../../state/__fixtures__/git-project.js";
 import { CodeLook } from "./code-look.js";
 
@@ -57,8 +57,8 @@ describe("a look at the code of a project", () => {
     project.write("src/total.py", "back\n");
     expect(look.changes()).toEqual([
       { path: "src/cart.ts", before: "cart 2\n" },
-      { path: "src/장바 구니 ü.ts", before: "new\n" },
       { path: "src/total.py", before: null },
+      { path: "src/장바 구니 ü.ts", before: "new\n" },
     ]);
   });
 
@@ -74,6 +74,30 @@ describe("a look at the code of a project", () => {
       { path: "src/cart.ts", before: "cart 2\n" },
       { path: "src/new.ts", before: "new\n" },
     ]);
+  });
+
+  it("names each new file, also where Git keeps which ones a folder has", () => {
+    const look = firstLook(project.dir);
+    const paths = ["src/1.ts", "src/2.ts", "src/new/1.ts", "src/new/2.ts"];
+    for (const path of [...paths, "3.ts"]) {
+      project.write(path, "new\n");
+      expect(look.changes()).toEqual([{ path, before: null }]);
+    }
+    rmSync(join(project.dir, "src/new"), { recursive: true });
+    expect(look.changes()).toEqual([]);
+
+    project.write("src/new/2.ts", "new\n");
+    expect(look.changes()).toEqual([{ path: "src/new/2.ts", before: null }]);
+  });
+
+  it("does not name a file of which only the time is new", () => {
+    const look = firstLook(project.dir);
+    project.write("src/cart.ts", "cart\n");
+    project.write("src/new.ts", "new\n");
+    expect(look.changes()).toEqual([{ path: "src/new.ts", before: null }]);
+
+    project.write("src/new.ts", "new\n");
+    expect(look.changes()).toEqual([]);
   });
 
   it("goes by the files and not by commits", () => {
@@ -147,11 +171,15 @@ describe("a look at the code of a project", () => {
     expect(look.changes()).toEqual([{ path: "src/150.ts", before: "2\n" }]);
   });
 
-  it("does not name a file that the caller has noted", () => {
+  it("does not name a file that the caller has noted, without a call of Git", () => {
     const look = firstLook(project.dir);
     project.write("src/cart.ts", "cart 2\n");
     project.write("src/new.ts", "new\n");
+    const { PATH } = process.env;
+    vi.stubEnv("PATH", folder);
     look.note(["src/cart.ts"]);
+    expect(() => look.changes()).toThrow("ENOENT");
+    vi.stubEnv("PATH", PATH);
 
     expect(look.changes()).toEqual([{ path: "src/new.ts", before: null }]);
   });
@@ -167,12 +195,49 @@ describe("a look at the code of a project", () => {
     ]);
   });
 
-  it("does not wait for a Git that is too slow, and loses nothing", () => {
+  it("goes on when a folder has become a file", () => {
+    const look = firstLook(project.dir);
+    project.write("src/new/page.ts", "new\n");
+    expect(look.changes()).toHaveLength(1);
+
+    rmSync(join(project.dir, "src/new"), { recursive: true });
+    project.write("src/new", "no folder\n");
+    project.write("src/cart.ts", "cart 2\n");
+    expect(look.changes()).toEqual([{ path: "src/cart.ts", before: "cart\n" }]);
+  });
+
+  it("does not wait for a Git that is too slow, and loses nothing", async () => {
     const look = firstLook(project.dir);
     project.write("src/cart.ts", "cart 2\n");
+    const hasty = lookInto(project.dir, 1);
 
-    expect(() => lookInto(project.dir, 1).changes()).toThrow("ETIMEDOUT");
+    // Git goes on, and nobody looks until it is done. Then it has a second try.
+    expect(hasty.changes()).toEqual([]);
+    expect(look.changes()).toEqual([]);
+    await vi.waitFor(() => expect(() => hasty.changes()).toThrow("ETIMEDOUT"), {
+      timeout: 10_000,
+    });
     expect(look.changes()).toHaveLength(1);
+  });
+
+  it("begins with what Git has read when nobody waited any more", async () => {
+    // It reads a file again of which the time is new, and that takes a while here.
+    project.git("config", "filter.slow.clean", "sleep 2; cat");
+    project.write(".gitattributes", "cart.ts filter=slow\n");
+    project.write("src/cart.ts", "cart\n");
+    const look = lookInto(project.dir, 3_000);
+    look.begin();
+    expect(look.hasBegun).toBe(false);
+
+    const begin = () => {
+      look.begin();
+      expect(look.hasBegun).toBe(true);
+    };
+    await vi.waitFor(begin, { timeout: 10_000 });
+    project.write("src/total.py", "total 2\n");
+    expect(lookInto(project.dir).changes()).toEqual([
+      { path: "src/total.py", before: "total\n" },
+    ]);
   });
 
   it("goes on after a call of Git that was stopped", () => {
