@@ -9,6 +9,7 @@ mod complete;
 mod config;
 mod defaults;
 mod definition;
+mod dependents;
 mod diagnostics;
 mod disk;
 mod doubt;
@@ -53,8 +54,8 @@ mod ways;
 use std::slice;
 
 use oma_code_core::{
-    Answer, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Look, Next, Open,
-    Operation, Place, Symbol, Use,
+    Answer, Change, Context, Declaration, Engine, EngineStatus, Found, Language, Limits, Look,
+    Next, Open, Operation, Place, ProjectPath, Symbol, Use,
 };
 
 /// As in the program, because it counts how much memory lies free.
@@ -104,6 +105,10 @@ impl Engine for TypeScript {
 
     fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         definition::meanings(context, places)
+    }
+
+    fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
+        dependents::dependents(context, changes)
     }
 
     fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {

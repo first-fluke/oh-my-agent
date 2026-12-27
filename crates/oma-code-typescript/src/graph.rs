@@ -58,6 +58,16 @@ pub struct Scanned {
     open: Vec<Open>,
 }
 
+impl Scanned {
+    /// Include the old path in module resolution so its importers can still be found.
+    pub fn add_gone(&mut self, path: &ProjectPath, text: &str) {
+        if let Err(at) = self.files.binary_search_by(|(file, _)| file.cmp(path)) {
+            let seen = Seen::new(path, text, &Sought::new(self.name.as_deref()));
+            self.files.insert(at, (path.clone(), seen));
+        }
+    }
+}
+
 struct Seen {
     /// In the order in which the compiler follows them. With each comes whether it brings in names.
     imports: Vec<(Written, Sort, bool)>,
