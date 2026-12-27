@@ -816,7 +816,8 @@ impl<'q> Search<'q> {
         said: &mut [Said],
     ) -> Result<bool, Failure> {
         let graph = self.graph()?;
-        if level == Level::Small && graph.length_behind(&project)? > compiler.at_once {
+        project.places = open.len();
+        if level == Level::Small && graph.length_behind(&project)? > compiler.room(&project) {
             return Ok(false);
         }
         let follows = level != Level::Late;

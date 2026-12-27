@@ -113,6 +113,8 @@ pub struct Project {
     pub separate: bool,
     /// The files that the question is about in this project.
     pub files: BTreeSet<ProjectPath>,
+    /// It is about so many places in them, see [`Compiler::room`].
+    pub places: usize,
     /// More files without which it cannot be answered.
     pub others: BTreeSet<ProjectPath>,
     /// All of these in the order in which the compiler gets them, see [`crate::graph::Graph::arrange`]. When it is empty, they
@@ -144,6 +146,13 @@ pub struct Guests {
 }
 
 impl Project {
+    /// So much text its places are worth. When files come on demand, the checker looks at each place at least twice. That takes
+    /// about as long as to load so much text of files that are parsed already.
+    fn worth(&self) -> usize {
+        const TEXT_OF_PLACE: usize = 32 << 10;
+        self.places.saturating_mul(TEXT_OF_PLACE)
+    }
+
     /// Its config when that is not the nearest one of its files.
     pub fn elsewhere(&self) -> Option<&Rc<str>> {
         self.config.as_ref().filter(|_| self.is_elsewhere)
@@ -611,8 +620,15 @@ pub struct Compiler<'q> {
     files: RefCell<HashMap<P<SourceFile>, Rc<File>>>,
     /// The files of a whole project can have so much text when they are to be there at once. Several threads parse them, and
     /// nobody has to ask twice, so that takes less time than files on demand. But the compiler needs about nine times as
-    /// much memory as they have text. So here it takes about a quarter of what the question may have.
+    /// much memory as they have text. So here it takes about a quarter of what the question may have. All projects of a
+    /// question share this, because it can need a hundred of them, see [`Compiler::room`].
     pub at_once: usize,
+    /// So much of this the projects have used that were there.
+    used: usize,
+    /// When very many files have a name like `id`, files with so much text are looked at at a time. What the compiler needs
+    /// for them it gives back before the next ones come. The more there are at a time, the fewer files of others it reads
+    /// more than once.
+    pub at_a_time: usize,
 }
 
 impl<'q> Compiler<'q> {
@@ -635,6 +651,8 @@ impl<'q> Compiler<'q> {
             pages: HashMap::default(),
             files: RefCell::default(),
             at_once: (context.limits().memory_mb as usize) << 15,
+            used: 0,
+            at_a_time: (context.limits().memory_mb as usize) << 13,
         })
     }
 
@@ -689,6 +707,13 @@ impl<'q> Compiler<'q> {
         self.hidden.push(path);
     }
 
+    /// So much text the files of this project can have when they are to be there at once: what the others have left, and what
+    /// its places are worth.
+    pub fn room(&self, project: &Project) -> usize {
+        let left = self.at_once.saturating_sub(self.used);
+        left.saturating_add(project.worth()).min(self.at_once)
+    }
+
     /// Loads these projects in place of those that were loaded before. `false`: one is too large for [`Level::Small`], and none
     /// is there.
     ///
@@ -735,16 +760,21 @@ impl<'q> Compiler<'q> {
         let mut is_there = true;
         for (path, project) in configs.into_iter().zip(projects) {
             let how = match level {
-                Level::Small => Load::Small(self.at_once),
+                Level::Small => Load::Small(self.room(&project)),
                 Level::Late => Load::Late(project.brought.values().flatten().cloned().collect()),
                 Level::Errors => Load::ForErrors,
                 _ => Load::Whole,
             };
             let Some(loaded) = self.engine.load(&path, how)? else {
+                // Others with the same packages have too much text, too.
+                self.used = self.at_once;
                 is_there = false;
                 self.programs.clear();
                 break;
             };
+            if level == Level::Small {
+                self.used += loaded.length.saturating_sub(project.worth());
+            }
             self.programs.push(Program {
                 loaded,
                 path,
@@ -1834,6 +1864,55 @@ mod tests {
         assert!(total(other).unwrap_err().contains("another project"));
         let both = other.find(|| other.is_assignable(&cart, &cart)).unwrap();
         assert!(both.unwrap_err().contains("another project"));
+    }
+
+    /// All projects of a question share the text that can be there at once, except for those with many places.
+    #[test]
+    fn projects_that_are_there_at_once() {
+        let text = "export const total = 1;";
+        let folder = Folder::new(&[("a.ts", text), ("b.ts", text), ("c.ts", text)]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let (a, b, both) = (&["a.ts"][..], &["b.ts"][..], &["a.ts", "b.ts"][..]);
+        // So many of these files can be there at once. The last number says how many can still be behind these projects.
+        for (many, projects, left) in [
+            (0, &[(a, 0, false), (a, 9, false)][..], 0),
+            (
+                1,
+                &[
+                    (a, 0, true),
+                    (b, 0, false),
+                    (b, 9, true),
+                    (both, 9, false),
+                    (b, 9, true),
+                ],
+                0,
+            ),
+            (
+                2,
+                &[(a, 0, true), (b, 0, true), (b, 0, false), (both, 9, true)],
+                0,
+            ),
+            (3, &[(a, 0, true), (both, 9, true), (a, 0, true)], 1),
+            // One that is too large takes the rest, because others mostly have the same packages.
+            (1, &[(both, 0, false), (a, 0, false), (a, 9, true)], 0),
+        ] {
+            let mut compiler = Compiler::start(&context, &disk).unwrap();
+            compiler.at_once = many * text.len();
+            for (number, &(files, places, is_there)) in projects.iter().enumerate() {
+                let project = Project {
+                    files: files.iter().map(|file| path(file)).collect(),
+                    places,
+                    ..Project::default()
+                };
+                let late = compiler.load(Level::Late, vec![project.clone()]);
+                assert!(late.unwrap());
+                let found = compiler.load(Level::Small, vec![project]).unwrap();
+                assert_eq!(found, is_there, "{many}: {number}");
+            }
+            let rest = compiler.room(&Project::default());
+            assert_eq!(rest, left * text.len(), "{many}");
+        }
     }
 
     /// When the small library has fewer forms of a function than the real one, or one without its guard

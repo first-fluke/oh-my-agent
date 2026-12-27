@@ -287,6 +287,8 @@ pub struct Loaded {
     pub late: Option<&'static Late>,
     /// Those that the program has itself.
     first: HashMap<P<SourceFile>, Arc<Parsed>>,
+    /// So much text its files had when it was loaded, without the library.
+    pub length: usize,
     /// What this thread has made for it, and what the others have.
     _region: Region,
     _regions: Arc<ProgramRegions>,
@@ -365,6 +367,7 @@ impl Loaded {
             program,
             late: made.get().copied(),
             first: files.map(|parsed| (parsed.file, parsed)).collect(),
+            length: given.length,
             _region: region,
             _regions: regions,
         };
@@ -472,7 +475,7 @@ pub struct Sources {
 #[derive(Default)]
 struct Given {
     files: Vec<Arc<Parsed>>,
-    /// So much text they have together, and so much they can have.
+    /// So much text they have together, and so much they can have. The library does not count: all projects share it.
     length: usize,
     most: usize,
 }
@@ -609,7 +612,9 @@ impl CompilerHost for Sources {
         let parsed = self.file(options)?;
         let file = parsed.file;
         let mut given = self.given();
-        given.length += file.text().len();
+        if !file.file_name().starts_with("bundled:") {
+            given.length += file.text().len();
+        }
         given.files.push(parsed);
         Some(file)
     }
@@ -755,16 +760,29 @@ mod tests {
         let count = |how| {
             let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
             let loaded = loaded.unwrap()?;
-            Some(loaded.program.get_source_files().len())
+            Some((loaded.program.get_source_files().len(), loaded.length))
         };
         let all = count(Load::Whole);
-        assert!(all.is_some_and(|all| all > 3));
-        let found: Vec<_> = (0..24)
-            .map(|power| count(Load::Small(1 << power)))
-            .collect();
-        let (large, small) = found.split_at(found.iter().take_while(|one| one.is_none()).count());
-        assert!(large.len() > 10 && !small.is_empty(), "{found:?}");
-        assert!(small.iter().all(|one| *one == all), "{found:?}");
+        let (files, length) = all.unwrap();
+        assert!(files > 3);
+        assert_eq!(
+            length,
+            [
+                "import \"./b\"; import \"kit\";",
+                "export const total = 1;",
+                "export {};"
+            ]
+            .concat()
+            .len()
+        );
+        for (most, is_there) in [
+            (0, false),
+            (length - 1, false),
+            (length, true),
+            (usize::MAX, true),
+        ] {
+            assert_eq!(count(Load::Small(most)), all.filter(|_| is_there), "{most}");
+        }
     }
 
     #[test]

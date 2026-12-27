@@ -616,6 +616,12 @@ impl Graph<'_> {
         Ok(all)
     }
 
+    /// How long the text of a file is.
+    pub fn length(&self, file: &ProjectPath) -> usize {
+        let number = self.files.binary_search(file);
+        number.map_or(0, |number| self.lengths[number])
+    }
+
     /// How much text the files of the repository have that the compiler reads for this project.
     ///
     /// # Errors

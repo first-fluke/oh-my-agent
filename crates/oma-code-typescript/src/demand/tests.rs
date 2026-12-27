@@ -648,6 +648,107 @@ export {{}};
     }
 }
 
+/// The compiler puts some messages off, like the one about a member that is not there. Here nothing else says that something is
+/// missing: the asked name has a type, and it is the wrong one.
+#[test]
+fn a_member_that_another_file_needs() {
+    let text = "
+=== tsconfig.json
+{ \"compilerOptions\": { \"moduleResolution\": \"bundler\", \"lib\": [\"es2022\"], \"types\": [] }, \"files\": [\"a.ts\"] }
+=== a.ts
+import { row } from \"./b\";
+row;
+=== b.ts
+import \"kit\";
+declare function read(one: string): { size: 1 };
+declare function read(one: number): { size: 2 };
+export const row = read([1].total);
+=== node_modules/kit/index.d.ts
+import \"./deep\";
+export {};
+=== node_modules/kit/deep.d.ts
+declare global { interface Array<T> { total: T } }
+export {};";
+    with(text, |around, compiler| {
+        let config = Some(Rc::from("tsconfig.json"));
+        let file = ProjectPath::new("a.ts").unwrap();
+        let project = around.project(config.as_ref(), BTreeSet::from([file.clone()]));
+        let asked = [file];
+        let (late, came) = around.on_demand(compiler, project.clone(), &asked).unwrap();
+        assert!(came.iter().any(|one| one.full.ends_with("/deep.d.ts")));
+        let types = late[0].iter().map(|one| one.type_.as_deref());
+        assert!(types.clone().all(|type_| type_ == Some("{ size: 2; }")));
+        assert_eq!(late, around.whole(compiler, project, &asked));
+    });
+}
+
+/// The `package.json` above a file says how it imports, or its name, or the import itself. That holds as well when the file comes
+/// later. A package can have something else for each way.
+#[test]
+fn how_a_file_that_comes_later_imports() {
+    let (module, script) = ("{ \"type\": \"module\" }", "{ \"type\": \"commonjs\" }");
+    let usual = "import { total } from \"kit\"; export const row = total;";
+    let said = "import type { total } from \"kit\" with { \"resolution-mode\": \"require\" };
+        export declare const row: typeof total;";
+    let in_type = "export declare const row:
+        typeof import(\"kit\", { with: { \"resolution-mode\": \"require\" } }).total;";
+    let required = "import kit = require(\"kit\"); export const row = kit.total;";
+    let called = "const read = async () => (await import(\"kit\")).total;
+        export declare const row: Awaited<ReturnType<typeof read>>;";
+    for (says, file, code, count) in [
+        (module, "cart.ts", usual, 1),
+        (script, "cart.ts", usual, 2),
+        ("{}", "cart.ts", usual, 2),
+        ("{}", "cart.mts", usual, 1),
+        (module, "cart.cts", usual, 2),
+        (module, "cart.ts", said, 2),
+        (module, "cart.ts", in_type, 2),
+        (module, "cart.ts", required, 2),
+        (script, "cart.ts", called, 1),
+    ] {
+        let made = file.replace("ts", "js");
+        let text = format!(
+            "
+=== tsconfig.json
+{{ \"compilerOptions\": {{ \"module\": \"nodenext\", \"lib\": [\"es2022\"], \"types\": [] }}, \"files\": [\"a.ts\"] }}
+=== package.json
+{{ \"type\": \"module\" }}
+=== a.ts
+import {{ row }} from \"./shop/{made}\";
+row;
+=== shop/package.json
+{says}
+=== shop/{file}
+{code}
+=== node_modules/kit/package.json
+{{ \"name\": \"kit\", \"exports\": {{ \".\": {{ \"import\": \"./one.d.mts\", \"require\": \"./two.d.cts\" }} }} }}
+=== node_modules/kit/one.d.mts
+export declare const total: {{ size: 1 }};
+=== node_modules/kit/two.d.cts
+export declare const total: {{ size: 2 }};"
+        );
+        with(&text, |around, compiler| {
+            let config = Some(Rc::from("tsconfig.json"));
+            let asked = ProjectPath::new("a.ts").unwrap();
+            let project = around.project(config.as_ref(), BTreeSet::from([asked.clone()]));
+            let asked = [asked];
+            let (late, came) = around.on_demand(compiler, project.clone(), &asked).unwrap();
+            assert!(!came.is_empty(), "{says} {file} {code}");
+            let type_ = format!("{{ size: {count}; }}");
+            let mut types = late[0].iter().map(|one| one.type_.as_deref());
+            assert!(
+                types.all(|one| one == Some(&type_)),
+                "{says} {file} {code}: {late:?}"
+            );
+            assert_eq!(
+                late,
+                around.whole(compiler, project, &asked),
+                "{says} {file} {code}"
+            );
+        });
+    }
+}
+
 /// Another version of the compiler can say these things in other words.
 #[test]
 fn how_the_compiler_says_that_something_is_missing() {
