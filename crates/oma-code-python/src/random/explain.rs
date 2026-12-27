@@ -46,7 +46,10 @@ pub(super) fn reason(
             if asked.is_member()
                 && tokens.role_of(token) == Role::Attribute
                 && tokens.is(token, &asked.name)
-                && Values::new(&origins).before(&read, token - 1) == Some(Value::Module) =>
+                && matches!(
+                    Values::new(&origins).before(&read, token - 1),
+                    Some(Value::Module(_))
+                ) =>
         {
             let Origin::Module(module) = origins.at(&read, token.checked_sub(2)?) else {
                 return None;

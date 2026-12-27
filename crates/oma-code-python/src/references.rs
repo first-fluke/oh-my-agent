@@ -42,6 +42,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let environments = Environments::new(&files);
     let (entries, open) = entries::uses(&files, &asked, &mentions, &environments)?;
     mentions.open.extend(open);
+    let paths = alone::in_paths(&files, &asked, &mentions, &environments)?;
     let root = ProjectPath::root();
     let (step, _) = ROUNDS[0];
     let alike = environments.alike(&files, &mentions.files, &root, step)?;
@@ -55,6 +56,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         asked: &asked,
         uses: BTreeSet::new(),
         entries,
+        paths,
         open: mentions.open,
         classes: Classes::default(),
         unclear: BTreeMap::new(),
@@ -131,6 +133,8 @@ struct Search<'q> {
     uses: BTreeSet<Spot>,
     /// Those in files that are no Python.
     entries: Vec<Use>,
+    /// Those in texts that are the path of something, and what is open there.
+    paths: (BTreeSet<Spot>, Vec<Left>),
     open: Vec<Open>,
     classes: Classes,
     /// Attributes that a method sets, and why nobody knows whether its class has them from another one.
@@ -821,10 +825,19 @@ impl Search<'_> {
     }
 
     /// `ty` has read the files that it `searched` from the disk, and it can have seen another state of them.
-    fn finish(mut self, left: Vec<Left>, searched: &[ProjectPath]) -> Answer<Vec<Use>> {
+    fn finish(mut self, mut left: Vec<Left>, searched: &[ProjectPath]) -> Answer<Vec<Use>> {
         if self.asked.fixture.is_some() {
             self.drop_given()?;
         }
+        let (paths, open) = mem::take(&mut self.paths);
+        left.retain(|left| !paths.contains(&left.mention.spot));
+        self.uses.extend(paths);
+        let known: HashSet<_> = left.iter().map(|left| left.mention.spot.clone()).collect();
+        let is_known = |spot: &Spot| known.contains(spot) || self.uses.contains(spot);
+        left.extend(
+            open.into_iter()
+                .filter(|left| !is_known(&left.mention.spot)),
+        );
         let mut uses = Vec::new();
         for spot in &self.uses {
             if self.asked.declared.contains(spot) {

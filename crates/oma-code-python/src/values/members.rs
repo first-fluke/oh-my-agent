@@ -90,7 +90,7 @@ impl Values<'_, '_> {
         is_owner: impl Fn(&Spot) -> bool,
     ) -> Option<bool> {
         let (class, is_class) = match value {
-            Value::Module => return Some(false),
+            Value::Module(_) => return Some(false),
             Value::Foreign(whole) => return (!can_be_object(whole)).then_some(false),
             Value::Builtin(_) => return BUILTIN.contains(name).then_some(false),
             Value::Signature(_) | Value::Function(..) | Value::Manager(_) | Value::Method(_) => {
@@ -484,6 +484,10 @@ impl Values<'_, '_> {
         let first = *own.declared.first().or(own.set.first())?;
         if tokens.role_of(first) == Role::Name && self.is_enum(&place) {
             return Some(Value::Object(place));
+        }
+        if tokens.role_of(first) == Role::Import {
+            let is_one = own.declared.len() == 1 && own.set.is_empty();
+            return self.named(&read, first).filter(|_| is_one);
         }
         if tokens.before(first) != "def" {
             let places = [&own.declared[..], &own.set].concat();

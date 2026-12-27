@@ -301,6 +301,8 @@ pub struct Mentions {
     /// Files where one of these always stands for itself, and never behind a dot or in a text.
     pub plain: HashSet<ProjectPath>,
     pub open: Vec<Open>,
+    /// Names behind a dot in other texts that can be the whole path of something. Nobody has looked yet where it leads.
+    pub paths: Vec<Mention>,
 }
 
 /// Functions that find an attribute by its name.
@@ -358,7 +360,7 @@ impl Mentions {
         let modules: Vec<_> = modules.collect();
         for (path, tokens) in &search.seen {
             let before = out.all.len();
-            search.look(path, tokens, &modules, &mut out.all);
+            search.look(path, tokens, &modules, (&mut out.all, &mut out.paths));
             if out.all.len() > before && !out.files.contains(path) {
                 out.files.push(path.clone());
             }
@@ -501,7 +503,7 @@ impl Search<'_> {
         path: &ProjectPath,
         tokens: &Tokens,
         modules: &[Vec<&str>],
-        all: &mut Vec<Mention>,
+        (all, paths): (&mut Vec<Mention>, &mut Vec<Mention>),
     ) {
         let declared = self.asked.declared.iter();
         let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
@@ -514,6 +516,11 @@ impl Search<'_> {
             functions.map(|name| tokens.decorators(name)).collect()
         } else {
             vec![]
+        };
+        let can_be_behind = match &self.asked.scope {
+            Scope::Module => true,
+            Scope::Member(owner) => !owner.is_dictionary,
+            Scope::Parameter | Scope::Local => false,
         };
         let mut known = BTreeMap::new();
         for token in 0..tokens.len() {
@@ -561,6 +568,12 @@ impl Search<'_> {
                             } else if self.is_way_to_it(modules, text, at) {
                                 Look::Text
                             } else {
+                                if can_be_behind
+                                    && self.can_begin(text, at)
+                                    && !tokens.is_bytes(token)
+                                {
+                                    paths.push(mention(content.start + at, Look::Text));
+                                }
                                 let of = subscripted(tokens, token);
                                 match of.map(|of| tokens.kind(of) == Some(Kind::Name)) {
                                     // `Mapped["Cart"]`
@@ -702,6 +715,15 @@ impl Search<'_> {
             Scope::Member(owner) => way.last() == Some(&&*owner.name),
             Scope::Parameter | Scope::Local => false,
         })
+    }
+
+    /// Can the path that ends with this name begin with a module of the project?
+    fn can_begin(&self, text: &str, at: usize) -> bool {
+        let is_there = |way: Vec<&str>| {
+            let tree = self.files.tree();
+            tree.is_ok_and(|tree| tree.around(&[], way[0]).next().is_some())
+        };
+        way_before(text, at).is_some_and(is_there)
     }
 
     /// If this text is a type, can it mean what was asked? A member stands behind its class, as in `list[Cart.Status]`.
