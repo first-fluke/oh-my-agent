@@ -463,6 +463,14 @@ struct Asked {
     above: Option<String>,
 }
 
+/// Where the files of a config can lie: below these folders, or they have one of these paths. All of them begin at the root
+/// of the repository and are in lower case.
+#[derive(Debug, Default)]
+pub struct Area {
+    pub folders: Vec<String>,
+    pub files: Vec<String>,
+}
+
 /// The configs that a question came across.
 pub struct Configs<'d> {
     disk: &'d Disk<'d>,
@@ -486,8 +494,8 @@ pub struct Configs<'d> {
     together: RefCell<HashMap<Nearest, Rc<[Rc<str>]>>>,
     /// By a config, all to which it refers, also by way of others.
     referred: RefCell<HashMap<String, Rc<BTreeSet<String>>>>,
-    /// By a config and the folder of a package, whether the project has the source of that.
-    sources: RefCell<HashMap<(String, Rc<str>), bool>>,
+    /// By the number of `paths` and the folder of a package, whether they lead to the source of that.
+    sources: RefCell<HashMap<(usize, Rc<str>), bool>>,
     /// Folders, and whether a config for the files in them could not be read completely.
     near_gaps: RefCell<HashMap<String, bool>>,
     /// The folders into which builds write, each with the one that they read, where a config says that.
@@ -656,18 +664,20 @@ impl<'d> Configs<'d> {
         let Some(project) = project else {
             return false;
         };
-        let key = (project.to_owned(), home.clone());
+        let config = self.read(project);
+        if self.own.around(&config.home).as_ref() == Some(home) {
+            return true;
+        }
+        let key = (config.number_of_paths(), home.clone());
         if let Some(known) = self.sources.borrow().get(&key) {
             return *known;
         }
-        let config = self.read(project);
         let is_source = |lead: &String| disk::is_below(lead, home) && !self.own.is_made(lead, home);
         let name = self.own.about(home).name.clone().unwrap_or_default();
         // `"@acme/*": ["./packages/*/src"]`
         let by_name = || [config.leads(&name), config.leads(&format!("{name}/*"))].concat();
-        let has_source = self.own.around(&config.home).as_ref() == Some(home)
-            || config.paths().values().flatten().any(is_source)
-            || by_name().iter().any(is_source);
+        let has_source =
+            config.paths().values().flatten().any(is_source) || by_name().iter().any(is_source);
         let mut sources = self.sources.borrow_mut();
         sources.insert(key, has_source);
         has_source
@@ -869,6 +879,31 @@ impl<'d> Configs<'d> {
             place.cmp(other_place).then_with(in_folders)
         });
         listed.into_iter().map(|(.., known)| known).collect()
+    }
+
+    /// Where to look for the files that belong to a config: nowhere else is one.
+    pub fn area(&self, config: &str) -> Area {
+        let config = self.read(config);
+        let root = self.disk.root().trim_matches('/').to_lowercase();
+        let inside = |path: &str| {
+            let path = path.trim_start_matches('/').to_lowercase();
+            let rest = path.strip_prefix(&root)?;
+            let is_inside = rest.is_empty() || root.is_empty() || rest.starts_with('/');
+            is_inside.then(|| rest.trim_start_matches('/').to_owned())
+        };
+        let mut area = Area::default();
+        for Pattern { base, parts, .. } in &config.include {
+            let is_around = || base.is_empty() || disk::is_below(&root, &base.to_lowercase());
+            match inside(base) {
+                Some(file) if parts.is_empty() => area.files.push(file),
+                Some(folder) => area.folders.push(folder),
+                None if is_around() => area.folders.push(String::new()),
+                None => {}
+            }
+        }
+        let named = config.files.keys().filter_map(|file| inside(file));
+        area.files.extend(named);
+        area
     }
 
     /// The files beside this one that a pattern finds instead of it.
