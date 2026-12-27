@@ -312,4 +312,11 @@ The records are kept as in round one, without credentials and without names or o
 
 ## Amendments
 
-None yet.
+1. **How the script reads section 9 (27 December 2026, before the selection ran).** Section 9 leaves some things open, and the script has to settle them ([round2/selection.py](round2/selection.py)). This affects the choice of the commits and no run. None has started.
+   - **The lot.** The design was merged at 00:13:02 UTC. The first pulse of the beacon after that is number 2081136 of chain 2, of 00:14:00 UTC, and its `outputValue` starts with E ([round2/lot.json](round2/lot.json)). So Q2 is in humanize, and the commit of C6 is its first one.
+   - **Confirmed.** Two checks have to say yes. One is the script of round one, unchanged, with its versions of Node.js and Python. The other runs upstream's tests as the oracle does (DESIGN.md, Amendment 11), with the versions and the installs of the runs (Amendment 12): they have to fail on the base and to pass with the source files of the fix. In round one, this second check came after the choice, and all 16 tasks passed it. Here it comes before, because the labels of a commit that fails it would mean nothing.
+   - **A commit that renames or deletes a test file** cannot go through the script of round one. It counts among the 24 newest, and it is left out.
+   - **Another module of the project** is one that the fix does not change itself. The contract names the files to be changed, so such a file could not be the outside file of S13 or S14. An import that only a type checker reads does not count.
+   - **What is merged for a session** are the source files, the tests and the recorded output of each fix, by the paths in [pool.json](tasks/select/pool.json). Its other files stay out, for example an entry in a changelog.
+   - **The tests of an earlier fix** are its test files as they stand after that fix, as in section 8.1.
+   - **The newest commit** is the one with the latest committer date.

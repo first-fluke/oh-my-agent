@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "docs/artifacts/verified-agent-workflows/study/**"
+      - "!docs/artifacts/verified-agent-workflows/study/round2/**" # study-round-2.yml
       - ".github/workflows/study-selftest.yml"
   workflow_dispatch:
     inputs:

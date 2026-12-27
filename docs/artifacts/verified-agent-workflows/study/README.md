@@ -1,7 +1,7 @@
 # Verified-workflow study
 
 - [DESIGN.md](DESIGN.md): the pre-registered study design, frozen since the first run on 24 December 2026. Its last section, "Deviations", has everything that happened or changed after that.
-- [DESIGN-2.md](DESIGN-2.md): the design of round two, which tests the repaired release 29.15.1 on new tasks. It was written before the tasks were chosen, and nothing of it has run yet.
+- [DESIGN-2.md](DESIGN-2.md): the design of round two, which tests the repaired release 29.15.1 on new tasks. It was written before the tasks were chosen. What belongs to it is in [round2/](round2/README.md), and no agent has run for it yet.
 - [cli-drift.md](cli-drift.md): OMA 20.10.3 → 27.6.1 drift report.
 - [results-r1.md](results-r1.md): the results of R1 next to the predictions of the design, what was checked in the records, and both runtimes next to each other.
 - [results-r2.md](results-r2.md): the same for R2 alone, written before R1.
