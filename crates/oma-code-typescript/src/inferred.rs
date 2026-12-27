@@ -12,7 +12,7 @@ use std::iter::successors;
 use crate::definition::made::{Unseen, Unseens};
 use crate::doubt::is_function;
 use crate::pinned::{Kind, Part, symbols, types};
-use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
+use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
 use crate::role::{Role, bare_key};
 use crate::tree::Node;
 use crate::walk::{is_const, parameters};
@@ -223,6 +223,18 @@ impl Checker<'_> {
             let parts = parts.iter().map(|part| self.compared(&given, part, way));
             found = all(parts)?.concat();
         }
+        if found.is_empty() && is_counted && taken.flags.has(types::TYPE_PARAMETER) {
+            // `...all: A`: the compiler makes a list of all values, and only a function beside them says what it has to be.
+            let first = parameters.len() - 1;
+            let at = position.checked_sub(first).filter(|_| called.has_rest());
+            let beside = at.map(|at| self.taken_beside(way.file, call, &called, (&taken, at)));
+            for (one, is_only) in beside.unwrap_or(Ok(Vec::new()))? {
+                for mut fit in self.compared(&given, &one, way)? {
+                    fit.is_certain &= is_only;
+                    found.push(fit);
+                }
+            }
+        }
         if found.iter().any(|fit| fit.is_certain) {
             // Another form of the function can take the object with every key.
             let is_only = self.forms(way.file, call)? == 1;
@@ -231,6 +243,51 @@ impl Checker<'_> {
             }
         }
         Ok(Some(found))
+    }
+
+    /// `run<A extends unknown[]>(by: (...all: A) => void, ...all: A)`: what the function that is given as `by` takes at this
+    /// place in `all`. Also for `show.call(shop, cart)`, where it is `this`. And has the function only one form?
+    fn taken_beside(
+        &self,
+        file: &File,
+        call: Node,
+        called: &Signature,
+        (all, at): (&Type, usize),
+    ) -> Reply<Vec<(Type, bool)>> {
+        let this = call.child(Part::Expression).child(Part::Expression);
+        let this = self.written_this(called).map(|written| (written, this));
+        let this = this.filter(|(_, value)| !value.is_missing());
+        let values = call.child(Part::Arguments).children();
+        let values = self.written_parameters(called)?.into_iter().zip(values);
+        let mut found = Vec::new();
+        for (parameter, value) in this.into_iter().chain(values) {
+            let (written, given) = (self.type_of(&parameter)?, self.type_at(file, value)?);
+            let Some((written, given)) = written.zip(given) else {
+                continue;
+            };
+            for with_new in [false, true] {
+                let written = self.signatures(&written, with_new)?.pop();
+                let given = self.signatures(&given, with_new)?;
+                // The compiler goes by the last form.
+                if let Some((written, form)) = written.zip(given.last())
+                    && let Some(first) = self.begins_with(&written, all)?
+                {
+                    found.push((self.taken_at(form, first + at)?, given.len() == 1));
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// The number of the last parameter when it is `...all: A`. In `...all: [...A, ...B]` the `A` comes first, too.
+    fn begins_with(&self, function: &Signature, all: &Type) -> Reply<Option<usize>> {
+        let parameters = self.parameters(function)?;
+        let last = parameters.last().filter(|_| function.has_rest());
+        let Some(last) = last.map_or(Ok(None), |last| self.type_of(last))? else {
+            return Ok(None);
+        };
+        let is_it = self.arguments(&last)?.first().unwrap_or(&last) == all;
+        Ok(is_it.then_some(parameters.len() - 1))
     }
 
     /// So many forms has the function that is called here.

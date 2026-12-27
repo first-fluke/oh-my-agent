@@ -1,0 +1,70 @@
+=== package.json
+{ "name": "bound", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Order { total: number; } // is:Order/total
+/** The first of them is `this`. */
+export declare function show(this: Cart, order: Order): void;
+export declare function load(this: string, name: string): Cart;
+export declare class Shop { constructor(cart: Cart); order: Order; }
+=== src/takes.ts
+import { Shop, show } from "./cart";
+show.call(null!, { total: 1 }); // more:Order/total
+show.apply(null!, [{ total: 1 }]); // use:Order/total
+show.bind(null!)({ total: 1 }); // use:Order/total
+show.bind({ total: 1 }); // use:Cart/total
+/** Another form of `bind` takes only `this`. */
+show.bind(null!, { total: 1 }); // open:Order/total
+new (Shop.bind(null, { total: 1 }))(); // open:Cart/total
+/** The type of `this` comes from the object, and the function has to fit it. */
+show.call({ total: 1 }, null!); // open:Cart/total
+=== src/gives.ts
+import { load, Shop, type Cart } from "./cart";
+load.call("one", "two").total; // use:Cart/total
+load.apply("one", ["two"]).total; // use:Cart/total
+load.bind("one")("two").total; // use:Cart/total
+load.bind("one", "two")().total; // use:Cart/total
+new (Shop.bind(null, null!))().order.total; // use:Order/total
+(function (this: Cart) { return this.total; }).call(null!); // use:Cart/total
+(function (cart: Cart) { return cart.total; }).call(null, null!); // use:Cart/total
+=== src/run.ts
+import type { Cart, Order } from "./cart";
+export declare function run<A extends unknown[]>(by: (...all: A) => void, ...all: A): void;
+export declare function late<A extends unknown[], R>(by: (...all: A) => R, wait: number, ...all: A): R;
+export declare function bound<A extends unknown[], B extends unknown[]>(by: (...all: [...A, ...B]) => void, ...all: A): (...all: B) => void;
+export declare function make<A extends unknown[], T>(by: new (...all: A) => T, ...all: A): T;
+export declare function one(cart: Cart, order: Order): void;
+export declare function many(...carts: Cart[]): void;
+export declare function last(cart: string): void;
+export declare function last(cart: Cart): void;
+export declare function twice<A extends unknown[]>(by: (...all: A) => void, then: (...all: A) => void, ...all: A): void;
+export declare function list(carts: Cart[]): void;
+export declare function lists(carts: Cart[], order: Order): void;
+export declare function pair(...all: [Cart, Order]): void;
+export declare function pairs(name: string, ...all: [Cart, Order?]): void;
+export declare function orders(...all: [string, Cart, ...Order[]]): void;
+=== src/runs.ts
+import { Shop } from "./cart";
+import { bound, last, late, list, lists, make, many, one, orders, pair, pairs, run, twice } from "./run";
+run(one, null!, { total: 1 }); // more:Order/total
+run(one, { total: 1 }, null!); // more:Cart/total
+run(many, null!, null!, { total: 1 }); // more:Cart/total
+late(one, 1, { total: 1 }, null!); // more:Cart/total
+bound(one, null!, { total: 1 }); // more:Order/total
+make(Shop, { total: 1 }); // more:Cart/total
+/** Each value has its own place in the list of what a function takes. */
+run(pair, { total: 1 }, null!); // more:Cart/total
+run(pair, null!, { total: 1 }); // more:Order/total
+pair.call(null, null!, { total: 1 }); // more:Order/total
+run(pairs, "one", { total: 1 }); // more:Cart/total
+run(pairs, "one", null!, { total: 1 }); // more:Order/total
+run(orders, "one", { total: 1 }); // more:Cart/total
+run(orders, "one", null!, null!, { total: 1 }); // more:Order/total
+/** `list` takes no second value. */
+twice(list, lists, [], { total: 1 }); // more:Order/total other:Cart/total
+/** Only the last form of a function counts there. */
+run(last, { total: 1 }); // open:Cart/total
+/** Nobody but the object says what the function takes. */
+run((cart) => cart, { total: 1 });

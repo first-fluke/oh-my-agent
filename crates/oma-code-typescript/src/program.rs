@@ -408,6 +408,13 @@ pub struct Signature {
     pub declaration: Option<Handle>,
 }
 
+impl Signature {
+    /// Does it end with `...carts`?
+    pub fn has_rest(&self) -> bool {
+        self.it.has_rest_parameter()
+    }
+}
+
 /// `[key: string]: number`
 #[derive(Clone)]
 pub struct Index {
@@ -1631,6 +1638,21 @@ impl<'c> Checker<'c> {
     pub fn written_parameters(&self, of: &Signature) -> Reply<Vec<Symbol>> {
         let written = of.it.target().unwrap_or(of.it);
         Ok(self.all_symbols(written.parameters()))
+    }
+
+    /// What a function takes at this place, also behind `...carts: Cart[]` or `...all: [string, Cart]`. It is `any` where
+    /// the function takes nothing.
+    pub fn taken_at(&self, of: &Signature, place: usize) -> Reply<Type> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_type_at_position_exported(of.it, place)
+        };
+        Ok(self.type_(self.ask_about(&of.of, "a parameter", ask)?))
+    }
+
+    /// The `this` that a function takes, as it was written.
+    pub fn written_this(&self, of: &Signature) -> Option<Symbol> {
+        let written = of.it.target().unwrap_or(of.it);
+        self.all_symbols(written.this_parameter().as_slice()).pop()
     }
 
     /// Everything that the compiler's own search finds for the name at a node.

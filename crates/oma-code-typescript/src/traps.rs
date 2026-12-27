@@ -521,6 +521,15 @@ fn references_behind_a_name_from_a_type_that_is_not_known() {
     each_alone(include_str!("../traps/unseen.txt"));
 }
 
+/// `show.call(shop, { total: 1 })`, `setTimeout(show, 100, { total: 1 })`: the function that takes the object is given to the one
+/// that is called. The compiler makes a type from the object itself then, and its own search says nothing.
+#[test]
+fn references_behind_a_function_that_calls_another_one() {
+    check(include_str!("../traps/bound.txt"), false);
+    each_alone(include_str!("../traps/bound.txt"));
+    renamed(include_str!("../traps/bound.txt"));
+}
+
 /// `({ start } = require("./app"))`: tests take a name anew each time, without `const` in front.
 #[test]
 fn references_behind_a_pattern_without_a_declaration() {
