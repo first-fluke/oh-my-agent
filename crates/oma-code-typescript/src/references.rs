@@ -102,7 +102,11 @@ pub fn references(context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
         disk: &disk,
         texts: &texts,
         others: Cell::new(others),
-        known: &known,
+        known: match context.ends_with_question() {
+            // To give it back piece by piece takes a while in a large repository, and the system does not need that.
+            true => Box::leak(Box::default()),
+            false => &known,
+        },
     };
     let mut known = Known::default();
     for (symbol, file) in symbols.iter().zip(files) {
