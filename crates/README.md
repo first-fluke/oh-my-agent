@@ -546,6 +546,8 @@ Where Python can take one module or another, every place that depends on it is n
 An answer names nearly everything that it does not know. These things it leaves out without a word. To look for most
 of them would cost more than the rest of the answer:
 
+- `dependents` in Python follows declarations and their annotations. A change to a return type inferred only
+  from a function body can go unnoticed.
 - `dependents` in TypeScript follows the syntax of declarations. A function body counts when the return type is
   inferred, except when the function returns only JSX elements or literals, or returns nothing.
 - `definition` in TypeScript: what other files add to a type with `declare module "./cart" { interface Cart { … } }`,
