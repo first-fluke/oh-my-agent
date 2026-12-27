@@ -1253,6 +1253,22 @@ export {};
 declare global { interface ^Shop { total: number; } }
 === tools/page.ts
 export const total = (shop: ~Shop) => shop.total;
+##### forms of a function that say the same, each with a member of its own
+=== sum.ts
+export const sum = 1;
+=== a.ts
+import { sum } from "./sum";
+declare function read(by: string): { size: number };
+declare function read(by: number): { ^size: number };
+read(sum).~size;
+##### the same in what they take
+=== sum.ts
+export const sum = 1;
+=== a.ts
+import { sum } from "./sum";
+declare function read(of: { size: number }, by: string): void;
+declare function read(of: { ^size: number }, by: number): void;
+read({ ~size: 1 }, sum);
 ##### of two places with the same type the one that is nearest
 type Cart = { total: number };
 declare function pick<T>(of: T): T;

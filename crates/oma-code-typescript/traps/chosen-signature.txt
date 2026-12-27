@@ -34,6 +34,22 @@ export const second = find(one).total; // use:Cart/total other:Bill/total
 export const third = async () => (await wait(one)).total; // use:Cart/total other:Bill/total
 === src/one.ts
 export const one = 1;
+=== src/alike.ts
+// Two of them say the same word by word, but each declares a member of its own.
+export declare function priced(one: string): { rate: number }; // is:text/rate other:number/rate
+export declare function priced(one: number): { rate: number }; // is:number/rate other:text/rate
+export declare function save(of: { tax: number }, one: string): void; // is:text/tax other:number/tax
+export declare function save(of: { tax: number }, one: number): void; // is:number/tax other:text/tax
+export declare function each(one: string, run: (of: { sum: number }) => void): void; // is:text/sum other:number/sum
+export declare function each(one: number, run: (of: { sum: number }) => void): void; // is:number/sum other:text/sum
+export declare function told(one: string): { [K in "fee"]: { kind: number } }; // is:text/kind other:number/kind
+export declare function told(one: number): { [K in "fee"]: { kind: number } }; // is:number/kind other:text/kind
+=== src/alike-uses.ts
+import { each, priced, save, told } from "./alike"; import { one } from "./one";
+export const first = priced(one).rate; // use:number/rate other:text/rate
+save({ tax: 1 }, one); // use:number/tax other:text/tax
+each(one, (of) => of.sum); // use:number/sum other:text/sum
+export const second = told(one).fee.kind; // use:number/kind other:text/kind
 === src/unknown.ts
 // A package that is not there. The compiler takes the first signature for its values, as these fit everywhere.
 import { find, make, wait, copy, join, hold, name, size } from "./find"; import { one, type Kit } from "kit";
