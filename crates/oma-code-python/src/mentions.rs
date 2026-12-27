@@ -10,12 +10,14 @@ use oma_code_core::{
     parallel,
 };
 
+use crate::environment::Environments;
 use crate::files::Files;
 use crate::fixtures::{can_ask, fixture_name};
+use crate::kin::Kin;
 use crate::named::Named;
 use crate::search_path::{self, Changing};
 use crate::tokens::{Import, Kind, Role, Tokens, in_name};
-use crate::ty::{Spot, Target};
+use crate::ty::Spot;
 
 /// What a question is about.
 #[derive(Debug)]
@@ -25,6 +27,8 @@ pub struct Asked {
     /// and the same in the stub of the module.
     pub declared: Vec<Spot>,
     pub scope: Scope,
+    /// The members that override it, and those that it overrides.
+    pub kin: Kin,
     pub is_class: bool,
     pub is_function: bool,
     /// pytest gives it to every test that has a parameter with this name.
@@ -70,25 +74,14 @@ impl Whole {
 pub struct Owner {
     pub name: String,
     declared: Vec<Spot>,
-    lines: std::ops::RangeInclusive<u32>,
     /// A `TypedDict`: its members are the keys of a dictionary.
     pub is_dictionary: bool,
 }
 
 impl Owner {
-    pub fn is(&self, class: &Target) -> bool {
-        matches!(class, Target::Inside(spot) if self.declared.contains(spot))
-    }
-
     /// Every place that declares the class.
     pub fn declared(&self) -> &[Spot] {
         &self.declared
-    }
-
-    /// Does this token of its file stand in the class?
-    fn is_around(&self, tokens: &Tokens, token: usize) -> bool {
-        let line = tokens.source().position(tokens.range(token).start).line();
-        self.lines.contains(&line)
     }
 }
 
@@ -121,7 +114,6 @@ impl Asked {
             Scope::Member(Owner {
                 name: class.own_name.clone(),
                 declared: declared(files, path, &class.name),
-                lines: class.start_line..=class.end_line,
                 is_dictionary: is_dictionary(&tokens, &class.own_name, &mut vec![]),
             })
         } else if tokens.role(offset) == Role::Parameter {
@@ -160,6 +152,7 @@ impl Asked {
             name: symbol.own_name.clone(),
             declared: spots,
             scope,
+            kin: Kin::default(),
             is_class: symbol.kind == SymbolKind::Class,
             is_function: tokens
                 .at(offset)
@@ -187,6 +180,7 @@ impl Asked {
                 modules: modules.into_iter().collect(),
                 packages: packages.into_iter().collect(),
             }),
+            kin: Kin::default(),
             is_class: false,
             is_function: false,
             fixture: None,
@@ -246,6 +240,38 @@ impl Asked {
             Scope::File(whole) => &whole.packages,
             _ => &[],
         }
+    }
+
+    /// Does this place declare the asked one, or one that overrides it?
+    pub fn declares(&self, spot: &Spot) -> bool {
+        self.declared.contains(spot) || self.kin.below.places.contains(spot)
+    }
+
+    /// Does this file?
+    pub fn is_declared_in(&self, path: &ProjectPath) -> bool {
+        self.declared.iter().any(|spot| spot.path == *path) || self.kin.below.is_in(path)
+    }
+
+    /// Does this class have the asked member, or one that overrides it?
+    pub fn owns(&self, class: &Spot) -> bool {
+        matches!(&self.scope, Scope::Member(owner) if owner.declared.contains(class))
+            || self.kin.below.classes.contains(class)
+    }
+
+    /// The classes in a file that do.
+    pub fn owners_in(&self, path: &ProjectPath) -> impl Iterator<Item = &Spot> {
+        let own = match &self.scope {
+            Scope::Member(owner) => &owner.declared[..],
+            _ => &[],
+        };
+        let own = own.iter().filter(move |class| class.path == *path);
+        own.chain(self.kin.below.classes_in(path))
+    }
+
+    /// Is a class called like one of them?
+    fn is_owner(&self, name: &str) -> bool {
+        matches!(&self.scope, Scope::Member(owner) if owner.name == name)
+            || self.kin.below.names.contains(name)
     }
 
     /// Could a standard module hide the file that declares the requested name?
@@ -308,7 +334,7 @@ fn halves(files: &Files, path: &ProjectPath) -> Vec<ProjectPath> {
 }
 
 /// Every place where a file or its other half declares this name.
-fn declared(files: &Files, path: &ProjectPath, name: &str) -> Vec<Spot> {
+pub fn declared(files: &Files, path: &ProjectPath, name: &str) -> Vec<Spot> {
     let mut spots = Vec::new();
     for path in [path].into_iter().chain(&halves(files, path)) {
         // Most files have no other half.
@@ -449,7 +475,12 @@ const BY_CLASS: [&str; 6] = [
 ];
 
 impl Mentions {
-    pub fn find(files: &Files, asked: &Asked) -> Result<Self, Refusal> {
+    /// Also says which other members belong to the asked one, because the same files have the name.
+    pub fn find(
+        files: &Files,
+        asked: &mut Asked,
+        environments: &Environments,
+    ) -> Result<Self, Refusal> {
         let mut out = Self::default();
         for spot in &asked.declared {
             if !out.files.contains(&spot.path) {
@@ -467,6 +498,21 @@ impl Mentions {
             renamed: BTreeSet::new(),
         };
         out.open = search.run()?;
+        let kin = Kin::find(files, asked, &search.seen, environments)?;
+        let Search {
+            names,
+            seen,
+            renamed,
+            ..
+        } = search;
+        asked.kin = kin;
+        let search = Search {
+            files,
+            asked,
+            names,
+            seen,
+            renamed,
+        };
         out.open.extend_from_slice(&asked.open);
         out.modules = search.modules();
         let modules = out.modules.iter().map(|path| parts_of(path));
@@ -478,7 +524,8 @@ impl Mentions {
             out.named.extend(named.find(path, tokens));
             // `import_module(f"{SHOP}.cart")` has no place with the name.
             let is_loading = matches!(asked.scope, Scope::File(_)) && !tokens.loaded().is_empty();
-            if (out.all.len() > before || is_loading) && !out.files.contains(path) {
+            let is_needed = out.all.len() > before || is_loading || asked.kin.below.is_in(path);
+            if is_needed && !out.files.contains(path) {
                 out.files.push(path.clone());
             }
             let mut here = out.all[before..].iter();
@@ -631,7 +678,13 @@ impl Search<'_> {
     ) {
         let declared = self.asked.declared.iter();
         let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
-        let is_declaring = !declared.is_empty() || self.asked.is_in_package_of(path);
+        let is_declaring = self.asked.is_declared_in(path) || self.asked.is_in_package_of(path);
+        // Does it stand in the class that has the member?
+        let is_inside = |token| {
+            let class = tokens.class_around(token).filter(|_| is_declaring);
+            let class = class.map(|class| Spot::new(path, tokens.range(class).start));
+            class.is_some_and(|class| self.asked.owns(&class))
+        };
         let decorators: Vec<_> = if self.asked.scope == Scope::Parameter {
             let functions = declared.iter().filter_map(|spot| {
                 let bracket = tokens.bracket(tokens.at(spot.offset)?)?;
@@ -684,13 +737,12 @@ impl Search<'_> {
                         .filter(|name| text.contains(name.as_str()))
                     {
                         let word = Word::new(name, Language::Python);
-                        let look_of_text = self.look_of(tokens, token, name, text, is_declaring);
+                        let look_of_text = self.look_of(tokens, token, name, text, is_inside);
                         for at in word.places(text) {
                             // Behind a dot, a type begins with something that the file knows.
                             let first = first_before(text, at);
                             let can_be_type =
-                                self.is_reached(tokens, token, text, (at, name), is_declaring)
-                                    && *is_type;
+                                self.is_reached(text, (at, name), || is_inside(token)) && *is_type;
                             let is_known = can_be_type && {
                                 let first = first.unwrap_or(name);
                                 *known.entry(first).or_insert_with(|| knows(tokens, first))
@@ -777,7 +829,7 @@ impl Search<'_> {
         token: usize,
         name: &str,
         text: &str,
-        is_declaring: bool,
+        is_inside: impl Fn(usize) -> bool,
     ) -> Option<Look> {
         let is_name = text == name;
         let bracket = tokens.bracket(token);
@@ -806,18 +858,17 @@ impl Search<'_> {
             {
                 return Some(Look::Text);
             }
-            Scope::Member(owner)
-                if is_name && is_declaring && matches!(list, "__slots__" | "__match_args__") =>
-            {
-                return owner.is_around(tokens, token).then_some(Look::Listed);
+            Scope::Member(_) if is_name && matches!(list, "__slots__" | "__match_args__") => {
+                return is_inside(token).then_some(Look::Listed);
             }
             Scope::Member(owner) if owner.is_dictionary => {
                 return key(tokens, token, called).filter(|_| is_name);
             }
             // `Colour["RED"]`
-            Scope::Member(owner)
+            Scope::Member(_)
                 if is_name
-                    && subscripted(tokens, token).is_some_and(|of| tokens.is(of, &owner.name)) =>
+                    && subscripted(tokens, token)
+                        .is_some_and(|of| self.asked.is_owner(tokens.text(of))) =>
             {
                 return Some(Look::Key);
             }
@@ -876,7 +927,7 @@ impl Search<'_> {
                 module.ends_with(&way)
                     || self.asked.is_class && way.len() == 1 && module.contains(&way[0])
             }),
-            Scope::Member(owner) => way.last() == Some(&&*owner.name),
+            Scope::Member(_) => way.last().is_some_and(|class| self.asked.is_owner(class)),
             Scope::Parameter | Scope::Local => false,
         })
     }
@@ -894,20 +945,15 @@ impl Search<'_> {
     /// Only in the body of the class it can do without.
     fn is_reached(
         &self,
-        tokens: &Tokens,
-        token: usize,
         text: &str,
         (at, name): (usize, &str),
-        is_declaring: bool,
+        is_inside: impl FnOnce() -> bool,
     ) -> bool {
         match &self.asked.scope {
             Scope::Module => true,
             // No type is a file. But `cart.Cart` begins with one.
             Scope::File(_) => text[at + name.len()..].starts_with('.'),
-            Scope::Member(owner) => {
-                let is_inside = || is_declaring && owner.is_around(tokens, token);
-                text[..at].ends_with('.') || self.asked.is_class && is_inside()
-            }
+            Scope::Member(_) => text[..at].ends_with('.') || self.asked.is_class && is_inside(),
             Scope::Parameter | Scope::Local => false,
         }
     }
@@ -1085,8 +1131,8 @@ mod tests {
         let context = project.context();
         let read = Files::new(&context);
         let (path, offset) = symbol.expect("a mark");
-        let asked = Asked::new(&read, &symbol_at(&read, path, offset)).unwrap();
-        let mentions = Mentions::find(&read, &asked).unwrap();
+        let mut asked = Asked::new(&read, &symbol_at(&read, path, offset)).unwrap();
+        let mentions = Mentions::find(&read, &mut asked, &Environments::new(&read)).unwrap();
         assert_eq!(mentions.open, []);
         let mut found: Vec<_> = mentions
             .all
@@ -1128,8 +1174,8 @@ mod tests {
     fn find(read: &Files, file: &str, name: &str) -> Mentions {
         let tokens = read.tokens(&path(file)).unwrap();
         let offset = tokens.source().as_str().find(name).unwrap();
-        let asked = Asked::new(read, &symbol_at(read, path(file), offset)).unwrap();
-        Mentions::find(read, &asked).unwrap()
+        let mut asked = Asked::new(read, &symbol_at(read, path(file), offset)).unwrap();
+        Mentions::find(read, &mut asked, &Environments::new(read)).unwrap()
     }
 
     /// In a file with another encoding only names in ASCII are sure to be found.
@@ -1361,8 +1407,9 @@ Row(total=1)  # |Name
             let files = Files::new(&context);
             for (offset, is_there) in [(6, has_class), (22, has_member)] {
                 let symbol = symbol_at(&files, path("shop.py"), offset);
-                let asked = Asked::new(&files, &symbol).unwrap();
-                let found = Mentions::find(&files, &asked).unwrap();
+                let mut asked = Asked::new(&files, &symbol).unwrap();
+                let environments = Environments::new(&files);
+                let found = Mentions::find(&files, &mut asked, &environments).unwrap();
                 assert_eq!(found.files.contains(&path("app.py")), is_there, "{code}");
             }
         }

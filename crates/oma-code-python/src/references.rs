@@ -30,6 +30,7 @@ use crate::environment::{Environments, Group, Order, ROUNDS, next_round};
 use crate::files::Files;
 use crate::fixtures::{asking, is_given};
 use crate::influence::Doubts;
+use crate::kin;
 use crate::meaning::{self, Led, is_of_module};
 use crate::mentions::{Asked, Look, Mention, Mentions, Scope, imports, quoted};
 use crate::setup::{Setup, Step};
@@ -39,9 +40,9 @@ use crate::walk::{About, Unsure};
 
 pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
     let files = Files::new(context);
-    let asked = Asked::new(&files, symbol)?;
-    let mut mentions = Mentions::find(&files, &asked)?;
+    let mut asked = Asked::new(&files, symbol)?;
     let environments = Environments::new(&files);
+    let mut mentions = Mentions::find(&files, &mut asked, &environments)?;
     let (entries, open) = entries::uses(&files, &asked, &mentions, &environments)?;
     mentions.open.extend(open);
     let paths = alone::in_paths(&files, &asked, &mentions, &environments)?;
@@ -62,6 +63,7 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         open: mentions.open,
         classes: Classes::default(),
         unclear: BTreeMap::new(),
+        exact: HashSet::new(),
         modules: mentions.modules,
     };
     let mut rest = Rest::default();
@@ -74,6 +76,9 @@ pub fn references(context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
         }
         rest.open = told.texts;
         mentions.all = told.unclear;
+    }
+    if !asked.kin.above.places.is_empty() {
+        search.exact = kin::exact(&files, &mentions.files, &alike, &mentions.all);
     }
     let mut names = mentions.names.clone();
     // Nobody searches the files for a name that only its function knows.
@@ -141,6 +146,8 @@ struct Search<'q> {
     classes: Classes,
     /// Attributes that a method sets, and why nobody knows whether its class has them from another one.
     unclear: BTreeMap<Spot, String>,
+    /// The places that mean exactly the member that they lead to, and none that overrides it.
+    exact: HashSet<Spot>,
     /// The files that declare one of the names or import it.
     modules: Vec<ProjectPath>,
 }
@@ -247,6 +254,12 @@ impl Search<'_> {
             places.extend(named(path, &tokens, 0..tokens.len(), |name| {
                 there.iter().any(|there| *there == name)
             }));
+            if asked.kin.below.is_in(path) {
+                // The body of a class takes its own members by their bare names.
+                let own = (0..tokens.len()).filter(|at| tokens.is(*at, &asked.name));
+                let own = own.filter(|at| tokens.before(*at) != "." && tokens.is_in_class(*at));
+                places.extend(own.map(|at| Spot::new(path, tokens.range(at).start)));
+            }
             if asked.scope == Scope::Local {
                 // It has no mentions.
                 places.extend(quoted(path, &tokens, &asked.name));
@@ -260,7 +273,8 @@ impl Search<'_> {
             .filter(|mention| matches!(mention.look, Look::Name | Look::Type | Look::Quoted));
         places.extend(leading.map(|mention| mention.spot.clone()));
         let places = Vec::from_iter(places);
-        let found = ty.definitions(&places)?;
+        let mut found = ty.definitions(&places)?;
+        self.count_above(&places, &mut found);
         let mentioned: HashSet<_> = mentioned.map(|mention| &mention.spot).collect();
         let mut led = Vec::new();
         for (spot, found) in places.into_iter().zip(found) {
@@ -276,7 +290,8 @@ impl Search<'_> {
                 }
             }
         }
-        let mut uses: BTreeSet<_> = asked.declared.iter().cloned().collect();
+        let mut uses = asked.kin.below.places.clone();
+        uses.extend(asked.declared.iter().cloned());
         follow(&mut uses, led);
         // Another file can see other modules than this `ty` does.
         uses.retain(|spot| inside.contains(&spot.path));
@@ -372,8 +387,9 @@ impl Search<'_> {
         if !self.asked.is_member() {
             return Ok(());
         }
-        let own = self.asked.declared.iter().cloned().map(Target::Inside);
-        let own: Vec<_> = own.collect();
+        let below = &self.asked.kin.below.places;
+        let own = self.asked.declared.iter().chain(below).cloned();
+        let own: Vec<_> = own.map(Target::Inside).collect();
         let mut names = Vec::new();
         for spot in &*uses {
             if is_of_module(self.files, spot, &own)? {
@@ -572,19 +588,43 @@ impl Search<'_> {
     /// Where the names at these places lead. When something else can hold the function, a call of it leads to both.
     fn definitions(&self, ty: &mut Ty, spots: &[Spot]) -> Result<Led, Refusal> {
         let mut all = meaning::definitions(ty, self.files, spots)?;
+        self.count_above(spots, &mut all);
         let is_held = |led: &[Target]| {
             let inside = led.iter();
             let inside = inside.filter(|target| matches!(target, Target::Inside(_)));
             let ours = inside.clone().filter(|target| self.is_ours(target)).count();
             self.asked.is_function && ours > 0 && ours < inside.count()
         };
-        let ask = |ty: &mut Ty, spots: &[Spot]| ty.definitions(spots);
+        let ask = |ty: &mut Ty, spots: &[Spot]| {
+            let mut led = ty.definitions(spots)?;
+            self.count_above(spots, &mut led);
+            Ok(led)
+        };
         meaning::without_calls(ty, self.files, spots, &mut all, is_held, ask)?;
         Ok(all)
     }
 
+    /// Whatever leads to a member that the asked one overrides can end in the asked one, so it leads there. That is not so for
+    /// `super().total`, which means exactly the one above.
+    fn count_above(&self, spots: &[Spot], all: &mut Led) {
+        let above = &self.asked.kin.above.places;
+        if above.is_empty() {
+            return;
+        }
+        let others = spots.iter().zip(all);
+        // Where the one above is declared it leads to itself.
+        let others = others.filter(|(spot, _)| !self.exact.contains(spot) && !above.contains(spot));
+        for (_, led) in others {
+            for target in led.iter_mut().flatten() {
+                if matches!(target, Target::Inside(spot) if above.contains(spot)) {
+                    *target = Target::Inside(self.asked.declared[0].clone());
+                }
+            }
+        }
+    }
+
     pub(super) fn is_ours(&self, target: &Target) -> bool {
-        matches!(target, Target::Inside(spot) if self.asked.declared.contains(spot) || self.uses.contains(spot))
+        matches!(target, Target::Inside(spot) if self.asked.declares(spot) || self.uses.contains(spot))
     }
 
     /// Finds out what the name means at the places that are no uses yet. Gives back those that are still open, and names
@@ -748,13 +788,20 @@ impl Search<'_> {
 
     /// Can a test in this file ask for the fixture?
     fn can_be_seen(&self, path: &ProjectPath) -> bool {
-        let declaring = &self.asked.declared[0].path;
-        match declaring.name() {
-            "conftest.py" => path.is_within(&declaring.folder()),
-            name if name.starts_with("test_") || name.ends_with("_test.py") => path == declaring,
-            // It can be a plugin.
-            _ => true,
-        }
+        let own = self.asked.declared[..1].iter();
+        let mut all = own.chain(&self.asked.kin.below.places);
+        all.any(
+            |Spot {
+                 path: declaring, ..
+             }| match declaring.name() {
+                "conftest.py" => path.is_within(&declaring.folder()),
+                name if name.starts_with("test_") || name.ends_with("_test.py") => {
+                    path == declaring
+                }
+                // It can be a plugin.
+                _ => true,
+            },
+        )
     }
 
     /// These parameters, and all that is done with them.
@@ -831,7 +878,9 @@ impl Search<'_> {
         if self.asked.fixture.is_some() {
             self.drop_given()?;
         }
-        let (paths, open) = mem::take(&mut self.paths);
+        let (mut paths, open) = mem::take(&mut self.paths);
+        let kin = &self.asked.kin;
+        paths.extend(kin.below.places.iter().chain(&kin.above.places).cloned());
         left.retain(|left| !paths.contains(&left.mention.spot));
         self.uses.extend(paths);
         let known: HashSet<_> = left.iter().map(|left| left.mention.spot.clone()).collect();

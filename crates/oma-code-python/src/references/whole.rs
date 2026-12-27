@@ -34,9 +34,9 @@ struct Told {
 
 pub fn uses(context: &Context, asked: &[ProjectPath]) -> Answer<Vec<Use>> {
     let files = Files::having(context, asked);
-    let asked = Asked::files(&files, asked);
-    let mentions = Mentions::find(&files, &asked)?;
+    let mut asked = Asked::files(&files, asked);
     let environments = Environments::new(&files);
+    let mentions = Mentions::find(&files, &mut asked, &environments)?;
     let (uses, texts) = alone::in_paths(&files, &asked, &mentions, &environments)?;
     let texts = texts.into_iter().map(|left| left.mention.spot);
     let mut told = Told {

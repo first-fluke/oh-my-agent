@@ -4,6 +4,7 @@
 //! parameter or a function. Where the way of the program decides what a value is, nothing is told.
 
 mod members;
+mod parents;
 mod types;
 
 use std::cell::{Cell, RefCell};
@@ -103,6 +104,8 @@ pub struct Values<'o, 'f> {
     /// What names get at their places, for who reads them from far and for the others.
     known: RefCell<HashMap<(Spot, bool), Option<Value>>>,
     lines: RefCell<HashMap<Spot, Option<Line>>>,
+    /// The classes in the brackets behind others.
+    parents: RefCell<HashMap<Spot, Rc<Vec<Spot>>>>,
     owns: RefCell<Members>,
     depth: Cell<usize>,
 }
@@ -114,6 +117,7 @@ impl<'o, 'f> Values<'o, 'f> {
             changes: RefCell::default(),
             known: RefCell::default(),
             lines: RefCell::default(),
+            parents: RefCell::default(),
             owns: RefCell::default(),
             depth: Cell::default(),
         }

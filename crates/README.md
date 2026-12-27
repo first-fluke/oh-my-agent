@@ -261,6 +261,20 @@ files for it. The syntax alone tells it, so it costs next to nothing:
 | `mock` | `mock` | A key of what a test puts in the place of its module |
 | `other` | `use` | None of these, like `</Cart>` or a name in a comment |
 
+In Python a member belongs to those that it overrides and to those that override it, at any depth, because a call of one
+can end in the other:
+
+- Only classes of the project count. For one that is made from a class of a package, like `class Work(Thread)`, the uses
+  that go through the outer class stay out, and so does what a base does that nobody knows.
+- When the class above can be one of several, each of them counts, as when `try` and `except` both import it, or with
+  `Base = Fast if new else Slow`.
+- A `Protocol` counts for the classes that name it as a base, and not for those that only have the same members.
+- What takes the member from a class by the name of this class means exactly that one, and none below it, as `super()`
+  does: `Store.save(disk, 1)`, `patch.object(Store, "save")`, `Item(price=1)`. In `cls(price=1)` and
+  `replace(item, price=1)` it can be the one of a lower class.
+- `__init__` and `__new__` belong to their class alone, because whoever calls a class says which one it is. So does
+  `__total`, which Python calls `_Cart__total` in a class `Cart`.
+
 When all uses with their lines are too much, their places stand alone: `src/a.ts: read 5:44, 8:31; import 1:10`.
 
 Up to 20 places that could not be decided come with their line. Of more there is one line for each file:
@@ -527,8 +541,8 @@ of them would cost more than the rest of the answer:
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
-- `definition` and `references` in Python: the members of the lower class when a value can belong to a class or to one
-  made from it. `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` counts as that of `Cart`.
+- `definition` in Python: the member of the lower class when a value can belong to a class or to one made from it.
+  `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` leads to that of `Cart`.
 - Everything about an import in Python: what other files than [these](#which-module-an-import-means-in-python) have done
   to `sys.path` before, such as a program that puts a folder in front and then imports this file, or a file that an
   imported one imports. A `PYTHONPATH` that a Makefile or a container sets is one more, and so is an `--import-mode` that

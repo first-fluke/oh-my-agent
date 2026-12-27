@@ -4,7 +4,7 @@ use oma_code_core::testing::Project;
 use oma_code_core::{Position, Why};
 
 use super::{Declaration, Location, Open, Question, package, reason, silent};
-use crate::testing::{at, parts, path};
+use crate::testing::{at, environment, parts, path};
 
 #[test]
 fn every_jump_must_be_explained_by_a_binding_here() {
@@ -287,6 +287,28 @@ def run(cart): return cart
     assert_eq!(found, "store.item.size leads to store.py:2:5");
     // A parameter has the name as well.
     assert!(check("Cart/size", "\ncart.|size", true).is_none());
+}
+
+/// The project has two packages that are called like an installed one, and they do not have what the import takes.
+#[test]
+fn a_module_that_only_the_installed_package_can_have() {
+    let app = r"
+from far.parts.engine import wheels
+from far.engine import belts
+wheels.Cart.size
+belts.Cart.size
+";
+    let project = Project::new(&[
+        ("shop.py", "class Cart:\n    size = 0\n"),
+        ("one/far/__init__.py", ""),
+        ("two/far/__init__.py", ""),
+        ("two/far/engine/__init__.py", ""),
+        ("app.py", app),
+    ]);
+    environment(&project, ".venv", "far/__init__.py", "");
+    let check = |place| explanation(&project, "Cart/size", place, Why::Missing, false);
+    assert!(check("wheels.Cart.|size").unwrap().contains("far"));
+    assert_eq!(check("belts.Cart.|size"), None);
 }
 
 #[test]

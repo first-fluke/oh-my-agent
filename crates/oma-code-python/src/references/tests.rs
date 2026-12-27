@@ -5,6 +5,7 @@
 mod alone;
 mod bodies;
 mod entries;
+mod kin;
 mod traps;
 mod unreachable;
 mod whole;
@@ -1140,10 +1141,13 @@ fn attributes_that_two_classes_set() {
             "shop.py",
             r"
 class Cart:
-    total = 1  # is:Cart/total
+    total = 1  # is:Cart/total use:Order/total use:Small/total
 
 class Order(Cart):
-    total = 2  # is:Order/total
+    total = 2  # is:Order/total use:Cart/total
+
+class Small(Cart):
+    total = 4  # is:Small/total use:Cart/total
 
 class Other:
     total = 3  # is:Other/total
@@ -1156,11 +1160,11 @@ class Base:
         self.same = Cart()
 
     def first(self):
-        return self.cart.total + self.plain.total  # use:Cart/total
+        return self.cart.total + self.plain.total  # use:Cart/total use:Order/total use:Small/total
 
 class Between(Base):
     def between(self):
-        return self.cart.total  # use:Cart/total
+        return self.cart.total  # use:Cart/total use:Order/total use:Small/total
 
 class More(Base):
     def __init__(self):
@@ -1180,14 +1184,14 @@ class Sub(Between, More):
 
     def run(self):
         cart = self.kind()
-        self.cart.total + cart.total  # use:Order/total
-        self.same.total  # use:Cart/total
+        self.cart.total + cart.total  # use:Order/total use:Cart/total
+        self.same.total  # use:Cart/total use:Order/total use:Small/total
         self.plain.total  # use:Other/total
 
 class Last(Sub):
     def run(self):
         def inner():
-            return self.cart.total  # use:Order/total
+            return self.cart.total  # use:Order/total use:Cart/total
         return inner
 
 class Late(Between):
@@ -1195,7 +1199,7 @@ class Late(Between):
         self.cart = shop.Other()
 
     def run(self):
-        self.cart.total  # use:Cart/total use:Other/total
+        self.cart.total  # use:Cart/total use:Order/total use:Small/total use:Other/total
 
 class Maybe(Between):
     def __init__(self, flag: bool):
@@ -1204,7 +1208,7 @@ class Maybe(Between):
             self.cart = shop.Other()
 
     def run(self):
-        self.cart.total  # use:Cart/total use:Other/total
+        self.cart.total  # use:Cart/total use:Order/total use:Small/total use:Other/total
 
 class Deferred(Between):
     def __init__(self):
@@ -1213,7 +1217,7 @@ class Deferred(Between):
             self.cart = shop.Other()
 
     def run(self):
-        self.cart.total  # use:Cart/total
+        self.cart.total  # use:Cart/total use:Order/total use:Small/total
 
 class Nested(Between):
     class Inner:
@@ -1221,11 +1225,11 @@ class Nested(Between):
             self.cart = shop.Other()
 
     def run(self):
-        self.cart.total  # use:Cart/total
+        self.cart.total  # use:Cart/total use:Order/total use:Small/total
 
 class Alone:
     def run(self, cart: shop.Cart):
-        return cart.total  # use:Cart/total
+        return cart.total  # use:Cart/total use:Order/total use:Small/total
 ",
         ),
     ]);
@@ -1376,7 +1380,7 @@ fn members_of_the_classes_above() {
 from functools import cached_property
 
 class Base:
-    size = 1  # is:Base/size
+    size = 1  # is:Base/size use:Cart/size
 
     @property
     def total(self): ...  # is:Base/total
@@ -1392,17 +1396,17 @@ import base
 from base import Base
 
 class Mixed:
-    size = 2
+    size = 2  # use:Cart/size
 
 class Cart(Base, Mixed):
-    size = 3
+    size = 3  # is:Cart/size use:Base/size
 
     @property
-    def total(self):
+    def total(self):  # use:Base/total
         return super().total + super(Cart, self).total  # use:Base/total
 
     def more(self, obj):
-        return super().size, super().kept, obj.super().size  # use:Base/size use:Base/kept open:Base/size
+        return super().size, super().kept, obj.super().size  # use:Base/size use:Base/kept open:Base/size open:Cart/size
 
 class Other(Mixed, base.Base):
     def more(self):
@@ -1410,8 +1414,8 @@ class Other(Mixed, base.Base):
 
 class Last(Cart):
     def more(self):
-        first = super().size
-        return super(Cart, self).size  # open:Base/size
+        first = super().size  # use:Cart/size use:Base/size
+        return super(Cart, self).size  # open:Base/size open:Cart/size
 
 def made():
     class Base:
@@ -1419,7 +1423,7 @@ def made():
 
     class Near(Base):
         def more(self):
-            return super().size  # open:Base/size
+            return super().size  # open:Base/size open:Cart/size
 ",
         ),
     ]);
@@ -1504,20 +1508,20 @@ fn an_attribute_that_a_subclass_sets() {
             r"
 class Base:
     def __init__(self):
-        self.total = 1  # is:Base/total
+        self.total = 1  # is:Base/total use:Own/total
 
 class Sub(Base):
     def reset(self):
-        self.total = 0  # use:Base/total
+        self.total = 0  # use:Base/total use:Own/total
 
 class Own(Base):
-    total = 5
+    total = 5  # is:Own/total use:Base/total
     def reset(self):
-        self.total = 0
+        self.total = 0  # use:Own/total use:Base/total
 
 class Under(Own):
     def reset(self):
-        self.total = 0
+        self.total = 0  # use:Own/total use:Base/total
 
 class Far:
     def reset(self):
@@ -1531,14 +1535,14 @@ from a import Base, Far, Own, Sub
 
 class Third(Sub):
     def show(self):
-        for self.total in range(3): ...  # use:Base/total
+        for self.total in range(3): ...  # use:Base/total use:Own/total
 
 def f(sub: Sub, third: Third, own: Own, far: Far, both: Base | Far):
-    sub.total  # use:Base/total
-    third.total  # use:Base/total
-    own.total
+    sub.total  # use:Base/total use:Own/total
+    third.total  # use:Base/total use:Own/total
+    own.total  # use:Own/total use:Base/total
     far.total
-    both.total  # use:Base/total
+    both.total  # use:Base/total use:Own/total
 ",
         ),
     ]);
@@ -1556,7 +1560,7 @@ class Base:
         self.total = 1  # is:Base/total
 
 class Own(Base):
-    total = 5
+    total = 5  # use:Base/total
 
 class Far:
     total = 2
@@ -1702,14 +1706,14 @@ class Big(Cart):
         getattr(cls, 'total')  # use:Cart/total
 
 class Own(Cart):
-    total: int = 1
+    total: int = 1  # use:Cart/total
 
-    @checks('total')
+    @checks('total')  # open:Cart/total
     @patch.object(Cart, 'total')  # use:Cart/total
     def set(self):
-        getattr(self, 'total')
+        getattr(self, 'total')  # use:Cart/total
         assert False
-        getattr(self, 'total')
+        getattr(self, 'total')  # use:Cart/total
 
 @checks('total')
 def set(): ...
@@ -1734,7 +1738,7 @@ def f(cart: Cart, big: Big, own: Own, far: Far, row: Row, loose):
     partial(Cart, total=1)  # use:Cart/total
     getattr(cart, 'total')  # use:Cart/total
     getattr(big, 'total')  # use:Cart/total
-    getattr(own, 'total')
+    getattr(own, 'total')  # use:Cart/total
     getattr(far, 'total')
     getattr(loose, 'total', None)  # open:Cart/total
     attrgetter('total')  # open:Cart/total
@@ -1774,16 +1778,16 @@ def get(kind, **values): ...
 from orm import Model
 
 class Cart(Model):
-    total: int = 0  # is:Cart/total
+    total: int = 0  # is:Cart/total use:Own/total
 
     @classmethod
     def new(cls):
-        return cls(total=1)  # use:Cart/total
+        return cls(total=1)  # use:Cart/total use:Own/total
 
 class Big(Cart): ...
 
 class Own(Cart):
-    total: int = 1
+    total: int = 1  # is:Own/total use:Cart/total
 
 class Both(Big, Own): ...
 
@@ -1810,26 +1814,26 @@ from shop import Big, Both, Cart, Far, Loose, Own, Written, given, make
 Cart(total=1)  # use:Cart/total
 Big(total=1)  # use:Cart/total
 shop.Big(total=1)  # use:Cart/total
-Own(total=1)
-Both(total=1)
+Own(total=1)  # use:Own/total use:Cart/total
+Both(total=1)  # use:Own/total use:Cart/total
 Far(total=1)
-Written(total=1)  # open:Cart/total
-Loose(total=1)  # open:Cart/total
-Model(total=1)  # open:Cart/total
-get(Cart, total=1)  # open:Cart/total
-make(total=1)  # open:Cart/total
+Written(total=1)  # open:Cart/total open:Own/total
+Loose(total=1)  # open:Cart/total open:Own/total
+Model(total=1)  # open:Cart/total open:Own/total
+get(Cart, total=1)  # open:Cart/total open:Own/total
+make(total=1)  # open:Cart/total open:Own/total
 given(total=1)
 
 def f(query: Query, loose):
-    query.filter(total=1)  # open:Cart/total
+    query.filter(total=1)  # open:Cart/total open:Own/total
     query.limit(total=1)
-    loose.filter(total=1)  # open:Cart/total
+    loose.filter(total=1)  # open:Cart/total open:Own/total
     match loose:
-        case Cart(total=1): ...  # use:Cart/total
-        case [Big(total=1), *_]: ...  # use:Cart/total
-        case Written(total=1): ...  # use:Cart/total
+        case Cart(total=1): ...  # use:Cart/total use:Own/total
+        case [Big(total=1), *_]: ...  # use:Cart/total use:Own/total
+        case Written(total=1): ...  # use:Cart/total use:Own/total
         case Far(total=1) | Model(total=1): ...
-        case _ if make(total=1): ...  # open:Cart/total
+        case _ if make(total=1): ...  # open:Cart/total open:Own/total
 ",
         ),
     ];

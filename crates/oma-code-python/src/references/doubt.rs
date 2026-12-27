@@ -11,13 +11,11 @@ use super::{Left, Search};
 use crate::definition::{
     UNREACHED, nowhere, relevant_dead_conditions, typed, unknown, unreached, unreached_types,
 };
+use crate::kin::SETS_FIELDS;
 use crate::meaning::write_behind;
 use crate::mentions::{Asked, Look, Mention, Scope};
 use crate::tokens::{Kind, Role, Tokens, name_at};
 use crate::ty::{Spot, Target, Ty, Type};
-
-/// Functions that set fields of any class by the names of their arguments.
-const SETS_FIELDS: [&str; 4] = ["replace", "evolve", "partial", "partialmethod"];
 
 /// What nobody knows yet, and the value whose type can tell it: `cart` in `cart.total`.
 type Doubt = (Left, Option<Spot>);
@@ -134,6 +132,8 @@ impl Search<'_> {
             let in_pattern = tokens.in_pattern(mention.token);
             let way = if in_pattern {
                 Way::Attribute
+            } else if tokens.is(called, "cls") {
+                Way::AnyCall
             } else {
                 Way::Call
             };
@@ -212,7 +212,8 @@ impl Search<'_> {
 
     /// Is one of these the class that has the asked member?
     fn is_owner(&self, led: &[Target]) -> bool {
-        matches!(&self.asked.scope, Scope::Member(owner) if led.iter().any(|one| owner.is(one)))
+        let mut led = led.iter();
+        led.any(|one| matches!(one, Target::Inside(class) if self.asked.owns(class)))
     }
 
     /// Names that are given as text. No type leads there, so they are named, except where it is clear what has them.
@@ -226,8 +227,7 @@ impl Search<'_> {
         for mention in mentions {
             let tokens = self.files.tokens(&mention.spot.path)?;
             let name = &tokens.source().as_str()[tokens.content(mention.token)];
-            let mut declared = self.asked.declared.iter();
-            let is_declaring = declared.any(|spot| spot.path == mention.spot.path);
+            let is_declaring = self.asked.is_declared_in(&mention.spot.path);
             match mention.look {
                 Look::Member => {
                     let value = subject(&tokens, &mention);
@@ -261,7 +261,8 @@ impl Search<'_> {
             names.push((path, before, name.to_owned() + behind));
         }
         let ends = write_behind(ty, self.files, names)?;
-        let led = ty.definitions(&ends)?;
+        let mut led = ty.definitions(&ends)?;
+        self.count_above(&ends, &mut led);
         for ((mention, end), led) in others.into_iter().zip(ends).zip(led) {
             let led = led.unwrap_or_default();
             if led.iter().any(|target| self.is_ours(target)) {
@@ -300,9 +301,12 @@ impl Search<'_> {
             let values = types.next().unwrap_or_default();
             let own = types.next().unwrap_or_default();
             let tokens = self.files.tokens(&left.mention.spot.path)?;
-            let way = match tokens.role_of(left.mention.token) {
-                Role::Argument => Way::Call,
-                _ => Way::Attribute,
+            let is_exact = self.exact.contains(&left.mention.spot);
+            let way = match (tokens.role_of(left.mention.token), is_exact) {
+                (Role::Argument, true) => Way::Call,
+                (Role::Argument, false) => Way::AnyCall,
+                (_, true) => Way::OfClass,
+                (_, false) => Way::Attribute,
             };
             // `ty` does not say what `self` and `cls` are.
             if !values.iter().any(|one| matches!(one, Type::Class(_)))
@@ -388,9 +392,9 @@ impl Search<'_> {
         ty: &mut Ty,
         untyped: Vec<(Left, Spot)>,
     ) -> Result<Vec<Left>, Refusal> {
-        let Scope::Member(owner) = &self.asked.scope else {
+        if !self.asked.is_member() {
             return Ok(untyped.into_iter().map(|(left, _)| left).collect());
-        };
+        }
         let values: Vec<_> = untyped.iter().map(|(_, value)| value.clone()).collect();
         let mut still = Vec::new();
         for ((left, _), led) in untyped.into_iter().zip(ty.definitions(&values)?) {
@@ -401,7 +405,13 @@ impl Search<'_> {
             });
             let types = ty.types(&spots.collect::<Vec<_>>())?.into_iter();
             let types: Vec<_> = types.flat_map(Result::unwrap_or_default).collect();
-            let is_ours = |one: &Type| matches!(one, Type::Class(class) if owner.is(class));
+            let above = &self.asked.kin.above.classes;
+            let is_ours = |one: &Type| match one {
+                Type::Class(Target::Inside(class)) => {
+                    self.asked.owns(class) || above.contains(class)
+                }
+                _ => false,
+            };
             if !types.is_empty() && types.iter().all(is_ours) {
                 self.uses.insert(left.mention.spot);
             } else {
@@ -415,7 +425,9 @@ impl Search<'_> {
     fn in_unreached(&mut self, ty: &mut Ty, never: Vec<Left>) -> Result<Vec<Left>, Refusal> {
         let spots: Vec<_> = never.iter().map(|left| left.mention.spot.clone()).collect();
         let mut still = Vec::new();
-        for (mut left, led) in never.into_iter().zip(unreached(ty, self.files, &spots)?) {
+        let mut all = unreached(ty, self.files, &spots)?;
+        self.count_above(&spots, &mut all);
+        for (mut left, led) in never.into_iter().zip(all) {
             let led = led.unwrap_or_default();
             let ours = led.iter().filter(|target| self.is_ours(target)).count();
             if !led.is_empty() && ours == led.len() {

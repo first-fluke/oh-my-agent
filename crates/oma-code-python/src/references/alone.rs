@@ -6,7 +6,8 @@
 
 mod paths;
 
-use std::collections::BTreeSet;
+use std::cell::LazyCell;
+use std::collections::{BTreeSet, HashSet};
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
@@ -16,13 +17,12 @@ pub use self::paths::in_paths;
 use super::Left;
 use crate::environment::{Alike, Group};
 use crate::files::Files;
-use crate::mentions::{
-    Asked, Look, Mention, Mentions, Owner, Scope as Reach, is_usual, module_path,
-};
+use crate::kin::is_exact;
+use crate::mentions::{Asked, Look, Mention, Mentions, Scope as Reach, is_usual, module_path};
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
 use crate::tokens::{Role, in_name};
-use crate::ty::{Spot, Target};
+use crate::ty::Spot;
 use crate::values::{Value, Values};
 
 /// Functions of `unittest` and of the package `mock` that find what they replace by its path.
@@ -165,8 +165,8 @@ pub fn told<'f>(
                     Verdict::Unclear => return None,
                 }
             }
-            if let Reach::Member(owner) = &asked.scope {
-                told.uses.extend(in_class(&read, &asked.name, owner)?);
+            if asked.is_member() {
+                told.uses.extend(in_class(&read, asked)?);
             }
         }
     }
@@ -209,16 +209,15 @@ pub fn resolve_texts<'f>(
 }
 
 /// Where the body of a class takes its own member by the bare name, as in `@total.setter`.
-fn in_class(read: &Read, name: &str, owner: &Owner) -> Option<Vec<Spot>> {
+fn in_class(read: &Read, asked: &Asked) -> Option<Vec<Spot>> {
     let tokens = &read.tokens;
-    let own = owner.declared().iter();
-    let own = own.filter(|spot| spot.path == read.path);
+    let own = asked.owners_in(&read.path);
     let classes = own.filter_map(|spot| Some(tokens.statement(tokens.at(spot.offset)?)));
-    let classes: Vec<_> = classes.collect();
+    let classes: HashSet<_> = classes.collect();
     if classes.is_empty() {
         return Some(vec![]);
     }
-    let owners = read.owners(name)?;
+    let owners = read.owners(&asked.name)?;
     let mut uses = Vec::new();
     for known in &owners.places {
         match known.by {
@@ -282,9 +281,11 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
     }
 
     /// The same for a member of a class.
-    fn member(&self, read: &Read, mention: &Mention, owner: &Owner) -> Verdict {
+    fn member(&self, read: &Read, mention: &Mention) -> Verdict {
         let (tokens, token) = (&read.tokens, mention.token);
-        let is_owner = |class: &Spot| owner.is(&Target::Inside(class.clone()));
+        let is_exact = LazyCell::new(|| is_exact(self.origins, read, mention));
+        let above = &self.asked.kin.above.classes;
+        let is_owner = |class: &Spot| self.asked.owns(class) || above.contains(class) && !*is_exact;
         let is_of = |value: Option<Value>| {
             value.and_then(|value| self.values.is_of(&value, &self.asked.name, is_owner))
         };
@@ -492,13 +493,7 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
     }
 
     /// Is this the asked member of what stands in front of it in a path? The `names` lead there from the origin.
-    fn is_of_path(
-        &self,
-        origin: &Origin,
-        names: &[&str],
-        name: &str,
-        owner: &Owner,
-    ) -> Option<bool> {
+    fn is_of_path(&self, origin: &Origin, names: &[&str], name: &str) -> Option<bool> {
         let object = self.origins.object(origin, name);
         let (path, first) = match object.as_ref().unwrap_or(origin) {
             // Something of a module, or of a package.
@@ -515,7 +510,11 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         for name in names {
             value = self.values.member(&value, name)?;
         }
-        let is_owner = |class: &Spot| owner.is(&Target::Inside(class.clone()));
+        // What is taken from a class by its name is never a member that overrides it.
+        let above = &self.asked.kin.above.classes;
+        let can_be_below = !matches!(value, Value::Class(_));
+        let is_owner =
+            |class: &Spot| self.asked.owns(class) || can_be_below && above.contains(class);
         self.values.is_of(&value, name, is_owner)
     }
 
@@ -644,8 +643,8 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         if argument == Some(false) {
             return Verdict::Other;
         }
-        if let Reach::Member(owner) = &self.asked.scope {
-            return self.member(read, mention, owner);
+        if self.asked.is_member() {
+            return self.member(read, mention);
         }
         let (tokens, token) = (&read.tokens, mention.token);
         let content = &tokens.source().as_str()[tokens.content(token)];
