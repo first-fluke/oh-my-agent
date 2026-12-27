@@ -114,6 +114,78 @@ fn the_order_of_a_part() {
     }
 }
 
+/// Projects at random, in which the same import leads to different files: by the `paths` of their configs, by what a
+/// build makes of a package, by references, or because nobody can read all of a config.
+fn projects_at_random(random: &mut Random) -> String {
+    let (count, files) = (random.below(9) + 2, 5);
+    let mut text = String::new();
+    for project in 0..count {
+        let other = random.below(count);
+        let mut options = json!({ "module": "esnext", "moduleResolution": "bundler" });
+        match random.below(4) {
+            0 => options["paths"] = json!({ "~/*": ["./*"] }),
+            1 => options["paths"] = json!({ "~/*": [format!("../p{other}/*")] }),
+            2 => options["paths"] = json!({ "@acme/*": ["../*/f1.ts"] }),
+            _ => {}
+        }
+        if random.below(3) == 0 {
+            options["allowJs"] = true.into();
+        }
+        let mut config = json!({ "compilerOptions": options });
+        match random.below(4) {
+            0 => config["files"] = json!(["f0.ts"]),
+            1 => config["include"] = json!([format!("../p{other}/f1.ts"), "f2.*"]),
+            2 => config["references"] = json!([{ "path": format!("../p{other}") }]),
+            _ => {}
+        }
+        if random.below(3) == 0 {
+            config["extends"] = "@acme/nowhere/tsconfig.json".into();
+        }
+        writeln!(text, "\n=== p{project}/tsconfig.json\n{config}").unwrap();
+        let main = ["./f0.ts", "./dist/f0.js"][random.below(2)];
+        let package = json!({ "name": format!("@acme/p{project}"), "main": main });
+        writeln!(text, "=== p{project}/package.json\n{package}").unwrap();
+        for file in 0..files {
+            let ending = ["ts", "ts", "ts", "js", "vue"][random.below(5)];
+            writeln!(text, "=== p{project}/f{file}.{ending}\nexport {{}};").unwrap();
+            for _ in 0..random.below(3) {
+                let (other, file) = (random.below(count), random.below(files));
+                let path = match random.below(4) {
+                    0 => format!("./f{file}"),
+                    1 => format!("../p{other}/f{file}"),
+                    2 => format!("~/f{file}"),
+                    _ => format!("@acme/p{other}"),
+                };
+                writeln!(text, "import \"{path}\";").unwrap();
+            }
+        }
+    }
+    text
+}
+
+/// What one project teaches about import paths holds for those that say the same, and for no others.
+#[test]
+fn imports_after_other_projects() {
+    let mut random = Random(6);
+    for _ in 0..60 {
+        let text = projects_at_random(&mut random);
+        with_graph(&text, |_, graph| {
+            let files = |config: &String| {
+                let order = graph.order(Some(config), true).unwrap();
+                let next: Vec<_> = order.stops.iter().map(|stop| stop.next.clone()).collect();
+                let has: Vec<_> = (0..next.len()).map(|file| order.has(file)).collect();
+                (has, next)
+            };
+            let configs = graph.configs.projects();
+            let together: Vec<_> = configs.iter().map(files).collect();
+            for (config, expected) in configs.iter().zip(together) {
+                graph.release_traversals();
+                assert_eq!(files(config), expected, "{config} in {text}");
+            }
+        });
+    }
+}
+
 /// Every way to import something, and what only looks like one. A name with `no` in it is not in the project.
 #[test]
 fn a_project_has_what_its_files_import() {

@@ -39,7 +39,7 @@ mod routes;
 
 use climb::{Above, Around, Climb, Guesses};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
-use inside::{Order, Projects};
+use inside::{Order, Projects, Runs, Shared};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};
@@ -129,6 +129,14 @@ impl Written {
                 Self::Relative(key(&join(folder, spec)))
             }
             false => Self::Other(spec.trim_end_matches('/').to_owned()),
+        }
+    }
+
+    fn text(&self) -> &str {
+        match self {
+            Self::Relative(text) | Self::Other(text) | Self::Types(text) | Self::Runtime(text) => {
+                text
+            }
         }
     }
 
@@ -540,6 +548,10 @@ pub struct Graph<'q> {
     meant: RefCell<HashMap<String, ByPath>>,
     /// How the compiler reads the files of a project, once somebody has asked for that project.
     orders: Projects<Rc<Order>>,
+    /// Where import paths lead.
+    shared: Shared,
+    /// Where the files of each folder are in `files`, once somebody has asked for it.
+    runs: OnceCell<Runs>,
     around: Projects<Rc<Ambient>>,
     /// The import paths that the compiler finds in a file, once somebody has doubted one.
     read: RefCell<HashMap<usize, Rc<[Written]>>>,
@@ -618,6 +630,8 @@ impl<'q> Graph<'q> {
             leads: RefCell::default(),
             meant: RefCell::default(),
             orders: Projects::default(),
+            shared: Shared::default(),
+            runs: OnceCell::new(),
             around: Projects::default(),
             read: RefCell::default(),
             built: Sources::default(),
@@ -859,9 +873,8 @@ impl<'q> Graph<'q> {
     fn meant_by(&self, keys: &[String]) -> Vec<usize> {
         let meant = keys.iter().flat_map(|key| match is_whole(key) {
             true => {
-                let files = 0..self.files.len();
-                let files = files.filter(|number| is_within(key, &self.files[*number]));
-                files.collect()
+                let runs = self.runs().of(key.trim_end_matches("/**"));
+                runs.iter().cloned().flatten().collect()
             }
             false => {
                 let named = self.known.get(key).into_iter();
@@ -2000,12 +2013,6 @@ fn is_guess(key: &str) -> bool {
 /// Did [`within`] make this key?
 fn is_whole(key: &str) -> bool {
     key.ends_with("/**")
-}
-
-/// Does what [`within`] makes stand for this file, too?
-fn is_within(folder: &str, file: &ProjectPath) -> bool {
-    let folder = folder.trim_end_matches("/**");
-    folder.is_empty() || is_below(&file.as_str().to_lowercase(), folder)
 }
 
 /// The paths, without an ending, by which a file can be imported.

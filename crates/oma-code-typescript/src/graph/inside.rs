@@ -10,22 +10,27 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{Form, Graph, Sort, Written, can_have_tags, is_mixed, is_script, key};
+use super::{Graph, Sort, Written, can_have_tags, is_mixed, is_script, key};
 use crate::config::Config;
-use crate::disk::ENDINGS;
-use crate::disk::{bare, join};
+use crate::disk::join;
 use crate::own::without_file_ending;
 use crate::statements::{Reader, Token};
 use crate::ways::Followed;
 
+mod resolver;
 mod rivals;
+mod runs;
 
+pub use resolver::Shared;
+use resolver::{Import, Resolver};
 pub use rivals::{Rivals, can_count};
+pub use runs::Runs;
 
 /// Projects by their config, and by whether only their own files count.
 pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;
@@ -178,6 +183,7 @@ impl Graph<'_> {
         self.leads.take();
         self.meant.take();
         self.read.take();
+        self.shared.release();
     }
 
     /// Does the project with this config have a file? Without `is_part` it has also the files that no config
@@ -506,35 +512,14 @@ impl Graph<'_> {
         files: &[ProjectPath],
         leading: &BTreeSet<ProjectPath>,
     ) -> Result<BTreeSet<Rc<str>>, Refusal> {
+        let leading = self.numbers(leading);
         let mut projects = BTreeSet::new();
         for config in self.configs.projects() {
-            if self.begins(&config, leading) && self.has_one(Some(&config), true, files)? {
+            if self.begins(&config, &leading) && self.has_one(Some(&config), true, files)? {
                 projects.insert(Rc::from(config));
             }
         }
         Ok(projects)
-    }
-
-    /// Does the project with this config surely have a file, because it lists it or by an import? `leading` is what
-    /// [`loading`](Self::loading) says about the file.
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn comes_to(
-        &self,
-        config: &str,
-        file: &ProjectPath,
-        leading: &BTreeSet<ProjectPath>,
-    ) -> Result<bool, Refusal> {
-        Ok(self.begins(config, leading) && self.surely_has(Some(config), true, file)?)
-    }
-
-    /// Does a project begin with one of these files? Hardly any does, and that is quick to see.
-    fn begins(&self, config: &str, leading: &BTreeSet<ProjectPath>) -> bool {
-        let is_listed = |file| self.configs.contains(config, &self.disk.full(file));
-        let named = Follower::new(self, Some(config), true).types();
-        let is_named = |number: usize| leading.contains(&self.files[number]);
-        leading.iter().any(is_listed) || named.into_iter().any(is_named)
     }
 
     /// Does a project have one of these files? See [`has`](Self::has).
@@ -553,6 +538,76 @@ impl Graph<'_> {
             }
         }
         Ok(false)
+    }
+
+    /// The numbers of these files, in their order.
+    fn numbers(&self, files: &BTreeSet<ProjectPath>) -> Vec<usize> {
+        let mut from = 0;
+        let numbers = files.iter().filter_map(|file| {
+            let number = self.files[from..].binary_search(file);
+            from += number.unwrap_or_else(|next| next);
+            number.is_ok().then_some(from)
+        });
+        numbers.collect()
+    }
+
+    /// Does the project with this config surely have a file, because it lists it or by an import? `leading` is what
+    /// [`loading`](Self::loading) says about the file.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn comes_to(
+        &self,
+        config: &str,
+        file: &ProjectPath,
+        leading: &BTreeSet<ProjectPath>,
+    ) -> Result<bool, Refusal> {
+        let leading = self.numbers(leading);
+        Ok(self.begins(config, &leading) && self.surely_has(Some(config), true, file)?)
+    }
+
+    /// Does a project begin with one of these files? Hardly any does, and that is quick to see.
+    fn begins(&self, config: &str, leading: &[usize]) -> bool {
+        let is_listed = |number: &usize| self.lists(config, *number);
+        let mut area = self.area(config).into_iter();
+        let is_there = area.any(|run| {
+            let from = leading.partition_point(|number| *number < run.start);
+            let inside = leading[from..].iter();
+            inside
+                .take_while(|number| **number < run.end)
+                .any(is_listed)
+        });
+        is_there || {
+            let named = Follower::new(self, Some(config), true).types();
+            let mut named = named.iter();
+            named.any(|number| leading.binary_search(number).is_ok())
+        }
+    }
+
+    /// Does a config list the file with this number?
+    fn lists(&self, config: &str, number: usize) -> bool {
+        self.configs
+            .contains(config, &self.disk.full(&self.files[number]))
+    }
+
+    /// The numbers of the files among which are all that a config lists, see [`Configs::area`].
+    ///
+    /// [`Configs::area`]: crate::config::Configs::area
+    fn area(&self, config: &str) -> Vec<Range<usize>> {
+        let area = self.configs.area(config);
+        let runs = self.runs();
+        let folders = area.folders.iter().flat_map(|folder| runs.of(folder));
+        let named = area
+            .files
+            .iter()
+            .filter_map(|file| self.known.get(&key(file)));
+        let named = named.flat_map(|named| &named.files);
+        let named = named.map(|(_, number)| *number..number + 1);
+        runs::joined(folders.cloned().chain(named).collect())
+    }
+
+    pub fn runs(&self) -> &Runs {
+        self.runs.get_or_init(|| Runs::new(&self.files))
     }
 
     /// Does the compiler read these files in this order, too, when it has the project of `at`? Not when that lacks
@@ -597,9 +652,11 @@ impl Graph<'_> {
             return Ok(known.clone());
         }
         let order = self.order(config, is_part)?;
-        let numbers = (0..self.files.len()).filter(|number| order.surely_has(*number));
-        let files = numbers.map(|number| &self.files[number]);
-        let files: BTreeSet<_> = files.filter(|file| self.ambient.contains(*file)).collect();
+        let is_there = |file: &&ProjectPath| {
+            let number = self.files.binary_search(file);
+            number.is_ok_and(|number| order.surely_has(number))
+        };
+        let files: BTreeSet<_> = self.ambient.iter().filter(is_there).collect();
         let speaking = files.iter().filter(|file| self.speaks_for_everyone(file));
         let ambient = Rc::new(Ambient {
             speaking: speaking.copied().cloned().collect(),
@@ -747,31 +804,13 @@ fn is_import(before: &[Token; 6], is_script: bool) -> bool {
     }
 }
 
-/// Where an import leads.
-#[derive(PartialEq)]
-struct Import<'f> {
-    to: usize,
-    /// Does the compiler load that file?
-    is_loaded: bool,
-    /// What only looks like an import, as long as nobody has looked at it closely.
-    unsure: Option<&'f Written>,
-}
-
 /// Goes through one project.
 struct Follower<'f, 'q> {
     graph: &'f Graph<'q>,
     path: Option<Rc<str>>,
     is_part: bool,
     config: Option<Rc<Config>>,
-    /// What `moduleSuffixes` says, in the order in which the compiler tries it.
-    suffixes: Vec<String>,
-    /// The import that the compiler adds to files with tags.
-    runtime: Option<String>,
-    /// Does an import also lead to a file that the compiler does not load?
-    takes_all: bool,
-    /// Where import paths without a dot in front lead by what the config says about paths, without and with
-    /// `takes_all`. By their numbers.
-    by_config: [HashMap<usize, Option<usize>>; 2],
+    resolver: Resolver<'f, 'q>,
     /// Where imports lead by other configs, for the files about which these decide.
     others: HashMap<Rc<str>, Self>,
 }
@@ -779,18 +818,12 @@ struct Follower<'f, 'q> {
 impl<'f, 'q> Follower<'f, 'q> {
     fn new(graph: &'f Graph<'q>, path: Option<&str>, is_part: bool) -> Self {
         let config = path.map(|path| graph.configs.read(path));
-        let suffixes = config
-            .iter()
-            .flat_map(|config| config.texts("moduleSuffixes"));
         Self {
             graph,
             path: path.map(Rc::from),
             is_part,
-            suffixes: suffixes.map(str::to_lowercase).collect(),
-            runtime: config.as_deref().and_then(Config::runtime),
+            resolver: Resolver::new(graph, config.clone()),
             config,
-            takes_all: false,
-            by_config: Default::default(),
             others: HashMap::default(),
         }
     }
@@ -800,7 +833,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         let graph = self.graph;
         let mut order = Order {
             stops: vec![Stop::default(); graph.files.len()],
-            runtime: self.runtime.clone(),
+            runtime: self.resolver.runtime().map(str::to_owned),
             ..Order::default()
         };
         // Files that the compiler does not load. They come after all others and so change nothing in their order.
@@ -880,14 +913,14 @@ impl<'f, 'q> Follower<'f, 'q> {
     /// Where the imports of a file lead, in the order in which the compiler follows them.
     fn imports(&mut self, file: usize, order: &mut Order) -> Vec<Import<'f>> {
         let graph = self.graph;
-        let here = self.by_own_config(file);
+        let here = self.resolver.imports(file);
         let path = self.path.as_deref();
         let Some(own) = graph.configs.deciding(path, &graph.files[file]) else {
             return here;
         };
         let new = || Self::new(graph, Some(&own), true);
         let other = self.others.entry(own.clone()).or_insert_with(new);
-        let there = other.by_own_config(file);
+        let there = other.resolver.imports(file);
         let configs = [&self.config, &other.config];
         let [this, that] = configs.map(|config| config.clone().unwrap_or_default());
         // Without its config nobody knows from what a build makes `./dist/cart.js`.
@@ -903,32 +936,14 @@ impl<'f, 'q> Follower<'f, 'q> {
         there
     }
 
-    /// The same when only one config decides.
-    fn by_own_config(&mut self, file: usize) -> Vec<Import<'f>> {
-        let graph = self.graph;
-        let mut imports = Vec::new();
-        for (at, sort) in &graph.imports[file] {
-            let mut found = self.lead(file, *at);
-            let is_loaded = found.is_some();
-            if !is_loaded {
-                self.takes_all = true;
-                found = self.lead(file, *at);
-                self.takes_all = false;
-            }
-            imports.extend(found.map(|to| Import {
-                to,
-                is_loaded,
-                unsure: (*sort < Sort::Import).then(|| &**graph.paths.at(*at)),
-            }));
-        }
-        imports
-    }
-
     /// The files that the config lists, in its order.
     fn listed(&self) -> Vec<usize> {
-        let files = self.graph.files.iter().enumerate();
-        let path = self.path.as_deref();
-        let listed = path.map(|path| self.graph.configs.listed(path, files));
+        let graph = self.graph;
+        let listed = self.path.as_deref().map(|path| {
+            let area = graph.area(path).into_iter().flatten();
+            let files = area.map(|number| (number, &graph.files[number]));
+            graph.configs.listed(path, files)
+        });
         listed.unwrap_or_default()
     }
 
@@ -938,106 +953,12 @@ impl<'f, 'q> Follower<'f, 'q> {
         let has_roots = config.is_some_and(|config| config.options().contains_key("typeRoots"));
         let found = config.into_iter().flat_map(|config| {
             config.types().filter_map(|name| match name {
-                _ if has_roots => self.by_roots(name),
-                name if name.starts_with('.') => self.at(&join(config.home(), name)),
-                name => self.by_name(name),
+                _ if has_roots => self.resolver.by_roots(name, true),
+                name if name.starts_with('.') => self.resolver.at(&join(config.home(), name), true),
+                name => self.resolver.by_name(name, true),
             })
         });
         found.collect()
-    }
-
-    /// The types that one of the `typeRoots` has for a package.
-    fn by_roots(&self, package: &str) -> Option<usize> {
-        let mut roots = self
-            .config
-            .iter()
-            .flat_map(|config| config.texts("typeRoots"));
-        roots.find_map(|root| self.at(&join(root, package)))
-    }
-
-    /// The file that a package of the repository has for an import path.
-    fn by_name(&self, spec: &str) -> Option<usize> {
-        let own = self.graph.own;
-        let file = own.file(spec).and_then(|source| self.at(&source.file));
-        // Perhaps there is nothing but what a build has made.
-        file.or_else(|| own.leads(spec).iter().find_map(|path| self.at(path)))
-    }
-
-    /// The file to which an import of another one leads, by the number of its path.
-    fn lead(&mut self, from: usize, at: usize) -> Option<usize> {
-        let own = self.graph.own;
-        let from = &self.graph.files[from];
-        match &**self.graph.paths.at(at) {
-            Written::Relative(path) => self.found(self.graph.source_of(path)),
-            Written::Runtime(spec) if self.runtime.as_ref() != Some(spec) => None,
-            Written::Other(spec) | Written::Runtime(spec) => {
-                let way = usize::from(self.takes_all);
-                let known = self.by_config[way].get(&at).copied();
-                let found = known.unwrap_or_else(|| {
-                    let configs = self.graph.configs;
-                    let leads = self.config.iter();
-                    let leads = leads.flat_map(|config| configs.leads(config, spec));
-                    let found = leads.into_iter().find_map(|path| self.at(&path));
-                    self.by_config[way].insert(at, found);
-                    found
-                });
-                if found.is_some() {
-                    found
-                } else if spec.starts_with('#') {
-                    let leads = own.inner(spec, from);
-                    leads.iter().find_map(|path| self.at(path))
-                } else {
-                    let is_own = !own.is_elsewhere(spec, from);
-                    let by_name = is_own.then(|| self.by_name(spec)).flatten();
-                    by_name.or_else(|| self.by_roots(spec))
-                }
-            }
-            Written::Types(name) => {
-                let by_name = || (!own.is_elsewhere(name, from)).then(|| self.by_name(name));
-                self.by_roots(name).or_else(|| by_name().flatten())
-            }
-        }
-    }
-
-    /// The file at an absolute path, which can lack its ending.
-    fn at(&self, path: &str) -> Option<usize> {
-        let path = self.graph.disk.inside(path)?;
-        self.found(&key(path.as_str()))
-    }
-
-    /// The same for a path from the root, as the keys have it.
-    fn found(&self, path: &str) -> Option<usize> {
-        if self.suffixes.is_empty() {
-            return self.named(path);
-        }
-        let mut suffixes = self.suffixes.iter();
-        suffixes.find_map(|suffix| self.named(&format!("{path}{suffix}")))
-    }
-
-    fn named(&self, path: &str) -> Option<usize> {
-        let files = &self.graph.files;
-        let named = self.graph.known.get(path)?.files.iter();
-        let named = named.filter(|(form, _)| *form != Form::Part);
-        // The compiler takes `cart.js` before it looks into the folder `cart`.
-        let rank = |(form, number): &&(Form, usize)| {
-            let file = files[*number].as_str();
-            let ending = &file[bare(file).len()..];
-            (*form, ENDINGS.iter().position(|other| *other == ending))
-        };
-        let (_, number) = *named.min_by_key(rank)?;
-        (self.takes_all || self.is_loaded(&files[number])).then_some(number)
-    }
-
-    /// Does the compiler load a file like this when it is imported? For JavaScript and JSX that needs an option.
-    fn is_loaded(&self, file: &ProjectPath) -> bool {
-        if is_mixed(file) {
-            return false;
-        }
-        let Some(config) = &self.config else {
-            return true;
-        };
-        (config.has_scripts() || !is_script(file.as_str()))
-            && (config.options().contains_key("jsx") || !can_have_tags(file))
     }
 }
 
