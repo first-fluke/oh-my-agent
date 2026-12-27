@@ -1,6 +1,7 @@
 //! Git's settings, as far as somebody here needs them.
 
 use std::env;
+use std::ffi::OsString;
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::str::Chars;
@@ -13,13 +14,56 @@ pub(crate) struct Setting {
     pub(crate) value: String,
 }
 
-/// Where a user has settings and rules for all repositories: the home folder, and the one that Git has beside those of
-/// other programs.
-pub(crate) fn folders() -> Option<[PathBuf; 2]> {
-    let home = env::home_dir()?;
-    let others = env::var_os("XDG_CONFIG_HOME").filter(|folder| !folder.is_empty());
-    let others = others.map_or_else(|| home.join(".config"), PathBuf::from);
-    Some([home, others.join("git")])
+/// Where a user has settings and rules for all repositories.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct User {
+    pub(crate) home: PathBuf,
+    /// The folders that Git has beside those of other programs. The first one that has a file counts for it.
+    own: Vec<PathBuf>,
+}
+
+impl User {
+    pub(crate) fn find() -> Option<Self> {
+        let set = |name: &str| env::var_os(name).filter(|value| !value.is_empty());
+        let home = if cfg!(windows) { home(set) } else { None };
+        Some(Self::with(home.or_else(env::home_dir)?, set))
+    }
+
+    /// `set` gives the variables that are not empty.
+    pub(crate) fn with(home: PathBuf, set: impl Fn(&str) -> Option<OsString>) -> Self {
+        let own = match set("XDG_CONFIG_HOME").map(PathBuf::from) {
+            Some(others) => vec![others.join("git")],
+            None => {
+                let usual = home.join(".config").join("git");
+                let of_windows = set("APPDATA").filter(|_| cfg!(windows));
+                let of_windows = of_windows.map(|folder| PathBuf::from(folder).join("Git"));
+                of_windows.into_iter().chain([usual]).collect()
+            }
+        };
+        Self { home, own }
+    }
+
+    /// The file of this name that Git has beside those of other programs, also when there is none.
+    pub(crate) fn file(&self, name: &str) -> PathBuf {
+        let mut files: Vec<_> = self.own.iter().map(|folder| folder.join(name)).collect();
+        let first = files.iter().position(|file| file.exists());
+        files.swap_remove(first.unwrap_or(files.len() - 1))
+    }
+}
+
+/// The home folder on Windows, as Git finds it. Nothing when it is the usual one.
+fn home(set: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    if let Some(home) = set("HOME") {
+        return Some(home.into());
+    }
+    // It can lie on another computer, which is not always there.
+    let mut home = set("HOMEDRIVE")?;
+    home.push(set("HOMEPATH")?);
+    // Services have this one, in which nobody has settings.
+    let system = set("SystemRoot").map(|system| PathBuf::from(system).join("system32"));
+    let is_of_system = system.is_some_and(|system| home.eq_ignore_ascii_case(system));
+    let home = PathBuf::from(home);
+    (!is_of_system && home.is_dir()).then_some(home)
 }
 
 /// The settings in a text, in their order. Nothing when Git could not read it either.
@@ -126,7 +170,10 @@ pub(crate) fn file(value: &str, home: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::MAIN_SEPARATOR_STR;
+
     use super::*;
+    use crate::testing::Project;
 
     #[test]
     fn settings_as_git_reads_them() {
@@ -169,6 +216,63 @@ mod tests {
         ] {
             assert_eq!(all(broken), None, "{broken}");
         }
+    }
+
+    /// With another home folder than the usual one, and with settings in the folder for programs of Windows.
+    #[test]
+    fn the_places_of_a_user() {
+        let project = Project::new(&[
+            ("home/a", ""),
+            ("app/Git/config", ""),
+            ("other/git/ignore", ""),
+            ("win/system32/a", ""),
+        ]);
+        let root = project.root().path();
+        let set = |variables: &'static [(&str, &str)]| {
+            move |name: &str| {
+                let value = variables.iter().find(|(known, _)| *known == name)?.1;
+                Some(root.join(value).into_os_string())
+            }
+        };
+        let file = |variables, name| {
+            let user = User::with(root.join("home"), set(variables));
+            let file = user.file(name);
+            let file = file.strip_prefix(root).unwrap().to_str().unwrap();
+            file.replace('\\', "/")
+        };
+        assert_eq!(file(&[], "config"), "home/.config/git/config");
+        let other = &[("XDG_CONFIG_HOME", "other"), ("APPDATA", "app")];
+        assert_eq!(file(other, "config"), "other/git/config");
+        assert_eq!(file(other, "ignore"), "other/git/ignore");
+        // Each file for itself, and only on Windows.
+        let place = match cfg!(windows) {
+            true => "app/Git/config",
+            false => "home/.config/git/config",
+        };
+        let app = &[("APPDATA", "app")];
+        assert_eq!(file(app, "config"), place);
+        assert_eq!(file(app, "ignore"), "home/.config/git/ignore");
+
+        let home = |home: Option<&str>, path: &str| {
+            let (home, path) = (
+                home.map(OsString::from),
+                path.replace('/', MAIN_SEPARATOR_STR),
+            );
+            super::home(|name: &str| match name {
+                "HOME" => home.clone(),
+                "HOMEDRIVE" => Some(root.into()),
+                "HOMEPATH" => Some(path.clone().into()),
+                "SystemRoot" => Some(root.join("win").into()),
+                _ => None,
+            })
+        };
+        // Git believes this one also when it is not there.
+        assert_eq!(home(Some("/no"), "/home"), Some("/no".into()));
+        assert_eq!(home(None, "/home"), Some(root.join("home")));
+        assert_eq!(home(None, "/gone"), None);
+        assert_eq!(home(None, "/win/system32"), None);
+        assert_eq!(home(None, "/win/System32"), None);
+        assert_eq!(super::home(|_| None), None);
     }
 
     #[test]

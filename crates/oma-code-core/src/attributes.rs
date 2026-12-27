@@ -14,7 +14,7 @@ use memchr::memmem;
 use crate::ProjectPath;
 use crate::git::Repository;
 use crate::gitignore::Gitignore;
-use crate::settings::{self, Setting};
+use crate::settings::{self, Setting, User};
 
 /// Any folder can have a file with this name.
 pub(crate) const ATTRIBUTES: &str = ".gitattributes";
@@ -60,7 +60,7 @@ impl Attributes {
         for folder in folders {
             all.add(&top.join(folder).join(ATTRIBUTES), folder)?;
         }
-        for file in for_everything(repository, &settings::folders()?)? {
+        for file in for_everything(repository, &User::find()?)? {
             all.add(&file, "")?;
         }
         Some(all)
@@ -126,13 +126,13 @@ fn lines(text: &[u8]) -> Option<Vec<u8>> {
 /// The files with attributes that count for all files of the repository: its own one, and those of the user and of the
 /// system. A setting can name another one, also in a file that other settings include. Whether the condition for that
 /// holds is not asked here, so there can be too many. Nothing when one cannot be found.
-fn for_everything(repository: &Repository, [home, own]: &[PathBuf; 2]) -> Option<Vec<PathBuf>> {
+fn for_everything(repository: &Repository, user: &User) -> Option<Vec<PathBuf>> {
     if ELSEWHERE.iter().any(|name| env::var_os(name).is_some()) {
         return None;
     }
     let mut waiting: Vec<_> = APPLE.map(PathBuf::from).into();
     waiting.extend(SYSTEM.map(|folder| Path::new(folder).join("gitconfig")));
-    waiting.extend([own.join("config"), home.join(".gitconfig")]);
+    waiting.extend([user.file("config"), user.home.join(".gitconfig")]);
     let others = ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"];
     waiting.extend(
         others
@@ -141,7 +141,7 @@ fn for_everything(repository: &Repository, [home, own]: &[PathBuf; 2]) -> Option
             .map(PathBuf::from),
     );
     waiting.extend(repository.settings());
-    let mut found = vec![repository.attributes(), own.join("attributes")];
+    let mut found = vec![repository.attributes(), user.file("attributes")];
     found.extend(SYSTEM.map(|folder| Path::new(folder).join("gitattributes")));
     let mut number = 0;
     while let Some(next) = waiting.pop() {
@@ -157,11 +157,11 @@ fn for_everything(repository: &Repository, [home, own]: &[PathBuf; 2]) -> Option
         {
             match (section.as_str(), name.as_str()) {
                 ("core", "attributesfile") => {
-                    let file = settings::file(&value, home)?;
+                    let file = settings::file(&value, &user.home)?;
                     found.push(Some(file).filter(|file| file.is_absolute())?);
                 }
                 ("include" | "includeif", "path") => {
-                    waiting.push(next.parent()?.join(settings::file(&value, home)?));
+                    waiting.push(next.parent()?.join(settings::file(&value, &user.home)?));
                 }
                 // They can lie in a commit.
                 ("attr", _) => return None,
@@ -238,9 +238,9 @@ mod tests {
         ]);
         let root = project.root().path();
         let repository = Repository::at(root).unwrap();
-        let folders = [root.join("home"), root.join("home/.config/git")];
+        let user = User::with(root.join("home"), |_| None);
         let all = || {
-            let all = for_everything(&repository, &folders)?.into_iter();
+            let all = for_everything(&repository, &user)?.into_iter();
             let inside = all.filter_map(|file| {
                 Some(file.strip_prefix(root).ok()?.to_str()?.replace('\\', "/"))
             });
