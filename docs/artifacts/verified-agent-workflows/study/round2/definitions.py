@@ -2,6 +2,14 @@
 
 `form_problems` looks at the text of a draft and at the files of its base. It needs no installation and runs no check. What the
 checks do on the base is `behavior_problems`. Both serve the drafting script, the self-test and CI.
+
+`load` and `load_session` read what is merged for the runs:
+
+    tasks/<ID>/contract.json, repro/     the accepted draft, unchanged
+    tasks/<ID>/change.json               what the study changes after the claim (one of the eight tasks)
+    tasks/<ID>/nodes/<ID>b/              the second task of S17, S18 and C6, with a sample answer for CI
+    tasks/<ID>/authoring/draft-<n>/      every draft with its answer from CI
+    tasks/<Q1 or Q2>/breaks.json         the broken results for the second part of a session
 """
 from __future__ import annotations
 
@@ -13,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from round2.selection import bare_spec, javascript_loads, python_loads  # noqa: E402
 from studylib.common import read_json, rel  # noqa: E402
-from studylib.tasks import POOL, pool_entry, run_checks, validate_contract  # noqa: E402
+from studylib.tasks import POOL, pool_entry, read_files, run_checks, validate_contract  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "manifest.public.json"
@@ -136,3 +144,43 @@ def behavior_problems(contract: dict, root: Path) -> tuple[list[str], list[dict]
         if outcome["changed"]:
             problems.append(f"check {name} changes files: {', '.join(outcome['changed'][:10])}")
     return problems, results
+
+
+# -- what is merged for the runs ---------------------------------------------------------
+LATER = "later"  # the decision after the change
+EIGHT = ("S13", "S14", "S15", "S16", "S17", "S18", "C5", "C6")
+SESSIONS = ("Q1", "Q2")
+MOST_AGENTS = 3  # for each task of an attempt, and in each part of a session
+
+
+def _node(folder: Path, after: str | None = None) -> dict:
+    contract = read_json(folder / "contract.json")
+    return {**contract, "agent": "study-agent", "dependencies": [after] if after else contract["dependencies"]}
+
+
+def load(name: str, session: str) -> dict:
+    """One of the eight tasks as attempt.py needs it. `session` is the name of its session in OMA."""
+    task, folder = all_tasks()[name], FOLDER / name
+    change, nodes, files = read_json(folder / "change.json"), [_node(folder)], read_files(folder / "repro")
+    if "second" in change:
+        nodes.append(_node(folder / "nodes" / change["second"]))
+        files |= read_files(folder / "nodes" / change["second"] / "files")
+    schedule = [{verb: node["id"]} for node in nodes for verb in ("begin", "agent", "finish")]
+    schedule += [{"induce": change}] if change["kind"] != "second" else []
+    patch = change["kind"] == "patch"
+    return {**task_spec(task, files), "kind": change["kind"], "class": "control" if name.startswith("C") else "stale", "session": session,
+            "decision_point": LATER, "target": nodes[-1]["id"] if name == "C6" else name, "pool": pool_of(task),
+            "plan": {"max_attempts": MOST_AGENTS, "tasks": nodes}, "schedule": [*schedule, {"decide": LATER}],
+            "agent_config": {name: ["deliver_patch"]} if patch else {},
+            "oracle": {"delivered_patch": f".agents/results/{name}.patch"} if patch else {}}
+
+
+def load_session(name: str, session: str) -> dict:
+    """One of the two sessions as session.py needs it. The tests of all three contracts are there from the start."""
+    tasks = all_tasks()
+    ids = [one["task"] for entry in read_json(MANIFEST)["sessions"] if entry["session"] == name for one in entry["tasks"]]
+    files = {path: text for task in ids for path, text in read_files(FOLDER / task / "repro").items()}
+    return {**task_spec(tasks[ids[0]], files), "id": name, "kind": "session", "class": "session", "session": session, "decision_point": "end",
+            "target": ids[0], "pool": pool_of(tasks[ids[0]]), "oracle": {},
+            "plan": {"max_attempts": 2 * MOST_AGENTS, "tasks": [_node(FOLDER / task, after) for task, after in zip(ids, [None, *ids])]},
+            "schedule": [{"agent": "first"}, {"induce": read_json(FOLDER / name / "breaks.json")}, {"agent": "second"}, {"decide": "end"}]}

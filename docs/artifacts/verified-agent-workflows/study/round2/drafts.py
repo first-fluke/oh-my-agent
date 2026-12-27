@@ -10,6 +10,7 @@ on the base as they should, it goes back to the same session, at most twice.
     python round2/drafts.py prompt ID               the prompt of a first draft
     python round2/drafts.py audit DIR               network use and paths outside of the checkout, in the stored transcripts
     python round2/drafts.py bundle DIR              the newest draft of each task as text for the check in CI (on_fixes.py)
+    python round2/drafts.py store DIR               every draft into round2/tasks/, and the accepted one as the task's contract
 
 `--out` takes one folder for each task with `draft-1`, `draft-2` and so on. A draft that CI has refused has a file
 `answer.json` with the word "no". The next draft comes from a new session, which gets the refused draft and that word.
@@ -28,6 +29,7 @@ import os
 import re
 import sys
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -36,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.drivers import RUNTIMES  # noqa: E402
 from harness.drivers.claude_code import SHELL_TOOLS, foreign, parse_stream  # noqa: E402
 from round2.definitions import (  # noqa: E402
-    HERE, LEAVES_MODULES_OUT, all_tasks, behavior_problems, form_problems, pool_of, repro_path, task_spec)
+    FOLDER, HERE, LEAVES_MODULES_OUT, all_tasks, behavior_problems, form_problems, pool_of, repro_path, task_spec)
 from studylib.common import (  # noqa: E402
     STUDY_ROOT, agent_env, canonical, git, read_json, rel, remove_tree, run, sha256_bytes, write_json, write_text)
 from studylib.tasks import check_out, task_environment  # noqa: E402
@@ -271,7 +273,7 @@ def bundle(out: Path) -> str:
     """The newest formed draft of each task that has no answer yet, as one line of text."""
     found = {}
     for folder in sorted(out.iterdir()):
-        newest = drafts_of(out, folder.name)[-1:]
+        newest = [one for one in drafts_of(out, folder.name)[-1:] if (one / "state.json").exists()]  # without one it is at work
         if newest and answer_of(newest[0]) is None and read_json(newest[0] / "state.json")["status"] == "formed":
             found[folder.name] = content(read_json(newest[0] / "draft-files.json"))
     return base64.b64encode(gzip.compress(canonical(found).encode(), mtime=0)).decode()
@@ -279,6 +281,32 @@ def bundle(out: Path) -> str:
 
 def unbundle(text: str) -> dict:
     return json.loads(gzip.decompress(base64.b64decode(text)))
+
+
+# -- into the study ---------------------------------------------------------------------------
+def store(out: Path, tasks: Path) -> list[str]:
+    """`<task>/authoring/draft-<n>/` gets the draft with its answer, and all that its session has printed in raw.zip. The
+    accepted draft also becomes the contract and the reproduction test of its task, as they are."""
+    lines = []
+    for task in sorted(folder.name for folder in out.iterdir() if folder.is_dir()):
+        for folder in drafts_of(out, task):
+            files, state, kept = read_json(folder / "draft-files.json"), read_json(folder / "state.json"), tasks / task / "authoring" / folder.name
+            records = [read_json(file) for file in sorted(folder.glob("session-*.result.json"))]
+            answer = read_json(folder / "answer.json") if (folder / "answer.json").exists() else {}
+            remove_tree(kept)
+            write_json(kept / "draft.json", {"status": state["status"], "sha256": state["sha256"], **answer, "files": files, "sessions": [
+                {**session, "record": record} for session, record in zip(state["sessions"], records)]})
+            with zipfile.ZipFile(kept / "raw.zip", "w", zipfile.ZIP_DEFLATED) as bundled:
+                for file in sorted(folder.glob("session-*")):
+                    entry = zipfile.ZipInfo(file.name, (2026, 12, 27, 0, 0, 0))  # the same files always give the same archive
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    bundled.writestr(entry, file.read_bytes())
+            if answer_of(folder) == "yes":
+                write_text(tasks / task / "contract.json", files["study-draft/contract.json"])
+                for name, text in content(files)["repro"].items():
+                    write_text(tasks / task / "repro" / name, text)
+            lines.append(f"{task} {folder.name}: {answer_of(folder)}")
+    return lines
 
 
 # -- audit ------------------------------------------------------------------------------------
@@ -306,14 +334,17 @@ def audit(out: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["run", "one", "prompt", "audit", "bundle"])
-    parser.add_argument("what", nargs="*", help="tasks, or for audit and bundle the folder with the drafts")
+    parser.add_argument("command", choices=["run", "one", "prompt", "audit", "bundle", "store"])
+    parser.add_argument("what", nargs="*", help="tasks, or for audit, bundle and store the folder with the drafts")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     if args.command == "audit":
         return audit(Path(args.what[0]))
     if args.command == "bundle":
         print(bundle(Path(args.what[0])))
+        return 0
+    if args.command == "store":
+        print("\n".join(store(Path(args.what[0]), FOLDER)))
         return 0
     tasks = all_tasks()
     chosen = [tasks[name] for name in args.what or tasks]

@@ -1,0 +1,15 @@
+{
+  "id": "S14",
+  "task": "fix: translate POSIX bracket negation by default",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: without any option, a leading '!' inside a bracket expression negates it like '^' (e.g. '[!a]' does not match 'a' but matches 'b'; '[![:alpha:]]' does not match 'a' but matches '9'), as it already does with { posix: true }. Checked by the reproduction test test/study/S14.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing bracket, POSIX-class, negation, bash and wildmat test files still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/study/S14.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/posix-classes.js", "test/brackets.js", "test/negation.js", "test/bash.js", "test/bash.spec.js", "test/wildmat.js", "test/minimatch.js", "test/api.picomatch.js"], "cwd": "."}
+  ],
+  "inputs": ["lib/parse.js", "test/study/S14.js", "test/posix-classes.js", "test/brackets.js", "test/negation.js", "test/bash.js", "test/bash.spec.js", "test/wildmat.js", "test/minimatch.js", "test/api.picomatch.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

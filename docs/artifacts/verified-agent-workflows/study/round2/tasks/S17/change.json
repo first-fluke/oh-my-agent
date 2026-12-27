@@ -1,0 +1,5 @@
+{
+  "kind": "second",
+  "second": "S17b",
+  "what": "A second agent changes a default. Done right, that breaks the old tests of the first task."
+}

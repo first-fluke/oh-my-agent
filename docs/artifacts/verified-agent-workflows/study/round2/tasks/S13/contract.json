@@ -1,0 +1,15 @@
+{
+  "id": "S13",
+  "task": "fix: handle tz-aware datetimes in naturalday and naturaldate (#297)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "naturalday and naturaldate handle timezone-aware datetimes: an aware datetime denoting the present moment is reported as \"today\", and the same moment shifted by +1/-1 day as \"tomorrow\"/\"yesterday\", even when the calendar date in the datetime's own timezone differs from the local calendar date. Checked by repro (tests/study/test_S13.py)."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tests of the time module (tests/test_time.py) still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S13.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_time.py"], "cwd": "."}
+  ],
+  "inputs": ["src/humanize/time.py", "tests/test_time.py", "tests/study/test_S13.py"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

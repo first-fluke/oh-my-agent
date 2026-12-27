@@ -1,0 +1,35 @@
+{
+  "id": "S17b",
+  "task": "Change the default of the parameter `context` of `Marker.evaluate` in `src/packaging/markers.py` from `\"metadata\"` to `\"requirement\"`, so that a marker about `extra` needs a value for `extra` unless the caller names another context. Existing tests that rely on the old default will then fail; that is expected. Do not change existing tests.",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "Without a context, Marker.evaluate raises UndefinedEnvironmentName for a marker about extra that gets no value for it. With a value, or with context=\"metadata\", it answers as before."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "default",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/study/test_S17b.py"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "src/packaging/markers.py",
+    "tests/study/test_S17b.py"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "S16",
+  "task": "fix(inc): fully capture prerelease identifier (#764)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: inc() and SemVer#inc validate the prerelease identifier as a whole, so valid identifiers that begin with digits (e.g. '1a', '2beta', '0abc', '1-a', 'abc.1a'), in strict and loose mode, are accepted and produce the expected prerelease version, while invalid identifiers (e.g. '01', '1a!', '1.') are still rejected."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tests of the SemVer class and of inc() pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "-R", "terse", "test/study/S16.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "-R", "terse", "test/classes/semver.js", "test/functions/inc.js"], "cwd": "."}
+  ],
+  "inputs": [
+    "classes/semver.js",
+    "functions/inc.js",
+    "functions/parse.js",
+    "internal/re.js",
+    "internal/constants.js",
+    "internal/debug.js",
+    "internal/parse-options.js",
+    "internal/identifiers.js",
+    "test/classes/semver.js",
+    "test/functions/inc.js",
+    "test/fixtures/increments.js",
+    "test/fixtures/comparisons.js",
+    "test/fixtures/equality.js",
+    "test/fixtures/invalid-versions.js",
+    "test/study/S16.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

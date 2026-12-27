@@ -1,0 +1,5 @@
+{
+  "file": "lib/scan.js",
+  "find": "if (opts.unescape === true)",
+  "replace": "if (opts.unescape !== false)"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "Q1T3",
+  "task": "fix: return complete pattern parts from scan",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: scan(pattern, { parts: true }).parts returns every path segment of the pattern as its own part, including for patterns that start with a slash (e.g. '/a' gives the part 'a', '/a/b' gives 'a' and 'b'), with no part containing a slash and no segment dropped."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing scan API tests in test/api.scan.js still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--no-config", "--no-package", "--reporter", "dot", "test/study/Q1T3.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--no-config", "--no-package", "--reporter", "dot", "test/api.scan.js"], "cwd": "."}
+  ],
+  "inputs": ["lib/scan.js", "lib/utils.js", "lib/constants.js", "test/api.scan.js", "test/study/Q1T3.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

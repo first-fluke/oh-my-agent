@@ -1,0 +1,34 @@
+{
+  "id": "S18b",
+  "task": "Make `scan()` in `lib/scan.js` remove the backslashes before escaped characters from `base` and `glob` by default: the option `unescape` is on unless it is set to `false`. Existing tests that expect these backslashes will then fail; that is expected. Do not change existing tests.",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "scan() returns base and glob without the backslashes before escaped characters. With { unescape: false } it keeps them."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "default",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "node",
+        "node_modules/mocha/bin/mocha.js",
+        "--reporter",
+        "dot",
+        "--no-config",
+        "--no-package",
+        "test/study/S18b.js"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "lib/scan.js",
+    "test/study/S18b.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

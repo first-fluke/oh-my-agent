@@ -1,0 +1,20 @@
+[
+  {
+    "file": "src/humanize/filesize.py",
+    "find": "    \"gnu\": \"KMGTPEZYRQ\",",
+    "replace": "    \"gnu\": \"kMGTPEZYRQ\",",
+    "what": "The first GNU suffix is a small letter."
+  },
+  {
+    "file": "src/humanize/filesize.py",
+    "find": "        \"MiB\",",
+    "replace": "        \"Mib\",",
+    "what": "A binary suffix has a small letter at its end."
+  },
+  {
+    "file": "src/humanize/filesize.py",
+    "find": "        \"GB\",",
+    "replace": "        \"Gb\",",
+    "what": "A decimal suffix has a small letter at its end."
+  }
+]

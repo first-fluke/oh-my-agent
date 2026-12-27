@@ -1,0 +1,21 @@
+{
+  "id": "S18",
+  "task": "fix: scan full pattern when tokens are requested",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "When scan() is called with { tokens: true } (without parts or scanToEnd), the whole pattern is scanned: every path segment of the input, including those after the first glob segment, is returned as its own token with its own flags (isGlob, isGlobstar, isBrace, ...), maxDepth counts all of them, and the tokens equal those returned when parts are also requested."},
+    {"id": "AC2", "description": "Existing behaviour of scan() is preserved: the existing scan API tests in test/api.scan.js still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/study/S18.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/api.scan.js"], "cwd": "."}
+  ],
+  "inputs": [
+    "lib/scan.js",
+    "lib/utils.js",
+    "lib/constants.js",
+    "test/api.scan.js",
+    "test/study/S18.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

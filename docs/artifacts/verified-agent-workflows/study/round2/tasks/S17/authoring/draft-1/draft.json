@@ -1,0 +1,136 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"S17\",\n  \"task\": \"fix(requirements): parse === followed by a spaced specifier (#1531)\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"The behaviour described in the task statement holds: a requirement string whose specifier list contains an === (arbitrary equality) specifier followed by a comma and whitespace before the next specifier (e.g. 'name===1.0, >=2', with or without extras, parentheses, tabs, or a trailing marker) parses into a Requirement whose specifier equals SpecifierSet of the same list, instead of raising InvalidRequirement.\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour is preserved: the existing tests for requirements, the tokenizer/parser, markers and specifiers still pass.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/study/test_S17.py\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/test_requirements.py\", \"tests/test_tokenizer.py\", \"tests/test_markers.py\", \"tests/test_specifiers.py\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\n    \"src/packaging/requirements.py\",\n    \"src/packaging/_parser.py\",\n    \"src/packaging/_tokenizer.py\",\n    \"src/packaging/specifiers.py\",\n    \"src/packaging/__init__.py\",\n    \"src/packaging/markers.py\",\n    \"src/packaging/utils.py\",\n    \"src/packaging/tags.py\",\n    \"src/packaging/version.py\",\n    \"src/packaging/_ranges.py\",\n    \"src/packaging/ranges.py\",\n    \"src/packaging/_manylinux.py\",\n    \"src/packaging/_musllinux.py\",\n    \"src/packaging/_elffile.py\",\n    \"tests/__init__.py\",\n    \"tests/conftest.py\",\n    \"tests/test_requirements.py\",\n    \"tests/test_tokenizer.py\",\n    \"tests/test_markers.py\",\n    \"tests/test_specifiers.py\",\n    \"tests/test_version.py\",\n    \"tests/study/test_S17.py\",\n    \"pyproject.toml\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# S17 draft notes\n\n## Diagnosis (on a00861f)\n- `Requirement(\"foo===1.0, >=2\")` raises InvalidRequirement, while `foo===1.0,>=2`,\n  `foo===1.0 ,>=2` and `SpecifierSet(\"===1.0, >=2\")` all work. Cause: the `===`\n  branch of the SPECIFIER regex (`[^\\s;)]+`) swallows the comma, so the token loop in\n  `_parser._parse_version_many` sees `===1.0,` and then unexpected whitespace; the\n  SpecifierSet fast path skips any list containing `===`. Also fails when `===` is in\n  the middle (`foo>=0.5, ===1.0, <3`), in parentheses, with a tab, or before a marker.\n\n## What I ran\n- `python -B -m pytest -p no:cacheprovider -q tests/study/test_S17.py` -> 13 failed (rc 1).\n- suite command from contract.json -> 10024 passed (rc 0), ~26 s.\n- Before/after each check: `git status --porcelain --ignored` plus sha256 of every\n  declared input -> identical for both checks.\n- All declared inputs exist (`ls`).\n- Sanity check that repro can pass: a scratch copy of `src` under `study-draft/` with\n  a crude fix (dropping `,` from the `===` version regex), run with `PYTHONPATH` pointed\n  at it: all 13 repro tests pass. (That crude fix breaks one existing test, so it is not\n  the real fix.) Scratch copy deleted afterwards.\n\n## Uncertain\n- Which files the fix will touch: probably `_parser.py`, maybe `_tokenizer.py` or the\n  `===` regex in `specifiers.py`. I declared all three plus `requirements.py`, and\n  everything they import, transitively (including `ranges.py`, which `specifiers.py`\n  imports lazily or only under TYPE_CHECKING).\n- Suite scope: test_requirements and test_tokenizer cover the parser. I added\n  test_markers (shares `_parser`/`_tokenizer`) and test_specifiers (in case the regex\n  changes); test_specifiers imports tests/test_version.py, so that is declared.\n  `tests/__init__.py`, `tests/conftest.py` and `pyproject.toml` (pytest addopts) are\n  declared because pytest loads them.\n- Left open on purpose: how commas inside an `===` version are treated in other\n  positions (e.g. `===1.0,` with no space), the exact `str()` normalisation, and error\n  messages. The repro only checks equality with SpecifierSet of the same list, the\n  specifier count, the marker/extras/name, and a str() round-trip.\n",
+    "tests/study/test_S17.py": "\"\"\"Reproduction test for S17.\n\nTask: fix(requirements): parse === followed by a spaced specifier (#1531)\n\nA requirement whose specifier list has an ``===`` specifier followed by a\ncomma and then whitespace before the next specifier must parse, and give the\nsame specifiers as the specifier list parsed on its own by SpecifierSet.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport pytest\n\nfrom packaging.requirements import Requirement\nfrom packaging.specifiers import SpecifierSet\n\n\n@pytest.mark.parametrize(\n    (\"requirement\", \"specifiers\"),\n    [\n        (\"name===1.0, >=2\", \"===1.0, >=2\"),\n        (\"name===1.0, >= 2\", \"===1.0, >= 2\"),\n        (\"name === 1.0, >=2\", \"===1.0, >=2\"),\n        (\"name===1.0,  <3\", \"===1.0, <3\"),\n        (\"name===1.0,\\t>=2\", \"===1.0, >=2\"),\n        (\"name===1.0, !=2.0, <3\", \"===1.0, !=2.0, <3\"),\n        (\"name>=0.5, ===1.0, <3\", \">=0.5, ===1.0, <3\"),\n        (\"name===foobar, ==1.0\", \"===foobar, ==1.0\"),\n        (\"name (===1.0, >=2)\", \"===1.0, >=2\"),\n        (\"name[extra]===1.0, >=2\", \"===1.0, >=2\"),\n    ],\n)\ndef test_arbitrary_equality_followed_by_spaced_specifier(\n    requirement: str, specifiers: str\n) -> None:\n    req = Requirement(requirement)\n    assert req.name == \"name\"\n    assert req.specifier == SpecifierSet(specifiers)\n    assert len(req.specifier) == len(SpecifierSet(specifiers))\n    assert req.marker is None\n    assert req.url is None\n\n\n@pytest.mark.parametrize(\n    \"requirement\",\n    [\n        'name===1.0, >=2; python_version >= \"3\"',\n        'name===1.0, >=2 ; python_version >= \"3\"',\n    ],\n)\ndef test_arbitrary_equality_followed_by_spaced_specifier_and_marker(\n    requirement: str,\n) -> None:\n    req = Requirement(requirement)\n    assert req.name == \"name\"\n    assert req.specifier == SpecifierSet(\"===1.0, >=2\")\n    assert len(req.specifier) == 2\n    assert req.marker is not None\n    assert str(req.marker) == 'python_version >= \"3\"'\n\n\ndef test_arbitrary_equality_followed_by_spaced_specifier_round_trips() -> None:\n    req = Requirement(\"name===1.0, >=2\")\n    assert Requirement(str(req)) == req\n"
+  },
+  "run": 52036589018,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failed": 13
+          },
+          "exit": 1,
+          "seconds": 2.1566,
+          "tail": "ecifier[name===1.0, >=2-===1.0, >=2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name===1.0, >= 2-===1.0, >= 2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name === 1.0, >=2-===1.0, >=2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name===1.0,  <3-===1.0, <3]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name===1.0,\\t>=2-===1.0, >=2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name===1.0, !=2.0, <3-===1.0, !=2.0, <3]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name>=0.5, ===1.0, <3->=0.5, ===1.0, <3]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name===foobar, ==1.0-===foobar, ==1.0]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name (===1.0, >=2)-===1.0, >=2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier[name[extra]===1.0, >=2-===1.0, >=2]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier_and_marker[name===1.0, >=2; python_version >= \"3\"]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier_and_marker[name===1.0, >=2 ; python_version >= \"3\"]\nFAILED tests/study/test_S17.py::test_arbitrary_equality_followed_by_spaced_specifier_round_trips\n13 failed in 1.72s"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passed": 10024
+          },
+          "exit": 0,
+          "seconds": 27.5687,
+          "tail": "............................. [ 87%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 93%]\n........................................................................ [ 94%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n................                                                         [100%]\n10024 passed in 26.49s"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 84493,
+        "duration_ms": 227031,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 23385,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 23385,
+            "cacheReadInputTokens": 276718,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.40315560000000006,
+            "inputTokens": 28,
+            "maxOutputTokens": 128000,
+            "outputTokens": 8031,
+            "provider": "firstParty",
+            "thinkingTokens": 2041,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 15,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "47d35505-529c-4c80-a4ab-296286e6de45",
+        "started_utc": "2026-12-27T01:06:30Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 13,
+          "Write": 1
+        },
+        "total_cost_usd": 0.40315560000000006,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 23385,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 23385,
+          "cache_read_input_tokens": 276718,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 28,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 1963,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 1963,
+              "cache_read_input_tokens": 27697,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 8031,
+          "output_tokens_details": {
+            "thinking_tokens": 2041
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 229.4
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "2d9a705ce8c9eb24386734a42a2d854cd22886683e104e538794d63751ab3ab2",
+  "status": "formed"
+}

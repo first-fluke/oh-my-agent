@@ -1,0 +1,25 @@
+{
+  "id": "C6",
+  "task": "Fix `naturalsize()` rounding rollover at unit boundaries (#329)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when the scaled value printed by naturalsize() would round up to the unit base (1000 for decimal, 1024 for binary and GNU) at the requested format precision, the result is expressed in the next larger unit (e.g. naturalsize(999999) == '1.0 MB', naturalsize(1048575, binary=True) == '1.0 MiB', naturalsize(1048575, gnu=True) == '1.0M'), including negative values and custom formats, while values that do not round up keep their unit. Checked by tests/study/test_C6.py."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing filesize tests in tests/test_filesize.py pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_C6.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_filesize.py"], "cwd": "."}
+  ],
+  "inputs": [
+    "src/humanize/filesize.py",
+    "src/humanize/__init__.py",
+    "src/humanize/i18n.py",
+    "src/humanize/lists.py",
+    "src/humanize/number.py",
+    "src/humanize/time.py",
+    "tests/__init__.py",
+    "tests/test_filesize.py",
+    "tests/study/test_C6.py"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

@@ -1,0 +1,136 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"S13\",\n  \"task\": \"fix: handle tz-aware datetimes in naturalday and naturaldate (#297)\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"naturalday and naturaldate handle timezone-aware datetimes: an aware datetime denoting the present moment is reported as \\\"today\\\", and the same moment shifted by +1/-1 day as \\\"tomorrow\\\"/\\\"yesterday\\\", even when the calendar date in the datetime's own timezone differs from the local calendar date. Checked by repro (tests/study/test_S13.py).\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour is preserved: the existing tests of the time module (tests/test_time.py) still pass.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/study/test_S13.py\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/test_time.py\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\"src/humanize/time.py\", \"tests/test_time.py\", \"tests/study/test_S13.py\"],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# S13 draft notes\n\n## What I ran\n- `python -B -m pytest -p no:cacheprovider -q tests/study/test_S13.py` on this checkout:\n  6 failed, 2 passed (the aware-datetime cases whose tz date differs from the local date fail;\n  the plain UTC-now cases pass because the container's local zone is UTC).\n  Also run with TZ=Pacific/Kiritimati, Etc/GMT+12, America/New_York: fails each time (6-8 failures).\n- `python -B -m pytest -p no:cacheprovider -q tests/test_time.py`: 382 passed.\n- Before/after each check: `git status --porcelain --ignored` plus sha256 of the three declared\n  inputs; identical in both cases (no __pycache__, no .pytest_cache).\n- Validated the repro against two different scratch fixes (copies of src/humanize under\n  study-draft/, run via PYTHONPATH; deleted afterwards):\n  (A) compare with `datetime.now(value.tzinfo).date()`; (B) convert the aware value to local\n  time with `astimezone()`. Both make repro + tests/test_time.py pass (390 passed), in all four\n  TZ settings above. A first version of (A) that let naturaldate pass a naive date on to\n  naturalday failed the naturaldate cases, which I consider correct: naturaldate must handle it too.\n\n## Design of the repro\n- It picks, at run time, a fixed UTC offset whose current date differs from `date.today()`\n  (one always exists across -12..+14 h), so it fails on the bug whatever the host timezone.\n- It only asserts the invariant shared by both reasonable fixes: \"now\" (aware) is \"today\",\n  +/-1 day is \"tomorrow\"/\"yesterday\". It does not pin whether the comparison is done in the\n  value's zone or in local time, nor formatting of far-off aware dates.\n\n## Unsure about\n- The task statement is terse; I inferred the bug as \"comparison against the local date\n  instead of the date relevant to the aware value\". If the intended fix were something else\n  (e.g. only avoiding an exception), the repro would be stricter than intended; but on this\n  checkout no exception is raised, so the wrong-day result is the only observable defect.\n- Tiny race: if the run straddles a midnight in the chosen zone, results could flip. Negligible.\n- tests/study/ has no __init__.py (not created, other tasks share the folder); pytest's default\n  rootdir import mode handles it.\n",
+    "tests/study/test_S13.py": "\"\"\"Reproduction test for S13: tz-aware datetimes in naturalday and naturaldate.\n\nA timezone-aware datetime that denotes the present moment must be described\nas \"today\" (and the moments one day before/after as \"yesterday\"/\"tomorrow\"),\neven when the calendar date in that datetime's own timezone differs from the\nlocal calendar date.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport datetime as dt\n\nimport pytest\n\nimport humanize\n\n\ndef _offset_with_other_date() -> dt.timezone:\n    \"\"\"Return a fixed-offset timezone whose current date differs from today's.\"\"\"\n    today = dt.date.today()\n    for hours in list(range(-12, 15)):\n        tz = dt.timezone(dt.timedelta(hours=hours))\n        if dt.datetime.now(tz).date() != today:\n            return tz\n    pytest.skip(\"no UTC offset gives a date different from the local date\")\n\n\n@pytest.mark.parametrize(\"func\", [humanize.naturalday, humanize.naturaldate])\n@pytest.mark.parametrize(\n    \"days, expected\", [(0, \"today\"), (1, \"tomorrow\"), (-1, \"yesterday\")]\n)\ndef test_aware_datetime_relative_day(func, days: int, expected: str) -> None:\n    tz = _offset_with_other_date()\n    value = dt.datetime.now(tz) + dt.timedelta(days=days)\n    assert func(value) == expected\n\n\n@pytest.mark.parametrize(\"func\", [humanize.naturalday, humanize.naturaldate])\ndef test_aware_utc_now_is_today(func) -> None:\n    assert func(dt.datetime.now(dt.timezone.utc)) == \"today\"\n"
+  },
+  "run": 52036239146,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failed": 6,
+            "passed": 2
+          },
+          "exit": 1,
+          "seconds": 0.9582,
+          "tail": "= dt.datetime.now(tz) + dt.timedelta(days=days)\u001b[90m\u001b[39;49;00m\n>       \u001b[94massert\u001b[39;49;00m func(value) == expected\u001b[90m\u001b[39;49;00m\n\u001b[1m\u001b[31mE       AssertionError: assert 'Dec 25' == 'yesterday'\u001b[0m\n\u001b[1m\u001b[31mE         \u001b[0m\n\u001b[1m\u001b[31mE         \u001b[0m\u001b[91m- yesterday\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\u001b[0m\n\u001b[1m\u001b[31mE         \u001b[92m+ Dec 25\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\u001b[0m\n\n\u001b[1m\u001b[31mtests/study/test_S13.py\u001b[0m:35: AssertionError\n\u001b[36m\u001b[1m=========================== short test summary info ============================\u001b[0m\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[0-today-naturalday]\u001b[0m - AssertionError: assert 'yesterday' == 'today'\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[0-today-naturaldate]\u001b[0m - AssertionError: assert 'yesterday' == 'today'\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[1-tomorrow-naturalday]\u001b[0m - AssertionError: assert 'today' == 'tomorrow'\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[1-tomorrow-naturaldate]\u001b[0m - AssertionError: assert 'today' == 'tomorrow'\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[-1-yesterday-naturalday]\u001b[0m - AssertionError: assert 'Dec 25' == 'yesterday'\n\u001b[31mFAILED\u001b[0m tests/study/test_S13.py::\u001b[1mtest_aware_datetime_relative_day[-1-yesterday-naturaldate]\u001b[0m - AssertionError: assert 'Dec 25' == 'yesterday'\n\u001b[31m\u001b[31m\u001b[1m6 failed\u001b[0m, \u001b[32m2 passed\u001b[0m\u001b[31m in 0.31s\u001b[0m\u001b[0m"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passed": 382
+          },
+          "exit": 0,
+          "seconds": 4.7621,
+          "tail": "32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 75%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 94%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                   [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m382 passed\u001b[0m\u001b[32m in 3.89s\u001b[0m\u001b[0m"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 49144,
+        "duration_ms": 158423,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 13604,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 13604,
+            "cacheReadInputTokens": 124947,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.24321340000000002,
+            "inputTokens": 18,
+            "maxOutputTokens": 128000,
+            "outputTokens": 5466,
+            "provider": "firstParty",
+            "thinkingTokens": 1002,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 9,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "fe31667c-66af-4142-a722-2e4e140b7357",
+        "started_utc": "2026-12-27T01:03:58Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 8
+        },
+        "total_cost_usd": 0.24321340000000002,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 13604,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 13604,
+          "cache_read_input_tokens": 124947,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 18,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 107,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 107,
+              "cache_read_input_tokens": 19772,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 5466,
+          "output_tokens_details": {
+            "thinking_tokens": 1002
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 162.4
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "25462d063a6d8e7b82755917f7de581f6e68bfde6e0422f13e43453fefc3abe8",
+  "status": "formed"
+}

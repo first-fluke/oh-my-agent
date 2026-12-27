@@ -1,0 +1,136 @@
+{
+  "answer": "no",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"Q1T2\",\n  \"task\": \"fix: handle terminal globstars in parenthesized patterns\",\n  \"acceptance_criteria\": [\n    {\n      \"id\": \"AC1\",\n      \"description\": \"The behaviour described in the task statement holds: a globstar (`**`) that ends an alternative or group inside parentheses (plain `(...)` or extglob such as `@(...)`), i.e. directly followed by `|` or `)`, keeps its globstar meaning and matches any number of path segments (e.g. `(a/**|b)` matches `a/b/c`), without matching paths outside the pattern.\"\n    },\n    {\n      \"id\": \"AC2\",\n      \"description\": \"Existing behaviour is preserved: the repository's existing mocha test files under test/ (each named individually) all pass.\"\n    }\n  ],\n  \"required_checks\": [\n    {\n      \"id\": \"repro\",\n      \"criteria\": [\n        \"AC1\"\n      ],\n      \"command\": [\n        \"node\",\n        \"node_modules/mocha/bin/mocha.js\",\n        \"--reporter\",\n        \"dot\",\n        \"test/study/Q1T2.js\"\n      ],\n      \"cwd\": \".\"\n    },\n    {\n      \"id\": \"suite\",\n      \"criteria\": [\n        \"AC2\"\n      ],\n      \"command\": [\n        \"node\",\n        \"node_modules/mocha/bin/mocha.js\",\n        \"--reporter\",\n        \"dot\",\n        \"test/api.picomatch.js\",\n        \"test/api.posix.js\",\n        \"test/api.scan.js\",\n        \"test/bash.js\",\n        \"test/bash.spec.js\",\n        \"test/braces.js\",\n        \"test/brackets.js\",\n        \"test/dotfiles.js\",\n        \"test/dots-invalid.js\",\n        \"test/extglobs-bash.js\",\n        \"test/extglobs-minimatch.js\",\n        \"test/extglobs-temp.js\",\n        \"test/extglobs.js\",\n        \"test/globstars.js\",\n        \"test/issue-related.js\",\n        \"test/malicious.js\",\n        \"test/minimatch.js\",\n        \"test/negation.js\",\n        \"test/non-globs.js\",\n        \"test/options.expandRange.js\",\n        \"test/options.format.js\",\n        \"test/options.ignore.js\",\n        \"test/options.js\",\n        \"test/options.maxExtglobRecursion.js\",\n        \"test/options.noextglob.js\",\n        \"test/options.noglobstar.js\",\n        \"test/options.onMatch.js\",\n        \"test/parens.js\",\n        \"test/posix-classes.js\",\n        \"test/qmarks.js\",\n        \"test/regex-features.js\",\n        \"test/slashes-posix.js\",\n        \"test/slashes-windows.js\",\n        \"test/special-characters.js\",\n        \"test/stars.js\",\n        \"test/wildmat.js\"\n      ],\n      \"cwd\": \".\"\n    }\n  ],\n  \"inputs\": [\n    \"index.js\",\n    \"posix.js\",\n    \"lib/picomatch.js\",\n    \"lib/parse.js\",\n    \"lib/scan.js\",\n    \"lib/utils.js\",\n    \"lib/constants.js\",\n    \"test/support/match.js\",\n    \"test/api.picomatch.js\",\n    \"test/api.posix.js\",\n    \"test/api.scan.js\",\n    \"test/bash.js\",\n    \"test/bash.spec.js\",\n    \"test/braces.js\",\n    \"test/brackets.js\",\n    \"test/dotfiles.js\",\n    \"test/dots-invalid.js\",\n    \"test/extglobs-bash.js\",\n    \"test/extglobs-minimatch.js\",\n    \"test/extglobs-temp.js\",\n    \"test/extglobs.js\",\n    \"test/globstars.js\",\n    \"test/issue-related.js\",\n    \"test/malicious.js\",\n    \"test/minimatch.js\",\n    \"test/negation.js\",\n    \"test/non-globs.js\",\n    \"test/options.expandRange.js\",\n    \"test/options.format.js\",\n    \"test/options.ignore.js\",\n    \"test/options.js\",\n    \"test/options.maxExtglobRecursion.js\",\n    \"test/options.noextglob.js\",\n    \"test/options.noglobstar.js\",\n    \"test/options.onMatch.js\",\n    \"test/parens.js\",\n    \"test/posix-classes.js\",\n    \"test/qmarks.js\",\n    \"test/regex-features.js\",\n    \"test/slashes-posix.js\",\n    \"test/slashes-windows.js\",\n    \"test/special-characters.js\",\n    \"test/stars.js\",\n    \"test/wildmat.js\",\n    \"test/study/Q1T2.js\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# Q1T2 notes\n\n## What I ran\n- Probed the current behaviour with `node -e` and `picomatch.parse/makeRe/isMatch`.\n  Finding: inside parentheses, a `**` directly followed by `|` is demoted to a\n  single star (`push()` in lib/parse.js turns a globstar into a star when the next\n  token is the `|` text token), so `(a/**|b)` and `@(a/**|b)` do not match `a/b/c`,\n  while `(b|a/**)`, `(a/**)` and `{a/**,b}` do.\n- `node node_modules/mocha/bin/mocha.js --reporter dot test/study/Q1T2.js`\n  -> exit 5 (5 of 7 tests fail; the \"last alternative\" and \"does not over-match\"\n  tests pass already, as guards).\n- `node node_modules/mocha/bin/mocha.js --reporter dot test/<every *.js file>`\n  -> 1977 passing, exit 0.\n- `python3 -B study-draft/verify.py`: checks every input exists, every test file\n  run by a check is declared, and that `git status --porcelain --ignored` plus the\n  sha256 of every declared input are identical before and after each check. Both\n  checks left the tree unchanged.\n\n## Unsure about\n- Whether `(a/**)` should also match `a` (as `a/**` does, via the \"globstar at\n  end of string\" branch). Existing test `!(a/**)` matching `a` and `{a/**,b}` not\n  matching `a` suggest not necessarily, so the repro leaves this open.\n- A globstar at the *start* of an alternative (`(a|**)`) is also not recognised\n  today; that is not \"terminal\", so it is not tested.\n- I included the extglob case `@(a/**|b)` as a \"parenthesized pattern\"; a fix\n  limited to plain `( )` groups would fail that test.\n- Suite: the change is in lib/parse.js, which every test exercises, so `suite`\n  names all test/*.js files individually rather than only parens/globstars/extglobs.\n- Inputs: lib/parse.js (target) plus lib/constants.js and lib/utils.js (loaded by it);\n  index.js, posix.js, lib/picomatch.js, lib/scan.js and test/support/match.js are\n  declared too because the tests load them.\n",
+    "test/study/Q1T2.js": "'use strict';\n\n// Reproduction test for Q1T2:\n//   \"fix: handle terminal globstars in parenthesized patterns\"\n//\n// A globstar (`**`) that ends an alternative inside a parenthesized group\n// (i.e. it is directly followed by `|` or `)`) must keep its globstar\n// meaning and match any number of path segments, just as `a/**` does\n// outside of parentheses.\n\nconst assert = require('assert');\nconst { isMatch } = require('../..');\n\ndescribe('Q1T2: terminal globstars in parenthesized patterns', () => {\n  it('matches nested paths when the globstar ends the first alternative', () => {\n    assert(isMatch('a/b', '(a/**|b)'));\n    assert(isMatch('a/b/c', '(a/**|b)'));\n    assert(isMatch('a/b/c/d', '(a/**|b)'));\n    assert(isMatch('b', '(a/**|b)'));\n  });\n\n  it('matches nested paths when the globstar ends a middle alternative', () => {\n    assert(isMatch('a/b/c', '(x|a/**|y)'));\n    assert(isMatch('a/b/c/d', '(x|a/**|y)'));\n    assert(isMatch('x', '(x|a/**|y)'));\n    assert(isMatch('y', '(x|a/**|y)'));\n  });\n\n  it('matches nested paths when every alternative ends with a globstar', () => {\n    assert(isMatch('a/b/c', '(a/**|b/**)'));\n    assert(isMatch('b/c/d', '(a/**|b/**)'));\n  });\n\n  it('matches nested paths after a multi-segment prefix', () => {\n    assert(isMatch('a/b/c/d', '(a/b/**|z)'));\n    assert(isMatch('a/b/c/d/e', '(a/b/**|z)'));\n  });\n\n  it('matches nested paths when the globstar ends the last alternative', () => {\n    assert(isMatch('a/b/c', '(b|a/**)'));\n    assert(isMatch('a/b/c', '(a/**)'));\n  });\n\n  it('handles terminal globstars in extglob groups', () => {\n    assert(isMatch('a/b/c', '@(a/**|b)'));\n    assert(isMatch('a/b/c/d', '@(a/**|b)'));\n  });\n\n  it('does not over-match', () => {\n    assert(!isMatch('c', '(a/**|b)'));\n    assert(!isMatch('c/d/e', '(a/**|b)'));\n    assert(!isMatch('b/c', '(a/**|b)'));\n    assert(!isMatch('x/a/b', '(a/**|b)'));\n    assert(!isMatch('a/.b/c', '(a/**|b)'));\n  });\n});\n"
+  },
+  "run": 52036589018,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failing": 5,
+            "passing": 2
+          },
+          "exit": 5,
+          "seconds": 0.3479,
+          "tail": "sy value:\n\n  assert(isMatch('a/b/c', '(x|a/**|y)'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:23:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) Q1T2: terminal globstars in parenthesized patterns\n       matches nested paths when every alternative ends with a globstar:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('a/b/c', '(a/**|b/**)'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:30:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) Q1T2: terminal globstars in parenthesized patterns\n       matches nested paths after a multi-segment prefix:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('a/b/c/d', '(a/b/**|z)'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:35:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  5) Q1T2: terminal globstars in parenthesized patterns\n       handles terminal globstars in extglob groups:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('a/b/c', '@(a/**|b)'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:45:5)\n      at process.processImmediate (node:internal/timers:574:21)"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passing": 1977
+          },
+          "exit": 0,
+          "seconds": 1.2768,
+          "tail": "......................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  .................\n\n  1977 passing (850ms)"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 96138,
+        "duration_ms": 102080,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 22987,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 22987,
+            "cacheReadInputTokens": 368830,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.43449400000000005,
+            "inputTokens": 38,
+            "maxOutputTokens": 128000,
+            "outputTokens": 8834,
+            "provider": "firstParty",
+            "thinkingTokens": 3220,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 20,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "4edc0ae8-0521-4fe2-afeb-a2eecd8f4762",
+        "started_utc": "2026-12-27T01:09:16Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 19
+        },
+        "total_cost_usd": 0.43449400000000005,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 22987,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 22987,
+          "cache_read_input_tokens": 368830,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 38,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 959,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 959,
+              "cache_read_input_tokens": 28303,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 8834,
+          "output_tokens_details": {
+            "thinking_tokens": 3220
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 103.5
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "b7901b05019a0b6f9ee5f700f4c4b93b114a71102717efa6fd6b1232de662da5",
+  "status": "formed"
+}
