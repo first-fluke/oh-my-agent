@@ -127,7 +127,7 @@ To osobny test. 27 grudnia 2026 roku trzy narzędzia odpowiedziały na te same 8
 | Poprawne, gdy każdy rodzaj liczy się tak często, jak pytają o niego agenci | | 99.2% | **99.97%** | 91.6% |
 | Błędne lub niepełne bez informacji o tym | | 9 | **7** | 98 |
 
-`oma-code` prowadzi w TypeScript i JavaScript, w użyciach i definicjach, gdzie ma wszystkie odpowiedzi poprawne. Serena ma wszystkie odpowiedzi poprawne w Pythonie i Darcie i prowadzi, gdy każdy rodzaj pytania waży tyle, ile częstość zapytań agentów. Łącznie we wszystkich rodzajach oba narzędzia są tak blisko, że różnica może być dziełem przypadku. Ze 100 ich wywołań 89 dotyczy wyszukiwania tekstu i tu oba mają komplet poprawnych odpowiedzi. 4 pytają o pliki po nazwie i 4 o błędy, i tu komplet ma tylko Serena. Dziewięć błędnych odpowiedzi `oma-code` to osiem list plików z kilkoma nadmiarowymi plikami oraz jeden błąd, którego kompilator projektu nie zgłasza. `0.3.2` naprawia listy.
+`oma-code` prowadzi w TypeScript i JavaScript, w użyciach i definicjach, gdzie ma wszystkie odpowiedzi poprawne. Serena ma wszystkie odpowiedzi poprawne w Pythonie i Darcie i prowadzi, gdy każdy rodzaj pytania waży tyle, ile częstość zapytań agentów. Łącznie we wszystkich rodzajach oba narzędzia są tak blisko, że różnica może być dziełem przypadku. Ze 100 ich wywołań 89 dotyczy wyszukiwania tekstu i tu oba mają komplet poprawnych odpowiedzi. 4 pytają o pliki po nazwie i 4 o błędy, i tu komplet ma tylko Serena. Dziewięć błędnych odpowiedzi `oma-code` to osiem list plików z kilkoma nadmiarowymi plikami oraz jeden błąd, którego kompilator projektu nie zgłasza. `0.3.2` naprawia listy. `0.3.3` naprawia ten błąd, który pochodził z konfiguracji w innym folderze.
 
 ### Czas i pamięć
 

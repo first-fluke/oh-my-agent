@@ -127,7 +127,7 @@ Phần tường thuật đầy đủ theo từng harness, điểm thô và scree
 | Đúng, khi mỗi loại được tính theo tần suất agent thường hỏi | | 99.2% | **99.97%** | 91.6% |
 | Sai, hoặc thiếu mà không báo | | 9 | **7** | 98 |
 
-`oma-code` dẫn đầu ở TypeScript và JavaScript, trong mục tìm nơi sử dụng và định nghĩa, nơi nó đúng toàn bộ. Serena đúng toàn bộ ở Python và Dart, và dẫn đầu khi mỗi loại câu hỏi được tính theo tần suất agent hỏi. Tính trên mọi loại, hai công cụ sát nhau đến mức chênh lệch có thể chỉ là ngẫu nhiên. Trong 100 lượt gọi của agent, 89 lượt tìm văn bản và ở đó cả hai đều đúng toàn bộ. 4 lượt tìm tệp theo tên và 4 lượt tìm lỗi, và ở đó chỉ Serena đúng toàn bộ. Chín câu trả lời sai của `oma-code` gồm tám danh sách tệp có dư vài tệp và một lỗi mà trình biên dịch của dự án không báo. `0.3.2` đã sửa các danh sách này.
+`oma-code` dẫn đầu ở TypeScript và JavaScript, trong mục tìm nơi sử dụng và định nghĩa, nơi nó đúng toàn bộ. Serena đúng toàn bộ ở Python và Dart, và dẫn đầu khi mỗi loại câu hỏi được tính theo tần suất agent hỏi. Tính trên mọi loại, hai công cụ sát nhau đến mức chênh lệch có thể chỉ là ngẫu nhiên. Trong 100 lượt gọi của agent, 89 lượt tìm văn bản và ở đó cả hai đều đúng toàn bộ. 4 lượt tìm tệp theo tên và 4 lượt tìm lỗi, và ở đó chỉ Serena đúng toàn bộ. Chín câu trả lời sai của `oma-code` gồm tám danh sách tệp có dư vài tệp và một lỗi mà trình biên dịch của dự án không báo. `0.3.2` đã sửa các danh sách này. `0.3.3` đã sửa lỗi đó, vốn bắt nguồn từ một cấu hình ở thư mục khác.
 
 ### Thời gian và bộ nhớ
 

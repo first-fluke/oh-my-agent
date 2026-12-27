@@ -127,7 +127,7 @@ Este é um teste separado. Em 27 de dezembro de 2026, três ferramentas responde
 | Certas, quando cada tipo pesa conforme a frequência com que agentes o pedem | | 99.2% | **99.97%** | 91.6% |
 | Erradas, ou incompletas sem avisar | | 9 | **7** | 98 |
 
-`oma-code` está à frente em TypeScript e JavaScript, em usos e definições, onde acerta tudo. Serena acerta tudo em Python e em Dart, e fica à frente quando cada tipo pesa na proporção em que agentes o pedem. Somando todos os tipos, os dois ficam tão próximos que a diferença pode ser acaso. De cada 100 chamadas deles, 89 buscam texto, e aí ambos acertam tudo. 4 pedem arquivos pelo nome e 4 pedem erros, e aí só o Serena acerta tudo. As nove respostas erradas do `oma-code` são oito listas de arquivos com alguns arquivos a mais e um erro que o compilador do projeto não reporta. `0.3.2` corrige as listas.
+`oma-code` está à frente em TypeScript e JavaScript, em usos e definições, onde acerta tudo. Serena acerta tudo em Python e em Dart, e fica à frente quando cada tipo pesa na proporção em que agentes o pedem. Somando todos os tipos, os dois ficam tão próximos que a diferença pode ser acaso. De cada 100 chamadas deles, 89 buscam texto, e aí ambos acertam tudo. 4 pedem arquivos pelo nome e 4 pedem erros, e aí só o Serena acerta tudo. As nove respostas erradas do `oma-code` são oito listas de arquivos com alguns arquivos a mais e um erro que o compilador do projeto não reporta. `0.3.2` corrige as listas. `0.3.3` corrige esse erro, que vinha de uma configuração em outra pasta.
 
 ### Tempo e memória
 
