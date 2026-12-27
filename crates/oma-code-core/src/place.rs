@@ -1,6 +1,7 @@
 //! Where something stands: a path inside the project, a line and a column.
 
 use std::fmt;
+use std::iter::zip;
 use std::sync::Arc;
 
 use serde::ser::SerializeStruct as _;
@@ -99,6 +100,34 @@ impl ProjectPath {
                 .0
                 .strip_prefix(&*folder.0)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+
+    /// How near it lies to these files: the least is the nearest. Tests come after everything else, unless these are tests
+    /// as well, and then the folders count that lie between it and the next of them.
+    pub fn nearness(&self, files: &[&Self]) -> (bool, usize) {
+        let is_about_tests = files.iter().all(|file| file.is_test());
+        let steps = files.iter().map(|file| self.steps_to(file)).min();
+        (self.is_test() && !is_about_tests, steps.unwrap_or_default())
+    }
+
+    /// So many folders up and down it is from here to the other file.
+    fn steps_to(&self, other: &Self) -> usize {
+        let folders = |path: &Self| path.0.matches('/').count();
+        let (own, others) = (self.0.split('/'), other.0.split('/'));
+        let common = zip(own, others).take_while(|(one, other)| one == other);
+        // The last part is the file.
+        let common = common.count().min(folders(self)).min(folders(other));
+        folders(self) + folders(other) - 2 * common
+    }
+
+    fn is_test(&self) -> bool {
+        let mut parts = self.0.split('/');
+        let name = parts.next_back().unwrap_or_default();
+        let begins = |part: &str| part.starts_with("test_") || part.starts_with("test-");
+        let marks = [".test.", ".spec.", "_test."];
+        parts.any(|part| begins(part) || ["test", "tests", "__tests__"].contains(&part))
+            || begins(name)
+            || marks.iter().any(|mark| name.contains(mark))
     }
 }
 
@@ -221,6 +250,26 @@ mod tests {
 
     fn path(text: &str) -> ProjectPath {
         ProjectPath::new(text).unwrap()
+    }
+
+    #[test]
+    fn nearness_counts_folders_from_the_closest_change_and_puts_tests_last() {
+        let (source, test) = (path("shop/main.ts"), path("tests/web/main.ts"));
+        let both = [&source, &test];
+        assert_eq!(path("shop/cart.ts").nearness(&both), (false, 0));
+        assert_eq!(path("shop/lib/cart.ts").nearness(&both), (false, 1));
+        assert_eq!(path("other/cart.ts").nearness(&both), (false, 2));
+        assert_eq!(path("tests/web/cart.ts").nearness(&both), (true, 0));
+        assert_eq!(path("tests/web/cart.ts").nearness(&[&test]), (false, 0));
+        for name in [
+            "a.spec.ts",
+            "test_a.py",
+            "test-x/a.py",
+            "__tests__/a.ts",
+            "a_test.dart",
+        ] {
+            assert!(path(name).nearness(&both).0, "{name}");
+        }
     }
 
     #[test]
