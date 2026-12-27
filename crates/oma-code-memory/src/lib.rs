@@ -6,15 +6,23 @@
 //! behind the other, as somebody asks for them. One that is given back is for the next one of its size, in whatever
 //! thread somebody asks for that. It stays in the process until the end.
 //!
-//! Large blocks come from the allocator of the system and go back to it.
+//! Large blocks come from the system and go back to it.
 
 pub mod c;
+#[cfg(target_os = "macos")]
+mod pages;
 
-use std::alloc::{GlobalAlloc, Layout, System};
+use std::alloc::{GlobalAlloc, Layout};
 use std::cell::{Cell, UnsafeCell};
 use std::mem;
 use std::ptr::{self, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
+
+/// Where large blocks come from, and the pieces for small ones.
+#[cfg(target_os = "macos")]
+use pages::Pages as Large;
+#[cfg(not(target_os = "macos"))]
+use std::alloc::System as Large;
 
 /// Every small block begins at a multiple of this, and has room for so much at least.
 const STEP: usize = 16;
@@ -37,7 +45,7 @@ fn piece(size: usize) -> *mut u8 {
         return null_mut();
     }
     // SAFETY: it is neither empty nor endless.
-    let piece = unsafe { System.alloc(Layout::from_size_align_unchecked(size, STEP)) };
+    let piece = unsafe { Large.alloc(Layout::from_size_align_unchecked(size, STEP)) };
     // For `whole`.
     piece.expose_provenance();
     piece
@@ -414,7 +422,7 @@ const fn is_small(layout: Layout) -> bool {
 unsafe fn alloc(layout: Layout) -> *mut u8 {
     if !is_small(layout) {
         // SAFETY: as the caller says.
-        return unsafe { System.alloc(layout) };
+        return unsafe { Large.alloc(layout) };
     }
     own(|own| own.take(number(layout.size()))).unwrap_or(null_mut())
 }
@@ -425,7 +433,7 @@ unsafe fn alloc_zeroed(layout: Layout) -> *mut u8 {
     if !is_small(layout) {
         // The system knows which of its pages are empty.
         // SAFETY: as the caller says.
-        return unsafe { System.alloc_zeroed(layout) };
+        return unsafe { Large.alloc_zeroed(layout) };
     }
     // SAFETY: as the caller says.
     let block = unsafe { alloc(layout) };
@@ -441,7 +449,7 @@ unsafe fn alloc_zeroed(layout: Layout) -> *mut u8 {
 unsafe fn dealloc(block: *mut u8, layout: Layout) {
     if !is_small(layout) {
         // SAFETY: as the caller says. `alloc` had the same layout, so it is one of the system.
-        return unsafe { System.dealloc(block, layout) };
+        return unsafe { Large.dealloc(block, layout) };
     }
     let (block, number) = (whole(block), number(layout.size()));
     // SAFETY: `alloc` had the same layout, so the block has this size.
@@ -463,7 +471,7 @@ unsafe fn realloc(block: *mut u8, layout: Layout, size: usize) -> *mut u8 {
     let new = unsafe { Layout::from_size_align_unchecked(size, layout.align()) };
     match (is_small(layout), is_small(new)) {
         // SAFETY: as the caller says, and it is one of the system.
-        (false, false) => return unsafe { System.realloc(block, layout, size) },
+        (false, false) => return unsafe { Large.realloc(block, layout, size) },
         (true, true) if number(layout.size()) == number(size) => return whole(block),
         _ => {}
     }

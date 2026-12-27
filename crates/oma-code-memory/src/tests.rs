@@ -196,6 +196,29 @@ fn a_block_that_grows_and_shrinks() {
     }
 }
 
+/// Others lie next to each of them, so not all can get longer where they are.
+#[test]
+fn large_blocks_side_by_side() {
+    let count = if cfg!(miri) { 3 } else { 40 };
+    let mut blocks = Vec::from_iter((0..count).map(|number| Block::new(LARGEST + 1, 8, number)));
+    for size in [
+        50_000,
+        100_000,
+        300_000,
+        70_000,
+        200_000,
+        LARGEST + 1,
+        100,
+        60_000,
+    ] {
+        blocks.iter_mut().for_each(|block| block.resize(size));
+        // Every third one makes room.
+        blocks.iter_mut().step_by(3).for_each(|block| {
+            *block = Block::new(size, 8, block.mark);
+        });
+    }
+}
+
 #[test]
 fn empty_memory_that_was_used_before() {
     for size in [1, 15, 16, 100, 1024, 5000, LARGEST, LARGEST + 1, 100_000] {
