@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use crate::files::{self, Listed};
 use crate::guard;
 use crate::limits::Bounds;
+use crate::named;
 use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
 use crate::{
@@ -414,6 +415,27 @@ impl Context {
     pub fn unignored_files(&self) -> Answer<Vec<ProjectPath>> {
         let listed = self.listed()?;
         Ok(Found::new(listed.files.clone(), listed.open.clone()))
+    }
+
+    /// Those of [`unignored_files`](Self::unignored_files) that have one of these names, for a question about the files `near`.
+    /// Nobody looks into every folder for that, as long as nobody needs the list for something else.
+    ///
+    /// What somebody has added to Git is found wherever it lies. The others are found in the folders above the files `near`,
+    /// above and beside each file with such a name, and in every folder there in which Git tracks nothing. So only one is
+    /// missing that nobody has added, in a folder with files that somebody has added, far from all of these.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn named(&self, names: &[&str], near: &[ProjectPath]) -> Answer<Vec<ProjectPath>> {
+        if self.listed.get().is_none()
+            && let Some(found) = named::named(self, names, near)?
+        {
+            return Ok(found);
+        }
+        let listed = self.listed()?;
+        let files = listed.files.iter();
+        let files = files.filter(|path| names.contains(&path.name())).cloned();
+        Ok(Found::new(files.collect(), listed.open.clone()))
     }
 
     /// Is this one of the files in [`files`](Self::files) that Git ignores?

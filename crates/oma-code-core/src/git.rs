@@ -234,3 +234,77 @@ pub(crate) fn varint(bytes: &[u8], mut at: usize) -> Option<(usize, usize)> {
     }
     Some((value, at + 1))
 }
+
+impl Repository {
+    /// Hands each path that Git tracks here to `each`, and says whether it is a submodule. The files are those of
+    /// [`tracked`](Self::tracked), but nobody makes a text for each of them: a question about one file needs few. Nothing when
+    /// the index has a form that is not known here.
+    ///
+    /// They come in their order. In a conflict one comes several times, and behind an index that is split its shared part.
+    pub(crate) fn each_path(&self, mut each: impl FnMut(&str, bool)) -> Option<()> {
+        let index = match std::fs::read(self.own.join("index")) {
+            Ok(index) => index,
+            // A new repository has none.
+            Err(error) if error.kind() == ErrorKind::NotFound => return Some(()),
+            Err(_) => return None,
+        };
+        let config = std::fs::read_to_string(self.common.join("config")).unwrap_or_default();
+        let hash = if config.contains("sha256") { 32 } else { 20 };
+        if let Some(shared) = paths_in(&index, hash, &mut each)? {
+            let index = std::fs::read(self.own.join(format!("sharedindex.{shared}"))).ok()?;
+            paths_in(&index, hash, &mut each)?;
+        }
+        Some(())
+    }
+}
+
+/// The paths in an index, see [`read_index`], and the name of its shared part when it is split.
+fn paths_in(
+    bytes: &[u8],
+    hash: usize,
+    each: &mut impl FnMut(&str, bool),
+) -> Option<Option<String>> {
+    let long = |at: usize| Some(u32::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
+    let short = |at: usize| Some(u16::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
+    let version = long(4)?;
+    if !bytes.starts_with(b"DIRC") || !(2..=4).contains(&version) {
+        return None;
+    }
+    let mut at = 12;
+    let mut whole = Vec::new();
+    for _ in 0..long(8)? {
+        let begin = at;
+        at += 40 + hash + 2;
+        let has_more = short(at - 2)? & 0x4000 != 0;
+        let is_left_out = has_more && short(at)? & 0x4000 != 0;
+        at += 2 * usize::from(has_more);
+        if version == 4 {
+            let (less, next) = varint(bytes, at)?;
+            whole.truncate(whole.len().checked_sub(less)?);
+            at = next;
+        }
+        let rest = bytes.get(at..)?;
+        let mut path = &rest[..memchr::memchr(0, rest)?];
+        at += path.len() + 1;
+        if version == 4 {
+            whole.extend_from_slice(path);
+            path = &whole;
+        } else {
+            at = begin + (at - begin).next_multiple_of(8);
+        }
+        let is_there = !is_left_out || path.ends_with(ATTRIBUTES.as_bytes());
+        // Links count as little as the folders of a sparse index.
+        let kind = long(begin + 24)? >> 12;
+        if let (0o10 | 0o16, true, Ok(path)) = (kind, is_there, str::from_utf8(path)) {
+            each(path, kind == 0o16);
+        }
+    }
+    while at + 8 + hash <= bytes.len() {
+        if bytes[at..].starts_with(b"link") {
+            let shared = bytes.get(at + 8..at + 8 + hash)?.iter();
+            return Some(Some(shared.map(|byte| format!("{byte:02x}")).collect()));
+        }
+        at += 8 + long(at + 4)? as usize;
+    }
+    Some(None)
+}
