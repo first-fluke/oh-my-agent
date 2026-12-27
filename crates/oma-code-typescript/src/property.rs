@@ -10,6 +10,8 @@ use crate::tree::Node;
 pub enum Bound {
     /// The object has to fit this type.
     By(Type),
+    /// The same, but not only this one: `cart: T & { note?: string }`.
+    Partly(Type),
     /// It says nothing more than the type that is expected there.
     No,
     /// Nobody knows the function.
@@ -82,7 +84,7 @@ impl Checker<'_> {
     }
 
     /// `register({ total: 1 })` with `register<T extends Cart>(cart: T)`: the compiler makes `T` from the object,
-    /// so what a key means stands in the constraint of `T`.
+    /// so what a key means stands in the constraint of `T`. The same with `cart: T & { note?: string }`.
     pub fn bound(&self, file: &File, object: Node) -> Reply<Bound> {
         let call = object.parent();
         let mut arguments = call.child(Part::Arguments).children();
@@ -96,11 +98,22 @@ impl Checker<'_> {
         let Some(parameter) = parameters.get(position).or(parameters.last()) else {
             return Ok(Bound::No);
         };
-        let type_ = self.type_of(parameter)?;
-        let Some(type_) = type_.filter(|one| one.flags.has(types::TYPE_PARAMETER)) else {
+        let Some(type_) = self.type_of(parameter)? else {
             return Ok(Bound::No);
         };
-        Ok(self.constraint(&type_)?.map_or(Bound::No, Bound::By))
+        if type_.flags.has(types::TYPE_PARAMETER) {
+            return Ok(self.constraint(&type_)?.map_or(Bound::No, Bound::By));
+        }
+        if type_.flags.has(types::INTERSECTION) {
+            let mut parts = self.parts(&type_)?;
+            parts.retain(|part| part.flags.has(types::TYPE_PARAMETER));
+            for part in parts {
+                if let Some(bound) = self.constraint(&part)? {
+                    return Ok(Bound::Partly(bound));
+                }
+            }
+        }
+        Ok(Bound::No)
     }
 
     /// What a pattern without a declaration takes apart: that of `cart` in `({ total } = cart)`, and any

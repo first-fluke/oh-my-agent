@@ -1722,7 +1722,7 @@ impl<'q> Judge<'q> {
     /// makes `T` from the object, so what a key means stands in the constraint of `T`.
     fn by_constraint(&self, file: &File, entry: Node, name: &str) -> Reply<Verdict> {
         let bound = match self.checker.bound(file, entry.parent())? {
-            Bound::By(bound) => bound,
+            Bound::By(bound) | Bound::Partly(bound) => bound,
             Bound::No => return Ok(Verdict::Other),
             Bound::Unknown => {
                 let message = "the function that takes this object is not known";
