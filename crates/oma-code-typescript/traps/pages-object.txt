@@ -21,7 +21,7 @@ const rows: Cart[] = [];
   <p>{{ row.total }}</p>
   <p>{{ another.total + last.total + typed.total }}</p> <!-- open:Cart/total -->
   <p v-if="isCart(guarded)">{{ guarded.total }}</p> <!-- open:Cart/total -->
-  <p v-for="one in rows">{{ one.total }}</p> <!-- open:Cart/total -->
+  <p v-for="one in rows">{{ one.total }}</p> <!-- use:Cart/total -->
 </template>
 === src/Comment.vue
 <script setup>
