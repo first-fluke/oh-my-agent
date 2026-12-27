@@ -401,6 +401,8 @@ pub struct Graph<'q> {
     aliases: Aliases,
     /// The same of one config, once somebody has asked for it.
     own_aliases: RefCell<HashMap<Rc<str>, Rc<Aliases>>>,
+    /// The same by what the configs say.
+    shared_aliases: RefCell<HashMap<Rules, Rc<Aliases>>>,
     /// Has a config `moduleSuffixes`?
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
@@ -497,6 +499,7 @@ impl<'q> Graph<'q> {
             configs,
             aliases: Aliases::new(aliases(disk, configs)),
             own_aliases: RefCell::default(),
+            shared_aliases: RefCell::default(),
             has_suffixes: configs.all().any(has_suffixes),
             unsure: BTreeMap::new(),
             files: Vec::new(),
@@ -1053,11 +1056,16 @@ impl<'q> Graph<'q> {
         let known = self.own_aliases.borrow().get(config).cloned();
         let aliases = known.unwrap_or_else(|| {
             let read = self.configs.read(config);
-            let aliases = aliases_in(self.disk, &read).collect();
-            let aliases = Rc::new(Aliases::new(aliases));
+            let roots: Vec<_> = by_roots(self.disk, &read).collect();
+            let mut shared = self.shared_aliases.borrow_mut();
+            let shared = shared.entry((read.number_of_paths(), roots));
+            let aliases = shared.or_insert_with_key(|(_, roots)| {
+                let all = by_paths(self.disk, &read).chain(roots.iter().cloned());
+                Rc::new(Aliases::new(all.collect()))
+            });
             let mut own = self.own_aliases.borrow_mut();
             own.insert(config.clone(), aliases.clone());
-            aliases
+            aliases.clone()
         });
         let targets = aliases.targets(spec);
         let longest = targets.iter().map(|(length, _)| *length).max();
@@ -1706,25 +1714,31 @@ fn is_free(own: &Own, spec: &str, file: &ProjectPath) -> bool {
 /// `paths`, `baseUrl` and `typeRoots` of every config that has them. Which of them holds for a file does not
 /// matter: a file can be part of several projects.
 fn aliases(disk: &Disk, configs: &Configs) -> BTreeSet<(String, String)> {
-    let mut out = BTreeSet::new();
+    let (mut out, mut known) = (BTreeSet::new(), HashSet::default());
     for config in configs.all() {
-        out.extend(aliases_in(disk, &configs.read(&config)));
+        let config = configs.read(&config);
+        // All packages of a repository can share the same ones, and these can be thousands.
+        if known.insert(config.number_of_paths()) {
+            out.extend(by_paths(disk, &config));
+        }
+        out.extend(by_roots(disk, &config));
     }
     out
 }
 
-/// The same of one config.
-fn aliases_in(disk: &Disk, config: &Config) -> impl Iterator<Item = (String, String)> {
-    let paths = config.paths().iter().flat_map(|(pattern, targets)| {
+fn by_paths(disk: &Disk, config: &Config) -> impl Iterator<Item = (String, String)> {
+    config.paths().iter().flat_map(|(pattern, targets)| {
         // `inside` refuses no star: to it a pattern is a path like any other.
         let targets = targets.iter().filter_map(|target| disk.inside(target));
         targets.map(|target| (pattern.clone(), target.as_str().to_owned()))
-    });
-    let roots = config
-        .texts("typeRoots")
-        .filter(|root| !root.contains("/node_modules/"));
+    })
+}
+
+fn by_roots(disk: &Disk, config: &Config) -> impl Iterator<Item = (String, String)> {
+    let roots = config.texts("typeRoots");
+    let roots = roots.filter(|root| !root.contains("/node_modules/"));
     let roots = roots.filter_map(|root| disk.inside(&join(root, "*")));
-    paths.chain(roots.map(|root| ("*".to_owned(), root.as_str().to_owned())))
+    roots.map(|root| ("*".to_owned(), root.as_str().to_owned()))
 }
 
 /// What an import path without a dot in front means by all configs and packages of the repository.
@@ -1764,6 +1778,10 @@ struct Aliases {
 /// begins with its star fits every package, too.
 type Lead = (usize, String);
 type Targets = Rc<[Lead]>;
+
+/// All that a config says about such paths: the number of its `paths`, see [`Config::number_of_paths`], and the patterns for
+/// its `typeRoots`.
+type Rules = (usize, Vec<(String, String)>);
 
 impl Aliases {
     fn new(all: BTreeSet<(String, String)>) -> Self {
