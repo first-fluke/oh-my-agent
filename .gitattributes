@@ -16,6 +16,8 @@
 # commandcode-mod/) are not committed at all, so no export-ignore is needed.
 # The example projects are only for CI and belong to no plugin.
 /examples export-ignore
+# The site is built from a checkout, and no plugin shows an icon of these.
+/web/static/icons/windows11 export-ignore
 
 # Mark common binaries so they aren't touched.
 *.png binary
