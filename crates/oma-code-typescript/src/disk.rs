@@ -149,7 +149,7 @@ impl<'c> Disk<'c> {
         let root = with_slashes(context.root().path());
         Self {
             context,
-            folders: Arc::new(Folders::new(root)),
+            folders: Arc::new(Folders::new(root, context.reader())),
             links: RefCell::default(),
             files: OnceCell::new(),
         }
