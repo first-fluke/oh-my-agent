@@ -2,10 +2,11 @@
 //!
 //! A value has its type from the statement that gives it its name, and that one has it from others. So a name is in
 //! doubt when a statement that gives it has one in doubt, wherever both of them stand. Conditions count as well: they
-//! narrow types, and decide which of two statements holds. This says too much, because it knows no types and keeps no
-//! functions apart, and that is better than to say too little.
+//! narrow types, and decide which of two statements holds. A function with a declared return type can keep an import
+//! local. Otherwise even two names in different functions can count for each other.
 
 use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::iter;
 use std::ops::Range;
 use std::rc::Rc;
@@ -16,6 +17,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::files::Files;
 use crate::fixtures::asking;
+use crate::scopes::keeping;
 use crate::tokens::{Import, Kind, Role, Tokens, in_name};
 use crate::ty::Spot;
 use crate::walk::{Reason, Unsure};
@@ -55,6 +57,8 @@ struct Influence {
     classes: Vec<(Range<usize>, usize)>,
     /// Where the first star import stands, and what is in doubt as long as the program has not come to it.
     before: Option<(usize, Box<Self>)>,
+    /// Functions that keep for themselves what an import in them gives, and what is in doubt in there.
+    kept: Vec<(Range<usize>, Self)>,
 }
 
 /// Without the brackets around it, a part of the file up to the end of a line or to `;`.
@@ -149,7 +153,22 @@ fn is_request(tokens: &Tokens, token: usize) -> bool {
 
 impl Influence {
     fn new(tokens: &Tokens, unsure: &Unsure) -> Self {
-        let mut all = Self::of(tokens, unsure);
+        let reader = OnceCell::new();
+        let of = |unsure: &Unsure, inside| Self::of(tokens, unsure, &reader, &inside);
+        let (mut others, mut kept) = (Unsure::new(), BTreeMap::<_, (_, Unsure)>::new());
+        for (begin, why) in unsure {
+            let import = begin.and_then(|begin| tokens.at(begin));
+            let all = match import.and_then(|import| keeping(tokens, import)) {
+                Some(body) => &mut kept.entry(body.start).or_insert((body.end, vec![])).1,
+                None => &mut others,
+            };
+            all.push((*begin, why.clone()));
+        }
+        let unsure = &others;
+        let mut all = of(unsure, 0..tokens.len());
+        let kept = kept.into_iter();
+        let kept = kept.map(|(start, (end, unsure))| (start..end, of(&unsure, start..end)));
+        all.kept.extend(kept);
         let import = |begin: Option<usize>| tokens.import_from(begin?);
         let is_star = |begin: &Option<usize>| import(*begin).is_some_and(|import| import.star);
         let stars = unsure.iter().filter(|(begin, _)| is_star(begin));
@@ -160,15 +179,20 @@ impl Influence {
         let is_loop = |at: usize| ["for", "while"].contains(&tokens.text(at));
         if let Some(star) = first.filter(|star| !tokens.above(*star).any(is_loop)) {
             let others = unsure.iter().filter(|(begin, _)| !is_star(begin));
-            let others = Self::of(tokens, &others.cloned().collect());
+            let others = of(&others.cloned().collect(), 0..tokens.len());
             all.before = Some((star, Box::new(others)));
         }
         all
     }
 
-    fn of(tokens: &Tokens, unsure: &Unsure) -> Self {
+    /// The same as far as a part of the file says it.
+    fn of<'t>(
+        tokens: &'t Tokens,
+        unsure: &Unsure,
+        reader: &OnceCell<Reader<'t>>,
+        inside: &Range<usize>,
+    ) -> Self {
         let mut all = Self::default();
-        let reader = OnceCell::new();
         let mut loaded = Vec::new();
         for (number, (begin, why)) in unsure.iter().enumerate() {
             all.why.push(why.clone());
@@ -203,19 +227,24 @@ impl Influence {
         }
         if !all.given.is_empty() || !loaded.is_empty() {
             let reader = reader.get_or_init(|| Reader::new(tokens));
-            reader.spread(&mut all, loaded);
+            reader.spread(&mut all, loaded, inside);
         }
         all
     }
 
     /// Why this can mean something else.
     fn at(&self, tokens: &Tokens, token: usize) -> Option<&Reason> {
-        match &self.before {
+        let own = match &self.before {
             Some((star, before)) if token < *star && tokens.runs_at_once(token) => {
                 before.at(tokens, token)
             }
-            _ => Some(&self.why[self.on(tokens, token)?]),
-        }
+            _ => self.on(tokens, token).map(|number| &self.why[number]),
+        };
+        let mut kept = self
+            .kept
+            .iter()
+            .filter(|(function, _)| function.contains(&token));
+        own.or_else(|| kept.find_map(|(_, kept)| kept.at(tokens, token)))
     }
 
     /// The number of the reason for it.
@@ -383,7 +412,7 @@ impl<'t> Reader<'t> {
         names
     }
 
-    fn spread(&self, all: &mut Influence, mut next: Vec<(String, usize)>) {
+    fn spread(&self, all: &mut Influence, mut next: Vec<(String, usize)>, inside: &Range<usize>) {
         next.extend(all.given.clone());
         // Which of several reasons is said must not change from one run to the next.
         next.sort();
@@ -394,6 +423,9 @@ impl<'t> Reader<'t> {
             all.names.insert(name.clone(), why);
             let mut statements = self.with.get(&*name).cloned().unwrap_or_default();
             while let Some(number) = statements.pop() {
+                if !inside.contains(&self.statements[number].tokens.start) {
+                    continue;
+                }
                 let (names, others) = self.touch(number, all, why);
                 let new = names
                     .into_iter()
@@ -878,6 +910,59 @@ one, two = Pair(other, other)
 one.total  # doubt
 "#,
         );
+    }
+
+    /// Nobody else sees anything of an import in a function that says what it returns.
+    #[test]
+    fn what_a_function_keeps() {
+        check(
+            true,
+            r"
+def first(total: other) -> other:
+    from near import total  # doubt
+    one = total()  # doubt
+    one.total  # doubt
+    def inner(): return one.total  # doubt
+    inner().total  # doubt
+    other.total
+    return one
+first().total
+one.total
+total.total
+def second():
+    one = other()
+    one.total
+",
+        );
+        for line in [
+            "return one",
+            "global one",
+            "one.two = one",
+            "one.two += one",
+            "for one.two in one: ...",
+        ] {
+            let text = format!(
+                "
+class First:
+    def first(self) -> other:
+        from near import total  # doubt
+        one = total()  # doubt
+        {line}
+one.total  # doubt
+"
+            );
+            let is_kept = line == "return one";
+            check(
+                true,
+                &text.replace(
+                    "one.total  # doubt",
+                    match is_kept {
+                        true => "one.total",
+                        false => "one.total  # doubt",
+                    },
+                ),
+            );
+        }
     }
 
     #[test]

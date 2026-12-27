@@ -697,6 +697,38 @@ config.total  # open:Config/total@a open:Config/total@b
     ]);
 }
 
+/// Nobody can tell which `plugins` is meant. A function that says what it returns keeps that for itself.
+#[test]
+fn equal_modules_in_a_function() {
+    let shop = r"
+class Shop:
+    def total(self): ...  # is:Shop/total
+def load() -> Shop:
+    import plugins
+    found = plugins.find()
+    found.total()  # open:Shop/total
+    return found
+def show():
+    load().total()  # use:Shop/total
+";
+    let app = r"
+from shop import load
+load().total()  # use:Shop/total
+[load()][0].total()  # use:Shop/total
+";
+    let open = |text: &str| text.replace(" -> Shop", "").replace("use:", "open:");
+    for (shop, app) in [(shop, app), (&*open(shop), &*open(app))] {
+        check(&[
+            ("one/pyproject.toml", "[project]\n"),
+            ("one/src/plugins/__init__.py", "def find(): ...\n"),
+            ("two/pyproject.toml", "[project]\n"),
+            ("two/src/plugins/__init__.py", "def find(): ...\n"),
+            ("shop.py", shop),
+            ("app.py", app),
+        ]);
+    }
+}
+
 #[test]
 fn an_import_can_name_a_project_file_or_a_standard_module() {
     check(&[

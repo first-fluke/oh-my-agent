@@ -14,7 +14,7 @@ use rustc_hash::FxHashMap as HashMap;
 
 use crate::around::{Around, Lead, can_hide_standard, is_standard};
 use crate::files::{Files, Module, inside};
-use crate::scopes::{Blocks, Owners, Scope};
+use crate::scopes::{Blocks, Owners, Scope, keeping};
 use crate::tokens::{Import, Kind, Load, Role, Tokens};
 
 /// What a name stands for.
@@ -119,12 +119,13 @@ impl<'f> Origins<'f> {
         }
     }
 
+    /// Can something that this file makes depend on where the program starts?
     pub fn depends_on_order(&self, read: &Read) -> bool {
         read.tokens.imports().iter().any(|import| {
-            self.around
-                .leads(&read.path, &read.tokens, import)
-                .iter()
-                .any(|lead| self.around.depends_on_order(lead))
+            let leads = self.around.leads(&read.path, &read.tokens, import);
+            let mut leads = leads.iter();
+            leads.any(|lead| self.around.depends_on_order(lead))
+                && keeping(&read.tokens, import.all.start).is_none()
         })
     }
 

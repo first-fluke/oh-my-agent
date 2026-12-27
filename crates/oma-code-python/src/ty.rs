@@ -476,6 +476,8 @@ impl<'c> Ty<'c> {
         let end = name.find(|c| !in_name(c));
         match (file.unwrap_or_default(), &name[..end.unwrap_or(name.len())]) {
             ("typing" | "typing_extensions", "Never" | "NoReturn") => Type::Never,
+            // A mock can stand for anything. Its record of the calls has a type of its own.
+            ("mock", "_Call" | "_CallList") => Type::Class(target),
             ("typing", "Any" | "Mapping")
             // `Unknown` is there, and only `ty` has it.
             | ("_internal", _)
@@ -984,7 +986,8 @@ mod tests {
                     class Base: ...\nclass Cart(Base, dict): ...\nclass Item(Cart): ...\n\
                     class Far: ...\n\
                     def f(any: Any, no, mock: Mock, all: object, one: Cart, two: Item | Far, new: type[Cart]):\n    \
-                    [any, no, mock, all, one, two, new, Cart, f]\n    return\n    one\n";
+                    [any, no, mock, all, one, two, new, Cart, f]\n    \
+                    mock.call_args_list[0].kwargs.get('x')\n    return\n    one\n";
         let project = Project::new(&[("a.py", text)]);
         let context = project.context();
         let mut ty = begun(&context);
@@ -1004,6 +1007,10 @@ mod tests {
         for name in ["any", "no", "mock"] {
             assert_eq!(say(name), [Type::Any], "{name}");
         }
+        assert!(matches!(
+            say("call_args_list").as_slice(),
+            [Type::Class(Target::Outside(..))]
+        ));
         assert_eq!(say("all"), [Type::Object]);
         for name in ["one", "new", "Cart"] {
             assert_eq!(say(name), [class("Cart")], "{name}");
