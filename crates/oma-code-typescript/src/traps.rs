@@ -963,6 +963,7 @@ fn references_beside_the_called_components_of_pages() {
 #[test]
 fn references_in_the_files_of_a_route() {
     check(include_str!("../traps/routes.txt"), false);
+    check(include_str!("../traps/pages-forwarded.txt"), false);
 }
 
 /// Tools can load modules without import statements. The type behind an untyped lookup stays open.

@@ -1,0 +1,49 @@
+=== package.json
+{"name":"shop","type":"module","devDependencies":{"@sveltejs/kit":"^2.0.0","svelte":"^5.0.0"}}
+=== tsconfig.json
+{ "extends": "./.svelte-kit/tsconfig.json", "compilerOptions": { "strict": true } }
+=== src/lib/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare const cart: Cart;
+=== src/routes/shop/+page.server.ts
+import { cart } from "$lib/cart";
+export function load() { return { cart }; }
+=== src/routes/shop/+page.svelte
+<script lang="ts">
+  import Child from "./Child.svelte";
+  let props = $props();
+</script>
+<Child { ...props } />
+
+=== src/routes/shop/Child.svelte
+<script lang="ts">
+  import { More } from "./children";
+  import Other from "./Other.svelte";
+  let { data } = $props();
+</script>
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+<More { data } />
+<Other {...{ data }} />
+=== src/routes/shop/children.ts
+export { default as More } from "./More.svelte";
+=== src/routes/shop/More.svelte
+<script lang="ts">
+  let { data } = $props();
+</script>
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+=== src/routes/shop/Other.svelte
+<script lang="ts">
+  let { data } = $props();
+</script>
+<p>{data.cart.total}</p> <!-- open:Cart/total -->
+=== src/routes/other/+page.svelte
+<script lang="ts">
+  import Unrelated from "./Unrelated.svelte";
+  let props = $props();
+</script>
+<Unrelated {...props} />
+=== src/routes/other/Unrelated.svelte
+<script lang="ts">
+  let { data } = $props();
+</script>
+<p>{data.cart.total}</p>

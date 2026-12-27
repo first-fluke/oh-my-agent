@@ -405,13 +405,90 @@ impl Finder<'_> {
 
     /// A member goes wherever a value of its type goes.
     fn hold(&self, names: &mut Names) -> Result<(), Refusal> {
-        let sight = Sight::new(self, names.files.clone())?;
+        let mut sight = Sight::new(self, names.files.clone())?;
+        let candidates = names.words().next().and_then(|word| self.graph.named(word));
+        let is_page =
+            |file: &ProjectPath| file.extension() == Some("svelte") && !sight.reach.contains(file);
+        if candidates.is_none_or(|files| files.iter().any(is_page)) {
+            self.handed_on(&mut sight.reach)?;
+        }
         names.for_everyone = sight.is_wide();
         names.speaking.extend(sight.speaking.iter().cloned());
         names.files.extend(sight.with_name(names, None)?);
         self.supply_values(names, &sight.reach);
         self.register(names, &sight.reach);
         names.holders = Rc::new(sight.reach);
+        Ok(())
+    }
+
+    /// A page can give a child all its props. The child imports neither the route nor the source of its data.
+    fn handed_on(&self, reach: &mut BTreeSet<ProjectPath>) -> Result<(), Refusal> {
+        let mut pages = Vec::new();
+        let mut routes = Vec::new();
+        for file in reach.iter() {
+            if file.extension() == Some("svelte") {
+                pages.push(file.clone());
+            } else if let Some(part @ ("+layout" | "+page")) = file.name().split(['.', '@']).next()
+            {
+                routes.push((file.folder(), part == "+layout"));
+            }
+        }
+        if !routes.is_empty() {
+            // A spread alone never has to spell out "data" or "form".
+            for file in self.graph.files() {
+                if file.extension() != Some("svelte")
+                    || !file.name().starts_with('+')
+                    || reach.contains(file)
+                {
+                    continue;
+                }
+                let folder = file.folder();
+                let gets = |(home, layout): &(ProjectPath, bool)| {
+                    *home == folder || *layout && folder.is_within(home)
+                };
+                if routes.iter().any(gets) && self.texts.text(file).as_str().contains("...") {
+                    reach.insert(file.clone());
+                    pages.push(file.clone());
+                }
+            }
+        }
+        while let Some(page) = pages.pop() {
+            self.graph.check()?;
+            let text = self.texts.text(&page);
+            if !["...", "data", "form"]
+                .iter()
+                .any(|word| text.as_str().contains(word))
+            {
+                continue;
+            }
+            let tags = crate::mixed::handed_to(&page, text.as_str());
+            let statements = self.texts.statements(&page);
+            for binding in &statements.imports {
+                let Some(from) = &binding.from else { continue };
+                if !tags.contains(binding.here.as_str()) {
+                    continue;
+                }
+                let mut targets = self.graph.targets(from, &page);
+                let mut seen = BTreeSet::new();
+                while let Some(child) = targets.pop() {
+                    if !seen.insert(child.clone()) {
+                        continue;
+                    }
+                    if child.extension() == Some("svelte") {
+                        if reach.insert(child.clone()) {
+                            pages.push(child.clone());
+                        }
+                    } else {
+                        // A module can pass the component on, including under another name.
+                        let next = self.texts.statements(child);
+                        let exports = next.exports.iter().filter_map(|item| item.from.as_ref());
+                        for spec in exports.chain(&next.stars) {
+                            targets.extend(self.graph.targets(spec, child));
+                        }
+                    }
+                }
+            }
+        }
         Ok(())
     }
 

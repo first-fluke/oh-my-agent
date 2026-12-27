@@ -63,6 +63,32 @@ fn scripts(path: &ProjectPath, text: &str) -> impl Iterator<Item = Range<usize>>
     pieces.filter(move |part| text[part.start..].starts_with("<script"))
 }
 
+/// A spread can carry data through several components without ever naming the prop.
+pub fn handed_to<'t>(path: &ProjectPath, text: &'t str) -> BTreeSet<&'t str> {
+    let mut tags = BTreeSet::new();
+    for part in pieces(path, text) {
+        if !text[part.clone()].starts_with('<') {
+            continue;
+        }
+        let called = &text[name_of(text, part.start)];
+        if matches!(called, "script" | "style") {
+            continue;
+        }
+        let mut props = attributes(text, part, true);
+        if props.any(|item| {
+            let key = &text[item.name];
+            let short = key
+                .strip_prefix('{')
+                .and_then(|value| value.strip_suffix('}'));
+            let key = short.map_or(key, str::trim);
+            key.starts_with("...") || matches!(key, "data" | "form")
+        }) {
+            tags.insert(called);
+        }
+    }
+    tags
+}
+
 /// Has the template of this page of Vue all that its script declares and imports? That is so with `<script setup>`.
 pub fn has_setup(path: &ProjectPath, text: &str) -> bool {
     let mut heads = scripts(path, text).map(|part| part.start..tag(text, part.start, false));
