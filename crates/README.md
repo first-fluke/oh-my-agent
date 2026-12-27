@@ -295,6 +295,8 @@ by what the compiler takes for a base behind `extends` and `implements`, also by
 In Python a member belongs to those that it overrides and to those that override it, at any depth, because a call of one
 can end in the other:
 
+- Every other declaration of the member itself counts, too. These include a property's setter, the forms of an
+  `@overload`, both branches of an `if` and the declaration in the module's stub.
 - Only classes of the project count. For one that is made from a class of a package, like `class Work(Thread)`, the uses
   that go through the outer class stay out, and so does what a base does that nobody knows.
 - When the class above can be one of several, each of them counts, as when `try` and `except` both import it, or with

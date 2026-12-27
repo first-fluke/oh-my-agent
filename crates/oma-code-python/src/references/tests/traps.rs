@@ -281,7 +281,7 @@ class Meter:
         return self._level
 
     @level.setter  # use:Meter/level
-    def level(self, value: int) -> None:
+    def level(self, value: int) -> None:  # use:Meter/level
         self._level = value
 
     @classmethod

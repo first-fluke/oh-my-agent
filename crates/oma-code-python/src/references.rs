@@ -882,6 +882,10 @@ impl Search<'_> {
         let (mut paths, open) = mem::take(&mut self.paths);
         let kin = &self.asked.kin;
         paths.extend(kin.below.places.iter().chain(&kin.above.places).cloned());
+        let declared = &self.asked.declared;
+        if self.asked.is_member() {
+            paths.extend(declared.iter().cloned());
+        }
         left.retain(|left| !paths.contains(&left.mention.spot));
         self.uses.extend(paths);
         let known: HashSet<_> = left.iter().map(|left| left.mention.spot.clone()).collect();
@@ -892,12 +896,20 @@ impl Search<'_> {
         );
         let mut uses = Vec::new();
         for spot in &self.uses {
-            if self.asked.declared.contains(spot) {
-                continue;
-            }
             let tokens = self.files.tokens(&spot.path)?;
-            let token = tokens.at(spot.offset);
-            let kind = token.map_or(UseKind::Use, |token| kind::kind(&tokens, token, self.asked));
+            let kind = if declared.contains(spot) {
+                // Leave out the asked place itself and the name in `@fixture(name="...")`.
+                if !self.asked.is_member()
+                    || spot == &declared[0]
+                    || tokens.role(spot.offset) == Role::Text
+                {
+                    continue;
+                }
+                UseKind::Declaration
+            } else {
+                let token = tokens.at(spot.offset);
+                token.map_or(UseKind::Use, |token| kind::kind(&tokens, token, self.asked))
+            };
             let place = Place {
                 path: spot.path.clone(),
                 at: tokens.source().position(spot.offset),

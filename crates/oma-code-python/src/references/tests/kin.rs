@@ -1,5 +1,6 @@
 //! Members that override the asked one, and those that it overrides.
 
+use oma_code_core::UseKind;
 use oma_code_core::testing::Project;
 
 use super::{ask, check, check_by};
@@ -112,7 +113,7 @@ class Deal(Cart):
     @property
     def total(self): return 3  # is:Deal/total use:Cart/total
     @total.setter  # use:Cart/total use:Deal/total
-    def total(self, total): ...  # use:Cart/total
+    def total(self, total): ...  # use:Cart/total use:Deal/total
 class Last(Order): ...
 Last().total  # use:Cart/total use:Order/total
 Order().size  # use:Cart/size use:Order/size
@@ -242,13 +243,49 @@ class Made(make()):
     )]);
 }
 
+/// Whichever form the question names, every other one belongs to the answer.
+#[test]
+fn other_declarations_of_a_member() {
+    let project = Project::new(&[(
+        "shop.py",
+        r"from typing import overload
+class Cart:
+    @overload
+    def add(self, n: int) -> int: ...
+    @overload
+    def add(self, n: str) -> str: ...
+    def add(self, n): ...
+    if enabled:
+        def total(self): ...
+    else:
+        def total(self): ...
+class Other:
+    def add(self, n): ...
+    def total(self): ...
+",
+    )]);
+    for (name, lines) in [("Cart/add", &[4, 6, 7][..]), ("Cart/total", &[9, 11])] {
+        for &line in lines {
+            let (uses, open) = ask(&project, "shop.py", name, Some(line));
+            assert!(open.is_empty(), "{open:?}");
+            let found: Vec<_> = uses
+                .iter()
+                .map(|one| (one.place.at.line(), one.kind))
+                .collect();
+            let others = lines.iter().copied().filter(|other| *other != line);
+            let expected: Vec<_> = others.map(|other| (other, UseKind::Declaration)).collect();
+            assert_eq!(found, expected, "{name} at {line}");
+        }
+    }
+}
+
 /// A stub says the same as its module.
 #[test]
 fn members_in_a_stub() {
     check_both(&[
         (
             "shop.py",
-            "class Cart:\n    def total(self): ...  # use:Order/total\n",
+            "class Cart:\n    def total(self): ...  # use:Cart/total use:Order/total\n",
         ),
         (
             "shop.pyi",
@@ -302,6 +339,8 @@ class Order(Cart):
             r"
 import pytest
 class TestCart:
+    @pytest.fixture(name='order')
+    def make(self): ...  # is:TestCart/make
     @pytest.fixture
     def cart(self): ...  # is:TestCart/cart use:TestOrder/cart
     def test_one(self, cart): ...  # use:TestCart/cart use:TestOrder/cart
