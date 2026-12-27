@@ -5,8 +5,9 @@
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
 use std::cell::{OnceCell, RefCell};
-use std::cmp::{Ordering, Reverse};
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::str::Chars;
 
@@ -35,7 +36,7 @@ const WORDS: [&str; 5] = [
 ];
 
 /// All other options that decide where an import leads and how a file is read.
-const VALUES: [&str; 19] = [
+const VALUES: [&str; 18] = [
     "allowArbitraryExtensions",
     "allowImportingTsExtensions",
     "allowJs",
@@ -47,7 +48,6 @@ const VALUES: [&str; 19] = [
     "jsxFactory",
     "jsxImportSource",
     "moduleSuffixes",
-    "paths",
     "preserveSymlinks",
     "resolveJsonModule",
     "resolvePackageJsonExports",
@@ -107,7 +107,7 @@ pub struct Config {
     references: Vec<String>,
     scripts: bool,
     options: Map<String, Value>,
-    paths: Paths,
+    paths: Rc<Shared>,
     meaning: String,
     /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
     open: Vec<Open>,
@@ -149,7 +149,13 @@ impl Config {
 
     /// Where `paths` and `baseUrl` lead.
     pub fn paths(&self) -> &Paths {
-        &self.paths
+        &self.paths.all
+    }
+
+    /// The same number for all configs whose [`paths`](Self::paths) say the same. In a repository with many packages these
+    /// can be thousands, and every package takes them from one config.
+    pub fn number_of_paths(&self) -> usize {
+        self.paths.number
     }
 
     /// The same text for projects in which an import leads to the same file. They can be looked at as one.
@@ -157,7 +163,7 @@ impl Config {
         &self.meaning
     }
 
-    /// All options, with the paths absolute.
+    /// All options but [`paths`](Self::paths), with the paths in them absolute.
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
     }
@@ -255,20 +261,10 @@ impl Config {
     /// The absolute paths that `paths` and `baseUrl` give an import path. Of the patterns that it fits only the
     /// one with the longest text in front of its star counts, also when nothing lies where that leads.
     pub fn leads(&self, path: &str) -> Vec<String> {
-        let fits = |(pattern, targets): (&'_ String, &'_ Vec<String>)| {
-            let (length, star) = match pattern.split_once('*') {
-                Some((begin, end)) => {
-                    let star = path.strip_prefix(begin)?.strip_suffix(end)?;
-                    (begin.len(), star)
-                }
-                None => (pattern == path).then_some((usize::MAX, ""))?,
-            };
-            let targets = targets.iter().map(|target| target.replace('*', star));
-            Some((length, targets.collect()))
-        };
-        let fitting = self.paths.iter().filter_map(fits);
-        let best = fitting.min_by_key(|(length, _)| Reverse(*length));
-        best.map_or(Vec::new(), |(_, targets)| targets)
+        let fitting = self.paths.fitting(path);
+        let (targets, star) = fitting.unwrap_or_default();
+        let leads = targets.iter().map(|target| target.replace('*', star));
+        leads.collect()
     }
 
     /// Does the compiler look for modules like Node does? Then an import in an ES module has to name the ending of the
@@ -322,8 +318,10 @@ struct Written {
     references: Vec<String>,
     /// The same for this: has it `files` or `include`?
     names_files: bool,
+    /// All but `paths`.
     options: Map<String, Value>,
-    /// The folder of the config that wrote the option `paths`.
+    paths: Option<OwnPaths>,
+    /// The folder of the config that wrote it.
     paths_in: String,
     /// What could not be read of it, and whether that can have listed files. What a package says about
     /// files is about its own.
@@ -341,9 +339,128 @@ impl Written {
     fn take_usual(&mut self, paths: Option<Map<String, Value>>) {
         self.has_usual_paths = paths.is_some();
         if let Some(paths) = paths {
-            self.options.insert("paths".to_owned(), paths.into());
+            self.paths = Some(OwnPaths::new(paths.into()));
         }
     }
+
+    /// Does it say something about this option?
+    fn has(&self, option: &str) -> bool {
+        match option {
+            "paths" => self.paths.is_some(),
+            _ => self.options.contains_key(option),
+        }
+    }
+}
+
+/// The option `paths` as it is written. In a repository with many packages it can be long, and all of them take it from one
+/// config. So two are the same only when they lie at the same place in memory.
+#[derive(Debug, Clone)]
+struct OwnPaths {
+    written: Rc<Value>,
+    /// Does it say `${configDir}`? Then it means something else for each config that takes it.
+    by_home: bool,
+}
+
+impl OwnPaths {
+    fn new(written: Value) -> Self {
+        let mut paths = Self {
+            written: Rc::new(written),
+            by_home: false,
+        };
+        let by_home = paths
+            .all()
+            .any(|(_, mut targets)| targets.any(is_config_dir));
+        paths.by_home = by_home;
+        paths
+    }
+
+    /// The import paths, each with all to which it leads.
+    fn all(&self) -> impl Iterator<Item = (&String, impl Iterator<Item = &str>)> {
+        let all = self.written.as_object().into_iter().flatten();
+        all.map(|(spec, targets)| {
+            let targets = targets.as_array().into_iter().flatten();
+            (spec, targets.filter_map(Value::as_str))
+        })
+    }
+}
+
+impl PartialEq for OwnPaths {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.written, &other.written)
+    }
+}
+
+impl Eq for OwnPaths {}
+
+impl Hash for OwnPaths {
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
+        Rc::as_ptr(&self.written).hash(hasher);
+    }
+}
+
+/// The finished `paths` of all configs that say the same with them.
+#[derive(Debug, Default)]
+struct Shared {
+    all: Rc<Paths>,
+    /// See [`Config::number_of_paths`].
+    number: usize,
+    /// The patterns with a star: by the text in front of it all that can stand behind it.
+    begun: HashMap<String, Vec<String>>,
+    /// How long the texts in front are, the longest first.
+    lengths: Vec<usize>,
+}
+
+impl Shared {
+    fn new(all: Rc<Paths>, number: usize) -> Self {
+        let mut begun: HashMap<String, Vec<String>> = HashMap::default();
+        for (begin, end) in all.keys().filter_map(|pattern| pattern.split_once('*')) {
+            let ends = begun.entry(begin.to_owned()).or_default();
+            ends.push(end.to_owned());
+        }
+        let lengths: BTreeSet<_> = begun.keys().map(String::len).collect();
+        Self {
+            all,
+            number,
+            begun,
+            lengths: lengths.into_iter().rev().collect(),
+        }
+    }
+
+    /// The targets of the pattern that counts for an import path, and what the star in it stands for. Nobody goes through
+    /// all patterns for that: there can be thousands, and as many imports.
+    fn fitting<'p>(&self, path: &'p str) -> Option<(&[String], &'p str)> {
+        let whole = self.all.get(path).filter(|_| !path.contains('*'));
+        let whole = whole.map(|targets| (targets.as_slice(), ""));
+        whole.or_else(|| {
+            self.lengths.iter().find_map(|length| {
+                let (begin, rest) = path.split_at_checked(*length)?;
+                let mut ends = self.begun.get(begin)?.iter();
+                ends.find_map(|end| {
+                    let star = rest.strip_suffix(end.as_str())?;
+                    let targets = self.all.get(&format!("{begin}*{end}"))?;
+                    Some((targets.as_slice(), star))
+                })
+            })
+        })
+    }
+}
+
+/// What the finished [`Paths`] depend on: the option as it is written, the folder at which it begins, `baseUrl`, and the
+/// folder of the config when it says `${configDir}`.
+type PathsOf = (Option<OwnPaths>, String, Option<String>, Option<String>);
+
+/// The config of a file, and whether no project has the file.
+type Nearest = (Option<Rc<str>>, bool);
+
+/// The configs that an editor asks about the files in one folder, one after the other until one lists the file: those
+/// above it, the nearest first, each with the ones to which it refers. Hardly any file needs all of them, so this can go on
+/// where the last one has stopped.
+struct Asked {
+    known: Vec<(Rc<str>, Rc<Config>)>,
+    /// What the last ones of them refer to.
+    referred: VecDeque<String>,
+    /// The nearest folder in which nobody has looked for a config yet.
+    above: Option<String>,
 }
 
 /// The configs that a question came across.
@@ -357,9 +474,16 @@ pub struct Configs<'d> {
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
     configs: RefCell<HashMap<String, Rc<Config>>>,
+    paths: RefCell<HashMap<PathsOf, Rc<Shared>>>,
+    /// By what they say.
+    different: RefCell<HashMap<Rc<Paths>, Rc<Shared>>>,
+    /// By the folder, see [`Asked`].
+    asked: RefCell<HashMap<String, Asked>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
     /// Those of these files that no project has.
     strays: RefCell<HashSet<ProjectPath>>,
+    /// See [`projects_of`](Self::projects_of). Hardly two files of a folder differ in this.
+    together: RefCell<HashMap<Nearest, Rc<[Rc<str>]>>>,
     /// By a config, all to which it refers, also by way of others.
     referred: RefCell<HashMap<String, Rc<BTreeSet<String>>>>,
     /// By a config and the folder of a package, whether the project has the source of that.
@@ -381,8 +505,12 @@ impl<'d> Configs<'d> {
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
+            paths: RefCell::default(),
+            different: RefCell::default(),
+            asked: RefCell::default(),
             owners: RefCell::default(),
             strays: RefCell::default(),
+            together: RefCell::default(),
             referred: RefCell::default(),
             sources: RefCell::default(),
             near_gaps: RefCell::default(),
@@ -470,13 +598,15 @@ impl<'d> Configs<'d> {
         if let Some(known) = self.owners.borrow().get(file) {
             return known.clone();
         }
-        let mut owner = self.look(file, &mut Vec::new());
-        if owner.is_none() {
+        let full = self.disk.full(file);
+        let mut asked = self.asked_about(&full);
+        let is_page = is_mixed(file);
+        let owner = asked.find(|(_, config)| self.takes(config, &full, is_page));
+        let owner = owner.map(|(path, _)| path).or_else(|| {
             self.strays.borrow_mut().insert(file.clone());
-            owner = self.nearest(file);
-        }
+            self.nearest(&full)
+        });
         let mut owners = self.owners.borrow_mut();
-        let owner = owner.map(Rc::from);
         owners.entry(file.clone()).or_insert(owner).clone()
     }
 
@@ -485,10 +615,17 @@ impl<'d> Configs<'d> {
     pub fn projects_of(&self, file: &ProjectPath) -> Rc<[Rc<str>]> {
         let own = self.of(file);
         let is_stray = self.strays.borrow().contains(file);
+        let key = (own, is_stray);
+        if let Some(known) = self.together.borrow().get(&key) {
+            return known.clone();
+        }
+        let own = &key.0;
         let referred = own.as_ref().filter(|_| is_stray);
         let referred = referred.map(|own| self.referred(own)).unwrap_or_default();
         let referred = referred.iter().map(|config| Rc::from(config.as_str()));
-        own.into_iter().chain(referred).collect()
+        let all: Rc<[_]> = own.iter().cloned().chain(referred).collect();
+        self.together.borrow_mut().insert(key, all.clone());
+        all
     }
 
     /// The config by which the compiler has to follow the imports of a file, when that is not the one of the project
@@ -590,12 +727,63 @@ impl<'d> Configs<'d> {
         configs.filter(|config| config.has_gaps()).collect()
     }
 
-    /// The configs that an editor asks about a file, one after the other until one lists it: those above it, the nearest
-    /// first, each with the ones to which it refers.
+    /// Those of [`asked_about`](Self::asked_about) up to the one that lists the file.
     pub fn asked(&self, file: &ProjectPath) -> Vec<String> {
+        let (full, is_page) = (self.disk.full(file), is_mixed(file));
         let mut asked = Vec::new();
-        self.look(file, &mut asked);
+        for (path, config) in self.asked_about(&full) {
+            asked.push(path.to_string());
+            if self.takes(&config, &full, is_page) {
+                break;
+            }
+        }
         asked
+    }
+
+    /// The configs that an editor can ask about a file, see [`Asked`].
+    fn asked_about(&self, full: &str) -> impl Iterator<Item = (Rc<str>, Rc<Config>)> {
+        let folder = folder(full).unwrap_or_default().to_owned();
+        (0..).map_while(move |number| {
+            loop {
+                let all = self.asked.borrow();
+                let known = all.get(&folder).map(|asked| &asked.known);
+                if let Some(known) = known.and_then(|known| known.get(number)) {
+                    return Some(known.clone());
+                }
+                drop(all);
+                if !self.ask_on(&folder) {
+                    return None;
+                }
+            }
+        })
+    }
+
+    /// Adds the next config that an editor asks about the files in a folder. Is there one?
+    fn ask_on(&self, at: &str) -> bool {
+        let mut all = self.asked.borrow_mut();
+        let asked = all.entry(at.to_owned()).or_insert_with(|| Asked {
+            known: Vec::new(),
+            referred: VecDeque::new(),
+            above: Some(at.to_owned()),
+        });
+        loop {
+            while let Some(path) = asked.referred.pop_front() {
+                let is_known = asked.known.iter().any(|(known, _)| **known == *path);
+                // To the compiler a reference to nothing is a mistake without a meaning.
+                if is_known || !self.disk.is_file(&path) {
+                    continue;
+                }
+                let config = self.read(&path);
+                asked.referred.extend(config.references.iter().cloned());
+                asked.known.push((path.into(), config));
+                return true;
+            }
+            let Some(at) = asked.above.take() else {
+                return false;
+            };
+            asked.referred.extend(self.config_in(&at));
+            asked.above = folder(&at).map(str::to_owned);
+        }
     }
 
     /// Can a config that nobody could read completely have a say in the files of this folder? That is
@@ -624,51 +812,12 @@ impl<'d> Configs<'d> {
         is_near
     }
 
-    /// Finds the config of the project that has a file. `asked` gets every config that had a say in it.
-    fn look(&self, file: &ProjectPath, asked: &mut Vec<String>) -> Option<String> {
-        let full = self.disk.full(file);
-        let mut above = self.above(&full);
-        above.find_map(|config| self.holder(config, &full, is_mixed(file), asked))
-    }
-
     /// The config that comes closest to a file which no project has.
-    fn nearest(&self, file: &ProjectPath) -> Option<String> {
-        let full = self.disk.full(file);
+    fn nearest(&self, full: &str) -> Option<Rc<str>> {
         // `cart.tsx` beside `cart.ts` is in no project, but it was written for the one of that.
-        let other = self.better(&full).next();
+        let other = self.better(full).next();
         let other = other.and_then(|other| self.of(&self.disk.inside(&other)?));
-        let other = other.map(|config| config.to_string());
-        other.or_else(|| self.above(&full).next())
-    }
-
-    /// The configs in the folders above a file, the nearest first.
-    fn above(&self, full: &str) -> impl Iterator<Item = String> {
-        upward(full)
-            .skip(1)
-            .filter_map(|folder| self.config_in(folder))
-    }
-
-    /// The config that contains a file: this one, or one that it refers to. `is_page`: it is one like `cart.vue`.
-    fn holder(
-        &self,
-        config: String,
-        file: &str,
-        is_page: bool,
-        asked: &mut Vec<String>,
-    ) -> Option<String> {
-        let mut queue = VecDeque::from([config]);
-        while let Some(path) = queue.pop_front() {
-            // To the compiler a reference to nothing is a mistake without a meaning.
-            if asked.contains(&path) || !self.disk.is_file(&path) {
-                continue;
-            }
-            asked.push(path.clone());
-            if self.contains(&path, file) || is_page && self.finds_page(&path, file) {
-                return Some(path);
-            }
-            queue.extend(self.read(&path).references.iter().cloned());
-        }
-        None
+        other.or_else(|| Some(self.asked_about(full).next()?.0))
     }
 
     /// Does the project with this config have the file? Files without a config are one project, too.
@@ -686,14 +835,19 @@ impl<'d> Configs<'d> {
     /// lists itself, and then what one pattern after the other finds: at first in the folder of the config, and
     /// then outside of it. For files with the same place see [`as_found`].
     pub fn place(&self, config: &str, file: &str) -> Option<(usize, bool)> {
-        let config = self.read(config);
-        if let Some(listed) = config.files.get(&self.spelling(file)) {
-            return Some((*listed, false));
-        }
-        let pattern = self.finds(&config, file)?;
-        let has = |other: &String| {
-            config.files.contains_key(&self.spelling(other)) || self.finds(&config, other).is_some()
+        self.place_in(&self.read(config), file)
+    }
+
+    fn place_in(&self, config: &Config, file: &str) -> Option<(usize, bool)> {
+        let listed = |file: &str| match config.files.is_empty() {
+            true => None,
+            false => config.files.get(&self.spelling(file)).copied(),
         };
+        if let Some(listed) = listed(file) {
+            return Some((listed, false));
+        }
+        let pattern = self.finds(config, file)?;
+        let has = |other: &String| listed(other).is_some() || self.finds(config, other).is_some();
         let gives_way = self.better(file).any(|other| has(&other));
         let is_outside = !disk::is_below(file, &config.home);
         (!gives_way).then_some((config.files.len() + pattern, is_outside))
@@ -738,12 +892,14 @@ impl<'d> Configs<'d> {
         (!config.exclude.iter().any(fits)).then_some(found)
     }
 
-    /// Does a pattern of this config find a file like `cart.vue`? The compiler leaves it out, but the tools that read it
-    /// take the options of this project for it.
-    fn finds_page(&self, config: &str, file: &str) -> bool {
-        let config = self.read(config);
+    /// Does an editor take a file for one of the project with this config? `is_page`: it is one like `cart.vue`. The compiler
+    /// leaves it out, but when a pattern finds it, the tools that read it take the options of this project for it.
+    fn takes(&self, config: &Config, file: &str, is_page: bool) -> bool {
+        if self.place_in(config, file).is_some() {
+            return true;
+        }
         let fits = |one: &Pattern| one.fits(file, self.exact);
-        config.include.iter().any(fits) && !config.exclude.iter().any(fits)
+        is_page && config.include.iter().any(fits) && !config.exclude.iter().any(fits)
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -765,10 +921,12 @@ impl<'d> Configs<'d> {
     /// packages of the repository, and all of them when there is no config that it understands.
     pub fn told(&self, config: Option<&str>, mut paths: Paths) -> Map<String, Value> {
         let mut options = Map::new();
+        let mut is_pieced = false;
         if let Some(config) = config {
             let config = self.read(config);
             if config.is_pieced() {
                 options.extend(config.options().clone());
+                is_pieced = true;
             }
             // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
             // counts more here than the package, wherever a file lies at the path that it names.
@@ -788,7 +946,8 @@ impl<'d> Configs<'d> {
             ];
             options.extend(usual.map(|(name, value)| (name.to_owned(), value.into())));
         }
-        if !paths.is_empty() {
+        // Also that there are none: a part that the compiler does not find can take away those that it finds.
+        if is_pieced || !paths.is_empty() {
             options.insert("paths".to_owned(), json!(paths));
         }
         options
@@ -808,9 +967,12 @@ impl<'d> Configs<'d> {
     fn finish(&self, path: &str) -> Config {
         let written = self.written(path, &mut Vec::new());
         let home = folder(path).unwrap_or_default();
-        let options = finish_options(written.options, home, &written.paths_in);
-        let begin = options.get("baseUrl").and_then(Value::as_str);
-        let begin = begin.unwrap_or(&written.paths_in).to_owned();
+        let mut options = written.options;
+        each_path(&mut options, |text| absolute(text, home));
+        let base = options.get("baseUrl").and_then(Value::as_str);
+        // Up to version 6 `paths` began at `baseUrl`, also when two configs wrote them.
+        let begin = base.unwrap_or(&written.paths_in).to_owned();
+        let paths = self.finish_paths(written.paths, &begin, base, home);
         let folder_of = |name| options.get(name)?.as_str().map(str::to_owned);
         let switch = |name| options.get(name).and_then(Value::as_bool);
 
@@ -849,8 +1011,8 @@ impl<'d> Configs<'d> {
             scripts: switch("allowJs")
                 .or(switch("checkJs"))
                 .unwrap_or(disk::name(path) == "jsconfig.json"),
-            meaning: meaning(&options),
-            paths: paths(&options),
+            meaning: meaning(&options, paths.number),
+            paths,
             options,
             blind: written.hidden.contains("paths").then_some(blind),
             begin,
@@ -860,6 +1022,45 @@ impl<'d> Configs<'d> {
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
         }
+    }
+
+    /// Where these `paths` lead that begin in a folder.
+    fn finish_paths(
+        &self,
+        written: Option<OwnPaths>,
+        begin: &str,
+        base: Option<&str>,
+        home: &str,
+    ) -> Rc<Shared> {
+        let by_home = written.as_ref().is_some_and(|written| written.by_home);
+        let of = (
+            written.clone(),
+            begin.to_owned(),
+            base.map(str::to_owned),
+            by_home.then(|| home.to_owned()),
+        );
+        let mut known = self.paths.borrow_mut();
+        let known = known.entry(of).or_insert_with(|| {
+            let mut out = Paths::new();
+            if let Some(base) = base {
+                // Version 7 finds nothing by `baseUrl` any more. Its message says to write this instead.
+                out.insert("*".to_owned(), vec![join(base, "*")]);
+            }
+            for (spec, targets) in written.iter().flat_map(OwnPaths::all) {
+                let targets = targets.map(|text| {
+                    let folder = if is_config_dir(text) { home } else { begin };
+                    absolute(text, folder)
+                });
+                out.insert(spec.clone(), targets.collect());
+            }
+            let all = Rc::new(out);
+            let mut different = self.different.borrow_mut();
+            let number = different.len();
+            let shared = different.entry(all.clone());
+            let shared = shared.or_insert_with(|| Rc::new(Shared::new(all, number)));
+            shared.clone()
+        });
+        known.clone()
     }
 
     /// Reads a config and those that it extends. What it says itself counts more, and of several that it
@@ -917,19 +1118,20 @@ impl<'d> Configs<'d> {
             }
             let is_of_site = usual::is_of_site(base);
             let base = self.written(&found, way);
+            // It replaces what came before it.
+            out.hidden.retain(|name| !base.has(name));
             out.open.extend(base.open);
             out.is_vague |= base.is_vague;
             out.is_pieced |= base.is_pieced || !by_compiler;
             out.files = base.files.or(out.files);
             out.include = base.include.or(out.include);
             out.exclude = base.exclude.or(out.exclude);
-            if base.options.contains_key("paths") {
+            out.hidden.extend(base.hidden);
+            if base.paths.is_some() {
+                out.paths = base.paths;
                 out.paths_in = base.paths_in;
                 out.has_usual_paths = base.has_usual_paths;
             }
-            // It replaces what came before it.
-            out.hidden.retain(|name| !base.options.contains_key(*name));
-            out.hidden.extend(base.hidden);
             out.options.extend(base.options);
             if is_of_site {
                 out.take_usual(usual());
@@ -956,19 +1158,20 @@ impl<'d> Configs<'d> {
             });
             out.references = configs.collect();
             // Nuxt has no config to extend, but several that the one of the app refers to.
-            if !out.options.contains_key("paths") {
+            if out.paths.is_none() {
                 let mut absent = out.references.iter();
                 let mut absent = absent.by_ref().filter(|config| !self.disk.is_file(config));
                 out.take_usual(absent.find_map(|config| usual::paths(self.disk, config)));
             }
         }
         if let Some(Value::Object(own)) = raw.get("compilerOptions") {
-            if own.contains_key("paths") {
+            out.hidden.retain(|name| !own.contains_key(*name));
+            let mut own = own.clone();
+            if let Some(paths) = own.remove("paths") {
+                out.paths = Some(OwnPaths::new(paths));
                 home.clone_into(&mut out.paths_in);
                 out.has_usual_paths = false;
             }
-            out.hidden.retain(|name| !own.contains_key(*name));
-            let mut own = own.clone();
             each_path(&mut own, |text| in_folder(text, home));
             out.options.extend(own);
         }
@@ -1038,7 +1241,7 @@ fn absolute(text: &str, home: &str) -> String {
     }
 }
 
-/// Changes the options that are paths, except for `paths`, which can depend on `baseUrl`.
+/// Changes the options that are paths.
 fn each_path(options: &mut Map<String, Value>, change: impl Fn(&str) -> String) {
     for name in [
         "baseUrl",
@@ -1061,42 +1264,8 @@ fn each_path(options: &mut Map<String, Value>, change: impl Fn(&str) -> String) 
     }
 }
 
-fn finish_options(
-    mut options: Map<String, Value>,
-    home: &str,
-    paths_in: &str,
-) -> Map<String, Value> {
-    each_path(&mut options, |text| absolute(text, home));
-    // Up to version 6 `paths` began at `baseUrl`, also when two configs wrote them.
-    let base = options.get("baseUrl").and_then(Value::as_str);
-    let base = base.unwrap_or(paths_in).to_owned();
-    if let Some(Value::Object(paths)) = options.get_mut("paths") {
-        for target in paths.values_mut().filter_map(Value::as_array_mut).flatten() {
-            let text = target.as_str().unwrap_or_default();
-            let folder = if is_config_dir(text) { home } else { &base };
-            *target = absolute(text, folder).into();
-        }
-    }
-    options
-}
-
-fn paths(options: &Map<String, Value>) -> Paths {
-    let mut out = Paths::new();
-    if let Some(Value::String(base)) = options.get("baseUrl") {
-        // Version 7 finds nothing by `baseUrl` any more. Its message says to write this instead.
-        out.insert("*".to_owned(), vec![join(base, "*")]);
-    }
-    if let Some(Value::Object(written)) = options.get("paths") {
-        for (spec, targets) in written {
-            let targets = targets.as_array().into_iter().flatten();
-            let targets = targets.filter_map(Value::as_str).map(str::to_owned);
-            out.insert(spec.clone(), targets.collect());
-        }
-    }
-    out
-}
-
-fn meaning(options: &Map<String, Value>) -> String {
+/// `paths`: the number of what they say.
+fn meaning(options: &Map<String, Value>, paths: usize) -> String {
     let words = WORDS.iter().filter_map(|name| {
         let word = options.get(*name)?.as_str()?.to_lowercase();
         Some(((*name).to_owned(), word.into()))
@@ -1106,8 +1275,11 @@ fn meaning(options: &Map<String, Value>) -> String {
         Some(((*name).to_owned(), value))
     });
     let base = options.get("baseUrl").cloned().unwrap_or_default();
-    let base = std::iter::once(("baseUrl".to_owned(), base));
-    Value::Object(words.chain(values).chain(base).collect()).to_string()
+    let more = [
+        ("baseUrl".to_owned(), base),
+        ("paths".to_owned(), paths.into()),
+    ];
+    Value::Object(words.chain(values).chain(more).collect()).to_string()
 }
 
 /// A pattern of `include` or `exclude`, one part for each folder.
@@ -1313,6 +1485,7 @@ fn plain(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::cmp::Reverse;
     use std::sync::Arc;
 
     use oma_code_core::testing::Project;
@@ -1835,6 +2008,106 @@ mod tests {
         assert_eq!(leads("own/tsconfig.json", "a"), "/own/types/a /own/a");
     }
 
+    /// A repository with a thousand packages can have a thousand paths, and each package takes all of them from one config.
+    #[test]
+    fn projects_share_the_paths_that_they_extend() {
+        let options = |options: &str| format!(r#"{{"compilerOptions": {{{options}}}}}"#);
+        let extending = |options: &str| {
+            format!(r#"{{"extends": "../tsconfig.json", "compilerOptions": {{{options}}}}}"#)
+        };
+        let project = Project::new(&[
+            (
+                "tsconfig.json",
+                &options(r#""paths": {"@/*": ["./src/*"]}"#),
+            ),
+            ("a/tsconfig.json", &extending("")),
+            ("b/tsconfig.json", &extending(r#""strict": true"#)),
+            // The same words mean another folder.
+            (
+                "c/tsconfig.json",
+                &extending(r#""paths": {"@/*": ["./src/*"]}"#),
+            ),
+            ("d/tsconfig.json", &extending(r#""baseUrl": ".""#)),
+            // And other words the same one.
+            (
+                "e/tsconfig.json",
+                &extending(r#""paths": {"@/*": ["../src/*"]}"#),
+            ),
+            ("f/tsconfig.json", &options("")),
+            ("g/tsconfig.json", &extending(r#""paths": {}"#)),
+            // Whoever extends this one means its own folder.
+            (
+                "h/tsconfig.json",
+                &options(r#""paths": {"@/*": ["${configDir}/src/*"]}"#),
+            ),
+            ("i/tsconfig.json", r#"{"extends": "../h/tsconfig.json"}"#),
+            ("j/tsconfig.json", r#"{"extends": "../h/tsconfig.json"}"#),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let read =
+            |folder: &str| configs.read(&join(disk.root(), &format!("{folder}/tsconfig.json")));
+        let is_same = |one: &str, other: &str| {
+            let (one, other) = (read(one), read(other));
+            let is_same = one.number_of_paths() == other.number_of_paths();
+            assert_eq!(is_same, one.paths() == other.paths());
+            // And both are one in memory.
+            assert_eq!(is_same, std::ptr::eq(one.paths(), other.paths()));
+            is_same
+        };
+        assert!(is_same(".", "a") && is_same("a", "b"));
+        assert!(!is_same("a", "c") && !is_same("a", "d"));
+        assert!(is_same("a", "e") && is_same("f", "g"));
+        assert!(!is_same("h", "i") && !is_same("i", "j"));
+        assert_eq!(read("a").meaning(), read("e").meaning());
+        assert_ne!(read("a").meaning(), read("b").meaning());
+        assert_ne!(read("a").meaning(), read("c").meaning());
+    }
+
+    #[test]
+    fn the_pattern_that_counts() {
+        let patterns =
+            "* *.css @/* @/*.css @/*/total @/*x* @/cart @/cart* @/cart/* a*a a*ba é é* éa*";
+        let patterns: Vec<_> = patterns.split(' ').collect();
+        let targets = |pattern: &str| vec![format!("{pattern} to *"), format!("{pattern} and */*")];
+        let all = patterns
+            .iter()
+            .map(|pattern| ((*pattern).to_owned(), targets(pattern)));
+        let config = Config {
+            paths: Rc::new(Shared::new(Rc::new(all.collect()), 0)),
+            ..Config::default()
+        };
+        // The first one is empty.
+        let paths = " a aa aba abba cart cart.css @ @/ @/car @/cart @/carts @/cart/ @/cart/total @/cart.css \
+            @/shop/total @/shop.css @/x* @/* * é éa ê éab.css";
+        for path in paths.split(' ') {
+            // This is how it is meant: whoever goes through all of them takes the one with the longest text in front.
+            let fits = |pattern: &&str| match pattern.split_once('*') {
+                Some((begin, end)) => {
+                    let rest = path.strip_prefix(begin);
+                    rest.is_some_and(|rest| rest.ends_with(end))
+                }
+                None => *pattern == path,
+            };
+            let length = |pattern: &&str| pattern.find('*').unwrap_or(usize::MAX);
+            let fitting = patterns.iter().copied().filter(fits);
+            let best = fitting.min_by_key(|pattern| Reverse(length(pattern)));
+            let star = |pattern: &str| match pattern.split_once('*') {
+                Some((begin, end)) => &path[begin.len()..path.len() - end.len()],
+                None => "",
+            };
+            let expected = best.map(|pattern| {
+                let targets = targets(pattern).into_iter();
+                // The pattern itself is a part of these targets.
+                let targets = targets.map(|target| target.replace('*', star(pattern)));
+                targets.collect::<Vec<_>>()
+            });
+            assert_eq!(config.leads(path), expected.unwrap_or_default(), "{path}");
+        }
+    }
+
     /// Where the disk does not tell `A.ts` from `a.ts`, a pattern does not either.
     #[test]
     fn a_pattern_in_another_spelling() {
@@ -2065,7 +2338,7 @@ mod tests {
             ("node/tsconfig.json", r#"{"extends": "@acme/config/base"}"#),
             (
                 "config/package.json",
-                r#"{"name": "@acme/config", "exports": {"./base": "./shared/base.json"}}"#,
+                r#"{"name": "@acme/config", "exports": {"./*": "./*.json", "./base": "./shared/base.json"}}"#,
             ),
             (
                 "config/shared/base.json",
@@ -2076,6 +2349,15 @@ mod tests {
                 r#"{"name": "@acme/config", "tsconfig": "all.json", "exports": {"./base": "./b.json"}}"#,
             ),
             ("node/node_modules/@acme/config/b.json", "{}"),
+            (
+                "shop/tsconfig.json",
+                r#"{"extends": ["./paths.json", "@acme/config/none"]}"#,
+            ),
+            (
+                "shop/paths.json",
+                r#"{"compilerOptions": {"paths": {"@/*": ["./src/*"]}}}"#,
+            ),
+            ("config/none.json", r#"{"compilerOptions": {"paths": {}}}"#),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
@@ -2092,5 +2374,10 @@ mod tests {
         }
         let config = configs.read(&join(disk.root(), "node/tsconfig.json"));
         assert!(!config.is_pieced && config.open.is_empty());
+        // The compiler finds only the first one of the two. It has to know that its paths do not hold.
+        let shop = join(disk.root(), "shop/tsconfig.json");
+        assert!(configs.read(&shop).is_pieced);
+        let told = configs.told(Some(&shop), Paths::new());
+        assert_eq!(told.get("paths"), Some(&json!({})));
     }
 }
