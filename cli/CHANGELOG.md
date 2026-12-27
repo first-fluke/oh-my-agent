@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.16.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.3...cli-v29.16.4) (2026-12-27)
+
+
+### Performance
+
+* **code:** answer quiet tool hooks before starting Node ([#1825](https://github.com/first-fluke/oh-my-agent/issues/1825)) ([b8e837a](https://github.com/first-fluke/oh-my-agent/commit/b8e837a9c7efd7e0929543dde8cc4081023d9cbc))
+
 ## [29.16.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.2...cli-v29.16.3) (2026-12-27)
 
 
