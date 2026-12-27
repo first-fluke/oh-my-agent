@@ -6,7 +6,8 @@ use std::sync::LazyLock;
 
 use rustc_hash::FxHashSet as HashSet;
 
-use super::{Inside, Value, Values, is_plain};
+use super::types::text_of;
+use super::{Inside, Value, Values, is_plain, same};
 use crate::origins::{Origin, Read};
 use crate::scopes::{Scope, is_set};
 use crate::tokens::{Kind, Role, Tokens};
@@ -93,6 +94,7 @@ impl Values<'_, '_> {
         let (class, is_class) = match value {
             Value::Module(_) => return Some(false),
             Value::Foreign(whole) => return (!can_be_object(whole)).then_some(false),
+            Value::Outside(class) => return self.stubs().has(class, name).then_some(false),
             Value::Builtin(_) => return BUILTIN.contains(name).then_some(false),
             Value::Signature(_) | Value::Function(..) | Value::Manager(_) | Value::Method(_) => {
                 return None;
@@ -476,6 +478,7 @@ impl Values<'_, '_> {
                 };
                 return Some(Value::Method(Box::new(given)));
             }
+            Value::Outside(class) => return self.of_outside(class, name),
             Value::Object(class) | Value::Class(class) | Value::Super(class) => class,
             _ => return None,
         };
@@ -523,8 +526,32 @@ impl Values<'_, '_> {
             tokens.before(*at) == "def" && tokens.is(begin + 1, name) && tokens.is(begin + 2, ".")
         };
         let is_plain = decorators.len() == 1 && own.declared[1..].iter().all(is_setter);
-        let given = self.written(&read, first, Some(class));
+        let itself = Value::Object(class.clone());
+        let given = self.written(&read, first, Some(&itself));
         given.filter(|_| is_plain)
+    }
+
+    /// What an object of a class of Python has under a name.
+    fn of_outside(&self, class: &str, name: &str) -> Option<Value> {
+        let whole = format!("{class}.{name}");
+        let there = self.stubs().find(&whole)?;
+        let (read, tokens) = (&there.read, &there.read.tokens);
+        let itself = Value::Outside(class.to_owned());
+        let all = there.places.iter().map(|at| {
+            if tokens.before(*at) == "def" {
+                if there.is_value() {
+                    return self.written(read, *at, Some(&itself));
+                }
+                return Some(Value::Foreign(whole.clone()));
+            }
+            let types = at + 2
+                ..tokens
+                    .end_of_part(at + 2, &["="])
+                    .unwrap_or(tokens.around(*at).end);
+            let text = text_of(tokens, &types).filter(|_| tokens.has_type(*at))?;
+            self.typed(read, types.start, text, Some(&itself))
+        });
+        same(all)
     }
 
     /// The first class that has a member, and where. Nothing when one above it has it as well, and this one only sets it.
@@ -577,7 +604,7 @@ impl Values<'_, '_> {
     }
 
     /// Where a class has a member itself.
-    fn own(&self, class: &Spot, name: &str) -> Option<Rc<Own>> {
+    pub(super) fn own(&self, class: &Spot, name: &str) -> Option<Rc<Own>> {
         let key = (class.clone(), name.to_owned());
         if let Some(known) = self.owns.borrow().get(&key) {
             return known.clone();
@@ -613,7 +640,7 @@ impl Values<'_, '_> {
         Some(Own { declared, set })
     }
 
-    fn line(&self, class: &Spot) -> Option<Line> {
+    pub(super) fn line(&self, class: &Spot) -> Option<Line> {
         if let Some(known) = self.lines.borrow().get(class) {
             return known.clone();
         }

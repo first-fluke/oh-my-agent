@@ -15,6 +15,7 @@ use rustc_hash::FxHashMap as HashMap;
 use crate::around::{Around, Lead, can_hide_standard, is_standard};
 use crate::files::{Files, Module, inside};
 use crate::scopes::{Blocks, Owners, Scope, keeping};
+use crate::stubs::Stubs;
 use crate::tokens::{Import, Kind, Load, Role, Tokens};
 
 /// What a name stands for.
@@ -38,6 +39,8 @@ pub enum Origin {
 pub struct Read {
     pub path: ProjectPath,
     pub tokens: Rc<Tokens>,
+    /// The name of a module that Python brings along. One of the project can have several.
+    pub module: Option<String>,
     blocks: Blocks,
     owners: RefCell<HashMap<String, Option<Rc<Owners>>>>,
 }
@@ -48,7 +51,17 @@ impl Read {
             path: path.clone(),
             blocks: Blocks::new(&tokens),
             tokens,
+            module: None,
             owners: RefCell::default(),
+        }
+    }
+
+    /// The same for a module of Python.
+    pub fn of_python(path: &ProjectPath, tokens: Rc<Tokens>, module: &str) -> Self {
+        let module = Some(module.to_owned());
+        Self {
+            module,
+            ..Self::new(path, tokens)
         }
     }
 
@@ -127,6 +140,11 @@ impl<'f> Origins<'f> {
             leads.any(|lead| self.around.depends_on_order(lead))
                 && keeping(&read.tokens, import.all.start).is_none()
         })
+    }
+
+    /// The modules of Python.
+    pub fn stubs(&self) -> &Stubs {
+        &self.files.stubs
     }
 
     pub fn read(&self, path: &ProjectPath) -> Option<Rc<Read>> {

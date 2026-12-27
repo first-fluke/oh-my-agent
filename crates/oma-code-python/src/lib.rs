@@ -37,6 +37,7 @@ mod scopes;
 mod search_path;
 mod settings;
 mod setup;
+mod stubs;
 mod submodules;
 #[cfg(test)]
 mod testing;

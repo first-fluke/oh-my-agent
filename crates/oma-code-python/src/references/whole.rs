@@ -109,7 +109,7 @@ impl Told {
                     self.texts.insert(spot);
                 }
                 Verdict::Other => {}
-                Verdict::Unclear => self.left.push((*mention).clone()),
+                Verdict::Unknown | Verdict::Unclear => self.left.push((*mention).clone()),
             }
         }
         // In `f"{SHOP}.cart"` and in `import_module(CART)` there is no place with the name.

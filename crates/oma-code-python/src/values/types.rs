@@ -5,7 +5,6 @@ use std::ops::Range;
 use super::{Inside, Value, Values};
 use crate::origins::{Origin, Read};
 use crate::tokens::{Tokens, in_name};
-use crate::ty::Spot;
 
 /// Types of Python whose objects hold nothing, or do not say it.
 const PLAIN: [&str; 11] = [
@@ -74,23 +73,28 @@ const MANAGERS: [&str; 4] = [
 
 impl Values<'_, '_> {
     /// What a function gives, as it is written behind `->`.
-    pub(super) fn written(&self, read: &Read, name: usize, of: Option<&Spot>) -> Option<Value> {
+    pub(super) fn written(
+        &self,
+        read: &Read,
+        name: usize,
+        itself: Option<&Value>,
+    ) -> Option<Value> {
         let tokens = &read.tokens;
         let arrow = tokens.end_of_part(tokens.statement(name), &["->"])?;
         let types = arrow + 1..tokens.end_of_part(arrow, &[":"])?;
-        self.typed(read, types.start, text_of(tokens, &types)?, of)
+        self.typed(read, types.start, text_of(tokens, &types)?, itself)
     }
 
     /// What has this type: an object of `Cart` for `Cart`, `"Cart"`, `Cart | None` and `Optional[Cart]`. The names in it mean
-    /// what they mean at a token, and `Self` means this class.
+    /// what they mean at a token, and what has the type `Self` is like the object itself.
     pub(super) fn typed(
         &self,
         read: &Read,
         at: usize,
         text: &str,
-        class: Option<&Spot>,
+        itself: Option<&Value>,
     ) -> Option<Value> {
-        let inner = |text: &str| self.limited(|| self.typed(read, at, text, class));
+        let inner = |text: &str| self.limited(|| self.typed(read, at, text, itself));
         let mut parts = split(text, '|');
         parts.retain(|part| *part != "None");
         let [part] = parts[..] else {
@@ -111,8 +115,8 @@ impl Values<'_, '_> {
         if !names.iter().all(is_name) {
             return None;
         }
-        let name = match self.origins.in_text(read, at, &names) {
-            Origin::Foreign(name) => name,
+        let whole = match self.meant(read, at, &names) {
+            Origin::Foreign(whole) => whole,
             Origin::Made(path, name) => {
                 let there = self.origins.read(&path)?;
                 return match self.joined(&there, &there.made(&name), true)? {
@@ -122,9 +126,13 @@ impl Values<'_, '_> {
             }
             _ => return None,
         };
-        let (module, name) = name.rsplit_once('.')?;
+        let outside = || {
+            let there = self.stubs().find(&whole)?;
+            there.is_class().then(|| Value::Outside(whole.clone()))
+        };
+        let (module, name) = whole.rsplit_once('.')?;
         if !MODULES.contains(&module) {
-            return None;
+            return outside();
         }
         let holds = |inside: fn(Box<Value>) -> Inside, one: Option<&&str>| {
             let one = one.and_then(|one| inner(one)).map(Box::new);
@@ -134,7 +142,7 @@ impl Values<'_, '_> {
             ("tuple" | "Tuple", [one, "..."]) => holds(Inside::Each, Some(one)),
             ("tuple" | "Tuple", _) => Some(Value::Builtin(Inside::Unknown)),
             ("Optional" | "Final" | "ClassVar", [one]) | ("Annotated", [one, ..]) => inner(one),
-            ("Self", []) => Some(Value::Object(class?.clone())),
+            ("Self", []) => itself.cloned(),
             ("type" | "Type", [one]) => match inner(one)? {
                 Value::Object(class) => Some(Value::Class(class)),
                 _ => None,
@@ -147,8 +155,19 @@ impl Values<'_, '_> {
             (name, []) if PLAIN.contains(&name) && module == "builtins" => {
                 Some(Value::Builtin(Inside::Unknown))
             }
-            _ => None,
+            // These say nothing.
+            ("Any" | "object", _) => None,
+            _ => outside(),
         }
+    }
+
+    /// What some names mean in a type at a token. The types of Python only know those of Python.
+    pub(super) fn meant(&self, read: &Read, at: usize, names: &[&str]) -> Origin {
+        if read.module.is_none() {
+            return self.origins.in_text(read, at, names);
+        }
+        let whole = self.stubs().whole(read, names);
+        whole.map_or(Origin::Unclear, Origin::Foreign)
     }
 }
 
@@ -160,7 +179,7 @@ pub(super) fn text_of<'t>(tokens: &'t Tokens, all: &Range<usize>) -> Option<&'t 
 }
 
 /// What stands between these signs, outside of brackets and quotes.
-fn split(text: &str, sign: char) -> Vec<&str> {
+pub(super) fn split(text: &str, sign: char) -> Vec<&str> {
     let (mut depth, mut quote, mut begin) = (0_usize, None, 0);
     let mut parts = Vec::new();
     for (at, c) in text.char_indices() {

@@ -11,7 +11,7 @@ use crate::environment::{Environments, ROUNDS};
 use crate::files::{Files, inside};
 use crate::setup::Setup;
 use crate::tokens::{Role, Tokens, in_name};
-use crate::ty::{Spot, Target, Ty};
+use crate::ty::{Spot, Target, Ty, Type};
 
 /// What Python looks up for a text, one after the other: `shop`, `cart` and `total`.
 pub struct Named<'t> {
@@ -200,6 +200,22 @@ pub fn declared(
     text: String,
     names: &[Spot],
 ) -> Option<Vec<Vec<Target>>> {
+    let all = with_text(files, path, text, |ty| ty.definitions(names).ok())?.into_iter();
+    let mut all = all.collect::<Result<Vec<_>, _>>().ok()?;
+    for (places, name) in all.iter_mut().zip(names) {
+        // An import that finds nothing leads to itself.
+        places.retain(|place| !matches!(place, Target::Inside(spot) if spot == name));
+    }
+    Some(all)
+}
+
+/// Asks a `ty` that sees everything when the file has this text.
+fn with_text<T>(
+    files: &Files,
+    path: &ProjectPath,
+    text: String,
+    ask: impl FnOnce(&mut Ty) -> Option<T>,
+) -> Option<T> {
     let view = files.with(iter::once((path, text.as_str())));
     let (way, root) = (ROUNDS[ROUNDS.len() - 1], ProjectPath::root());
     let environments = Environments::new(files);
@@ -207,13 +223,31 @@ pub fn declared(
     let setup = Setup::for_names(&groups.ok()?.first()?.modules, way.0).ok()?;
     let mut ty = Ty::begin(files.context, &root, setup).ok()?;
     ty.write(path, Arc::new(SourceText::new(text))).ok()?;
-    let all = ty.definitions(names).ok()?.into_iter();
-    let mut all = all.collect::<Result<Vec<_>, _>>().ok()?;
-    for (places, name) in all.iter_mut().zip(names) {
-        // An import that finds nothing leads to itself.
-        places.retain(|place| !matches!(place, Target::Inside(spot) if spot == name));
-    }
-    Some(all)
+    ask(&mut ty)
+}
+
+/// The classes of the whole value in front of a name, as in `make().total`. A question about it goes by its last name, `make`.
+/// So the value gets one here. Nothing when it can be something else than an object of these.
+pub fn classes(files: &Files, path: &ProjectPath, name: usize) -> Option<Vec<Target>> {
+    let tokens = files.tokens(path).ok()?;
+    let source = tokens.source().as_str();
+    let dot = name.checked_sub(1).filter(|dot| tokens.is(*dot, "."))?;
+    let begin = tokens.range(tokens.value(dot)).start;
+    let end = tokens.range(dot - 1).end;
+    let text = format!(
+        "{}(__value := {}){}",
+        &source[..begin],
+        &source[begin..end],
+        &source[end..]
+    );
+    let spot = Spot::new(path, begin + 1);
+    let types = with_text(files, path, text, |ty| ty.types(&[spot]).ok()?.pop()?.ok())?;
+    let classes = types.into_iter().map(|one| match one {
+        Type::Class(class) => Some(class),
+        Type::Any | Type::Object | Type::Never | Type::Other => None,
+    });
+    let classes = classes.collect::<Option<Vec<_>>>()?;
+    (!classes.is_empty()).then_some(classes)
 }
 
 /// The modules of the project that can be called like this, also behind other names. Folders without an `__init__.py` are one

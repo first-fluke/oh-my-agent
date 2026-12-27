@@ -389,9 +389,7 @@ print(Order().cart.size)  # use:Big/size use:Cart/size
 #[test]
 fn places_that_need_more() {
     for text in [
-        "def one(given): given.total\n",
         "make().total\n",
-        "one = cart\none.total\n",
         "class One:\n    cart = cart\n    def two(self): self.cart.total\n",
         "[one.total for one in (cart, cart)]\n",
         "getattr(make(), 'total')\n",
@@ -418,9 +416,6 @@ fn imports_and_modules_held_by_classes() {
         "class Cart:\n    from shop.cart import Item\nclass Order(Cart):\n    def price(self): return super().Item()",
         "class Cart:\n    from shop.cart import Item as Thing\n    def price(self): return self.Thing()",
         "class Cart:\n    from shop.cart import Item as Thing\nCart.Thing()",
-        "class Settings:\n    backend = shop.cart\nSettings.backend.Item()",
-        "class Settings:\n    import shop.cart as backend\nSettings.backend.Item()",
-        "class Outer:\n    class Inner:\n        mod = cart\nOuter.Inner.mod.Item()",
         "def run(): ...\nrun.mod = cart; run.mod.Item()",
         "import enum\nclass Kind(enum.Enum): B = cart\nKind.B.value.Item()",
         "class Cart:\n    backend = cart\n    def get(self): return getattr(self.backend, 'Item')",
@@ -726,7 +721,7 @@ fn a_quoted_name_with_competing_bindings_needs_every_place() {
 }
 
 #[test]
-fn only_the_unknown_receiver_needs_a_type() {
+fn only_the_unknown_receiver_is_open() {
     use crate::testing::path;
 
     let project = Project::new(&[
@@ -759,8 +754,9 @@ Box.make(size=1)
             1
         );
     }
-    assert_eq!(known.unclear.len(), 2);
-    let place = &known.unclear[0].spot;
+    assert!(known.unclear.is_empty());
+    assert_eq!(known.open.len(), 2);
+    let place = &known.open[0].mention.spot;
     assert_eq!(place.path, path("mixed.py"));
     assert_eq!(
         place.offset,
