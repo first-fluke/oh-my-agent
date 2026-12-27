@@ -290,7 +290,7 @@ def prompt_case(work: Path) -> list[str]:
     # In place of the program around the agent.
     write_text(run.out / "start-agent", f'#!/bin/sh\nprintf "%s" "$2" > "{work}/prompt.txt"\nenv | cut -d= -f1 > "{work}/names.txt"\n')
     needed = ("CLAUDE_CONFIG_DIR", "STUDY_CLAUDE", "STUDY_OPENHANDS", "LLM_API_KEY")
-    run.ask("agent", "resume", run.session, "--max-attempts", "1", extra=dict.fromkeys(needed, "set"))
+    run.ask("agent", "resume", run.session, "--max-attempts", "1", extra={**dict.fromkeys(needed, "set"), "TMPDIR": str(work)})
     names = (work / "names.txt").read_text(encoding="utf-8").split()
     differs(problems, "variables that OMA does not hand on", [name for name in needed if name not in names], [])
     theirs = (work / "prompt.txt").read_text(encoding="utf-8")
