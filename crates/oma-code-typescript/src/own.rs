@@ -695,20 +695,21 @@ impl<'d> Own<'d> {
     }
 
     /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find
-    /// only as built files. `specs` are such import paths without their endings, and the files with them.
+    /// only as built files. `specs` are such import paths without their endings, and the folders with files that have
+    /// them.
     pub fn paths(&self, specs: &BTreeMap<String, BTreeSet<ProjectPath>>) -> Paths {
         let mut out = Paths::new();
-        for (spec, files) in specs {
+        for (spec, folders) in specs {
             let Some(source) = self.file(spec) else {
                 continue;
             };
             let name = package(spec);
-            let folders: BTreeSet<_> = files.iter().map(ProjectPath::folder).collect();
             let sees = |folder: &str| self.installed(name, folder).is_some();
             // A link at the root serves everyone.
-            let there = sees(self.disk.root())
-                || folders.iter().all(|folder| sees(&self.disk.full(folder)));
-            if !(there && source.plain) {
+            let is_there = || {
+                sees(self.disk.root()) || folders.iter().all(|folder| sees(&self.disk.full(folder)))
+            };
+            if !(source.plain && is_there()) {
                 let endings = match spec == name {
                     true => BTreeSet::new(),
                     false => endings(&source.file),
@@ -958,8 +959,8 @@ mod tests {
     fn specs(all: &[(&str, &str)]) -> BTreeMap<String, BTreeSet<ProjectPath>> {
         let mut specs: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
         for (spec, file) in all {
-            let files = specs.entry((*spec).to_owned()).or_default();
-            files.insert(ProjectPath::new(file).unwrap());
+            let folders = specs.entry((*spec).to_owned()).or_default();
+            folders.insert(ProjectPath::new(file).unwrap().folder());
         }
         specs
     }

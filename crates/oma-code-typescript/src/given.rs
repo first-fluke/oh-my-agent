@@ -6,8 +6,10 @@ use std::time::SystemTime;
 
 use oma_code_core::{Context, Reader};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use serde_json::Value;
 use tsrs_vfs::{Entries, FS, FileInfo, osvfs};
 
+use crate::config::{Leads, Options};
 use crate::disk::{folder, inside, is_below, join, name};
 use crate::folders::{Folders, Kind};
 use crate::program::key_of;
@@ -32,8 +34,8 @@ struct Given {
     hidden: HashSet<String>,
     /// The texts of files that are not on the disk, by their paths.
     made: HashMap<String, String>,
-    /// The same for the files that a load writes for itself. The next one has its own.
-    written: HashMap<String, String>,
+    /// What a load writes for itself. The next one has its own.
+    written: Written,
     /// Does the code of packages count as empty?
     has_empty_packages: bool,
 }
@@ -41,7 +43,27 @@ struct Given {
 impl Given {
     /// A file that is only here.
     fn only_here(&self, path: &str) -> Option<&String> {
-        self.written.get(path).or_else(|| self.made.get(path))
+        let written = self.written.texts.get(path);
+        written.or_else(|| self.made.get(path))
+    }
+}
+
+/// Files that are not on the disk.
+#[derive(Default)]
+pub struct Written {
+    /// Their texts, by their paths.
+    pub texts: HashMap<String, String>,
+    /// Where import paths lead for the configs among them. In a large repository that is too much to write it into each.
+    paths: HashMap<String, Leads>,
+}
+
+impl Written {
+    /// Adds a config with these options.
+    pub fn config(&mut self, path: &str, mut config: Value, options: Options) {
+        config["compilerOptions"] = options.others.into();
+        self.texts.insert(path.to_owned(), config.to_string());
+        let paths = options.paths.map(|paths| (path.to_owned(), paths));
+        self.paths.extend(paths);
     }
 }
 
@@ -92,10 +114,15 @@ impl Files {
     }
 
     /// What the next load has written for itself, and whether the code of packages counts as empty for it.
-    pub fn prepare(&self, written: HashMap<String, String>, has_empty_packages: bool) {
+    pub fn prepare(&self, written: Written, has_empty_packages: bool) {
         let mut given = self.change();
         given.written = written;
         given.has_empty_packages = has_empty_packages;
+    }
+
+    /// Where import paths lead for a config, when that counts more than what it says itself.
+    pub fn paths(&self, config: &str) -> Option<Leads> {
+        self.given().written.paths.get(config).cloned()
     }
 
     /// The files of packages that counted as empty since the last call.
@@ -218,7 +245,9 @@ mod tests {
         files.write(&at("src/a.ts"), "new");
         files.write(&at("new/c.ts"), "c");
         let config = "tsconfig.oma1.json";
-        files.prepare(HashMap::from_iter([(at(config), "{}".to_owned())]), false);
+        let mut written = Written::default();
+        written.texts.insert(at(config), "{}".to_owned());
+        files.prepare(written, false);
         let texts = ["src/a.ts", "src/b.ts", "new/c.ts", config, "src/no.ts"].map(read);
         let expected = [Some("new"), Some("b"), Some("c"), Some("{}"), None];
         assert_eq!(texts.each_ref().map(Option::as_deref), expected);
@@ -230,7 +259,7 @@ mod tests {
         assert!(!files.directory_exists(&at("ne")) && !files.file_exists(&at("src/no.ts")));
         assert_eq!(files.get_accessible_entries(&at("new")).files, ["c.ts"]);
         // The next load has files of its own.
-        files.prepare(HashMap::default(), false);
+        files.prepare(Written::default(), false);
         assert!(!files.file_exists(&at(config)) && read(config).is_none());
         assert_eq!(read("new/c.ts").as_deref(), Some("c"));
     }
@@ -276,10 +305,10 @@ mod tests {
         let files = Files::new(&context, disk.folders());
         let at = |path: &str| join(disk.root(), path);
         let read = |path: &str| files.read_file(&at(path)).unwrap();
-        files.prepare(HashMap::default(), true);
+        files.prepare(Written::default(), true);
         assert_eq!([code, about, "a.ts"].map(read), ["", "{}", "a"]);
         assert_eq!(files.emptied(), [at(code)]);
-        files.prepare(HashMap::default(), false);
+        files.prepare(Written::default(), false);
         assert_eq!(read(code), "export {};");
         assert!(files.emptied().is_empty());
     }

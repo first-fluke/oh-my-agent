@@ -30,9 +30,9 @@ use oma_code_core::{
     Severity, SourceText, Why, Word,
 };
 use rustc_hash::FxHashMap as HashMap;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::config::{Configs, Paths};
+use crate::config::{Configs, Options, Told};
 use crate::defaults;
 use crate::disk::{Disk, folder, is_below, join, upward};
 use crate::engine::{Each, Failure};
@@ -107,7 +107,7 @@ enum By {
 struct Settings {
     config: Option<Rc<str>>,
     /// What it does not read in the config by itself.
-    options: Map<String, Value>,
+    options: Options,
     /// Does the project have these files?
     is_part: bool,
     /// Is it no error when a file lies beside the folder of the config?
@@ -250,12 +250,12 @@ impl<'q> Check<'q> {
     fn settings(&self, config: &Rc<str>) -> Settings {
         let about = self.configs.read(config);
         let mut options = match about.is_pieced() {
-            true => self.configs.told(Some(config), Paths::new()),
-            false => Map::new(),
+            true => self.configs.told(Some(config), &Told::default()),
+            false => Options::default(),
         };
         let version = defaults::version(self.disk, config);
         if let Some(version) = version {
-            options.extend(defaults::older(version, &about));
+            options.add(defaults::older(version, &about));
         }
         Settings {
             config: Some(config.clone()),
@@ -270,7 +270,7 @@ impl<'q> Check<'q> {
         let mut settings = nearest.map_or_else(
             || Settings {
                 config: None,
-                options: guess::usual(defaults::version(self.disk, &self.disk.full(path))),
+                options: guess::usual(defaults::version(self.disk, &self.disk.full(path))).into(),
                 is_part: false,
                 has_no_root: true,
             },
@@ -278,7 +278,8 @@ impl<'q> Check<'q> {
         );
         settings.is_part = false;
         if is_script(path.as_str()) {
-            settings.options.insert("allowJs".to_owned(), true.into());
+            let options = &mut settings.options.others;
+            options.insert("allowJs".to_owned(), true.into());
         }
         settings
     }
@@ -496,7 +497,8 @@ impl<'q> Check<'q> {
             all.files.extend(project.files);
             all.others.extend(project.others);
             all.outside.extend(project.outside);
-            all.options.extend(project.options);
+            all.options.others.extend(project.options.others);
+            all.options.paths = project.options.paths;
             all.references = project.references;
         }
         for ((config, has_runtime), (numbers, mut project)) in unsure {
@@ -505,9 +507,9 @@ impl<'q> Check<'q> {
             let paths = numbers.iter().map(|number| &self.files[*number]);
             let paths: Vec<_> = paths.collect();
             let files: Vec<_> = paths.iter().map(|path| self.disk.full(path)).collect();
-            let guessed = &project.options;
-            project.options =
-                guess::mild(self.disk, guessed, about.as_deref(), has_runtime, &files);
+            let guessed = &project.options.others;
+            let mild = guess::mild(self.disk, guessed, about.as_deref(), has_runtime, &files);
+            project.options.others = mild;
             project.config = config;
             let said = ask(compiler, &project, &paths, false)?;
             for (number, said) in numbers.into_iter().zip(said) {

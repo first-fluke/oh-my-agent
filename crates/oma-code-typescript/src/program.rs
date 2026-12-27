@@ -9,6 +9,7 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use std::sync::Arc;
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use oma_code_memory::free_mb;
 use rustc_hash::FxHashMap as HashMap;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile};
 use tsrs_checker::{ContextFlags, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
@@ -25,9 +26,10 @@ use tsrs_core::{CheckerLifetime, P, with_checker_lifetime};
 use tsrs_diagnostics::Category;
 use tsrs_vfs::bundled;
 
+use crate::config::Options;
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
 use crate::engine::{Each, Engine, Failure, Loaded, Parsed};
-use crate::given::Files;
+use crate::given::{Files, Written};
 use crate::pinned::{Flags, Kind, checks, symbols, types};
 use crate::service::{Meaning, Service};
 use crate::tree::{self, At, Node, Tree};
@@ -109,7 +111,7 @@ pub struct Project {
     /// Files of packages, by their absolute paths.
     pub outside: BTreeSet<String>,
     /// Options that count more than those of the config.
-    pub options: Map<String, Value>,
+    pub options: Options,
     /// Import paths of packages that hold for everyone, although none of these files imports them.
     pub packages: Vec<String>,
     /// The configs of the projects that this one builds upon. An import of what they build leads to their source.
@@ -125,7 +127,7 @@ pub struct Guests {
     pub config: Rc<str>,
     pub files: BTreeSet<ProjectPath>,
     /// Options that count more than those of the config.
-    pub options: Map<String, Value>,
+    pub options: Options,
 }
 
 impl Project {
@@ -676,13 +678,11 @@ impl<'q> Compiler<'q> {
             }
         }
 
-        let mut written = HashMap::default();
+        let mut written = Written::default();
         let mut configs = Vec::new();
         for project in &projects {
-            let (path, text) = self.config(level, project, &mut written);
+            configs.push(self.config(level, project, &mut written));
             self.count += 1;
-            written.insert(path.clone(), text);
-            configs.push(path);
         }
         self.given.prepare(written, level == Level::Imports);
         // The compiler has these files with another text.
@@ -739,24 +739,24 @@ impl<'q> Compiler<'q> {
     /// and guests.
     #[cfg(test)]
     pub fn open(&mut self, projects: Vec<Project>) -> Result<(), Failure> {
-        let mut written = HashMap::default();
+        let mut written = Written::default();
         let paths = projects.iter().map(|project| {
             let config = project.config.as_deref().expect("it has one");
-            if project.options.is_empty() && project.guests.is_empty() {
+            if project.options == Options::default() && project.guests.is_empty() {
                 return config.to_owned();
             }
             self.count += 1;
-            let told = |options: &Map<String, Value>| json!(options);
-            let references = self.invite(&project.guests, told, &mut written);
-            let mut text = json!({
+            let references = self.invite(&project.guests, Options::clone, &mut written);
+            let text = json!({
                 "extends": format!("./{}", name(config)),
                 "references": references,
-                "compilerOptions": project.options,
             });
+            let mut options = project.options.clone();
             // Nobody asks about the projects of the guests themselves.
-            text["compilerOptions"]["disableReferencedProjectLoad"] = true.into();
+            let alone = "disableReferencedProjectLoad".to_owned();
+            options.others.insert(alone, true.into());
             let path = format!("{config}.whole.json");
-            written.insert(path.clone(), text.to_string());
+            written.config(&path, text, options);
             path
         });
         let paths: Vec<_> = paths.collect();
@@ -779,8 +779,8 @@ impl<'q> Compiler<'q> {
     fn invite(
         &self,
         guests: &[Guests],
-        told: impl Fn(&Map<String, Value>) -> Value,
-        written: &mut HashMap<String, String>,
+        told: impl Fn(&Options) -> Options,
+        written: &mut Written,
     ) -> Vec<Value> {
         let configs = guests.iter().enumerate().map(|(number, guests)| {
             let files = guests.files.iter().map(|path| self.full(path));
@@ -788,23 +788,17 @@ impl<'q> Compiler<'q> {
                 "extends": format!("./{}", name(&guests.config)),
                 "files": files.collect::<Vec<_>>(),
                 "include": [],
-                "compilerOptions": told(&guests.options),
             });
             let home = folder(&guests.config).unwrap_or(self.disk.root());
             let path = join(home, &format!("tsconfig.oma{}.{number}.json", self.count));
-            written.insert(path.clone(), text.to_string());
+            written.config(&path, text, told(&guests.options));
             json!({ "path": path })
         });
         configs.collect()
     }
 
-    /// Writes the config of a project: its path, and its text. Other files that it needs are added.
-    fn config(
-        &self,
-        level: Level,
-        project: &Project,
-        written: &mut HashMap<String, String>,
-    ) -> (String, String) {
+    /// Writes the config of a project, and other files that it needs. Gives back its path.
+    fn config(&self, level: Level, project: &Project, written: &mut Written) -> String {
         let config = project.config.as_deref();
         let home = config.and_then(folder).unwrap_or(self.disk.root());
         let full = |path| self.full(path);
@@ -820,16 +814,17 @@ impl<'q> Compiler<'q> {
         };
         for (name, text) in small {
             let path = join(self.disk.root(), name);
-            written.insert(path.clone(), (*text).to_owned());
+            written.texts.insert(path.clone(), (*text).to_owned());
             files.push(path);
         }
         if !project.packages.is_empty() {
             let import = |path: &String| format!("import {};\n", json!(path));
             let path = join(home, &format!("oma-packages{}.d.ts", self.count));
-            written.insert(path.clone(), project.packages.iter().map(import).collect());
+            let text = project.packages.iter().map(import).collect();
+            written.texts.insert(path.clone(), text);
             files.push(path);
         }
-        let told = |options: &Map<String, Value>| {
+        let told = |options: &Options| {
             let mut all = match level {
                 Level::Errors => json!({}),
                 _ => json!({
@@ -843,9 +838,12 @@ impl<'q> Compiler<'q> {
                 }),
             };
             let object = all.as_object_mut().expect("it is written above");
-            object.extend(options.clone());
+            object.extend(options.others.clone());
             object.extend(level.options().as_object().cloned().unwrap_or_default());
-            all
+            Options {
+                others: mem::take(object),
+                paths: options.paths.clone(),
+            }
         };
         let mut references = self.invite(&project.guests, told, written);
         let named = project.references.iter();
@@ -854,13 +852,13 @@ impl<'q> Compiler<'q> {
             "files": files,
             "include": [],
             "references": references,
-            "compilerOptions": told(&project.options),
         });
         if let Some(config) = config {
             text["extends"] = json!(format!("./{}", name(config)));
         }
         let path = join(home, &format!("tsconfig.oma{}.json", self.count));
-        (path, text.to_string())
+        written.config(&path, text, told(&project.options));
+        path
     }
 
     pub fn programs(&self) -> &[Program] {
@@ -1712,7 +1710,7 @@ mod tests {
         let mut forms = |level, options: Value| {
             let project = Project {
                 files: BTreeSet::from([path("a.ts")]),
-                options: options.as_object().unwrap().clone(),
+                options: options.as_object().unwrap().clone().into(),
                 ..Project::default()
             };
             compiler.load(level, vec![project]).unwrap();
@@ -1801,7 +1799,8 @@ mod tests {
                 options: json!({ "moduleResolution": "bundler" })
                     .as_object()
                     .unwrap()
-                    .clone(),
+                    .clone()
+                    .into(),
                 ..Project::default()
             };
             compiler.load(level, vec![project]).unwrap();

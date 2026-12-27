@@ -12,9 +12,9 @@ use std::sync::Arc;
 
 use oma_code_core::{Language, ProjectPath, SourceText, Word};
 use rustc_hash::FxHashMap as HashMap;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::config::{Built, Config, Configs, Paths};
+use crate::config::{Built, Config, Configs, Options, Told};
 use crate::disk::{Disk, bare, folder, is_in_output, join, upward};
 use crate::graph::{is_mixed, modules_in, paths_in, tags_from};
 use crate::names::Texts;
@@ -85,8 +85,10 @@ pub struct Ways<'q> {
     packed: RefCell<HashMap<String, Rc<Statements>>>,
     /// Which file an import path means in a folder.
     modules: RefCell<HashMap<(String, String), Option<String>>>,
-    /// Import paths of own packages, without their endings, and files with them.
+    /// Import paths of own packages, without their endings, and the folders with files that have them.
     own_paths: RefCell<BTreeMap<String, BTreeSet<ProjectPath>>>,
+    /// What the compiler is told because of them, until there is a new one.
+    told: RefCell<Option<Told>>,
     /// Files with an import of what a build makes.
     built: RefCell<BTreeMap<ProjectPath, BTreeSet<Rc<Built>>>>,
     ways: RefCell<HashMap<Import, Rc<Way>>>,
@@ -107,17 +109,20 @@ impl<'q> Ways<'q> {
             packed: RefCell::default(),
             modules: RefCell::default(),
             own_paths: RefCell::default(),
+            told: RefCell::default(),
             built: RefCell::default(),
             ways: RefCell::default(),
         }
     }
 
-    /// Adds import paths that begin with a package of the repository, without their endings, and the files with them.
+    /// Adds import paths that begin with a package of the repository, without their endings, and the folders with files that
+    /// have them.
     pub fn add_paths(&self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) {
         let mut own_paths = self.own_paths.borrow_mut();
-        for (path, files) in paths {
-            own_paths.entry(path).or_default().extend(files);
+        for (path, folders) in paths {
+            own_paths.entry(path).or_default().extend(folders);
         }
+        self.told.take();
     }
 
     /// Adds files with an import of what a build makes.
@@ -238,12 +243,13 @@ impl<'q> Ways<'q> {
 
     /// The options of a project with this config. The compiler does not find all packages of the repository, so
     /// they say where those are that were on a way.
-    pub fn options(&self, config: Option<&str>) -> Map<String, Value> {
-        self.configs.told(config, self.paths())
-    }
-
-    fn paths(&self) -> Paths {
-        self.own.paths(&self.own_paths.borrow())
+    pub fn options(&self, config: Option<&str>) -> Options {
+        let mut told = self.told.borrow_mut();
+        let told = told.get_or_insert_with(|| {
+            let own_paths = self.own_paths.borrow();
+            Told::new(self.own.paths(&own_paths))
+        });
+        self.configs.told(config, told)
     }
 
     /// The files of a project whose imports the compiler has to follow by other configs than that of the project.
@@ -274,7 +280,8 @@ impl<'q> Ways<'q> {
         let sources = sources.into_iter().map(|((config, from, to), files)| {
             let mut options = self.options(Some(&config));
             let folders = [("rootDir", &from), ("outDir", &to), ("declarationDir", &to)];
-            options.extend(folders.map(|(option, at)| (option.to_owned(), at.as_str().into())));
+            let folders = folders.map(|(option, at)| (option.to_owned(), at.as_str().into()));
+            options.others.extend(folders);
             Guests {
                 config,
                 files,
@@ -410,8 +417,10 @@ impl<'q> Ways<'q> {
         let path = without_file_ending(path);
         let source = self.own.source(path)?;
         let mut paths = self.own_paths.borrow_mut();
-        let files = paths.entry(path.to_owned()).or_default();
-        files.insert(file.clone());
+        let folders = paths.entry(path.to_owned()).or_default();
+        if folders.insert(file.folder()) {
+            self.told.take();
+        }
         Some(source.file)
     }
 

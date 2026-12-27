@@ -10,10 +10,12 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::str::Chars;
+use std::sync::Arc;
 
 use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value, from_value};
+use tsrs_core::collections::OrderedMap;
 
 use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
@@ -92,6 +94,55 @@ const LEADING: [&str; 2] = ["paths", "baseUrl"];
 
 /// An import path or a pattern of them, and the absolute paths it stands for.
 pub type Paths = BTreeMap<String, Vec<String>>;
+
+/// The same as the compiler has them. In a large repository these can be thousands, and hundreds of projects share them.
+pub type Leads = Arc<OrderedMap<String, Option<Vec<String>>>>;
+
+/// What the compiler is told about a project. It counts more than what the config of that one says.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Options {
+    /// All but `paths`.
+    pub others: Map<String, Value>,
+    pub paths: Option<Leads>,
+}
+
+impl Options {
+    /// Adds some that count more than those that are there.
+    pub fn add(&mut self, mut options: Map<String, Value>) {
+        if let Some(paths) = options.remove("paths") {
+            self.paths = Some(leads(from_value(paths).unwrap_or_default()));
+        }
+        self.others.extend(options);
+    }
+}
+
+impl From<Map<String, Value>> for Options {
+    fn from(options: Map<String, Value>) -> Self {
+        let mut all = Self::default();
+        all.add(options);
+        all
+    }
+}
+
+fn leads(paths: Paths) -> Leads {
+    let paths = paths.into_iter().map(|(path, leads)| (path, Some(leads)));
+    Arc::new(paths.collect())
+}
+
+/// Where import paths of packages of the repository lead, and what the compiler is told because of that.
+#[derive(Default)]
+pub struct Told {
+    own: Paths,
+    /// All paths that hold together with those of a config, by the number of these, see [`Config::number_of_paths`].
+    known: RefCell<HashMap<Option<usize>, Option<Leads>>>,
+}
+
+impl Told {
+    pub fn new(own: Paths) -> Self {
+        let known = RefCell::default();
+        Self { own, known }
+    }
+}
 
 /// What a config says together with those that it extends.
 #[derive(Debug, Default)]
@@ -992,38 +1043,53 @@ impl<'d> Configs<'d> {
 
     /// The options of a project that count more than what the compiler reads in its config: import paths of
     /// packages of the repository, and all of them when there is no config that it understands.
-    pub fn told(&self, config: Option<&str>, mut paths: Paths) -> Map<String, Value> {
-        let mut options = Map::new();
-        let mut is_pieced = false;
-        if let Some(config) = config {
-            let config = self.read(config);
-            if config.is_pieced() {
-                options.extend(config.options().clone());
-                is_pieced = true;
+    pub fn told(&self, config: Option<&str>, all: &Told) -> Options {
+        let config = config.map(|config| self.read(config));
+        let mut paths = self.paths_with(config.as_deref(), all);
+        let others = match &config {
+            Some(config) if config.is_pieced() => {
+                // Also that there are none: a part that the compiler does not find can take away those that it finds.
+                paths = paths.or_else(|| Some(Leads::default()));
+                config.options().clone()
             }
+            Some(_) => Map::new(),
+            None => {
+                let usual = [
+                    ("jsx", "preserve"),
+                    ("module", "esnext"),
+                    ("moduleResolution", "bundler"),
+                ];
+                let usual = usual.into_iter();
+                let usual = usual.map(|(name, value)| (name.to_owned(), value.into()));
+                usual.collect()
+            }
+        };
+        Options { others, paths }
+    }
+
+    /// The paths that the compiler is told, when there are some.
+    fn paths_with(&self, config: Option<&Config>, all: &Told) -> Option<Leads> {
+        // In a large repository hundreds of configs take their paths from the same one.
+        let same = config.map(Config::number_of_paths);
+        if let Some(known) = all.known.borrow().get(&same) {
+            return known.clone();
+        }
+        let mut paths = all.own.clone();
+        if let Some(config) = config {
             // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
             // counts more here than the package, wherever a file lies at the path that it names.
             for (path, sources) in &mut paths {
-                let mut leads = self.leads(&config, path);
+                let mut leads = self.leads(config, path);
                 leads.append(sources);
                 *sources = leads;
             }
             for (path, leads) in config.paths() {
                 paths.entry(path.clone()).or_insert_with(|| leads.clone());
             }
-        } else {
-            let usual = [
-                ("jsx", "preserve"),
-                ("module", "esnext"),
-                ("moduleResolution", "bundler"),
-            ];
-            options.extend(usual.map(|(name, value)| (name.to_owned(), value.into())));
         }
-        // Also that there are none: a part that the compiler does not find can take away those that it finds.
-        if is_pieced || !paths.is_empty() {
-            options.insert("paths".to_owned(), json!(paths));
-        }
-        options
+        let paths = (!paths.is_empty()).then(|| leads(paths));
+        all.known.borrow_mut().insert(same, paths.clone());
+        paths
     }
 
     /// What a config says; the same as an empty one when it does not exist.
@@ -1582,7 +1648,6 @@ fn plain(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::cmp::Reverse;
-    use std::sync::Arc;
 
     use oma_code_core::testing::Project;
     use serde_json::json;
@@ -1999,6 +2064,10 @@ mod tests {
                     "@acme/*": ["./packages/*/src"]
                 }}}"#,
             ),
+            (
+                "packages/ui/tsconfig.json",
+                r#"{"extends": "../../tsconfig.json", "compilerOptions": {"outDir": "dist"}}"#,
+            ),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
@@ -2007,8 +2076,11 @@ mod tests {
         let own_paths = ["", "/parts", "/none", "/lib/cart", "/shelf"];
         let own_paths =
             own_paths.map(|path| (format!("@acme/ui{path}"), vec!["source".to_owned()]));
-        let told = configs.told(Some(&join(disk.root(), "tsconfig.json")), own_paths.into());
+        let all = Told::new(own_paths.into());
         let at = |path| join(disk.root(), path);
+        let told = |path| configs.told(Some(&at(path)), &all);
+        let shared = told("packages/ui/tsconfig.json").paths;
+        let told = told("tsconfig.json");
         let of_ui = |path| join(&at("packages/ui"), path);
         let expected = json!({
             "@acme/ui": [at("stubs/ui"), of_ui("src/index.ts"), of_ui(""), "source"],
@@ -2021,7 +2093,10 @@ mod tests {
             "@acme/ui/lib/*": [of_ui("lib/*")],
             "@acme/*": [at("packages/*/src")],
         });
-        assert_eq!(told["paths"], expected);
+        let paths = told.paths.unwrap();
+        assert_eq!(paths, leads(from_value(expected).unwrap()));
+        // Both configs say the same about paths, and so these are there once.
+        assert!(Arc::ptr_eq(&shared.unwrap(), &paths));
     }
 
     /// Whoever writes for Node names the ending of a file, and a bundler understands that, too.
@@ -2490,7 +2565,7 @@ mod tests {
         // The compiler finds only the first one of the two. It has to know that its paths do not hold.
         let shop = join(disk.root(), "shop/tsconfig.json");
         assert!(configs.read(&shop).is_pieced);
-        let told = configs.told(Some(&shop), Paths::new());
-        assert_eq!(told.get("paths"), Some(&json!({})));
+        let told = configs.told(Some(&shop), &Told::default());
+        assert_eq!(told.paths, Some(Leads::default()));
     }
 }
