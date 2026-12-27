@@ -224,16 +224,16 @@ export const title = (meta: RouteMeta) => meta.title; // open:RouteMeta open:Rou
 export class Person { age = 1; }
 export class Worker extends Person { desk = 1; }
 export class Note { owner = new Person(); secret = ""; } // is:Note/owner is:Note/secret
-export class PostIt extends Note { owner = new Worker(); } // is:PostIt/owner other:Note/owner other:Sticky/owner
+export class PostIt extends Note { owner = new Worker(); } // is:PostIt/owner use:Note/owner other:Sticky/owner
 export class Sticky extends Note {
-  owner = new Person(); // is:Sticky/owner other:Note/owner other:PostIt/owner
-  constructor(public secret: string) { super(); } // is:Sticky/secret other:Note/secret
+  owner = new Person(); // is:Sticky/owner use:Note/owner other:PostIt/owner
+  constructor(public secret: string) { super(); } // is:Sticky/secret use:Note/secret
 }
 === apps/shop/src/notes-user.ts
 import { Note, Person, PostIt, Sticky, Worker } from "./notes";
-export const note: Note = { owner: new Person(), secret: "" }; // use:Note/owner use:Note/secret other:Sticky/owner
-export const postIt = { owner: new Worker() } as PostIt; // use:PostIt/owner other:Note/owner other:Sticky/owner
-export const wanted: { [K in keyof PostIt]?: true } | string[] = { owner: true }; // use:PostIt/owner other:Note/owner other:Sticky/owner
+export const note: Note = { owner: new Person(), secret: "" }; // use:Note/owner use:Note/secret use:Sticky/owner use:PostIt/owner
+export const postIt = { owner: new Worker() } as PostIt; // use:PostIt/owner use:Note/owner other:Sticky/owner
+export const wanted: { [K in keyof PostIt]?: true } | string[] = { owner: true }; // use:PostIt/owner use:Note/owner other:Sticky/owner
 export const secrets = [note.secret, new Sticky("").secret]; // use:Note/secret use:Sticky/secret
 === node_modules/@more/markup/package.json
 { "name": "@more/markup", "types": "./index.d.ts" }

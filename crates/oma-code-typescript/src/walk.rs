@@ -54,6 +54,7 @@ use std::rc::Rc;
 use oma_code_core::Refusal;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
+use crate::kin::Kin;
 use crate::program::{Checker, Handle, Project, Type};
 use crate::ways::{Import, Ways};
 use behind::{Numbered, Sums};
@@ -165,6 +166,9 @@ enum Step {
     Calculated(Handle),
     /// `${SPACE}/add`: the compiler knows which text it is when it finds a constant for each name in it.
     Constant(Handle),
+    /// A class, an interface or another name for a type: what is it made from? One of its members can override the one
+    /// that is asked about, see `look/kin.rs`.
+    Kin(Handle),
     /// `T extends Cart ? A : B`: the compiler takes one of two ways. What it compares can be each type that the
     /// walk goes through, so it looks at this at the end.
     Branch(Handle),
@@ -196,6 +200,7 @@ impl Step {
             | Self::Spread(at)
             | Self::Calculated(at)
             | Self::Constant(at)
+            | Self::Kin(at)
             | Self::Branch(at) => at,
         }
     }
@@ -324,6 +329,8 @@ pub struct Walk<'q> {
     /// So many steps inside of packages it has gone.
     outside: usize,
     is_whole: bool,
+    /// The question is about this member, and others can override it.
+    kin: Option<Rc<Kin>>,
 }
 
 impl<'q> Walk<'q> {
@@ -344,7 +351,13 @@ impl<'q> Walk<'q> {
             most_outside: MOST_STEPS,
             outside: 0,
             is_whole: true,
+            kin: None,
         }
+    }
+
+    /// The same for places that can also mean what overrides a member.
+    pub fn with_kin(self, kin: Option<Rc<Kin>>) -> Self {
+        Self { kin, ..self }
     }
 
     /// The same, but it stops sooner. Behind so many steps inside of packages it goes on elsewhere, and says

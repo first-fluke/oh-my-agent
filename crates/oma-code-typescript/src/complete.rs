@@ -11,6 +11,7 @@ use crate::class::is_made;
 use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::{Graph, is_mixed};
+use crate::kin::home;
 use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
@@ -27,10 +28,11 @@ const OBJECTS: [Kind; 2] = [Kind::OBJECT_LITERAL_EXPRESSION, Kind::JSX_ATTRIBUTE
 #[derive(Debug, Clone, Default)]
 pub struct Uses {
     pub uses: BTreeSet<Place>,
-    /// Places of something else that the search has as well, or that has the same name: a member that
-    /// overrides this one or is overridden by it, the property that the pattern `{ total }` reads, the value
-    /// beside a type, the class of a constructor.
+    /// Places of something else that the search has as well, or that has the same name: the property that the
+    /// pattern `{ total }` reads, the value beside a type, the class of a constructor.
     pub related: BTreeSet<Place>,
+    /// Places of members that only override the same one. The search has these, and no answer may have them.
+    pub beside: BTreeSet<Place>,
 }
 
 pub struct Complete<'q> {
@@ -191,21 +193,37 @@ impl<'q> Complete<'q> {
                 let found = found.unwrap();
                 all[number].uses.extend(found.uses);
                 all[number].related.extend(found.related);
+                all[number].beside.extend(found.beside);
             }
         }
         for (found, itself) in all.iter_mut().zip(wanted) {
             // In one project a place can be a use, and in another one not.
             found.related = &found.related - &found.uses;
+            found.beside = &found.beside - &found.uses;
             found.uses.remove(itself);
         }
         all
     }
 
     /// Does the name at a place mean what is declared at the other one? The search does not follow a module
-    /// that is passed on as an object, but the compiler knows what `<Menu.Items.Help />` is.
+    /// that is passed on as an object, but the compiler knows what `<Menu.Items.Help />` is. And of what a member overrides it
+    /// only knows what stands right behind `extends` and `implements`, and nothing by another name like `Pick<Cart, "total">`.
     pub fn leads(&self, place: &Place, declared: &Place) -> bool {
+        let text = self.context.read(&declared.path).unwrap();
+        let begin = text.to_utf16(text.offset(declared.at).unwrap());
         let mut projects = self.projects_with(place, declared);
-        projects.any(|(_, there, own)| there.iter().any(|one| own.contains(one)))
+        projects.any(|(checker, there, own)| {
+            let is_family = checker.find(|| {
+                let name = checker
+                    .file(&declared.path)?
+                    .tree
+                    .around(begin)
+                    .text()
+                    .into_owned();
+                family(checker, &name, &own, &there)
+            });
+            there.iter().any(|one| own.contains(one)) || is_family.unwrap().unwrap().is_some()
+        })
     }
 
     /// Does the name at a place mean the same as what is declared at the other one, but in another file with the same
@@ -301,7 +319,17 @@ impl<'q> Complete<'q> {
                         symbol => declarations(symbol),
                     };
                     let there = expected(checker, &file, node)?.unwrap_or(there);
-                    is_related(checker, &own, &there)?
+                    let is_related = is_related(checker, &own, &there)?;
+                    // `super.total()` means only the one above.
+                    let is_above = is_of_super(node);
+                    match family(checker, &name.text(), &own, &there)? {
+                        Some(way) if is_related => way == Way::Up && is_above,
+                        None if is_related && has_home(checker, &own)? => {
+                            found.beside.insert(place);
+                            continue;
+                        }
+                        _ => is_related,
+                    }
                 }
             };
             if is_related {
@@ -434,6 +462,44 @@ fn is_short_for(checker: Checker, file: &File, name: Node, own: &[Handle]) -> Re
     Ok(value.iter().any(|one| own.contains(one)))
 }
 
+#[derive(PartialEq, Eq)]
+enum Way {
+    /// To what these override.
+    Up,
+    /// To what overrides them.
+    Down,
+}
+
+/// Do these members override one of the others, or the other way round? Only those count that the repository declares.
+fn family(checker: Checker, name: &str, own: &[Handle], there: &[Handle]) -> Reply<Option<Way>> {
+    for (ones, others, way) in [(own, there, Way::Up), (there, own, Way::Down)] {
+        for one in ones {
+            let above = checker.overridden(one, name)?;
+            let mut above = above.iter();
+            if above.any(|one| others.contains(one) && checker.path(one.file()).is_some()) {
+                return Ok(Some(way));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Are these members of a class or an interface?
+fn has_home(checker: Checker, own: &[Handle]) -> Reply<bool> {
+    for one in own {
+        let file = checker.file_by(one.file())?;
+        if home(file.node(one)).is_missing() {
+            return Ok(false);
+        }
+    }
+    Ok(!own.is_empty())
+}
+
+/// `super.total`
+fn is_of_super(name: Node) -> bool {
+    matches!(Role::of(name), Role::Property(of) if of.kind() == Kind::SUPER_KEYWORD)
+}
+
 /// Does a name mean something that only has to do with a declaration, by what each of them declares?
 fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool> {
     let is_taken = is_taken(own);
@@ -441,7 +507,9 @@ fn is_related(checker: Checker, own: &[Handle], there: &[Handle]) -> Reply<bool>
         let file = checker.file_by(other.file())?;
         let node = file.node(other);
         let is_key = OBJECTS.contains(&node.parent().kind());
-        let is_member = is_member(node) && !is_key;
+        // `this.total = 1` in a JavaScript file declares a member, too.
+        let is_member = is_member(node) || !home(node).is_missing();
+        let is_member = is_member && !is_key;
         if own.contains(other) || !is_member && !is_taken {
             return Ok(false);
         }

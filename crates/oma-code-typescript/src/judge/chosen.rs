@@ -64,7 +64,10 @@ impl Judge<'_> {
         let (mut can_be_it, mut can_be_other) = (false, false);
         for result in self.results(&file, of)? {
             let found = self.members(&result, &name.text())?;
-            let is_it = found.iter().any(|property| self.is_it(property));
+            let mut is_it = false;
+            for property in &found {
+                is_it = is_it || self.is_it(property)?;
+            }
             can_be_it |= is_it;
             // Code that somebody runs does not take a signature whose result has no such member.
             can_be_other |= !is_it && !found.is_empty();

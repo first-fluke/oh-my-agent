@@ -67,6 +67,8 @@ struct Seen {
     for_everyone: bool,
     /// The names of what it declares then, see [`Graph::adding_to`].
     declares: Vec<String>,
+    /// One of these can say what another file's type is made from: `interface Row extends Cart {}`.
+    extends: bool,
     /// See [`tags_from`].
     tags_from: Option<String>,
     /// It holds in its project without an import.
@@ -271,6 +273,7 @@ impl Seen {
                 true => declared(text),
                 false => Vec::new(),
             },
+            extends: for_everyone && text.contains("extends"),
             tags_from: tags_from(text).map(str::to_owned),
             for_everyone,
             ambient: for_everyone || has_only_declarations(path.as_str()) || !tags.is_empty(),
@@ -427,6 +430,8 @@ pub struct Graph<'q> {
     adding_blindly: BTreeSet<ProjectPath>,
     /// The files that speak for everyone, by the names of what they declare.
     declared: HashMap<String, Vec<ProjectPath>>,
+    /// Those of them that can say what a type is made from, see [`adds_bases`](Self::adds_bases).
+    extending: HashSet<ProjectPath>,
     /// Which files import what a key stands for, see [`keys_of`].
     importers: HashMap<String, Importers>,
     /// The same for a file, once somebody has asked for it.
@@ -507,6 +512,7 @@ impl<'q> Graph<'q> {
             adding: BTreeSet::new(),
             adding_blindly: BTreeSet::new(),
             declared: HashMap::default(),
+            extending: HashSet::default(),
             importers: HashMap::default(),
             near: RefCell::default(),
             noted: RefCell::default(),
@@ -676,6 +682,9 @@ impl<'q> Graph<'q> {
             }
             if seen.for_everyone {
                 graph.for_everyone.insert(path.clone());
+            }
+            if seen.extends {
+                graph.extending.insert(path.clone());
             }
             if seen.ambient {
                 graph.ambient.insert(path.clone());
@@ -1161,17 +1170,19 @@ impl<'q> Graph<'q> {
     }
 
     /// Can the file at this absolute path, which Git ignores, be made of what one of these packages has, or a package
-    /// below it? See [`is_product`](Self::is_product).
-    pub fn is_product_of(&self, full: &str, homes: &HashSet<String>) -> bool {
+    /// below it? See [`is_product`](Self::is_product). `homes`: nothing for any package.
+    pub fn is_product_of(&self, full: &str, homes: Option<&HashSet<String>>) -> bool {
         let (full, root) = (full.to_lowercase(), self.disk.root().to_lowercase());
         let Some(path) = full.strip_prefix(&root) else {
             return false;
         };
         let path = path.trim_start_matches('/');
         let home = self.home(path);
-        let mut homes = homes.iter();
-        (is_script(path) || is_in_output(path))
-            && homes.any(|at| at == home || home.is_empty() || is_below(at, home))
+        let can_have = |homes: &HashSet<String>| {
+            let mut homes = homes.iter();
+            homes.any(|at| at == home || home.is_empty() || is_below(at, home))
+        };
+        (is_script(path) || is_in_output(path)) && homes.is_none_or(can_have)
     }
 
     /// What an import path without a dot in front stands for, whoever writes it.
@@ -1549,6 +1560,28 @@ impl<'q> Graph<'q> {
     /// can add to it, as with `declare module "./cart" { interface Cart { total: number } }`.
     pub fn adding_to(&self, name: &str) -> &[ProjectPath] {
         self.declared.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// Can one of these files say that a class or an interface with this name, which another file declares, is made from
+    /// something: `declare module "./row" { interface Row extends Cart {} }`?
+    pub fn adds_bases(&self, name: &str) -> bool {
+        let mut files = self.adding_to(name).iter();
+        files.any(|file| self.can_base(file))
+    }
+
+    /// Can this file say so of any class or interface?
+    fn can_base(&self, file: &ProjectPath) -> bool {
+        self.extending.contains(file)
+    }
+
+    /// The names of everything for which these files can do that.
+    pub fn based_by(&self, files: &BTreeSet<ProjectPath>) -> BTreeSet<String> {
+        let is_theirs = |by: &Vec<ProjectPath>| {
+            let mut by = by.iter();
+            by.any(|file| self.can_base(file) && files.contains(file))
+        };
+        let names = self.declared.iter().filter(|(_, by)| is_theirs(by));
+        names.map(|(name, _)| name.clone()).collect()
     }
 
     /// Does this file declare something for files that do not import it?

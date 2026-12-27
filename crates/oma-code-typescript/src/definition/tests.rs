@@ -172,14 +172,29 @@ fn each_alone(text: &str) {
         .collect();
     let mut wanted: BTreeMap<(&Line, &str), BTreeSet<&str>> = BTreeMap::new();
     let mut declared = BTreeMap::new();
+    let mut homes: BTreeMap<Line, Vec<&str>> = BTreeMap::new();
     for (key, marks) in &marks {
         let place = marks.is.clone().unwrap();
+        let line = (place.path.clone(), place.at.line());
+        homes.entry(line).or_default().push(key);
         declared.insert((Location::Project(place.path), place.at), key.as_str());
         for line in marks.lines("use").filter(|line| !only_ours.contains(line)) {
             let name = key.rsplit('/').next().unwrap();
             wanted.entry((line, name)).or_default().insert(key);
         }
     }
+    // What leads to a member is a use of those as well that it overrides or that override it, and the definition is only
+    // one of them. The line of a declaration says which others belong to it.
+    let overrides = |one: &str, other: &str| {
+        let mut homes = marks[one].lines("use").filter_map(|line| homes.get(line));
+        homes.any(|homes| homes.contains(&other))
+    };
+    let is_same =
+        |one: &str, other: &str| one == other || overrides(one, other) || overrides(other, one);
+    let has_all = |some: &BTreeSet<&str>, wanted: &BTreeSet<&str>| {
+        let mut wanted = wanted.iter();
+        wanted.all(|wanted| some.iter().any(|one| is_same(one, wanted)))
+    };
     let places = sources(&context).into_iter();
     let places = places.flat_map(|file| words(&context, &file));
     let is_marked = |place: &Place| {
@@ -210,8 +225,10 @@ fn each_alone(text: &str) {
         };
         let found = found.iter();
         let found = found.map(|one| declared.get(&(one.path.clone(), one.at)).copied());
-        let found: BTreeSet<_> = found.map(|key| key.unwrap_or("nothing marked")).collect();
-        if found != wanted[&(&line, case.word.as_str())] {
+        let found: Option<BTreeSet<_>> = found.collect();
+        let wanted = &wanted[&(&line, case.word.as_str())];
+        let is_right = |found| has_all(found, wanted) && has_all(wanted, found);
+        if !found.as_ref().is_some_and(is_right) {
             write!(out, "{found:?}, unlike the marks: {case}").unwrap();
         }
     }

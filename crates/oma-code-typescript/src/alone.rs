@@ -239,7 +239,9 @@ impl Judge<'_> {
                 let entry = name.parent();
                 if entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
                     let value = self.checker.shorthand_value(file, entry)?;
-                    if value.is_some_and(|value| self.is_it(&value)) {
+                    if let Some(value) = value
+                        && self.is_it(&value)?
+                    {
                         return Ok(Verdict::Use);
                     }
                 }

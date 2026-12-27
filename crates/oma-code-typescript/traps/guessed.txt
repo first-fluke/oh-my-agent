@@ -12,7 +12,7 @@ export interface Order {
 export interface Text {
   total: string; // is:Text/total
 }
-export interface Full extends Cart {
+export interface Full {
   total: 1; // is:Full/total
 }
 === src/box.ts

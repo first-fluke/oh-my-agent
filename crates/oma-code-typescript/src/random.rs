@@ -121,7 +121,10 @@ fn references_to_random_declarations() {
             !is_known && complete.has(&place.path)
         });
         let lost = lost.into_iter().map(|place| ("not a word about", place));
-        for (what, place) in lost.chain(more.map(|place| ("the judge does not have", place))) {
+        let more = more.map(|place| ("the judge does not have", place));
+        let beside = have.intersection(&truth.beside);
+        let beside = beside.map(|place| ("only overrides the same one", place));
+        for (what, place) in lost.chain(more).chain(beside) {
             let text = context.line(&place.path, place.at).unwrap_or_default();
             writeln!(wrong, "{name}: {what} {place} {}", text.trim()).unwrap();
         }

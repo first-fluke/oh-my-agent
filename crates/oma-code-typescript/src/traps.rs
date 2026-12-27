@@ -194,7 +194,11 @@ pub fn is_named(open: &[Open], line: &Line) -> bool {
 /// Compares an answer of the engine with the judge, and both with the marks.
 fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> String {
     let key = &symbol.name;
-    let Uses { uses, related } = truth;
+    let Uses {
+        uses,
+        related,
+        beside,
+    } = truth;
     let context = project.context();
     let Said {
         uses: have,
@@ -254,6 +258,9 @@ fn compare(project: &Project, symbol: &Symbol, marks: &Marks, truth: &Uses) -> S
         .filter(|line| !(marks.has("more", line) || page(line) && marks.has("use", line)))
     {
         say("no use at", more);
+    }
+    for beside in have.intersection(beside).map(line) {
+        say("it only overrides the same one:", &beside);
     }
     for marked in marks.lines("more").filter(|marked| !more.contains(marked)) {
         say("not found:", marked);
@@ -487,6 +494,17 @@ fn each_reference_behind_exports_that_a_program_fills() {
 fn references_to_single_names_of_a_whole_module() {
     check(include_str!("../traps/wholes.txt"), false);
     each_alone(include_str!("../traps/wholes.txt"));
+}
+
+/// A member belongs to those that it overrides, and to those that override it.
+#[test]
+fn references_to_what_overrides_a_member() {
+    check(include_str!("../traps/kin.txt"), false);
+}
+
+#[test]
+fn each_reference_to_what_overrides_a_member() {
+    each_alone(include_str!("../traps/kin.txt"));
 }
 
 /// `{ total }` is a use of `total`, wherever that comes from. With `module.exports = { total }` a file hands it on.

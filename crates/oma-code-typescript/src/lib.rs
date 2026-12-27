@@ -21,6 +21,7 @@ mod given;
 mod graph;
 mod inferred;
 mod judge;
+mod kin;
 mod kind;
 mod mixed;
 mod names;

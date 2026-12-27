@@ -19,10 +19,10 @@ export interface Drawer extends Base { size: number }
 export declare const drawer: Drawer;
 === src/hidden/more.d.ts
 export {};
-declare module "./shelf" { interface Drawer { total: 1 } } // is:hidden/Drawer/total
+declare module "./shelf" { interface Drawer { total: 1 } } // is:hidden/Drawer/total more:hidden/Base/total
 === src/hidden/page.ts
 import { drawer } from "./shelf";
-export const hidden = drawer.total; // use:hidden/Drawer/total other:hidden/Base/total
+export const hidden = drawer.total; // use:hidden/Drawer/total more:hidden/Base/total
 === src/method/store.ts
 export interface Plain { total: number; } // is:method/Plain/total
 export interface Store { load(key: string): Plain }
