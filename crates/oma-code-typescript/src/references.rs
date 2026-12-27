@@ -650,7 +650,7 @@ impl<'q> Search<'q> {
             let graph = around.graph;
             let open = templates::open(
                 self.context,
-                graph.templates(),
+                &graph.templates(&subject.name),
                 graph.components(),
                 &subject.name,
             );
