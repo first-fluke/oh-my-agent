@@ -609,7 +609,14 @@ impl Values<'_, '_> {
             .class_around(name)
             .map(|class| Value::Object(self.spot(read, class)));
         let typed = self.of_type(read, types.start, text_of(tokens, &types)?, class.as_ref())?;
-        // `cart: Any = shop.cart`
+        // The initializer can narrow a broad annotation like object or Any, even for a member
+        // read in another scope. Leave the receiver to ty in that case.
+        if typed == Nature::Unknown
+            && let Some(sign) = sign
+        {
+            let is_none = sign + 2 == end && tokens.is(sign + 1, "None");
+            return is_none.then_some(typed);
+        }
         let is_clear = |given: Option<Nature>| given.is_some_and(|one| one != Nature::Unclear);
         (is_far || given().is_none_or(is_clear)).then_some(typed)
     }

@@ -238,8 +238,6 @@ async def calls(a):
     Mock().total()  # open:total
     (await a).total()  # open:total
     (await a.b()).total()  # open:total
-    u: Any = Clock()
-    u.total()  # open:total
 "#,
     );
 }
@@ -439,4 +437,91 @@ def function(a, c):
     files.pop();
     let project = Project::new(&files);
     check_by(|| without_ty(&project), &files);
+}
+
+/// A broad annotation can leave the initializer visible to ty. A parameter can also be
+/// supplied by the caller, so its default alone does not identify the receiver.
+#[test]
+fn initializers_under_broad_annotations() {
+    super::check(&[
+        ("shop/__init__.py", ""),
+        (
+            "shop/cart.py",
+            r"
+class Cart:
+    def total(self): ...  # is:Cart/total
+
+def mod_total(): ...  # is:mod_total
+",
+        ),
+        (
+            "shop/use.py",
+            r"
+from typing import Any
+from shop.cart import Cart
+
+class Clock: ...
+
+def local():
+    x: object = Cart()
+    y: Any = Cart()
+    z: object = Clock()
+    w: Any = Clock()
+    x.total()  # use:Cart/total
+    y.total()  # use:Cart/total
+    z.mod_total()
+    w.mod_total()  # open:mod_total
+
+class Shop:
+    x: object = Cart()
+    y: Any = Cart()
+    z: object = Clock()
+    w: Any = Clock()
+    def __init__(self):
+        self.a: object = Cart()
+        self.b: Any = Cart()
+        self.c: object = Clock()
+        self.d: Any = Clock()
+        self.a.total()  # use:Cart/total
+        self.b.total()  # use:Cart/total
+        self.c.mod_total()
+        self.d.mod_total()  # open:mod_total
+    def run(self):
+        self.x.total()  # use:Cart/total
+        self.y.total()  # use:Cart/total
+        self.z.mod_total()  # open:mod_total
+        self.w.mod_total()  # open:mod_total
+        self.a.total()  # use:Cart/total
+        self.b.total()  # use:Cart/total
+        self.c.mod_total()  # open:mod_total
+        self.d.mod_total()  # open:mod_total
+
+Shop.x.total()  # use:Cart/total
+Shop.y.total()  # use:Cart/total
+Shop.z.mod_total()  # open:mod_total
+Shop.w.mod_total()  # open:mod_total
+
+x: object = Cart()
+y: Any = Cart()
+z: object = Clock()
+w: Any = Clock()
+x.total()  # use:Cart/total
+y.total()  # use:Cart/total
+z.mod_total()
+w.mod_total()  # open:mod_total
+
+def distant():
+    x.total()  # use:Cart/total
+    y.total()  # use:Cart/total
+    z.mod_total()  # open:mod_total
+    w.mod_total()  # open:mod_total
+
+def defaults(x: object = Cart(), y: Any = Cart(), z: object = Clock(), w: Any = Clock()):
+    x.total()  # open:Cart/total
+    y.total()  # open:Cart/total
+    z.mod_total()  # open:mod_total
+    w.mod_total()  # open:mod_total
+",
+        ),
+    ]);
 }
