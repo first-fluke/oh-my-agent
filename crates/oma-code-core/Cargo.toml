@@ -22,6 +22,9 @@ serde_json.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+libdeflater.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Wdk_Storage_FileSystem",
@@ -36,7 +39,6 @@ windows-sys = { workspace = true, features = [
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
 ] }
-zlib-rs.workspace = true
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }

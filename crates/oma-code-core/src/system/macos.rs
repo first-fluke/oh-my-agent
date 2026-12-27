@@ -1,6 +1,6 @@
 //! Files on macOS, where nothing costs as much as to open one: what can be known without that.
 
-use std::ffi::{CStr, CString, c_int, c_ulong};
+use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::ops::Deref;
 use std::os::fd::AsRawFd;
@@ -211,30 +211,6 @@ impl Drop for Mapped {
     }
 }
 
-/// Unpacks a text with zlib, which is a part of the system. This fails when the text has another size than its place.
-pub(crate) fn unpack(packed: &[u8], text: &mut [u8]) -> bool {
-    #[link(name = "z")]
-    unsafe extern "C" {
-        fn uncompress2(
-            text: *mut u8,
-            size: *mut c_ulong,
-            packed: *const u8,
-            packed_size: *mut c_ulong,
-        ) -> c_int;
-    }
-    let (mut size, mut packed_size) = (text.len() as c_ulong, packed.len() as c_ulong);
-    // SAFETY: both places have the size that we say, and zlib stays inside of them whatever is packed there.
-    let failed = unsafe {
-        uncompress2(
-            text.as_mut_ptr(),
-            &raw mut size,
-            packed.as_ptr(),
-            &raw mut packed_size,
-        )
-    };
-    failed == 0 && size == text.len() as c_ulong
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -331,16 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_in_its_pack() {
-        // `print(zlib.compress(b"aaaaaaaa"))` in Python.
-        let packed = b"x\x9cKL\x84\x00\x00\r\xac\x03\t";
-        let mut text = [0; 8];
-        assert!(unpack(packed, &mut text));
-        assert_eq!(&text, b"aaaaaaaa");
-        assert!(!unpack(packed, &mut [0; 7]));
-        assert!(!unpack(packed, &mut [0; 9]));
-        assert!(!unpack(&packed[..5], &mut text));
-        assert!(!unpack(b"", &mut text));
+    fn a_file_in_memory() {
         let project = Project::new(&[("empty", ""), ("a", "text")]);
         let map = |name: &str| map(&project.root().path().join(name));
         assert!(map("empty").is_none() && map("nothing").is_none());

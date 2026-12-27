@@ -1,7 +1,6 @@
 //! Files on Windows. To open one costs much there, and the first time some milliseconds, because a virus scanner looks at
 //! it: what can be known without that.
 
-use std::cell::RefCell;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::mem::offset_of;
@@ -26,7 +25,6 @@ use windows_sys::Win32::System::Memory::{
     CreateFileMappingW, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_READONLY,
     UnmapViewOfFile,
 };
-use zlib_rs::{Inflate, InflateFlush, Status};
 
 use super::{Kind, State, There};
 
@@ -244,19 +242,6 @@ impl Drop for Mapped {
     }
 }
 
-/// Unpacks a text. This fails when the text has another size than its place.
-pub(crate) fn unpack(packed: &[u8], text: &mut [u8]) -> bool {
-    /// The largest one that there is.
-    const WINDOW: u8 = 15;
-    // To make one takes as long as to unpack a small text.
-    thread_local!(static STATE: RefCell<Inflate> = RefCell::new(Inflate::new(true, WINDOW)));
-    STATE.with_borrow_mut(|state| {
-        state.reset(true);
-        let done = state.decompress(packed, text, InflateFlush::Finish);
-        matches!(done, Ok(Status::StreamEnd)) && state.total_out() == text.len() as u64
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -365,24 +350,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_in_its_pack() {
-        // `print(zlib.compress(b"aaaaaaaa"))` in Python.
-        let packed = b"x\x9cKL\x84\x00\x00\r\xac\x03\t";
-        let mut text = [0; 8];
-        for _ in 0..2 {
-            assert!(unpack(packed, &mut text));
-            assert_eq!(&text, b"aaaaaaaa");
-            assert!(!unpack(packed, &mut [0; 7]));
-            assert!(!unpack(packed, &mut [0; 9]));
-            assert!(!unpack(&packed[..5], &mut text));
-            assert!(!unpack(b"", &mut text));
-            // More can follow, as in a pack.
-            assert!(unpack(&[packed, &b"more"[..]].concat(), &mut text));
-            // One bit is wrong.
-            let mut wrong = *packed;
-            wrong[10] ^= 1;
-            assert!(!unpack(&wrong, &mut text));
-        }
+    fn a_file_in_memory() {
         let project = Project::new(&[("empty", ""), ("a", "text")]);
         let map = |name: &str| map(&project.root().path().join(name));
         assert!(map("empty").is_none() && map("nothing").is_none());

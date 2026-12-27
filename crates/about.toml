@@ -40,6 +40,12 @@ dragonbox_ecma.clarify = { license = "Apache-2.0 WITH LLVM-exception", files = [
     { path = "LICENSE-Apache2-LLVM", checksum = "624d724f544656ff2f965b3b41e3050133fa042d80292a05330c786a12808cb9" },
 ] }
 
+# The crate has one licence, and the library in C inside of it another.
+libdeflate-sys.clarify = { license = "Apache-2.0 AND MIT", files = [
+    { license = "Apache-2.0", path = "LICENSE", checksum = "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2" },
+    { license = "MIT", path = "libdeflate/COPYING", checksum = "4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a" },
+] }
+
 # It asks for the notices of everybody who has worked on it.
 granit-parser.clarify = { license = "MIT", files = [
     { path = "LICENSE", checksum = "1af262e6647807eecaec988ecf2b783fb8fdbdecba396d582c1aab90615f6845" },
