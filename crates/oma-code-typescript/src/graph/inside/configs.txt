@@ -163,3 +163,16 @@ import "../referred/b"; import "@/c";
 import "@/c"; import "@/d";
 === referred/c.ts
 === referred/d.ts
+=== shop/tsconfig.json
+{
+  "files": ["../packages/made/src/cart.ts"],
+  "compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "paths": {"@/*": ["./*"]}}
+}
+=== shop/total.ts
+=== packages/made/package.json
+{"name": "@acme/made", "main": "./dist/cart.js"}
+=== packages/made/tsconfig.json
+{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "paths": {"@/*": ["./src/*"]}}}
+=== packages/made/src/cart.ts
+import "@/total";
+=== packages/made/src/total.ts

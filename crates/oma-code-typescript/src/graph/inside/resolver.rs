@@ -25,7 +25,7 @@ struct Loading {
 
 /// What it says about import paths without a dot in front.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Naming {
+pub struct Naming {
     loading: Loading,
     /// See [`Config::number_of_paths`].
     paths: Option<usize>,
@@ -160,6 +160,11 @@ impl<'f, 'q> Resolver<'f, 'q> {
             far: far.clone(),
             naming,
         }
+    }
+
+    /// Imports lead to the same files for all configs that say the same here.
+    pub fn naming(&self) -> &Rc<Naming> {
+        &self.naming
     }
 
     /// The import that the compiler adds to files with tags.

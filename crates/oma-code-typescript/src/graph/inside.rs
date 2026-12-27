@@ -23,17 +23,62 @@ use crate::own::without_file_ending;
 use crate::statements::{Reader, Token};
 use crate::ways::Followed;
 
+mod census;
 mod resolver;
 mod rivals;
 mod runs;
 
+pub use census::Census;
+use census::FEW;
 pub use resolver::Shared;
 use resolver::{Import, Resolver};
 pub use rivals::{Rivals, can_count};
 pub use runs::Runs;
 
-/// Projects by their config, and by whether only their own files count.
-pub type Projects<T> = RefCell<HashMap<(Option<String>, bool), T>>;
+/// A project by its config, and by whether only its own files count.
+type Home = (Option<String>, bool);
+pub type Projects<T> = RefCell<HashMap<Home, T>>;
+
+/// So many files are kept in the orders of all projects together. In a large repository the orders of all projects would
+/// take more memory than a question has, and it costs little to make one again.
+const MOST_STOPS: usize = 1 << 20;
+
+/// How the compiler goes through the projects about which somebody has asked last.
+#[derive(Default)]
+pub struct Orders {
+    /// With each comes when that was, by the number of the question.
+    known: HashMap<Home, (Rc<Order>, u64)>,
+    asked: u64,
+    /// So many times somebody has gone through a project with only its own files.
+    alone: usize,
+}
+
+impl Orders {
+    fn get(&mut self, project: &Home) -> Option<Rc<Order>> {
+        self.asked += 1;
+        let (order, asked) = self.known.get_mut(project)?;
+        *asked = self.asked;
+        Some(order.clone())
+    }
+
+    fn add(&mut self, project: Home, order: Rc<Order>) {
+        let most = (MOST_STOPS / order.stops.len().max(1)).max(2);
+        while self.known.len() >= most {
+            let oldest = self.known.iter().min_by_key(|(_, (_, asked))| *asked);
+            let Some(oldest) = oldest.map(|(project, _)| project.clone()) else {
+                break;
+            };
+            self.known.remove(&oldest);
+        }
+        self.alone += usize::from(project.1);
+        self.known.insert(project, (order, self.asked));
+    }
+
+    /// Is this one more than somebody should go through alone?
+    fn is_enough_without(&self, project: &Home) -> bool {
+        self.alone >= FEW && !self.known.contains_key(project)
+    }
+}
 
 /// How the compiler goes through the files of a project. It comes to a file, goes on to all that this one imports,
 /// and takes the file itself only then. Where it has been already, it does not go again.
@@ -163,6 +208,24 @@ impl Order {
     }
 }
 
+/// Who knows which files a project has?
+enum Having {
+    One(Rc<Order>),
+    /// The one with this number.
+    All(Rc<Census>, usize),
+}
+
+impl Having {
+    /// `is_sure`: it does not count that the project only can have the file.
+    fn has(&self, file: usize, is_sure: bool) -> bool {
+        match self {
+            Self::One(order) if is_sure => order.surely_has(file),
+            Self::One(order) => order.has(file),
+            Self::All(census, project) => census.has(*project, file, is_sure),
+        }
+    }
+}
+
 /// What holds in a project without an import.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ambient {
@@ -183,6 +246,7 @@ impl Graph<'_> {
         self.leads.take();
         self.meant.take();
         self.read.take();
+        self.census.take();
         self.shared.release();
     }
 
@@ -198,9 +262,7 @@ impl Graph<'_> {
         is_part: bool,
         file: &ProjectPath,
     ) -> Result<bool, Refusal> {
-        let number = self.files.binary_search(file);
-        let order = self.order(config, is_part)?;
-        Ok(number.is_ok_and(|number| order.has(number)))
+        self.knows(config, is_part, file, false)
     }
 
     /// The same without the files that it only can have, because nobody can read what its config says about some
@@ -214,9 +276,44 @@ impl Graph<'_> {
         is_part: bool,
         file: &ProjectPath,
     ) -> Result<bool, Refusal> {
+        self.knows(config, is_part, file, true)
+    }
+
+    fn knows(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+        file: &ProjectPath,
+        is_sure: bool,
+    ) -> Result<bool, Refusal> {
+        let having = self.having(config, is_part)?;
         let number = self.files.binary_search(file);
-        let order = self.order(config, is_part)?;
-        Ok(number.is_ok_and(|number| order.surely_has(number)))
+        Ok(number.is_ok_and(|number| having.has(number, is_sure)))
+    }
+
+    fn having(&self, config: Option<&str>, is_part: bool) -> Result<Having, Refusal> {
+        if let Some(config) = config.filter(|_| is_part) {
+            let project = (Some(config.to_owned()), true);
+            if self.orders.borrow().is_enough_without(&project) {
+                self.take_census()?;
+            }
+            if let Some(census) = &*self.census.borrow()
+                && let Some(project) = census.number(config)
+            {
+                return Ok(Having::All(census.clone(), project));
+            }
+        }
+        Ok(Having::One(self.order(config, is_part)?))
+    }
+
+    /// From now on all projects are known together.
+    fn take_census(&self) -> Result<(), Refusal> {
+        if self.census.borrow().is_none() {
+            let census = Census::new(self)?;
+            self.census.replace(Some(Rc::new(census)));
+            self.orders.take();
+        }
+        Ok(())
     }
 
     /// The files of a project with an import that can lead to every file, because nobody can read what its config says.
@@ -250,12 +347,11 @@ impl Graph<'_> {
 
     fn order(&self, config: Option<&str>, is_part: bool) -> Result<Rc<Order>, Refusal> {
         let project = (config.map(str::to_owned), is_part);
-        if let Some(known) = self.orders.borrow().get(&project) {
-            return Ok(known.clone());
+        if let Some(known) = self.orders.borrow_mut().get(&project) {
+            return Ok(known);
         }
         let order = Rc::new(Follower::new(self, config, is_part).follow()?);
-        let mut orders = self.orders.borrow_mut();
-        orders.insert(project, order.clone());
+        self.orders.borrow_mut().add(project, order.clone());
         Ok(order)
     }
 
@@ -503,7 +599,7 @@ impl Graph<'_> {
     }
 
     /// The configs of all projects that have one of these files. `leading` is what [`loading`](Self::loading)
-    /// says about them.
+    /// says about them. `is_sure`: it does not count that a project only can have one, see [`has`](Self::has).
     ///
     /// # Errors
     /// The question is over.
@@ -511,33 +607,60 @@ impl Graph<'_> {
         &self,
         files: &[ProjectPath],
         leading: &BTreeSet<ProjectPath>,
+        is_sure: bool,
     ) -> Result<BTreeSet<Rc<str>>, Refusal> {
-        let leading = self.numbers(leading);
-        let mut projects = BTreeSet::new();
-        for config in self.configs.projects() {
-            if self.begins(&config, &leading) && self.has_one(Some(&config), true, files)? {
-                projects.insert(Rc::from(config));
+        let numbers = files
+            .iter()
+            .filter_map(|file| self.files.binary_search(file).ok());
+        let numbers: Vec<_> = numbers.collect();
+        if self.census.borrow().is_none() {
+            let leading = self.numbers(leading);
+            let projects = self.configs.projects().into_iter();
+            let projects = projects.filter(|config| self.begins(config, &leading));
+            // One more is enough to know that there are many.
+            let projects: Vec<_> = projects.take(FEW + 1).collect();
+            if projects.len() <= FEW {
+                let mut found = BTreeSet::new();
+                for config in projects {
+                    let having = self.having(Some(&config), true)?;
+                    if numbers.iter().any(|file| having.has(*file, is_sure)) {
+                        found.insert(Rc::from(config));
+                    }
+                }
+                return Ok(found);
             }
+            self.take_census()?;
         }
-        Ok(projects)
+        let census = self.census.borrow();
+        let found = census
+            .iter()
+            .flat_map(|census| census.having_one(&numbers, is_sure));
+        Ok(found.cloned().collect())
     }
 
-    /// Does a project have one of these files? See [`has`](Self::has).
+    /// The first one of these projects that has a file. `is_sure` as for [`projects`](Self::projects).
     ///
     /// # Errors
     /// The question is over.
-    fn has_one(
+    pub fn one_with(
         &self,
-        config: Option<&str>,
-        is_part: bool,
-        files: &[ProjectPath],
-    ) -> Result<bool, Refusal> {
-        for file in files {
-            if self.has(config, is_part, file)? {
-                return Ok(true);
+        projects: &BTreeSet<Rc<str>>,
+        file: &ProjectPath,
+        is_sure: bool,
+    ) -> Result<Option<Rc<str>>, Refusal> {
+        let Ok(number) = self.files.binary_search(file) else {
+            return Ok(None);
+        };
+        if let Some(census) = &*self.census.borrow() {
+            let mut having = census.having(number, is_sure);
+            return Ok(having.find(|config| projects.contains(*config)).cloned());
+        }
+        for config in projects {
+            if self.having(Some(config), true)?.has(number, is_sure) {
+                return Ok(Some(config.clone()));
             }
         }
-        Ok(false)
+        Ok(None)
     }
 
     /// The numbers of these files, in their order.
@@ -651,10 +774,10 @@ impl Graph<'_> {
         if let Some(known) = self.around.borrow().get(&project) {
             return Ok(known.clone());
         }
-        let order = self.order(config, is_part)?;
+        let having = self.having(config, is_part)?;
         let is_there = |file: &&ProjectPath| {
             let number = self.files.binary_search(file);
-            number.is_ok_and(|number| order.surely_has(number))
+            number.is_ok_and(|number| having.has(number, true))
         };
         let files: BTreeSet<_> = self.ambient.iter().filter(is_there).collect();
         let speaking = files.iter().filter(|file| self.speaks_for_everyone(file));

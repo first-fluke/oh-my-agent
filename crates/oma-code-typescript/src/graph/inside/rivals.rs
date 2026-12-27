@@ -64,7 +64,7 @@ impl Graph<'_> {
             return Ok(None);
         }
         let leading = self.loading([own.clone()])?;
-        let projects = self.projects(slice::from_ref(own), &leading)?;
+        let projects = self.projects(slice::from_ref(own), &leading, false)?;
         let mut behind = BTreeMap::new();
         for file in files {
             let nearest = self.configs.of(file);

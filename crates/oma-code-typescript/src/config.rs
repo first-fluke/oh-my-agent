@@ -660,7 +660,7 @@ impl<'d> Configs<'d> {
 
     /// Does a project get the source of the package in this folder, also when a build makes something else of it for
     /// others? That is so in the package itself, and where the `paths` of a config lead to the source.
-    fn has_source(&self, project: Option<&str>, home: &Rc<str>) -> bool {
+    pub fn has_source(&self, project: Option<&str>, home: &Rc<str>) -> bool {
         let Some(project) = project else {
             return false;
         };
@@ -703,7 +703,8 @@ impl<'d> Configs<'d> {
         leads.collect()
     }
 
-    fn referred(&self, project: &str) -> Rc<BTreeSet<String>> {
+    /// The configs of all projects to which this one refers, also by way of others.
+    pub fn referred(&self, project: &str) -> Rc<BTreeSet<String>> {
         if let Some(known) = self.referred.borrow().get(project) {
             return known.clone();
         }
