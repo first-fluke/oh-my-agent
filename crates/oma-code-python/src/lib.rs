@@ -17,6 +17,7 @@ mod around;
 mod attributes;
 mod decorators;
 mod definition;
+mod dependents;
 mod diagnostics;
 mod environment;
 mod files;
@@ -48,8 +49,8 @@ mod values;
 mod walk;
 
 use oma_code_core::{
-    Answer, Context, Declaration, Engine, EngineStatus, Language, Look, Next, Place, ProjectPath,
-    Refusal, Symbol, Use,
+    Answer, Change, Context, Declaration, Engine, EngineStatus, Language, Look, Next, Place,
+    ProjectPath, Refusal, Symbol, Use,
 };
 
 /// As in the program, because it counts how much memory lies free.
@@ -104,6 +105,10 @@ impl Engine for Python {
         file: &ProjectPath,
     ) -> Result<bool, Refusal> {
         definition::means_module(context, places, file)
+    }
+
+    fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
+        dependents::dependents(context, changes)
     }
 
     fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {
