@@ -369,7 +369,7 @@ def markdown(told: dict) -> str:
     newest = told[versions[-1]]
     at_claim = [c for c in claims(newest) if c.get("decision") == "A"]
     lines = ["# The stored states, asked again", "", ABOUT, "",
-             f"Releases {' and '.join(versions)} of OMA. Attempts that count in the study, refused / all.", "", *by_task(entries, versions, told), "",
+             f"Releases {', '.join(versions[:-1])} and {versions[-1]} of OMA. Attempts that count in the study, refused / all.", "", *by_task(entries, versions, told), "",
              *sums(told, versions), "", *about_claims(told, versions), ""]
     if STUDIED in told:
         lines += old_answers(told[STUDIED])

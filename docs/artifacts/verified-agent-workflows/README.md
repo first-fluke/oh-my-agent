@@ -8,7 +8,7 @@ Materials for the tool paper on [OMA](https://github.com/first-fluke/oh-my-agent
 | [demo/](demo/README.md) | One task of the study to repeat on your own computer, without a model |
 | [protocol.md](protocol.md) | The rules by which OMA decides |
 
-All of this is about one release, `oh-my-agent@27.6.1` (tag `cli-v27.6.1`). [One analysis after the study](study/results-asked-again.md) asks a newer one. [The last section](#earlier-material-oma-20103) is about older material, for 20.10.3.
+All of this is about one release, `oh-my-agent@27.6.1` (tag `cli-v27.6.1`). [One analysis after the study](study/results-asked-again.md) asks two newer ones. [The last section](#earlier-material-oma-20103) is about older material, for 20.10.3.
 
 ## The study
 
@@ -41,7 +41,7 @@ This meets the bar that the design had set: at least 11 stale tasks and no contr
 | [results-overhead.md](study/results-overhead.md) | The time that OMA adds to a check, and the bytes that it stores |
 | [results-lost-line.md](study/results-lost-line.md) | An analysis after the study: what a lost line does to the patches of the other tasks |
 | [results-two-methods.md](study/results-two-methods.md) | Another one: what a check when the agent stops and what the pipeline tool DVC say about the recorded runs. DVC decides on all 16 tasks as OMA does |
-| [results-asked-again.md](study/results-asked-again.md) | A third one: what release 29.12.1 says about the recorded states. It refuses all 12 stale tasks and no control, and still every recorded claim that lists an open point |
+| [results-asked-again.md](study/results-asked-again.md) | A third one: what releases 29.12.1 and 29.15.1 say about the recorded states. Both refuse all 12 stale tasks and no control, and still every recorded claim that lists an open point |
 | [evidence/states.md](study/evidence/states.md) | Where the 410 labeled states come from |
 | [evidence/tables.md](study/evidence/tables.md) | Every number, made by a script from the records |
 | [DESIGN.md](study/DESIGN.md) | The design, its amendments before the first run, and all that happened after it ("Deviations") |

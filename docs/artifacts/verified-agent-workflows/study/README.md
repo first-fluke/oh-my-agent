@@ -8,7 +8,7 @@
 - [results-overhead.md](results-overhead.md): how much time OMA adds to a check, and how many bytes it stores.
 - [results-lost-line.md](results-lost-line.md): an analysis after the study. In S10, the delivered patch lost a line. The same loss would have broken 18 of the 37 patches that were right before it.
 - [results-two-methods.md](results-two-methods.md): another analysis after the study. What a check when the agent stops and what DVC say about the recorded runs. DVC decides on all 16 tasks as OMA does.
-- [results-asked-again.md](results-asked-again.md): a third analysis after the study. What release 29.12.1 of OMA says about the recorded states. It refuses all 12 stale tasks and no control, and still every recorded claim that lists an open point.
+- [results-asked-again.md](results-asked-again.md): a third analysis after the study. What releases 29.12.1 and 29.15.1 of OMA say about the recorded states. Both refuse all 12 stale tasks and no control, and still every recorded claim that lists an open point.
 - [evidence/states.md](evidence/states.md): where the 410 states come from that the oracle labeled, and which checks each method ran.
 
 ## Credential-free harness (stage 2a)
