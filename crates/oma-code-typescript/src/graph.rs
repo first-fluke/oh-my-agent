@@ -22,7 +22,7 @@ use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
 use crate::engine::{Parsed, tried};
-use crate::mixed::other_name;
+use crate::mixed::other_names;
 use crate::own::{Own, is_output, package, without_file_ending};
 use crate::parts;
 use crate::statements::{Comments, Reader, Token, in_name, line_end};
@@ -176,9 +176,10 @@ impl<'n> Sought<'n> {
 
     /// Has a file the name, in whatever way it writes it?
     fn is_in(&self, path: &ProjectPath, text: &str) -> bool {
-        let other = self.called.and_then(|name| other_name(path, name));
+        let called = self.called.into_iter();
+        let mut others = called.flat_map(|name| other_names(path, name));
         self.name.as_ref().is_some_and(|word| word.is_in(text))
-            || other.is_some_and(|other| text.contains(&other))
+            || others.any(|other| text.contains(&other))
     }
 }
 
@@ -1546,6 +1547,12 @@ impl<'q> Graph<'q> {
     /// can add to it, as with `declare module "./cart" { interface Cart { total: number } }`.
     pub fn adding_to(&self, name: &str) -> &[ProjectPath] {
         self.declared.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// The names of all that these files declare, each with its files.
+    pub fn declaring(&self) -> impl Iterator<Item = (&str, &[ProjectPath])> {
+        let all = self.declared.iter();
+        all.map(|(name, files)| (name.as_str(), files.as_slice()))
     }
 
     /// Does this file declare something for files that do not import it?

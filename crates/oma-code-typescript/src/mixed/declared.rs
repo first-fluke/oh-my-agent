@@ -16,6 +16,7 @@ use oma_code_core::ProjectPath;
 
 use super::attributes::{Attribute, attributes, name_of};
 use super::page::{behind, word_of_svelte};
+use super::tags::{Tags, Taker};
 use super::{outside, pieces, tag};
 use crate::pinned::{Kind, Part};
 use crate::role::Role;
@@ -105,7 +106,7 @@ pub struct Declared<'t> {
     module: &'t Tree,
     /// Can a declaration be missing in the trees, or be another one? That is so with a mistake.
     is_broken: bool,
-    /// Where the tags of the page and their attributes have their names.
+    /// Where the tags of the page have their names, and what components take.
     tags: Vec<Range<usize>>,
     /// What says which props a page of Vue has.
     props: Vec<Node<'t>>,
@@ -121,7 +122,13 @@ pub struct Declared<'t> {
 
 impl<'t> Declared<'t> {
     /// `script`: the module of the page that has its scripts. It can be the same one.
-    pub fn new(path: &'t ProjectPath, text: &'t str, script: &'t Tree, module: &'t Tree) -> Self {
+    pub fn new(
+        path: &'t ProjectPath,
+        text: &'t str,
+        tags: Tags,
+        script: &'t Tree,
+        module: &'t Tree,
+    ) -> Self {
         let kind = path.extension().unwrap_or_default();
         let mut page = Self {
             kind,
@@ -139,11 +146,12 @@ impl<'t> Declared<'t> {
             if piece.starts_with('<') {
                 page.tags.push(name_of(text, part.start));
                 let head = part.start..tag(text, part.start, is_svelte);
+                let is_taken = tags.taker(head.clone()) == Taker::Somebody;
                 for Attribute { name, value } in attributes(text, head, is_svelte) {
                     let called = &text[name.clone()];
                     let value = value.map_or("", |value| &text[value]);
                     page.others.extend(words(naming(called, value)));
-                    if !called.starts_with("{...") {
+                    if is_taken && !called.starts_with("{...") {
                         page.tags.push(name);
                     }
                 }
@@ -183,7 +191,10 @@ impl<'t> Declared<'t> {
                 let of = name.parent();
                 match of.child(Part::Name) == name {
                     // `declare global { interface Cart { total: number } }` adds to a type that everybody has.
-                    true => DECLARING.contains(&of.kind()) && !name.above().any(is_open),
+                    true => {
+                        let is_open = name.above().any(is_open) || self.is_inherited(name);
+                        DECLARING.contains(&of.kind()) && !is_open
+                    }
                     // Whichever variable it is, none is a member of something.
                     false => {
                         let text = name.text();
@@ -205,6 +216,24 @@ impl<'t> Declared<'t> {
                 let is_short = name.parent().kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT;
                 self.takes(object, &name.text()) && (!is_short || self.has_variable(name))
             }
+            _ => false,
+        }
+    }
+
+    /// Can a member that is declared by this name be that of another type, too? With `interface Props extends Cart` it can,
+    /// and in a class that extends or implements something.
+    fn is_inherited(&self, member: Node) -> bool {
+        let of = member.parent().parent();
+        match of.kind() {
+            Kind::INTERFACE_DECLARATION => {
+                // Two that are called the same and stand side by side are one.
+                let same = self.named.get(&*of.child(Part::Name).text());
+                let same = same.into_iter().flatten();
+                let same = same.filter(|one| one.parent() == of.parent());
+                let mut bases = same.flat_map(|one| bases(*one));
+                bases.any(|base| self.member(base, &member.text(), DEEP).is_none())
+            }
+            Kind::CLASS_DECLARATION | Kind::CLASS_EXPRESSION => bases(of).next().is_some(),
             _ => false,
         }
     }
@@ -368,18 +397,9 @@ impl<'t> Declared<'t> {
             if one.kind() == Kind::TYPE_ALIAS_DECLARATION {
                 return self.member(one.child(Part::Type), name, deep);
             }
-            let own = has_member(*one, name);
-            if own == Some(true) {
-                // What it extends can have one, too, but this is another one.
-                return own;
-            }
-            let bases = one.children();
-            let bases = bases.filter(|one| one.kind() == Kind::HERITAGE_CLAUSE);
-            let bases = bases.flat_map(Node::children).map(|base| {
-                let called = base.child(Part::Expression);
-                self.declared(&called.text(), name, deep.checked_sub(1)?)
-            });
-            any(bases.chain([own]))
+            // What it extends can have one, too. Then this is that one with another type.
+            let bases = bases(*one).map(|base| self.member(base, name, deep));
+            any(bases.chain([has_member(*one, name)]))
         }))
     }
 }
@@ -516,6 +536,13 @@ fn any(mut types: impl Iterator<Item = Option<bool>>) -> Option<bool> {
     types.try_fold(false, |found, one| Some(one? || found))
 }
 
+/// What an interface or a class extends or implements.
+fn bases(of: Node) -> impl Iterator<Item = Node> {
+    let clauses = of.children();
+    let clauses = clauses.filter(|one| one.kind() == Kind::HERITAGE_CLAUSE);
+    clauses.flat_map(Node::children)
+}
+
 /// Does what stands between these braces have a member with this name? With `[name: string]: number` nobody can say no.
 fn has_member(braces: Node, name: &str) -> Option<bool> {
     let is_it = |one: Node| {
@@ -550,6 +577,7 @@ mod tests {
         let names = places(&path, &text, &BTreeSet::from(["total"]));
         let reach = Reach {
             elements: false,
+            by_value: true,
             everyone: false,
         };
         let read = modules(&path, &source, &names, reach).unwrap().modules;
@@ -559,7 +587,8 @@ mod tests {
             .collect::<Vec<_>>();
         let mut found = BTreeSet::new();
         for (module, tree) in read.iter().zip(&trees) {
-            let page = Declared::new(&path, &text, &trees[0], tree);
+            let tags = Tags::new(&path, &text, reach);
+            let page = Declared::new(&path, &text, tags, &trees[0], tree);
             let places = module.places.iter();
             let places = places.map(|place| (source.from_utf16(place.start), place.end));
             found.extend(
@@ -592,8 +621,8 @@ mod tests {
             "interface Props { °total: number }\nconst props = defineProps<Props>(), sum = props.°total;",
             "type Props = Readonly<{ °total: number }>\ndefineProps<Partial<Props>>()",
             "interface Row { °total: number }\ntype Props = Row & { name: string }\ndefineProps<Props>()",
-            // What it extends can have the member, too, but this is another one.
-            "interface Props extends Cart { °total: number }\ndefineProps<Props>()",
+            "interface Row { °total?: number }\ninterface Props extends Row { °total: number }\ndefineProps<Props>()",
+            "interface Row { °total: number }\ninterface Props extends Partial<Row> { name: string }\ndefineProps<Props>()",
             "withDefaults(defineProps<{ °total?: number }>(), { °total: 1 })",
             "const { °total, cart: { total: sum } } = defineProps<{ °total: number; cart: Cart }>()",
             "const { °total: sum } = toRefs(defineProps<{ °total: number }>())",
@@ -609,6 +638,12 @@ mod tests {
             "defineProps<Props>()",
             "defineProps<{ name: string }>()",
             "interface Props extends Cart {}\ndefineProps<Props>()",
+            // This is the member of the other type, only with another type.
+            "interface Props extends Cart { total: number }\ndefineProps<Props>()",
+            "interface Props { total: number }\ninterface Props extends Cart {}\ndefineProps<Props>()",
+            "interface Row extends Cart { name: string }\ninterface Props extends Row { total: number }\ndefineProps<Props>()",
+            "type Row = Cart & { name: string }\ninterface Props extends Row { total: number }\ndefineProps<Props>()",
+            "interface Props extends Omit<Cart, \"sum\"> { total: number }\ndefineProps<Props>()",
             "type Props = { °total: number } & Cart\ndefineProps<Props>()",
             "type Props = { [name: string]: number }\ndefineProps<Props & { °total: number }>()",
             "type Props = Props\ndefineProps<Props>()",
@@ -662,11 +697,16 @@ mod tests {
             "const row: Cart = { total: 1 };",
             "const row = { total: 1 };",
             "class Row { °total = 1 }",
+            "function show() { interface Row { °total: number } }",
             "const °total = 1; const row: { °total: number } = { °total };",
             "import { total } from \"./cart\"; const row: { °total: number } = { total };",
             "import { toRefs } from \"./refs\"; const { total } = toRefs(row as { °total: number });",
             // It adds to a type that everybody has.
             "declare global { interface Cart { total: number } }",
+            // These are the member of another type, too.
+            "class Row implements Cart { total = 1 }",
+            "class Row extends Basket { get total() { return super.total; } }",
+            "interface Row extends Cart { total: 1 }\nconst show = (row: Row) => row.total;",
         ] {
             vue(script, "");
         }
@@ -819,6 +859,16 @@ mod tests {
             (
                 "cart.astro",
                 "---\nconst { total } = Astro.props;\n---\n<p>{°total}</p>",
+            ),
+            (
+                "cart.svelte",
+                "<script lang=\"ts\">interface Row extends Cart { total: 1 }\
+                 let { total }: Row = $props();</script>{°total}",
+            ),
+            (
+                "cart.astro",
+                "---\ninterface Props extends Cart { total: number }\nconst { total } = Astro.props;\n\
+                 const sum = Astro.props.total;\n---\n<p>{°total}</p>",
             ),
             (
                 "cart.mdx",

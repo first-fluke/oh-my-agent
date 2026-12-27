@@ -1,0 +1,63 @@
+=== package.json
+{ "name": "shop" }
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "noEmit": true
+  }
+}
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+  key: string; // is:Cart/key
+}
+export interface Row {
+  size: number; // is:Row/size
+}
+=== src/vue.ts
+import type { Cart } from "./cart";
+declare module "vue" {
+  interface HTMLAttributes extends Partial<Cart> {
+    wide?: boolean; // is:HTMLAttributes/wide
+  }
+}
+=== src/app.d.ts
+import type { Row } from "./cart";
+declare global {
+  namespace svelteHTML {
+    interface HTMLAttributes<T> {
+      tall?: boolean; // is:HTMLAttributes/tall
+    }
+  }
+  namespace astroHTML.JSX {
+    interface HTMLAttributes extends Row {
+      flat?: boolean; // is:HTMLAttributes/flat
+    }
+  }
+}
+=== src/Page.vue
+<script setup lang="ts">
+const a = 1;
+</script>
+<template>
+  <p total="1"></p> <!-- open:Cart/total -->
+  <p :total="1"></p> <!-- open:Cart/total -->
+  <p aria-total="1"></p>
+  <p :key="1"></p> <!-- open:Cart/key -->
+  <p wide></p> <!-- open:HTMLAttributes/wide -->
+</template>
+=== src/Page.svelte
+<script lang="ts">
+  let a = 1;
+</script>
+<p total={1}></p> <!-- open:Cart/total -->
+<p aria-total={1}></p>
+<p tall></p> <!-- open:HTMLAttributes/tall -->
+=== src/Page.astro
+---
+const a = 1;
+---
+<p total={1}></p> <!-- open:Cart/total -->
+{a && <p total={1}></p>} <!-- open:Cart/total -->
+<p size={1}></p> <!-- open:Row/size -->
+{a && <p flat></p>} <!-- open:HTMLAttributes/flat -->

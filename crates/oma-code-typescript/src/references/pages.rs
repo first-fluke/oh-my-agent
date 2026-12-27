@@ -12,14 +12,17 @@ use std::ops::Range;
 use oma_code_core::{Open, ProjectPath, SourceText, Why};
 
 use super::{Around, Search};
+use crate::doubt::{is_element, is_of_element};
 use crate::engine::Failure;
-use crate::graph::is_mixed;
+use crate::graph::{Graph, is_mixed};
 use crate::judge::Places;
-use crate::mixed::{self, Declared, Reach};
+use crate::mixed::{self, Declared, Reach, Tags};
 use crate::names::Names;
 use crate::pinned::{Kind, Part};
 use crate::program::Compiler;
+use crate::role::Role;
 use crate::statements::DEFAULT;
+use crate::subject::Subject;
 use crate::tree::{Node, Tree};
 
 const FOREIGN: &str = "only the compiler of the framework understands this file";
@@ -89,20 +92,26 @@ impl Search<'_> {
     }
 
     /// The names of the symbol that are open in files of frameworks. Those for which nothing there says where they come
-    /// from are left to [`unimported`](Self::unimported). `is_member`: the symbol is a member of a type or an object.
+    /// from are left to [`unimported`](Self::unimported).
     pub(super) fn pages(
         &self,
         compiler: &mut Compiler,
         around: Around,
         names: &Names,
-        is_member: bool,
+        subject: &Subject,
     ) -> Result<Vec<Open>, Failure> {
         let files = names.files.difference(&names.unimported);
-        let files = files.filter(|file| is_mixed(file));
+        let files = files.filter(|file| is_mixed(file)).collect::<Vec<_>>();
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
+        let by_value = subject.is_member || names.as_property;
         let reach = Reach {
-            elements: names.for_everyone || around.graph.has_elements(),
+            elements: by_value && self.has_elements(compiler, around.graph, names, subject)?,
+            by_value,
             everyone: names.for_everyone,
         };
+        let files = files.into_iter();
         let pages = self.write_pages(compiler, files.clone(), names, reach);
         let mut open = pages.left;
         open.extend(pages.unread);
@@ -120,15 +129,16 @@ impl Search<'_> {
                 let runs = |node: Node| reach.everyone && is_run(&text, node, &pages.runs[home]);
                 let named = places
                     .iter()
-                    .filter(|place| !is_read || can_be_code(&file.tree, place, &runs));
+                    .filter(|place| !is_read || can_be_code(&file.tree, place, reach, &runs));
                 let named = named.map(|place| (text.from_utf16(place.start), place.end));
                 let mut named: Vec<_> = named.collect();
-                if is_member && !named.is_empty() {
+                if subject.is_member && !named.is_empty() {
                     let script = match &pages.scripts[home] {
                         script if script == module => file.clone(),
                         script => compiler.tree_of(script)?,
                     };
-                    let page = Declared::new(home, text.as_str(), &script.tree, &file.tree);
+                    let tags = Tags::new(home, text.as_str(), reach);
+                    let page = Declared::new(home, text.as_str(), tags, &script.tree, &file.tree);
                     named.retain(|(at, end)| !page.has(*at, *end));
                 }
                 open.extend(named.into_iter().map(|(at, _)| (home, at)));
@@ -142,6 +152,30 @@ impl Search<'_> {
     }
 }
 
+impl Search<'_> {
+    /// Can a member be something that an element of the browser takes, like the `title` of `<p title="1">`? The types
+    /// of the framework say what it takes. So the member has to belong to one of these, or a file of the repository gives
+    /// them the members of another type: `declare module "vue" { interface HTMLAttributes extends Cart {} }`.
+    fn has_elements(
+        &self,
+        compiler: &Compiler,
+        graph: &Graph,
+        names: &Names,
+        subject: &Subject,
+    ) -> Result<bool, Failure> {
+        let declared = compiler.tree_of(&subject.file)?;
+        let name = declared.tree.name_at(subject.end);
+        let mut around = name.above().map(|of| of.child(Part::Name).text());
+        let is_one = around.any(|of| mixed::is_of_elements(&of));
+        let gives = |(name, files): (&str, &[ProjectPath])| {
+            let extends = |file| mixed::extends(self.texts.text(file).as_str(), name);
+            mixed::is_of_elements(name) && files.iter().any(extends)
+        };
+        let is_wide = names.for_everyone;
+        Ok(is_one || graph.has_elements() || is_wide && graph.declaring().any(gives))
+    }
+}
+
 /// Did the compiler see the statement that ends every module? It does not behind a comment or a text without an end.
 fn is_read(tree: &Tree) -> bool {
     let root = tree.root();
@@ -149,11 +183,19 @@ fn is_read(tree: &Tree) -> bool {
     statements.any(|one| one.kind() == Kind::EXPORT_DECLARATION && one.end() == root.end())
 }
 
-/// Can a name at this place of a module be code? `runs`: can somebody run this text?
-fn can_be_code(tree: &Tree, place: &Range<u32>, runs: &dyn Fn(Node) -> bool) -> bool {
+/// Can a name at this place of a module be code that means the symbol? `runs`: can somebody run this text?
+fn can_be_code(tree: &Tree, place: &Range<u32>, reach: Reach, runs: &dyn Fn(Node) -> bool) -> bool {
     // Behind a mistake the tree can lack what stands there.
-    if !tree.name_at(place.end).is_missing() || tree.has_mistake_in(0..place.end) {
+    if tree.has_mistake_in(0..place.end) {
         return true;
+    }
+    let name = tree.name_at(place.end);
+    if !name.is_missing() {
+        // What stands in the tags of a page is written with [`Tags`], and this is one in braces.
+        return match Role::of(name) {
+            Role::Attribute(all) => reach.by_value && (reach.elements || !is_plain(all)),
+            _ => reach.elements || !is_element(name) || name.text().contains('-'),
+        };
     }
     let text = tree.text_at(place.start);
     let tag = text.parent().child(Part::OpeningElement);
@@ -162,6 +204,16 @@ fn can_be_code(tree: &Tree, place: &Range<u32>, runs: &dyn Fn(Node) -> bool) -> 
         return is_script(tag);
     }
     !text.is_missing() && runs(text)
+}
+
+/// Are these the attributes of an element that only the browser knows, and not one with a class of its own?
+fn is_plain(attributes: Node) -> bool {
+    let tag = attributes.parent().child(Part::TagName).text();
+    let has_class = |one: Node| one.child(Part::Name).text() == "is";
+    is_of_element(attributes)
+        && !tag.contains('-')
+        && tag != "slot"
+        && !attributes.children().any(has_class)
 }
 
 /// Is it the tag of a script?

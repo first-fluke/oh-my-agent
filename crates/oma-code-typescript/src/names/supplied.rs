@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::{Finder, Names};
 use crate::disk::{bare, name};
 use crate::graph::{Modules, is_mixed};
-use crate::mixed::other_name;
+use crate::mixed::other_names;
 use crate::own::package;
 use crate::statements::{DEFAULT, Reader, Token, in_name};
 
@@ -93,10 +93,8 @@ impl Finder<'_> {
         let word = Word::new(name, Language::TypeScript);
         for file in files {
             let text = self.texts.text(file);
-            let other = other_name(file, name);
-            if !word.is_in(text.as_str())
-                && !other.is_some_and(|other| text.as_str().contains(&other))
-            {
+            let mut others = other_names(file, name).into_iter();
+            if !word.is_in(text.as_str()) && !others.any(|other| text.as_str().contains(&other)) {
                 continue;
             }
             let file = *file;

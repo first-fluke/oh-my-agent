@@ -29,6 +29,7 @@ impl Search<'_> {
     ) -> Result<Vec<Open>, Failure> {
         let reach = Reach {
             elements: true,
+            by_value: false,
             everyone: names.for_everyone,
         };
         let pages = self.write_pages(compiler, names.unimported.iter(), names, reach);

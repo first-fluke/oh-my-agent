@@ -45,12 +45,27 @@ const add = (total: number) => total + 1;
 </template>
 === src/Another.vue
 <script setup lang="ts">
-interface Props extends CartProps { total: number }
+interface Props extends CartProps { total: number } // open:Cart/total
 defineProps<Props>();
 </script>
 <template>
-  <p>{{ total }}</p>
+  <p>{{ total }}</p> <!-- open:Cart/total -->
 </template>
+=== src/Lower.vue
+<script setup lang="ts">
+// What a lower type declares is the member of the upper one, too.
+class One implements CartProps { total = 1 } // open:Cart/total
+class Two extends One { get total() { return super.total + 1; } } // open:Cart/total
+interface Three extends CartProps { sum: number }
+interface Four extends Three { total: number } // open:Cart/total
+type Five = CartProps & { sum: number };
+interface Six extends Omit<Five, "sum"> { total: number } // open:Cart/total
+const save = (four: Four, six: Six) => four.total + six.total; // open:Cart/total
+// This one is of the page alone, whatever it extends.
+interface Own { total?: number }
+interface Seven extends Required<Own> { total: 7 }
+const show = (seven: Seven) => seven.total;
+</script>
 === src/Both.vue
 <script setup lang="ts">
 defineProps<{ total: number } & CartProps>();
@@ -114,6 +129,18 @@ const = {
   let { total }: CartProps = $props(); // open:Cart/total
 </script>
 <p>{total}</p>
+=== src/Lower.svelte
+<script lang="ts">
+  interface Props extends CartProps { total: number } // open:Cart/total
+  let { total }: Props = $props(); // open:Cart/total
+</script>
+<p>{total}</p>
+=== src/Lower.astro
+---
+interface Props extends CartProps { total: number } // open:Cart/total
+const { total } = Astro.props; // open:Cart/total
+---
+<p>{total} of {Astro.props.total}</p> <!-- open:Cart/total -->
 === src/Own.astro
 ---
 interface Props { total: number; rows: any[] }

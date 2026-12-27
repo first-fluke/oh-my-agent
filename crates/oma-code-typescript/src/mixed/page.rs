@@ -11,6 +11,7 @@ use oma_code_core::{ProjectPath, SourceText};
 
 use super::attributes::{Attribute, attributes, can_run, name_of};
 use super::module::{Canvas, GENERIC_TAIL, Modules, TAIL};
+use super::tags::{Tags, Taker};
 use super::{Reach, braces, outside, pieces, tag};
 use crate::statements::{Reader, Token};
 
@@ -28,6 +29,7 @@ pub fn page<'n>(
         text,
         names,
         reach,
+        tags: Tags::new(path, text, reach),
         is_svelte,
         is_markdown: kind == "mdx",
         canvas: Canvas::new(source),
@@ -67,6 +69,7 @@ struct Page<'t> {
     text: &'t str,
     names: &'t BTreeMap<usize, &'t str>,
     reach: Reach,
+    tags: Tags<'t>,
     is_svelte: bool,
     is_markdown: bool,
     canvas: Canvas<'t>,
@@ -167,26 +170,18 @@ impl Page<'_> {
             true => part.start..tag(text, part.start, is_svelte),
             false => part.clone(),
         };
-        let attributes = || attributes(text, head.clone(), is_svelte);
-        // `<cart>` is an element of the browser, but `<cart.Total>` is not.
-        let is_small = tag_name.starts_with(|sign: char| sign.is_ascii_lowercase());
-        let is_element = is_small && !tag_name.contains(['.', ':']);
-        // The attributes of `<cart-view>` and `<b is="cart-view">` can be properties of a class, and a component says
-        // what its slots have.
-        let is_own = tag_name.contains('-')
-            || tag_name == "slot"
-            || attributes().any(|one| &text[one.name] == "is");
-        // Only the browser says what the attributes of this one are.
-        let is_plain = is_element && !is_own && !self.reach.elements;
+        let taker = self.tags.taker(head.clone());
         if self.names.range(own.clone()).next().is_some() {
-            if !is_element {
+            if !self.tags.is_element(tag_name) {
                 self.canvas.put(own.start - 1, ";");
                 self.canvas.put(own.start, tag_name);
             } else if !self.reach.elements {
                 self.is_text(own);
             }
         }
-        for Attribute { name, value } in attributes() {
+        for attribute in attributes(text, head.clone(), is_svelte) {
+            let settled = self.tags.settled(taker, &attribute, self.names);
+            let Attribute { name, value } = attribute;
             let called = &text[name.clone()];
             if called.starts_with('{') {
                 // `{...{ onclick: "total()" }}`
@@ -195,9 +190,16 @@ impl Page<'_> {
                 self.expression(name, Around::Tag);
                 continue;
             }
-            // `use:total` and `bind:total` of Svelte say more than the attribute `total` of an element does.
-            if is_plain && !called.contains(':') {
-                self.is_text(name);
+            self.texts.extend(settled);
+            let code = self.tags.code(called, value.is_some());
+            let has_code = code.is_some();
+            // `bind:total` of a component is a prop of it, too.
+            if let Some(code) = code
+                && !(called.starts_with("bind:") && taker == Taker::Somebody)
+            {
+                let code = name.start + code.start..name.start + code.end;
+                self.canvas.put(code.start - 1, ";");
+                self.canvas.put(code.start, &text[code]);
             }
             let Some(value) = value else { continue };
             let word = called.split_once(':').map(|(word, _)| word);
@@ -209,7 +211,9 @@ impl Page<'_> {
                 self.generic.take_generic(value);
             } else if text[..value.start].ends_with(['"', '\'']) {
                 let runs = self.reach.everyone && can_run(called, &text[value.clone()]);
-                self.quoted(value, !is_plain || called == "slot", runs);
+                // `use:sort="total"` is for the function `sort`.
+                let has_type = taker == Taker::Somebody || has_code || called == "slot";
+                self.quoted(value, has_type, runs);
             } else if text[value.clone()].starts_with('{') {
                 self.expression(value, Around::Equals);
             } else if text[value.clone()].starts_with('`') {
@@ -320,6 +324,7 @@ mod tests {
     /// Only those who import the symbol know it.
     const REACH: Reach = Reach {
         elements: false,
+        by_value: true,
         everyone: false,
     };
 
@@ -385,12 +390,13 @@ mod tests {
     fn texts_that_can_be_a_name() {
         let everyone = Reach {
             elements: true,
+            by_value: true,
             everyone: true,
         };
         for (tag, open, run) in [
             ("<b total=\"1\" a=\"total\" b='a total c' />", 0, 3),
             ("<b slot=\"total\" slot=\"a total c\" />", 1, 2),
-            ("<slot total=\"1\" a=\"total\" b=\"a total c\" />", 2, 3),
+            ("<slot total=\"1\" a=\"total\" b=\"a total c\" />", 0, 2),
             ("<a-b total=\"1\" a=\"total\" b=\"a total c\" />", 2, 3),
             ("<b is=\"c\" total a=\"total\" b=\"a total c\" />", 2, 3),
             ("<Cart total=\"1\" a=\"total\" b=\"a total c\" />", 2, 3),
@@ -480,13 +486,11 @@ mod tests {
         let wanted = [";{0, render} ;{0, render()}"];
         assert_eq!(read("cart.svelte", "render", text), wanted);
         // These are code without a value of their own.
-        for tag in [
-            "<b use:total />",
-            "<b class:total />",
-            "<Cart bind:total />",
-        ] {
-            let wanted = &tag[tag.find("total").unwrap()..];
-            assert_eq!(read("cart.svelte", "total", tag), [wanted], "{tag}");
+        for tag in ["<b use:total />", "<b class:total />", "<b bind:total />"] {
+            assert_eq!(read("cart.svelte", "total", tag), [";total"], "{tag}");
         }
+        // And this is what the component has, too.
+        let tag = "<Cart bind:total />";
+        assert_eq!(read("cart.svelte", "total", tag), ["total />"], "{tag}");
     }
 }
