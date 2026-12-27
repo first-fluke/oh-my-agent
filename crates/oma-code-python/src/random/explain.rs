@@ -2,6 +2,7 @@
 //! A missing use or a new doubt always needs review.
 
 mod elsewhere;
+mod forwarded;
 mod tests;
 mod text;
 
@@ -88,7 +89,10 @@ pub(super) fn reason(
                 && !tokens.in_pattern(token)
                 && tokens.is(token, &asked.name) =>
         {
-            parameter(&origins, &read, tokens.called(token)?, &asked, found)
+            let called = tokens.called(token)?;
+            parameter(&origins, &read, called, &asked, found).or_else(|| {
+                (!found).then(|| forwarded::parameter(&origins, &read, called, &asked))?
+            })
         }
         (Why::Text, _) if tokens.kind(token) == Some(Kind::Text) => text(
             &files,
@@ -98,7 +102,8 @@ pub(super) fn reason(
             &asked,
             found,
         )
-        .and_then(settled),
+        .and_then(settled)
+        .or_else(|| (!found).then(|| outside(&files, &origins, &read, token, &asked))?),
         _ => None,
     }
 }
@@ -249,6 +254,59 @@ fn parameter(
     Some(format!(
         "keyword for the parameter declared at {}:{declared}",
         spot.path
+    ))
+}
+
+/// Ask ty about `fp.name` in place of `hasattr(fp, "name")`. A declaration
+/// outside the project on a library object cannot be the asked member.
+fn outside(
+    files: &Files,
+    origins: &Origins,
+    read: &Read,
+    token: usize,
+    asked: &Asked,
+) -> Option<String> {
+    let tokens = &read.tokens;
+    let open = tokens.bracket(token)?;
+    let called = open.checked_sub(1)?;
+    let Scope::Member(owner) = &asked.scope else {
+        return None;
+    };
+    if !tokens.is(open, "(")
+        || tokens.kind(open + 1) != Some(Kind::Name)
+        || origins.at(read, called) != Origin::Foreign("builtins.hasattr".to_owned())
+        || tokens.before(called) == "."
+        || token != open + 3
+        || !tokens.is(open + 2, ",")
+        || !tokens.is(token + 1, ")")
+    {
+        return None;
+    }
+    let source = tokens.source().as_str();
+    let name = &source[tokens.content(token)];
+    let values = Values::new(origins);
+    let Value::Outside(class) = values.named(read, open + 1)? else {
+        return None;
+    };
+    let mut classes = owner.declared().iter().chain(&asked.kin.below.classes);
+    if name != asked.name || !classes.all(|class| values.has_only_project_bases(class)) {
+        return None;
+    }
+    let mut text = source.to_owned();
+    let start = tokens.range(called).start;
+    let object = tokens.text(open + 1);
+    text.replace_range(
+        start..tokens.range(token + 1).end,
+        &format!("{object}.{name}"),
+    );
+    let spot = Spot::new(&read.path, start + object.len() + 1);
+    let places = declared(files, &read.path, text, &[spot])?.pop()?;
+    if places.is_empty() || !places.iter().all(|one| matches!(one, Target::Outside(..))) {
+        return None;
+    }
+    Some(format!(
+        "{class}.{name} leads to {}",
+        text::shown(files, &places)
     ))
 }
 

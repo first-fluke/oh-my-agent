@@ -154,6 +154,41 @@ impl Values<'_, '_> {
         None
     }
 
+    /// An external declaration can also be overridden by a class in the project.
+    #[cfg(test)]
+    pub fn has_only_project_bases(&self, class: &Spot) -> bool {
+        self.line(class)
+            .is_some_and(|line| line.iter().all(|base| matches!(base, Base::Own(_))))
+    }
+
+    /// For the comparison, the explicit constructors in method resolution order up to
+    /// the first base whose implementation we cannot read.
+    #[cfg(test)]
+    pub fn constructors(&self, class: &Spot) -> Option<Vec<Spot>> {
+        if !self.makes_itself(class) {
+            return None;
+        }
+        let mut constructors = Vec::new();
+        for base in self.line(class)?.iter() {
+            let Base::Own(base) = base else {
+                break;
+            };
+            let read = self.origins.read(&base.path)?;
+            let tokens = &read.tokens;
+            if !tokens.decorators(tokens.at(base.offset)?).is_empty() {
+                break;
+            }
+            match self.own(base, "__init__")?.declared[..] {
+                [] => {}
+                [at] if tokens.before(at) == "def" && tokens.decorators(at).is_empty() => {
+                    constructors.push(self.spot(&read, at));
+                }
+                _ => break,
+            }
+        }
+        Some(constructors)
+    }
+
     /// Signature.bind and bind_partial take the keywords of the inspected callable.
     pub fn inspected(&self, read: &Read, called: usize) -> Option<Value> {
         let method = read.tokens.text(called);
