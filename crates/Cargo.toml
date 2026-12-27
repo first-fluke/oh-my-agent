@@ -10,6 +10,11 @@ members = [
   "oma-code-ty",
   "oma-code-typescript",
 ]
+exclude = ["vendor"]
+
+# `ty` keeps everything in tables of `salsa`. This is the same crate with smaller ones: see README.md.
+[patch.crates-io]
+salsa = { path = "vendor/salsa" }
 
 [workspace.package]
 version = "0.3.3"

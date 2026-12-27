@@ -21,6 +21,7 @@ brought, and `oma code check` asks it what is wrong in a Dart package: see
 | `oma-code-ty` | The parts of `ty` that it asks |
 | `oma-code-dart` | The same with a resolver of our own, and diagnostics with the project's SDK |
 | `oma-code-memory` | The allocator of the program |
+| `vendor/salsa` | A copy of the crate in which `ty` keeps what it knows, with smaller tables, see below [Release](#release) |
 
 ## Rules
 
@@ -759,6 +760,13 @@ which the folder `ruff` of [`ty`](https://github.com/astral-sh/ty) leads at the 
 `Cargo.toml` and `oma-code-ty/Cargo.toml` in place of the old one. The version belongs into `VERSION` in
 `oma-code-ty/src/lib.rs`. The crates are made for Ruff alone and can change with every version. Only this crate names them,
 and `python.rs` in `oma-code-syntax` the parser. The known questions show whether the answers are the same.
+
+`ty` keeps all that it knows in tables of [`salsa`](https://github.com/salsa-rs/salsa). That crate makes them for a program
+that runs for days on every processor, and after one question most of their room is still empty. So `vendor/salsa` is a
+copy with two smaller numbers, and `Cargo.toml` puts it in the place of the published crate. Nobody edits the copy:
+`vendor/salsa.sh` makes it from that crate and `vendor/salsa.patch`, and CI makes it anew and compares. When `ty` needs
+another version of `salsa`, a test of `oma-code-ty` fails and says so. Then the version belongs into `vendor/salsa.sh`, with
+the `checksum` that it has in `Cargo.lock`. Without the patch the answers are the same and take more memory.
 
 In `oma-code.json`, `linux-x64-musl` and `linux-arm64-musl` are Linux without glibc, such as Alpine. They get the same
 program as `linux-x64` and `linux-arm64`.

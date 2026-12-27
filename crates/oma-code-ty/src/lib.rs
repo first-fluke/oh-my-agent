@@ -30,6 +30,9 @@ pub fn types(name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::Path;
+
     use super::*;
 
     #[test]
@@ -37,5 +40,35 @@ mod tests {
         let text = types("stdlib/builtins.pyi").unwrap();
         assert!(text.contains("class object:"), "{}", text.len());
         assert_eq!(types("stdlib/builtins.py"), None);
+    }
+
+    /// When the copy has another version than `ty` wants, Cargo takes the published crate and only warns.
+    #[test]
+    fn the_copy_of_salsa_is_used() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let read = |file| fs::read_to_string(folder.join(file)).unwrap();
+        let version = |package: &str| -> String {
+            let mut lines = package.lines();
+            let version = lines.find_map(|line| line.strip_prefix("version = "));
+            version.unwrap().trim_matches('"').to_owned()
+        };
+        let (copy, lock) = (
+            version(&read("vendor/salsa/Cargo.toml")),
+            read("Cargo.lock"),
+        );
+        let packages = lock.split("[[package]]\n");
+        let used: Vec<_> = packages
+            .filter(|package| package.starts_with("name = \"salsa\"\n"))
+            .collect();
+        for package in &used {
+            // Only what comes from elsewhere has a source.
+            assert!(
+                !package.contains("\nsource = "),
+                "`ty` needs salsa {}, and the copy in crates/vendor/salsa is {copy}. \
+                 At its end crates/README.md says how to renew it.",
+                version(package)
+            );
+        }
+        assert_eq!(used.len(), 1);
     }
 }

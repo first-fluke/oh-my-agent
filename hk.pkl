@@ -23,6 +23,8 @@ steps {
   ["rustfmt"] {
     dir = "crates"
     glob = "**/*.rs"
+    // Crates of others.
+    exclude = "vendor/**"
     condition = "exec_ok('cargo --version 2>&1')"
     check = "rustfmt --check --edition 2024 {{files}}"
     fix = "rustfmt --edition 2024 {{files}}"
