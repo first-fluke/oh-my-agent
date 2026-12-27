@@ -56,10 +56,19 @@ pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()
         arena: &arena,
         started: None,
         begun: None,
-        overlaid: Vec::new(),
+        overlaid: BTreeSet::new(),
     };
     let mut look = Some(first);
     while let Some(mut now) = look {
+        // An empty overlay would make a deleted library importable in the next batch.
+        // Only a file still on disk needs an empty text to stand in for its absence.
+        now.texts.retain(|path, text| {
+            if text.is_some() || context.root().absolute(path).is_file() {
+                return true;
+            }
+            check.texts.remove(path);
+            false
+        });
         check.texts.extend(now.take_texts());
         check.all = now.files.iter().map(|_| Checked::Excluded).collect();
         check.files = now.files;
@@ -78,8 +87,8 @@ struct Server<'a> {
     arena: &'a Arena,
     started: Option<Analyzer>,
     begun: Option<Setup<'a>>,
-    /// The files that it has only from us because nobody has installed the packages.
-    overlaid: Vec<&'a str>,
+    /// Earlier texts and the files made for packages that nobody has installed.
+    overlaid: BTreeSet<&'a str>,
 }
 
 impl<'a> Server<'a> {
@@ -105,12 +114,8 @@ impl<'a> Server<'a> {
         };
         let made = settings.made.iter();
         let made: Vec<_> = made.map(|file| (file.path, world.text(file))).collect();
-        let removed: Vec<_> = self
-            .overlaid
-            .iter()
-            .copied()
-            .filter(|path| !made.iter().any(|(now, _)| now == path))
-            .collect();
+        let overlaid = changed.iter().chain(&made).map(|(path, _)| *path).collect();
+        let removed: Vec<_> = self.overlaid.difference(&overlaid).copied().collect();
         if !removed.is_empty() {
             analyzer.remove_texts(&removed)?;
         }
@@ -120,10 +125,14 @@ impl<'a> Server<'a> {
         if !made.is_empty() {
             analyzer.set_texts(&made)?;
         }
-        self.overlaid = made.iter().map(|(path, _)| *path).collect();
+        self.overlaid = overlaid;
         // The server reads settings only when it begins.
-        let is_setup = |(path, _): &(&str, &str)| !path.ends_with(".dart");
-        if !yaml.is_empty() || !removed.is_empty() || changed.iter().chain(&made).any(is_setup) {
+        let setup = self
+            .overlaid
+            .iter()
+            .chain(&removed)
+            .any(|path| !path.ends_with(".dart"));
+        if !yaml.is_empty() || setup {
             analyzer.set_roots(&[])?;
             self.begun = None;
         }
