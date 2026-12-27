@@ -33,8 +33,8 @@ pub enum Value {
     Super(Spot),
     /// A function, and the class of the object that a method was taken from.
     Function(Spot, Option<Spot>),
-    /// A module of the project.
-    Module,
+    /// A module of the project, by its path without an ending.
+    Module(String),
     /// The callable inspected by `inspect.signature`.
     Signature(Box<Value>),
     /// Something in a package as it is there, by its whole name.
@@ -265,7 +265,7 @@ impl<'o, 'f> Values<'o, 'f> {
                 }
                 return self.joined(&there, &there.made(&name), is_far);
             }
-            Origin::Module(_) => return Some(Value::Module),
+            Origin::Module(there) => return Some(Value::Module(there)),
             Origin::Foreign(name) => {
                 let builtin = name.strip_prefix("builtins.");
                 // A number and a name that nobody knows are nothing of Python.

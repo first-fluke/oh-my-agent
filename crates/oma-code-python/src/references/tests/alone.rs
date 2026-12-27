@@ -427,8 +427,39 @@ fn imports_and_modules_held_by_classes() {
             ("app.py", &text),
         ]);
         assert!(needs_ty(&project, "shop/cart.py", "Item", 1), "{text}");
-        assert!(needs_ty(&project, "shop/cart.py", "Item/size", 2), "{text}");
+        // The text tells what an import gives to a class.
+        let is_told = text.contains("import Item");
+        let needs = needs_ty(&project, "shop/cart.py", "Item/size", 2);
+        assert_eq!(needs, !is_told, "{text}");
     }
+}
+
+/// An import in a class makes a member of it.
+#[test]
+fn a_class_that_another_one_imports() {
+    check(&[
+        ("shop/__init__.py", ""),
+        (
+            "shop/cart.py",
+            "class Item:\n    size = 3  # is:Item/size\nclass Other:\n    size = 3\n",
+        ),
+        (
+            "app.py",
+            r"
+class Cart:
+    from shop.cart import Item
+    from shop.cart import Item as Thing, Other as More
+    def price(self): return self.Item().size  # use:Item/size
+    def other(self): return self.Thing().size  # use:Item/size
+    def more(self): return self.More().size
+class Order(Cart):
+    def price(self): return super().Item().size  # use:Item/size
+Cart.Item().size  # use:Item/size
+Cart().Thing().size  # use:Item/size
+Cart.More().size
+",
+        ),
+    ]);
 }
 
 #[test]
@@ -1070,8 +1101,8 @@ cart = Cart()  # is:cart
             "test_cart.py",
             r"
 from unittest.mock import patch
-patch('shop.settings.size')  # open:Settings/size
-patch('shop.settings.show.other')  # open:Settings/show open:Cart/show
+patch('shop.settings.size')  # use:Settings/size
+patch('shop.settings.show.other')  # use:Settings/show
 patch('shop.state.add')  # open:Cart/add
 patch('shop.state.count')
 patch('shop.cart.count')
@@ -1095,7 +1126,7 @@ fn a_path_for_something_that_is_called_patch() {
         ),
         (
             "test_cart.py",
-            "def test_cart(client):\n    client.patch('shop.cart.cart.size')\n",
+            "def test_cart(client):\n    client.patch('shop.cart.cart.size')  # open:Cart/size\n    client.patch('/shop.cart/size')\n    client.patch('carts.cart.size')\n",
         ),
     ]);
 }
@@ -1626,4 +1657,264 @@ def run():
     Login(total=1)  # use:Login/total
 ",
     )]);
+}
+
+/// A name in front of the dot can stand for another module, or hold one.
+#[test]
+fn a_path_through_a_name_that_holds_a_module() {
+    check(&[
+        ("shop/tools.py", "def total(): ...  # is:total\nsize = 1\n"),
+        (
+            "shop/cart.py",
+            r"
+from . import tools
+from far import other
+class Cart:
+    backend = tools
+    either = tools if other else other
+    size = 1  # is:Cart/size
+    def __init__(self):
+        self.last = tools
+cart = Cart()  # is:cart
+backend = tools
+either = tools if other else other
+number = 1
+",
+        ),
+        (
+            "shop/__init__.py",
+            r"
+import sys
+from . import cart as basket, tools
+sys.modules['shop.crate'] = basket
+sys.modules['shop.far'] = tools
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+patch('shop.basket.cart.size')  # use:cart use:Cart/size
+patch('shop.basket.size')
+patch('shop.crate.cart.size')  # open:cart open:Cart/size
+patch('shop.far.total')  # open:total
+patch('shop.cart.backend.total')  # use:total
+patch('shop.cart.Cart.backend.total')  # use:total
+patch('shop.cart.cart.last.total')  # use:total use:cart
+patch('shop.cart.either.total')  # open:total
+patch('shop.cart.Cart.either.total')  # open:total
+patch('shop.cart.number.total')
+patch('shop.cart.Cart.size.total')  # use:Cart/size
+patch('shop.cart.backend.size')
+patch('shop.cart.Cart.backend.size')
+patch('far.cart.backend.total')
+show('shop.basket.cart.size')  # open:cart open:Cart/size
+show('basket.cart.size')
+show('cart.backend.total')  # open:total
+show('cart.backend.size')
+",
+        ),
+    ]);
+}
+
+/// The same with each other way to give something a module.
+#[test]
+fn a_path_through_a_name_that_gets_a_module() {
+    check(&[
+        ("shop/tools.py", "def total(): ...  # is:total\n"),
+        (
+            "shop/cart.py",
+            r"
+from . import tools
+from far import LazyLoader, lazy_import, make, wrap
+class Cart:
+    name, given = 1, tools
+    from . import tools as inside
+    @property
+    def held(self): return tools
+    @property
+    def loaded(self):
+        from . import tools as last
+        return last
+    def plain(self): return tools
+cart = Cart()
+if (walrus := tools): ...
+one, other = tools, 1
+for each in [tools]: ...
+lazy = LazyLoader('lazy', globals(), 'shop.tools')
+relative = lazy_import('.tools', __package__)
+wrapped = wrap(tools)
+made = make('tool')
+def run():
+    from . import tools as backend
+    here = tools
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+patch('shop.cart.Cart.inside.total')  # use:total
+patch('shop.cart.Cart.given.total')  # open:total
+patch('shop.cart.cart.held.total')  # open:total
+patch('shop.cart.cart.loaded.total')  # open:total
+patch('shop.cart.walrus.total')  # open:total
+patch('shop.cart.one.total')  # open:total
+patch('shop.cart.each.total')  # use:total
+patch('shop.cart.lazy.total')  # open:total
+patch('shop.cart.relative.total')  # open:total
+patch('shop.cart.wrapped.total')  # open:total
+patch('shop.cart.made.total')
+patch('shop.cart.cart.plain.total')
+patch('shop.cart.run.backend.total')
+patch('shop.cart.run.here.total')
+",
+        ),
+    ]);
+}
+
+/// An alias in a package and a file with the same name: the import that comes last counts, and the text does not say which one
+/// that is.
+#[test]
+fn a_path_through_an_alias_beside_a_file() {
+    check(&[
+        ("shop/__init__.py", "from . import cart as basket\n"),
+        (
+            "shop/cart.py",
+            r"
+class Cart:
+    size = 1  # is:Cart/size@cart
+cart = Cart()  # is:cart@cart
+def total(): ...  # is:total@cart
+",
+        ),
+        (
+            "shop/basket.py",
+            r"
+class Cart:
+    size = 1  # is:Cart/size@basket
+cart = Cart()  # is:cart@basket
+def total(): ...  # is:total@basket
+",
+        ),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+patch('shop.basket.total')  # use:total@basket open:total@cart
+patch('shop.basket.cart.size')  # use:cart@basket use:Cart/size@basket open:cart@cart open:Cart/size@cart
+patch('shop.cart.total')  # use:total@cart
+",
+        ),
+    ]);
+}
+
+/// A module whose names nobody knows can have each of them from elsewhere.
+#[test]
+fn a_path_to_what_a_module_hands_on() {
+    check(&[
+        (
+            "shop/__init__.py",
+            "def __getattr__(name):\n    from . import cart\n    return getattr(cart, name)\n",
+        ),
+        ("shop/cart.py", "def total(): ...  # is:total\n"),
+        (
+            "store/__init__.py",
+            "from . import cart\nglobals().update(vars(cart))\n",
+        ),
+        ("store/cart.py", "def size(): ...  # is:size\n"),
+        (
+            "store/state.py",
+            "from far import *\ndef __getattr__(name):\n    from . import cart\n    return getattr(cart, name)\n",
+        ),
+        ("plain/__init__.py", "from . import cart\n"),
+        ("plain/cart.py", "def total(): ...\ndef size(): ...\n"),
+        (
+            "test_cart.py",
+            r"
+from unittest.mock import patch
+patch('shop.total')  # open:total
+patch('shop.cart.total')  # use:total
+patch('store.size')  # open:size
+patch('store.state.size')  # open:size
+patch('plain.total')
+patch('plain.size')
+patch('store.total')  # open:total
+",
+        ),
+    ]);
+}
+
+/// A text means the module that an import of the same file takes, also when two services have one with this name.
+#[test]
+fn a_path_to_one_of_two_services() {
+    let test = |own: &str| {
+        format!(
+            "from unittest.mock import patch
+patch('config.total')  # use:total@{own}
+patch('config.cart.size')  # use:cart@{own} use:Cart/size@{own}
+show('config.total')  # open:total@a open:total@b
+"
+        )
+    };
+    let config = |own: &str| {
+        format!(
+            "class Cart:
+    size = 1  # is:Cart/size@{own}
+cart = Cart()  # is:cart@{own}
+def total(): ...  # is:total@{own}
+"
+        )
+    };
+    check(&[
+        ("a/pyproject.toml", "[project]\nname = 'a'\n"),
+        ("a/src/config.py", &config("a")),
+        ("a/tests/test_a.py", &test("a")),
+        ("b/pyproject.toml", "[project]\nname = 'b'\n"),
+        ("b/src/config.py", &config("b")),
+        ("b/tests/test_b.py", &test("b")),
+        (
+            "tools/helper.py",
+            "from unittest.mock import patch\npatch('config.total')  # open:total@a open:total@b\n",
+        ),
+    ]);
+}
+
+/// An object in the place of a module comes before what the module makes under the same name.
+#[test]
+fn a_path_to_an_object_in_the_place_of_a_module() {
+    check(&[
+        ("shop/__init__.py", ""),
+        (
+            "shop/settings.py",
+            r"
+import sys
+size = 2  # is:size
+total = 3  # is:total
+class Settings:
+    size = 1  # is:Settings/size
+sys.modules[__name__] = Settings()
+",
+        ),
+        (
+            "shop/state.py",
+            r"
+import sys
+count = 2  # is:count
+class State:
+    count = 1  # is:State/count
+if sys.argv:
+    sys.modules[__name__] = State()
+",
+        ),
+        (
+            "test_settings.py",
+            r"
+from unittest.mock import patch
+patch('shop.settings.size')  # use:Settings/size
+patch('shop.settings.total')  # use:total
+patch('shop.state.count')  # open:State/count open:count
+",
+        ),
+    ]);
 }

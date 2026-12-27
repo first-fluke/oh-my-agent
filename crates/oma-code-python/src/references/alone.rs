@@ -4,10 +4,14 @@
 //! module. All of this is settled before the program runs. Where a value stands in front of the name, the text can say what
 //! it is as well: in a method `self` is an object of the class around it. `ty` is needed where it does not.
 
+mod paths;
+
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+
+pub use self::paths::in_paths;
 
 use super::Left;
 use crate::environment::{Alike, Group};
@@ -426,7 +430,7 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         if self.asked.is_member() && (count == 0 || is_in_module()) {
             return Some(Verdict::Other);
         }
-        let (above, name) = (&parts[..count], *parts.get(count)?);
+        let above = parts.get(..count).filter(|_| count < parts.len())?;
         if above.is_empty() {
             return None;
         }
@@ -434,19 +438,8 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             Reach::Module => ways(&parts[..=count])?,
             _ => ways(above)?,
         };
-        let mut known = ways
-            .into_iter()
-            .map(|(origin, led)| match &self.asked.scope {
-                Reach::Module => self.of(&self.origins.behind(origin, &parts[led..=count])),
-                Reach::Member(owner) => {
-                    match self.is_of_path(&origin, &above[led..], name, owner) {
-                        Some(true) => Verdict::Use,
-                        Some(false) => Verdict::Other,
-                        None => Verdict::Unclear,
-                    }
-                }
-                Reach::Parameter | Reach::Local => Verdict::Unclear,
-            });
+        let known = ways.into_iter().map(|way| self.lead(way, parts, count));
+        let mut known = known.map(|known| known.unwrap_or(Verdict::Unclear));
         match known.next()? {
             Verdict::Use => Some(Verdict::Use),
             Verdict::Other if known.all(|other| other == Verdict::Other) => Some(Verdict::Other),
@@ -467,16 +460,7 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
 
     /// What a name means in a text that is a whole path. Nothing for a text of another form.
     fn in_path(&self, read: &Read, mention: &Mention) -> Option<Verdict> {
-        let tokens = &read.tokens;
-        let content = tokens.content(mention.token);
-        let text = &tokens.source().as_str()[content.clone()];
-        let before = text.get(..mention.spot.offset - content.start)?;
-        let count = before.matches(['.', ':']).count();
-        let parts: Vec<_> = text.split(['.', ':']).collect();
-        let is_name = |part: &&str| !part.is_empty() && part.chars().all(in_name);
-        if !parts.iter().all(is_name) {
-            return None;
-        }
+        let (parts, count) = names_around(read, mention)?;
         let known = self.on_path(&parts, count, |parts| {
             self.origins.in_path(&read.path, parts)
         })?;
@@ -501,7 +485,8 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         name: &str,
         owner: &Owner,
     ) -> Option<bool> {
-        let (path, first) = match origin {
+        let object = self.origins.object(origin, name);
+        let (path, first) = match object.as_ref().unwrap_or(origin) {
             // Something of a module, or of a package.
             Origin::Module(_) if self.origins.is_given(origin, name) => return None,
             Origin::Module(_) | Origin::Foreign(_) => return Some(false),
@@ -588,4 +573,16 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             }
         }
     }
+}
+
+/// The names of the whole path that a text is, and the number of the one that is meant. Nothing for a text of another form.
+fn names_around<'r>(read: &'r Read, mention: &Mention) -> Option<(Vec<&'r str>, usize)> {
+    let tokens = &read.tokens;
+    let content = tokens.content(mention.token);
+    let text = &tokens.source().as_str()[content.clone()];
+    let before = text.get(..mention.spot.offset - content.start)?;
+    let count = before.matches(['.', ':']).count();
+    let parts: Vec<_> = text.split(['.', ':']).collect();
+    let is_name = |part: &&str| !part.is_empty() && part.chars().all(in_name);
+    parts.iter().all(is_name).then_some((parts, count))
 }

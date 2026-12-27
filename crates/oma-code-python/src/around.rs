@@ -1366,9 +1366,6 @@ impl<'f> Around<'f> {
         let [lead] = leads.as_slice() else {
             return None;
         };
-        if self.depends_on_order(lead) {
-            return None;
-        }
         match lead.end() {
             Ok(there) => Some(there.map(str::to_owned)),
             // Only a folder that nobody knows can have it.

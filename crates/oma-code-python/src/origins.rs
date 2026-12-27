@@ -95,6 +95,17 @@ pub struct Origins<'f> {
     reads: RefCell<HashMap<ProjectPath, Option<Rc<Read>>>>,
     /// What the files have under these names. Nothing when they do not have them.
     known: RefCell<HashMap<(ProjectPath, String), Option<Origin>>>,
+    /// The objects that stand in the place of these modules.
+    objects: RefCell<HashMap<String, Option<Placed>>>,
+}
+
+/// An object in the place of a module, as `sys.modules[__name__] = Settings()` puts it there.
+struct Placed {
+    path: ProjectPath,
+    /// The name of its class, where that is declared.
+    class: usize,
+    /// Is it always there?
+    is_certain: bool,
 }
 
 impl<'f> Origins<'f> {
@@ -104,6 +115,7 @@ impl<'f> Origins<'f> {
             around,
             reads: RefCell::default(),
             known: RefCell::default(),
+            objects: RefCell::default(),
         }
     }
 
@@ -237,9 +249,53 @@ impl<'f> Origins<'f> {
         let is_given = |file: &ProjectPath| {
             let is_known = !matches!(self.own(file, name), None | Some(Origin::Unclear));
             let read = self.read(file).filter(|_| !is_known);
-            read.is_some_and(|read| self.written(&read, name).is_empty() && gives_more(&read))
+            // A star that gives nobody knows what does not say so either.
+            read.is_some_and(|read| read.made(name).is_empty() && gives_more(&read))
         };
         files.iter().any(is_given) && self.part(there, name).is_none()
+    }
+
+    /// The class of the object that stands in the place of a module, when it has this name itself. What the module makes
+    /// under the name does not count then.
+    pub fn object(&self, origin: &Origin, name: &str) -> Option<Origin> {
+        let Origin::Module(there) = origin else {
+            return None;
+        };
+        let mut known = self.objects.borrow_mut();
+        let object = known
+            .entry(there.clone())
+            .or_insert_with(|| self.placed(there));
+        let object = object.as_ref()?;
+        let read = self.read(&object.path)?;
+        let body = Scope::Class(read.tokens.statement(object.class));
+        read.owners(name)?.made_by(body).next()?;
+        let class = read.tokens.text(object.class).to_owned();
+        let known = object.is_certain;
+        let known = known.then(|| Origin::Made(object.path.clone(), class));
+        Some(known.unwrap_or(Origin::Unclear))
+    }
+
+    fn placed(&self, there: &str) -> Option<Placed> {
+        let [path] = &self.files.folders.files_of(there)[..] else {
+            return None;
+        };
+        let read = self.read(path)?;
+        let tokens = &read.tokens;
+        let signs = ["modules", "[", "__name__", "]", "="];
+        if !tokens.source().as_str().contains(signs[0]) {
+            return None;
+        }
+        let is_set = |at: &usize| (*at..).zip(signs).all(|(at, sign)| tokens.is(at, sign));
+        let mut all = (0..tokens.len()).filter(is_set);
+        let object = all.next()? + signs.len();
+        let [class] = read.made(tokens.text(object))[..] else {
+            return None;
+        };
+        (tokens.before(class) == "class").then(|| Placed {
+            path: path.clone(),
+            class,
+            is_certain: all.next().is_none() && tokens.above(object).next().is_none(),
+        })
     }
 
     /// What `from shop import *` gives to a name. Nothing when it does not give it.
@@ -355,7 +411,7 @@ impl<'f> Origins<'f> {
     }
 
     /// What is taken from something by a name. Nothing when it certainly does not have it.
-    fn member(&self, origin: &Origin, name: &str) -> Option<Origin> {
+    pub fn member(&self, origin: &Origin, name: &str) -> Option<Origin> {
         let there = match origin {
             Origin::Module(there) => there,
             Origin::Foreign(from) => return Some(Origin::Foreign(format!("{from}.{name}"))),
@@ -490,6 +546,36 @@ impl<'f> Origins<'f> {
         Some(None)
     }
 
+    /// The modules of the project at the begin of a path, and how many names they have there: the one that this file finds, or
+    /// else each one with this name.
+    pub fn begins(&self, from: Option<&ProjectPath>, parts: &[&str]) -> Vec<(String, usize)> {
+        if let Some(Some(found)) = from.and_then(|from| self.module_in(from, parts)) {
+            return vec![found];
+        }
+        let all = self.anywhere(parts).into_iter();
+        all.map(|(_, there, count)| (there, count)).collect()
+    }
+
+    /// Each module of the project that is called like the begin of a path: the folder in which its first name lies, the module
+    /// itself, and how many names it has there.
+    fn anywhere(&self, parts: &[&str]) -> Vec<(&str, String, usize)> {
+        let kind = |path: &str| {
+            let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+            self.files.folders.at(folder, name)
+        };
+        let find = |folder| {
+            let (mut there, mut count) = (inside(folder, parts[0]), 1);
+            while kind(&there)? == Module::Folder {
+                there = inside(&there, parts.get(count)?);
+                count += 1;
+            }
+            Some((folder, there, count))
+        };
+        let tree = self.files.tree().ok().into_iter();
+        let folders = tree.flat_map(|tree| tree.around(&[], parts[0]));
+        folders.filter_map(find).collect()
+    }
+
     /// The modules at the begin of a path that nobody finds from this file until something puts their folders in front, and
     /// how many names they have there. A test does that with `sys.path`, and whoever starts a program with the folder that
     /// it lies in. What lies in a package has another name, unless the test says otherwise.
@@ -499,34 +585,28 @@ impl<'f> Origins<'f> {
         if is_standard(&[first]) && !can_hide_standard(first) {
             return vec![];
         }
-        let kind = |path: &str| {
+        let is_package = |path: &str| {
             let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
-            self.files.folders.at(folder, name)
+            self.files.folders.at(folder, name) == Some(Module::Package)
         };
         let is_changed = LazyCell::new(|| self.around.is_moved(from));
-        let find = |folder: &str| {
-            let (mut there, mut count) = (inside(folder, first), 1);
-            while kind(&there)? == Module::Folder {
-                there = inside(&there, parts.get(count)?);
-                count += 1;
-            }
+        let find = |(folder, there, count): (&str, String, usize)| {
             let module = Origin::Module(there.clone());
             let has =
                 |name: &&str| self.member(&module, name).is_some() || self.is_given(&module, name);
             let can_be = parts.get(count).is_none_or(has)
-                && (kind(folder) != Some(Module::Package)
-                    || *is_changed
-                    || self.around.is_set(from, folder));
+                && (!is_package(folder) || *is_changed || self.around.is_set(from, folder));
             can_be.then_some((there, count))
         };
-        let tree = self.files.tree().ok().into_iter();
-        let folders = tree.flat_map(|tree| tree.around(&[], first));
-        folders.filter_map(find).collect()
+        self.anywhere(parts).into_iter().filter_map(find).collect()
     }
 
     /// Goes on with the next names of a path as long as they stand in a module.
     pub fn further(&self, mut origin: Origin, parts: &[&str], mut count: usize) -> (Origin, usize) {
         while count < parts.len() && matches!(origin, Origin::Module(_) | Origin::Foreign(_)) {
+            if let Some(object) = self.object(&origin, parts[count]) {
+                return (object, count);
+            }
             if self.is_given(&origin, parts[count]) {
                 return (Origin::Unclear, count);
             }
