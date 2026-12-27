@@ -39,7 +39,7 @@ mod routes;
 
 use climb::{Above, Around, Climb, Guesses};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
-use inside::{Census, Orders, Projects, Runs, Shared};
+use inside::{Census, Listing, Orders, Projects, Runs, Shared};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};
@@ -564,6 +564,10 @@ pub struct Graph<'q> {
     shared: Shared,
     /// Where the files of each folder are in `files`, once somebody has asked for it.
     runs: OnceCell<Runs>,
+    /// The files that a config lists, by its [`choice`](crate::config::Config::choice).
+    listings: RefCell<HashMap<usize, Rc<Listing>>>,
+    /// About how many files somebody has asked one by one before, whether these configs list them.
+    asked: RefCell<HashMap<usize, usize>>,
     around: Projects<Rc<Ambient>>,
     /// The import paths that the compiler finds in a file, once somebody has doubted one.
     read: RefCell<HashMap<usize, Rc<[Written]>>>,
@@ -645,6 +649,8 @@ impl<'q> Graph<'q> {
             census: RefCell::default(),
             shared: Shared::default(),
             runs: OnceCell::new(),
+            listings: RefCell::default(),
+            asked: RefCell::default(),
             around: Projects::default(),
             read: RefCell::default(),
             built: Sources::default(),

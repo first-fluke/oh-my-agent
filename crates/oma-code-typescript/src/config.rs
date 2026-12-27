@@ -102,6 +102,7 @@ pub struct Config {
     files: HashMap<String, usize>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
+    choice: usize,
     /// Does it say itself which files belong to it, and not one that it extends?
     names_files: bool,
     references: Vec<String>,
@@ -156,6 +157,12 @@ impl Config {
     /// can be thousands, and every package takes them from one config.
     pub fn number_of_paths(&self) -> usize {
         self.paths.number
+    }
+
+    /// The same number for all configs that say the same about which files belong to them. In a repository with many
+    /// packages most of them take that from one config.
+    pub fn choice(&self) -> usize {
+        self.choice
     }
 
     /// The same text for projects in which an import leads to the same file. They can be looked at as one.
@@ -463,6 +470,15 @@ struct Asked {
     above: Option<String>,
 }
 
+/// What a config says about which files belong to it, with absolute paths.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct Choice {
+    files: Vec<String>,
+    include: Vec<String>,
+    exclude: Vec<String>,
+    scripts: bool,
+}
+
 /// Where the files of a config can lie: below these folders, or they have one of these paths. All of them begin at the root
 /// of the repository and are in lower case.
 #[derive(Debug, Default)]
@@ -485,6 +501,8 @@ pub struct Configs<'d> {
     paths: RefCell<HashMap<PathsOf, Rc<Shared>>>,
     /// By what they say.
     different: RefCell<HashMap<Rc<Paths>, Rc<Shared>>>,
+    /// See [`Config::choice`].
+    choices: RefCell<HashMap<Choice, usize>>,
     /// By the folder, see [`Asked`].
     asked: RefCell<HashMap<String, Asked>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
@@ -515,6 +533,7 @@ impl<'d> Configs<'d> {
             configs: RefCell::default(),
             paths: RefCell::default(),
             different: RefCell::default(),
+            choices: RefCell::default(),
             asked: RefCell::default(),
             owners: RefCell::default(),
             strays: RefCell::default(),
@@ -839,29 +858,23 @@ impl<'d> Configs<'d> {
 
     /// Does a file, given by its absolute path, belong to a config?
     pub fn contains(&self, config: &str, file: &str) -> bool {
-        self.place(config, file).is_some()
+        self.place_in(&self.read(config), file).is_some()
     }
 
     /// Where a file stands among those that belong to a config. The compiler takes first the files that the config
-    /// lists itself, and then what one pattern after the other finds: at first in the folder of the config, and
-    /// then outside of it. For files with the same place see [`as_found`].
-    pub fn place(&self, config: &str, file: &str) -> Option<(usize, bool)> {
-        self.place_in(&self.read(config), file)
-    }
-
-    fn place_in(&self, config: &Config, file: &str) -> Option<(usize, bool)> {
+    /// lists itself, and then what one pattern after the other finds.
+    fn place_in(&self, config: &Config, file: &str) -> Option<usize> {
         let listed = |file: &str| match config.files.is_empty() {
             true => None,
             false => config.files.get(&self.spelling(file)).copied(),
         };
         if let Some(listed) = listed(file) {
-            return Some((listed, false));
+            return Some(listed);
         }
         let pattern = self.finds(config, file)?;
         let has = |other: &String| listed(other).is_some() || self.finds(config, other).is_some();
         let gives_way = self.better(file).any(|other| has(&other));
-        let is_outside = !disk::is_below(file, &config.home);
-        (!gives_way).then_some((config.files.len() + pattern, is_outside))
+        (!gives_way).then_some(config.files.len() + pattern)
     }
 
     /// Those of these files that belong to a config, in the order in which the compiler takes them. Each has with it
@@ -871,15 +884,39 @@ impl<'d> Configs<'d> {
         config: &str,
         files: impl Iterator<Item = (T, &'f ProjectPath)>,
     ) -> Vec<T> {
+        let mut found = self.found(config, files);
+        found.sort_by(by_place);
+        self.in_order(config, found.into_iter())
+    }
+
+    /// The same files, each with its place among what the config says. For all configs with the same
+    /// [`choice`](Config::choice) this is the same.
+    pub fn found<'f, T>(
+        &self,
+        config: &str,
+        files: impl Iterator<Item = (T, &'f ProjectPath)>,
+    ) -> Vec<(usize, &'f ProjectPath, T)> {
+        let config = self.read(config);
         let place = |(known, file): (T, &'f ProjectPath)| {
-            Some((self.place(config, &self.disk.full(file))?, file, known))
+            let place = self.place_in(&config, &self.disk.full(file))?;
+            Some((place, file, known))
         };
-        let mut listed: Vec<_> = files.filter_map(place).collect();
-        listed.sort_by(|(place, one, _), (other_place, other, _)| {
-            let in_folders = || as_found(one.as_str(), other.as_str());
-            place.cmp(other_place).then_with(in_folders)
-        });
-        listed.into_iter().map(|(.., known)| known).collect()
+        files.filter_map(place).collect()
+    }
+
+    /// Brings what [`found`](Self::found) says, sorted [`by_place`], into the order in which the compiler takes the files: of
+    /// those with the same place it takes first the ones in the folder of the config.
+    pub fn in_order<'f, T>(
+        &self,
+        config: &str,
+        found: impl Iterator<Item = (usize, &'f ProjectPath, T)>,
+    ) -> Vec<T> {
+        let config = self.read(config);
+        let is_outside = |file| !disk::is_below(&self.disk.full(file), &config.home);
+        let found = found.map(|(place, file, known)| (place, is_outside(file), known));
+        let mut found: Vec<_> = found.collect();
+        found.sort_by_key(|(place, is_outside, _)| (*place, *is_outside));
+        found.into_iter().map(|(.., known)| known).collect()
     }
 
     /// Where to look for the files that belong to a config: nowhere else is one.
@@ -1021,18 +1058,26 @@ impl<'d> Configs<'d> {
             let built = [folder_of("outDir"), folder_of("declarationDir")];
             built.into_iter().flatten().collect()
         });
-        let patterns = |texts: Vec<String>, includes| {
-            let patterns = texts.iter().map(|text| absolute(text, home));
-            patterns
-                .filter_map(|text| Pattern::new(&text, includes))
-                .collect()
+        let all = |texts: Vec<String>| texts.iter().map(|text| absolute(text, home)).collect();
+        let choice = Choice {
+            files: all(written.files.unwrap_or_default()),
+            include: all(include),
+            exclude: all(exclude),
+            scripts: switch("allowJs")
+                .or(switch("checkJs"))
+                .unwrap_or(disk::name(path) == "jsconfig.json"),
         };
         let mut files = HashMap::default();
-        for file in written.files.unwrap_or_default() {
+        for file in &choice.files {
             let place = files.len();
-            let file = self.spelling(&absolute(&file, home));
-            files.entry(file).or_insert(place);
+            files.entry(self.spelling(file)).or_insert(place);
         }
+        let patterns = |texts: &[String], includes| {
+            let patterns = texts.iter();
+            patterns
+                .filter_map(|text| Pattern::new(text, includes))
+                .collect()
+        };
         let blind = match written.is_vague {
             true => self.disk.root().to_owned(),
             false => folder_of("baseUrl").unwrap_or(home.to_owned()),
@@ -1040,13 +1085,12 @@ impl<'d> Configs<'d> {
         Config {
             home: home.to_owned(),
             files,
-            include: patterns(include, true),
-            exclude: patterns(exclude, false),
+            include: patterns(&choice.include, true),
+            exclude: patterns(&choice.exclude, false),
+            scripts: choice.scripts,
+            choice: self.number_of(choice),
             names_files: written.names_files,
             references: written.references,
-            scripts: switch("allowJs")
-                .or(switch("checkJs"))
-                .unwrap_or(disk::name(path) == "jsconfig.json"),
             meaning: meaning(&options, paths.number),
             paths,
             options,
@@ -1058,6 +1102,14 @@ impl<'d> Configs<'d> {
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
         }
+    }
+
+    /// See [`Config::choice`].
+    fn number_of(&self, choice: Choice) -> usize {
+        let mut choices = self.choices.borrow_mut();
+        // A config that nobody has read has none.
+        let new = choices.len() + 1;
+        *choices.entry(choice).or_insert(new)
     }
 
     /// Where these `paths` lead that begin in a folder.
@@ -1402,20 +1454,28 @@ impl Pattern {
     }
 }
 
+/// The order of what [`Configs::found`] says for all configs with the same [`choice`](Config::choice).
+pub fn by_place<T>(one: &(usize, &ProjectPath, T), other: &(usize, &ProjectPath, T)) -> Ordering {
+    let in_folders = || as_found(one.1.as_str(), other.1.as_str());
+    one.0.cmp(&other.0).then_with(in_folders)
+}
+
 /// In which order does the compiler find two files with a pattern? First come all files in a folder, and then
 /// those in one folder of it after the other.
-pub fn as_found(one: &str, other: &str) -> Ordering {
-    let (mut ones, mut others) = (one.split('/'), other.split('/'));
-    loop {
-        let (Some(one), Some(other)) = (ones.next(), others.next()) else {
-            return Ordering::Equal;
-        };
-        if one != other {
-            let is_inside = |rest: &std::str::Split<char>| rest.clone().next().is_some();
-            let is_inside = is_inside(&ones).cmp(&is_inside(&others));
-            return is_inside.then(one.cmp(other));
-        }
-    }
+fn as_found(one: &str, other: &str) -> Ordering {
+    let letters = one.bytes().zip(other.bytes());
+    let same = letters.take_while(|(one, other)| one == other).count();
+    let folder = one.as_bytes()[..same]
+        .iter()
+        .rposition(|sign| *sign == b'/');
+    // From here on they differ: is it a folder, and its name.
+    let inside = folder.map_or(0, |at| at + 1);
+    let [one, other] = [one, other].map(|path| {
+        let rest = &path[inside..];
+        let folder = rest.split_once('/');
+        folder.map_or((false, rest), |(name, _)| (true, name))
+    });
+    one.cmp(&other)
 }
 
 fn is_package_folder(name: &str) -> bool {
@@ -1530,6 +1590,7 @@ mod tests {
     use super::*;
     use crate::engine::Engine;
     use crate::given::Files;
+    use crate::random::Random;
 
     /// Files with every ending, in every place that patterns treat in a special way.
     const FILES: [&str; 29] = [
@@ -1739,17 +1800,11 @@ mod tests {
             // One that is listed twice counts where it stands first.
             let mut seen = BTreeSet::new();
             expected.retain(|path| seen.insert(path.clone()));
-            let found = paths.iter().filter_map(|path| {
-                let place = read.place(&config, &join(disk.root(), path))?;
-                // What has only data comes after all others.
-                Some((path.ends_with(".json"), place, (*path).to_owned()))
-            });
-            let mut found: Vec<_> = found.collect();
-            found.sort_by(|one, other| {
-                let by_place = (one.0, one.1).cmp(&(other.0, other.1));
-                by_place.then_with(|| as_found(&one.2, &other.2))
-            });
-            let found: Vec<_> = found.into_iter().map(|(.., path)| path).collect();
+            let all = paths.iter().map(|path| ProjectPath::new(path).unwrap());
+            let all: Vec<_> = all.collect();
+            let mut found = read.listed(&config, all.iter().map(|path| (path.as_str(), path)));
+            // What has only data comes after all others.
+            found.sort_by_key(|path| path.ends_with(".json"));
             assert_eq!(found, expected, "{config}: {text}");
         }
     }
@@ -2141,6 +2196,28 @@ mod tests {
                 targets.collect::<Vec<_>>()
             });
             assert_eq!(config.leads(path), expected.unwrap_or_default(), "{path}");
+        }
+    }
+
+    /// First all files of a folder, and then its folders.
+    #[test]
+    fn two_files_as_they_are_found() {
+        let mut random = Random(5);
+        let names = ["a", "A", "a-b", "a.b", "b", "ab", "é", "ê"];
+        let mut path = || {
+            let parts = (0..=random.below(4)).map(|_| names[random.below(names.len())]);
+            parts.collect::<Vec<_>>()
+        };
+        for _ in 0..4000 {
+            let (one, other) = (path(), path());
+            let parts = |path: &[&'static str]| -> Vec<_> {
+                let parts = path.iter().enumerate();
+                let parts = parts.map(|(at, part)| (at + 1 < path.len(), *part));
+                parts.collect()
+            };
+            let expected = parts(&one).cmp(&parts(&other));
+            let [one, other] = [one, other].map(|path| path.join("/"));
+            assert_eq!(as_found(&one, &other), expected, "{one} {other}");
         }
     }
 

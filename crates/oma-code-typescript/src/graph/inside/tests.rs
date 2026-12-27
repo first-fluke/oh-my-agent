@@ -279,6 +279,84 @@ export {};
     });
 }
 
+/// Many configs take what they say about their files from one. They have the same files, but each takes first those in its
+/// own folder.
+#[test]
+fn configs_with_the_same_files() {
+    let text = r#"
+=== base.json
+{ "include": ["apps/**/*", "libs/**/*"], "exclude": ["**/no.ts"] }
+=== apps/a/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/b/tsconfig.json
+{ "extends": "../../base.json", "compilerOptions": { "strict": true } }
+=== libs/c/tsconfig.json
+{ "extends": "../../base.json", "compilerOptions": { "allowJs": true } }
+=== libs/d/tsconfig.json
+{ "extends": "../../base.json", "files": ["../../other/e.ts"] }
+=== other/tsconfig.json
+{ "include": ["apps/**/*", "libs/**/*"], "exclude": ["**/no.ts"] }
+=== apps/a/in/one.ts
+=== apps/a/two.ts
+=== apps/b/in/one.ts
+=== apps/b/no.ts
+=== apps/b/script.js
+=== libs/c/a.ts
+=== other/e.ts
+=== other/libs/f.ts
+"#;
+    with_graph(text, |disk, graph| {
+        let full = |folder: &str| {
+            let config = ProjectPath::new(&format!("{folder}/tsconfig.json"));
+            disk.full(&config.unwrap())
+        };
+        let [a, b, c, d, other] = ["apps/a", "apps/b", "libs/c", "libs/d", "other"].map(full);
+        let choice = |config: &String| graph.configs.read(config).choice();
+        assert_eq!(choice(&a), choice(&b));
+        assert_eq!(BTreeSet::from([&a, &c, &d, &other].map(choice)).len(), 4);
+        for config in [&a, &b, &c, &d, &other] {
+            let alone = graph.configs.listed(config, graph.files.iter().enumerate());
+            for file in 0..graph.files.len() {
+                let lists = graph.lists_one(config, &[file]);
+                assert_eq!(lists, alone.contains(&file), "{config}: {file}");
+            }
+            // By then somebody has looked at all of them.
+            assert!(graph.listings.borrow().contains_key(&choice(config)));
+        }
+        let shared = [&a, &b].map(|config| graph.listing(config));
+        assert!(Rc::ptr_eq(&shared[0], &shared[1]));
+        let listed = |config: &String| {
+            let files = graph.listed(config).into_iter();
+            let files = files.map(|file| graph.files[file].as_str());
+            files.collect::<Vec<_>>().join(" ")
+        };
+        let (one, two) = ("apps/a/two.ts apps/a/in/one.ts", "apps/b/in/one.ts");
+        assert_eq!(listed(&a), format!("{one} {two} libs/c/a.ts"));
+        assert_eq!(listed(&b), format!("{two} {one} libs/c/a.ts"));
+        assert_eq!(listed(&other), "other/libs/f.ts");
+        for config in [&a, &b, &c, &d, &other] {
+            let files = graph.files.iter().enumerate();
+            let alone = graph.configs.listed(config, files);
+            assert_eq!(graph.listed(config), alone, "{config}");
+            let listing = graph.listing(config);
+            for file in 0..graph.files.len() {
+                assert_eq!(
+                    listing.files().contains(&file),
+                    alone.contains(&file),
+                    "{config}: {file}"
+                );
+                assert_eq!(listing.has_one(&[file]), alone.contains(&file));
+            }
+            let missing = (0..graph.files.len()).filter(|file| !listing.files().contains(file));
+            let mut missing: Vec<_> = missing.collect();
+            assert!(!listing.has_one(&missing));
+            missing.push(graph.files.len());
+            assert!(!listing.has_one(&missing));
+            assert!(listing.has_one(&Vec::from_iter(0..graph.files.len())));
+        }
+    });
+}
+
 /// Every way to import something, and what only looks like one. A name with `no` in it is not in the project.
 #[test]
 fn a_project_has_what_its_files_import() {
