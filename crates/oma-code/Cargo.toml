@@ -17,6 +17,7 @@ oma-code-syntax.workspace = true
 oma-code-typescript.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
