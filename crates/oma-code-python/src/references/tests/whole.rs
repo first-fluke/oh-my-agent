@@ -94,6 +94,7 @@ fn every_form_of_an_import() {
         "import shop\nshop.$cart.total\n",
         "import shop as s\ns.$cart.total\n",
         "from shop import $cart\n$cart.total\nprint($cart)\n",
+        "from shop import $cart\nclient.get('/schema/cart.json')\ndef f(x: '$cart.Cart'): ...\n",
         "from shop import $cart as $kart, __doc__\n$kart.total\n",
         "from shop.$cart import total\ntotal\n",
         "from shop.$cart import total as amount, Cart\namount\n",
