@@ -56,6 +56,7 @@ A language fills the trait `Engine` with `references`, `definition`, `diagnostic
 | `unignored_files()` | The same without these. Nobody has to look into folders that Git ignores, and what was built can be most of a project |
 | `named(names, near)` | The files with one of these names, like every `pyproject.toml`, for a question about the files `near`. Nobody looks into every folder for them: Git's index has what somebody has added, and the others are looked for where they can matter |
 | `files_in(folder)`, `lists(path)` | The files in one folder, and whether a single file belongs to the project. Nobody looks into the other folders for that |
+| `project_files_in(folder)` | Like `files_in(folder)` with the declaration files and configs that Git ignores |
 | `index(near)` | The paths in Git's index, for a small part of what a list of all files costs. Some of them can be gone from the disk |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
 | `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |

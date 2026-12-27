@@ -1002,8 +1002,12 @@ fn declarations_in_scripts_and_in_other_modules() {
         ),
         ("lib/script.ts", "const local = 1;"),
         ("lib/other.ts", "export const a = local;"),
+        ("lib/generated.ts", "export const b = generated;"),
+        (".gitignore", "lib/out/\n"),
     ]);
+    project.write("lib/out/types.d.ts", "declare const generated: number;");
     for (path, errors) in [
+        ("lib/generated.ts", ""),
         ("src/user.ts", ""),
         ("src/broken.ts", "1 2451"),
         ("lib/user.ts", ""),
@@ -1012,11 +1016,11 @@ fn declarations_in_scripts_and_in_other_modules() {
         let texts = [(path, None)];
         let full = project.context();
         let _ = full.files().unwrap();
-        assert_eq!(
-            answer(&project.context(), &texts),
-            answer(&full, &texts),
-            "{path}"
-        );
+        let context = project.context();
+        assert_eq!(answer(&context, &texts), answer(&full, &texts), "{path}");
+        if path.starts_with("lib/") {
+            assert!(!context.is_listed(), "{path}");
+        }
         assert_eq!(say(&project, &texts).0, [errors], "{path}");
     }
 }

@@ -522,6 +522,24 @@ impl Context {
         listed.as_ref().map_err(Clone::clone)
     }
 
+    /// The same files as [`files`](Self::files) under a project folder, including declarations
+    /// and configs that Git ignores. A compiler may need them even in generated folders.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn project_files_in(&self, folder: &ProjectPath) -> Answer<Vec<ProjectPath>> {
+        if folder.is_root() || self.is_listed() {
+            return Ok(self.files()?.map(|mut files| {
+                files.retain(|file| file.is_within(folder));
+                files
+            }));
+        }
+        let mut listed = self.list(std::slice::from_ref(folder), false)?;
+        let ignored = files::ignored(self, &listed)?;
+        files::add(&mut listed.files, ignored);
+        Ok(Found::new(listed.files, listed.open))
+    }
+
     /// See [`files::list`].
     pub(crate) fn list(&self, within: &[ProjectPath], everything: bool) -> Result<Listed, Refusal> {
         let mut listed = files::list(self, within, everything)?;

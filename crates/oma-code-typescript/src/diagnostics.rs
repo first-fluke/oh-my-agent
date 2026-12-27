@@ -404,7 +404,7 @@ impl<'q> Check<'q> {
             first => {
                 let mut reach = match known {
                     Some(known) => known,
-                    None => self.reach(config.as_deref(), is_part)?,
+                    None => self.reach(config.as_deref(), is_part, first.is_some())?,
                 };
                 for (full, part) in parts {
                     reach.remember(&full, &part);
@@ -580,17 +580,41 @@ impl<'q> Check<'q> {
     /// What holds for everyone in the project with this config. For a file that is no part of it, others that are
     /// none either count, too, when the same config is the nearest: a test knows what the setup of the tests
     /// brings. Without a config nobody knows what belongs together.
-    fn reach(&self, config: Option<&str>, is_part: bool) -> Result<Reach<'q>, Refusal> {
-        let belongs = |file: &&ProjectPath| match config {
+    fn reach(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+        retry: bool,
+    ) -> Result<Reach<'q>, Refusal> {
+        let belongs = |file: &ProjectPath| match config {
             Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
             Some(config) if is_part => self.configs.contains(config, &self.disk.full(file)),
             Some(_) => self.configs.has(config, file),
             None => false,
         };
-        let files = self.disk.files().iter().filter(belongs);
-        let files: Vec<_> = files.cloned().collect();
-        let config = config.map(|config| self.configs.read(config));
-        Reach::scan(self.context, self.disk, self.ways, config, files)
+        let about = config.map(|config| self.configs.read(config));
+        // The second look needs the other texts in this project, even when they have
+        // not been added to Git yet. Often the project is only one package.
+        let home = about
+            .as_ref()
+            .filter(|about| retry && !self.context.is_listed() && about.lists_only_below_home())
+            .and_then(|about| self.disk.inside(about.home()))
+            .filter(|home| !home.is_root());
+        let files = match home {
+            Some(home) => {
+                let (mut files, _) = crate::parts(self.context.project_files_in(&home)?);
+                files.retain(belongs);
+                files
+            }
+            None => self
+                .disk
+                .files()
+                .iter()
+                .filter(|file| belongs(file))
+                .cloned()
+                .collect(),
+        };
+        Reach::scan(self.context, self.disk, self.ways, about, files)
     }
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {

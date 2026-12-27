@@ -134,6 +134,19 @@ impl Config {
         &self.home
     }
 
+    /// Can all files that this config lists be found below its folder? A pattern that
+    /// it inherits can start elsewhere, as can an entry in `files`.
+    pub fn lists_only_below_home(&self) -> bool {
+        let home = self.home.trim_start_matches('/');
+        self.files
+            .keys()
+            .all(|file| disk::is_below(file, &self.home))
+            && self
+                .include
+                .iter()
+                .all(|pattern| pattern.base == home || disk::is_below(&pattern.base, home))
+    }
+
     /// Where `paths` and `baseUrl` lead.
     pub fn paths(&self) -> &Paths {
         &self.paths
