@@ -29,7 +29,7 @@ save({ total: 1 }); // use:Cart/total
 print({ total: "one" });
 function show({ total }: Cart, one: { total: string }) { return total + one.total; } // use:Cart/total
 const props = defineProps<Cart>();
-const first = props.total; // open:Cart/total
+const first = props.total; // use:Cart/total
 const { data } = await useCart();
 const second = data.total; // open:Cart/total
 track({ total: 1 }); // open:Cart/total
@@ -106,7 +106,7 @@ const next = other.total; // open:Cart/total
   const sum = row.total + cart.total; // use:Cart/total use:cart
   const shown = label.total + other.total;
   const third = rest.total; // open:Cart/total
-  let held = $state({ total: 1 }); // open:Cart/total
+  let held = $state({ total: 1 });
 </script>
 <svelte:head>
   <script>const own = { total: 1 };</script> <!-- open:Cart/total -->
