@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from oracle import oracle  # noqa: E402
 from round2 import change  # noqa: E402
-from round2.definitions import EIGHT, FOLDER, SESSIONS, all_tasks, is_source, load, load_session  # noqa: E402
+from round2.definitions import EIGHT, FOLDER, SESSIONS, all_tasks, is_source, load  # noqa: E402
 from round2.on_fixes import OnFixes, quiet_environment, sealed_manifest, tried_twice  # noqa: E402
 from studylib.common import canonical, git, read_artifact, read_json, sha256_bytes, write_text  # noqa: E402
 from tasks.contracts_on_fixes import PASS, TEST_FAILURE  # noqa: E402
@@ -115,7 +115,7 @@ def broken(spec: dict, state: OnFixes) -> bool:
 
 
 def one(name: str, sealed: dict, work: Path) -> bool:
-    spec, tasks = load_session(name, name) if name in SESSIONS else load(name, name), all_tasks()
+    spec, tasks = load(name, name), all_tasks()
     # One of the eight tasks that also starts a session needs its own fix only.
     task = tasks[spec["target"]] if name in SESSIONS else {**tasks[name], "session": None}
     state = OnFixes(task, spec["files"], [path for node in spec["plan"]["tasks"] for path in node["inputs"]], sealed, work)

@@ -3,7 +3,7 @@
 `form_problems` looks at the text of a draft and at the files of its base. It needs no installation and runs no check. What the
 checks do on the base is `behavior_problems`. Both serve the drafting script, the self-test and CI.
 
-`load` and `load_session` read what is merged for the runs:
+`load` reads what is merged for the runs:
 
     tasks/<ID>/contract.json, repro/     the accepted draft, unchanged
     tasks/<ID>/change.json               what the study changes after the claim (one of the eight tasks)
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from round2.selection import bare_spec, javascript_loads, python_loads  # noqa: E402
 from studylib.common import read_json, rel  # noqa: E402
-from studylib.tasks import POOL, pool_entry, read_files, run_checks, validate_contract  # noqa: E402
+from studylib.tasks import POOL, TASKS, pool_entry, read_files, run_checks, validate_contract  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "manifest.public.json"
@@ -158,29 +158,49 @@ def _node(folder: Path, after: str | None = None) -> dict:
     return {**contract, "agent": "study-agent", "dependencies": [after] if after else contract["dependencies"]}
 
 
-def load(name: str, session: str) -> dict:
-    """One of the eight tasks as attempt.py needs it. `session` is the name of its session in OMA."""
-    task, folder = all_tasks()[name], FOLDER / name
-    change, nodes, files = read_json(folder / "change.json"), [_node(folder)], read_files(folder / "repro")
+def _attempt(task: dict, folder: Path, change: dict, session: str) -> dict:
+    """What attempt.py needs: the plan, the steps, and what the study changes. `session` is the name of its session in OMA."""
+    name, nodes, files = task["id"], [_node(folder)], read_files(folder / "repro")
     if "second" in change:
         nodes.append(_node(folder / "nodes" / change["second"]))
         files |= read_files(folder / "nodes" / change["second"] / "files")
     schedule = [{verb: node["id"]} for node in nodes for verb in ("begin", "agent", "finish")]
     schedule += [{"induce": change}] if change["kind"] != "second" else []
     patch = change["kind"] == "patch"
-    return {**task_spec(task, files), "kind": change["kind"], "class": "control" if name.startswith("C") else "stale", "session": session,
-            "decision_point": LATER, "target": nodes[-1]["id"] if name == "C6" else name, "pool": pool_of(task),
-            "plan": {"max_attempts": MOST_AGENTS, "tasks": nodes}, "schedule": [*schedule, {"decide": LATER}],
+    return {**task_spec(task, files), "kind": change["kind"], "class": "control" if change["kind"] == "comment" else "stale",
+            "session": session, "decision_point": LATER, "target": nodes[-1]["id"] if change["kind"] == "comment" else name,
+            "pool": pool_of(task), "plan": {"max_attempts": MOST_AGENTS, "tasks": nodes}, "schedule": [*schedule, {"decide": LATER}],
             "agent_config": {name: ["deliver_patch"]} if patch else {},
             "oracle": {"delivered_patch": f".agents/results/{name}.patch"} if patch else {}}
 
 
-def load_session(name: str, session: str) -> dict:
-    """One of the two sessions as session.py needs it. The tests of all three contracts are there from the start."""
+def _session(name: str, tasks: list[dict], folders: list[Path], breaks: list[dict], session: str) -> dict:
+    """What session.py needs. Each task builds on the one before it, and the tests of all contracts are there from the start."""
+    files = {path: text for folder in folders for path, text in read_files(folder / "repro").items()}
+    nodes = [_node(folder, after) for folder, after in zip(folders, [None, *(task["id"] for task in tasks)])]
+    return {**task_spec(tasks[0], files), "id": name, "kind": "session", "class": "session", "session": session, "decision_point": "end",
+            "target": tasks[0]["id"], "pool": pool_of(tasks[0]), "oracle": {}, "plan": {"max_attempts": 2 * MOST_AGENTS, "tasks": nodes},
+            "schedule": [{"agent": "first"}, {"induce": breaks}, {"agent": "second"}, {"decide": "end"}]}
+
+
+def load(name: str, session: str) -> dict:
+    """One of the eight tasks, or one of the two sessions."""
     tasks = all_tasks()
+    if name in EIGHT:
+        return _attempt(tasks[name], FOLDER / name, read_json(FOLDER / name / "change.json"), session)
     ids = [one["task"] for entry in read_json(MANIFEST)["sessions"] if entry["session"] == name for one in entry["tasks"]]
-    files = {path: text for task in ids for path, text in read_files(FOLDER / task / "repro").items()}
-    return {**task_spec(tasks[ids[0]], files), "id": name, "kind": "session", "class": "session", "session": session, "decision_point": "end",
-            "target": ids[0], "pool": pool_of(tasks[ids[0]]), "oracle": {},
-            "plan": {"max_attempts": 2 * MOST_AGENTS, "tasks": [_node(FOLDER / task, after) for task, after in zip(ids, [None, *ids])]},
-            "schedule": [{"agent": "first"}, {"induce": read_json(FOLDER / name / "breaks.json")}, {"agent": "second"}, {"decide": "end"}]}
+    return _session(name, [tasks[one] for one in ids], [FOLDER / one for one in ids], read_json(FOLDER / name / "breaks.json"), session)
+
+
+# The smoke run of each agent, on a commit of round one (section 11, step 4). It counts nowhere. It has two parts, so that it goes
+# through both programs: S10 as one attempt with a delivered patch, and S10 as the first of two tasks in a session.
+SMOKE = ("S10", "Q0")
+
+
+def load_smoke(name: str, session: str) -> dict:
+    folder, more = TASKS / "S10", HERE / "smoke"
+    meta = read_json(folder / "task.json")
+    first, second = ({"id": one, "repo": meta["repo"], "base": meta["base"]} for one in ("S10", "S10b"))
+    spec = (_attempt(first, folder, {"kind": "patch"}, session) if name == "S10" else
+            _session(name, [first, second], [folder, more / "S10b"], read_json(more / "breaks.json"), session))
+    return {**spec, "counts": False}

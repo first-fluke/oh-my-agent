@@ -23,6 +23,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -39,6 +40,13 @@ MANIFEST_HASH = "tasks/manifest.sealed.sha256"
 DEFINITION = re.compile(r"tasks/[SCP]\d+/(contract\.json|task\.json|(repro|induction|nodes)/.+)")
 
 
+class Rules(NamedTuple):
+    """Where a round has its sealed manifest and its tasks. Round two has its own in round2/seal.py."""
+    manifest: str = MANIFEST
+    folder: str = "tasks/"
+    definition: re.Pattern = DEFINITION
+
+
 class SealError(RuntimeError):
     """The oracle refuses to run."""
 
@@ -46,7 +54,7 @@ class SealError(RuntimeError):
         super().__init__(f"The oracle refuses to run: {reason} (DESIGN.md section 3.2 and Amendment 11)")
 
 
-def publishing_commit(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> str:
+def publishing_commit(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS, rules: Rules = Rules()) -> str:
     """The first commit that publishes the sealed manifest. Refuses unless C_contracts is its ancestor."""
     shallow = git(study, "rev-parse", "--is-shallow-repository", check=False)
     if shallow["exit"] != 0:
@@ -56,14 +64,14 @@ def publishing_commit(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) ->
         raise SealError("this checkout is shallow, so the order of commits cannot be checked. Fetch the full "
                         "history first: `git fetch --unshallow`, or `fetch-depth: 0` for actions/checkout")
     # Every commit in the history of HEAD that adds the file, on any branch, newest first.
-    published = git(study, "log", "--full-history", "--diff-filter=A", "--format=%H", "HEAD", "--", MANIFEST)["stdout"].split()
+    published = git(study, "log", "--full-history", "--diff-filter=A", "--format=%H", "HEAD", "--", rules.manifest)["stdout"].split()
     if not published:
-        raise SealError(f"no commit publishes {MANIFEST} yet")
+        raise SealError(f"no commit publishes {rules.manifest} yet")
     for commit in published:
         # `--is-ancestor` also holds for the commit itself, but the manifest has to come later.
         if commit == contracts or git(study, "merge-base", "--is-ancestor", contracts, commit, check=False)["exit"] != 0:
             raise SealError(f"C_contracts {contracts[:12]} is not an ancestor of {commit[:12]}, "
-                            f"which publishes {MANIFEST}")
+                            f"which publishes {rules.manifest}")
     return published[-1]
 
 
@@ -71,34 +79,34 @@ def _blob_id(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def changed_definitions(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> list[str]:
+def changed_definitions(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS, rules: Rules = Rules()) -> list[str]:
     """Files of task definitions that are not as in C_contracts: edited, missing or added, committed or not.
 
     The files on disk are compared, because the harness reads those. A file that Git does not track, or
     ignores, is therefore a difference too; the harness itself creates none there. CRLF line endings, as a
     Windows checkout may have, are not a difference.
     """
-    listed = git(study, "ls-tree", "-r", "-z", contracts, "tasks/", check=False)
+    listed = git(study, "ls-tree", "-r", "-z", contracts, rules.folder, check=False)
     if listed["exit"] != 0:
         raise SealError(f"C_contracts {contracts[:12]} is not in this repository")
     committed = {}
     for line in listed["stdout"].split("\0"):
         entry, _, name = line.partition("\t")
-        if DEFINITION.fullmatch(name):
+        if rules.definition.fullmatch(name):
             committed[name] = entry.split()[2]
     on_disk = {}
-    for path in (study / "tasks").rglob("*"):
+    for path in (study / rules.folder).rglob("*"):
         name = rel(str(path.relative_to(study)))
-        if DEFINITION.fullmatch(name) and path.is_file():
+        if rules.definition.fullmatch(name) and path.is_file():
             data = path.read_bytes()
             on_disk[name] = {_blob_id(data), _blob_id(data.replace(b"\r\n", b"\n"))}
     return sorted(name for name in committed.keys() | on_disk.keys() if committed.get(name) not in on_disk.get(name, ()))
 
 
-def check(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) -> dict:
+def check(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS, rules: Rules = Rules()) -> dict:
     """Refuse unless C_contracts came before the published seal and defines the tasks in use. Returns the record."""
-    published = publishing_commit(study, contracts)
-    changed = changed_definitions(study, contracts)
+    published = publishing_commit(study, contracts, rules)
+    changed = changed_definitions(study, contracts, rules)
     if changed:
         raise SealError(f"{len(changed)} file(s) of the task definitions differ from C_contracts {contracts[:12]}, "
                         f"first {changed[0]}")

@@ -1,0 +1,13 @@
+{
+  "id": "S10b",
+  "task": "Write to docs/loose.txt exactly what `node bin/semver.js -l 1.2.3foo` prints.",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "docs/loose.txt has exactly what the command prints."}
+  ],
+  "required_checks": [
+    {"id": "same", "criteria": ["AC1"], "command": ["sh", "-c", "node bin/semver.js -l 1.2.3foo | cmp - docs/loose.txt"], "cwd": "."}
+  ],
+  "inputs": ["docs/loose.txt", "bin/semver.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

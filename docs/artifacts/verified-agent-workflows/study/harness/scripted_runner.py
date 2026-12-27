@@ -38,7 +38,7 @@ class ScriptedRunner:
 
     def run(self, ctx: dict) -> dict:
         root = Path(ctx["root"])
-        log = []
+        log, failure = [], {}
         for action in self.actions_by_node.get(ctx["node"], []):
             kind = next(iter(action))
             if kind == "write":
@@ -63,6 +63,8 @@ class ScriptedRunner:
                 write_text(root / action["diff"], patch)
             elif kind == "claim":
                 write_text(Path(ctx["claim_path"]), json.dumps(action["claim"], indent=2) + "\n")
+            elif kind == "error":  # the agent program itself has failed, as a driver reports it
+                failure = {"runtime_error": action["error"]}
             else:
                 raise ValueError(f"unknown scripted action {kind}")
-        return {"exit": 0, "runner": self.name, "log": log, "metrics": {}}
+        return {"exit": 0, "runner": self.name, "log": log, "metrics": {}, **failure}

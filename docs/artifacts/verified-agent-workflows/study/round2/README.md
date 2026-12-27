@@ -15,9 +15,16 @@ The design is [DESIGN-2.md](../DESIGN-2.md). This folder has what only round two
 | `drafts.py`, `draft-prompt.md` | The sessions that draft the contracts, what they are told, and how the drafts get into `tasks/`. |
 | `change.py` | What the study changes after a claim. |
 | `on_fixes.py`, `changes_on_fixes.py` | The checks of the contracts and of the later changes on upstream's fixes. They print yes or no. |
-| `selftest.py`, `selftest_selection.py`, `selftest_contracts.py` | The self-test. It needs Git, Node.js and Python. It uses toy projects and calls no model. |
+| `release.py` | The release that this round evaluates, and whether the installed one is it. |
+| `seal.py` | Contracts first, then the sealed list. It also fetches upstream's tests for the oracle, into memory only. |
+| `attempt.py` | One attempt at one of the eight tasks: the agents, the decisions of the methods, the change, the labels, and whether it counts. |
+| `session.py`, `agent_program.py` | One session: `oma agent resume` starts the agents, and a small program around each of them copies the project afterwards. |
+| `agents.py` | The two agent programs of round one, each run in a box of its own (bubblewrap). |
+| `run_round.py` | The runner. See "The runs" below. |
+| `smoke/` | The small second task of the smoke run. |
+| `selftest.py`, `selftest_*.py` | The self-test. It needs Git, Node.js, Python, and the release in `STUDY_OMA`. It uses toy projects and a scripted agent, and calls no model. |
 
-All of it runs in CI, in the workflow `study-round-2.yml`, but the drafting sessions, which ran in the machine of the agents. The manual step `selection` chooses the commits. It counts once, and what it printed is kept here. The steps `drafts` and `changes` try contracts and changes on upstream's fixes.
+In CI, the workflow `study-round-2.yml` does this work, but for the drafting sessions and the runs, which need the machine of the agents. The manual step `selection` chooses the commits. It counts once, and what it printed is kept here. The steps `drafts` and `changes` try contracts and changes on upstream's fixes.
 
 ## The selection
 
@@ -53,3 +60,29 @@ Fresh sessions of Claude Code wrote them on 27 December 2026, before anybody had
 So there are 14 drafts for 12 contracts, and no commit was dropped. The three drafts for Q2T2, Q2T3 and C6 went back to their session once, because they declared a file that the install makes. The 14 drafts cost 4.60 USD at list prices, which a login covered.
 
 What the study changes later is in `change.json` and `nodes/` of a task, and in `breaks.json` of a session. An AI agent wrote it from the bases and the contracts. Run 52038903210 tried all of it on upstream's fixes, for the eight tasks and both sessions, and the answer was yes ten times.
+
+## The runs
+
+**No agent has run for this round yet.** These steps come before the first run that counts (DESIGN-2.md, section 11):
+
+1. The contracts are approved and merged.
+2. After that, one commit brings the sealed list as `manifest.sealed.json`, from the artifact `round2-manifest` of run 52031661582. The same commit names the merge of step 1 as `C_CONTRACTS` in `seal.py`. Until both are there, the runner starts nothing that counts.
+3. Both agent programs run once in the harness without a model, against a stand-in for their API, also started by `resume`. So far only the scripted agent has gone through it.
+4. The smoke run of each agent. If a fault of the harness shows, it is repaired now.
+
+Both agents work in one Linux machine at the same time, each as a user of its own with a full clone and a work folder of its own. A clone has to be at a commit after step 2, without local changes.
+
+```bash
+export STUDY_OMA='["node", "<prefix>/node_modules/oh-my-agent/bin/cli.js"]'     # oh-my-agent@29.15.1, installed with npm
+python round2/run_round.py --plan                                               # what is missing
+python round2/run_round.py --check --runtime R1 --work <path>                   # whether it could start, without a start
+python round2/run_round.py --smoke --runtime R1 --work <path>                   # the smoke run. It counts nowhere
+python round2/run_round.py --runtime R1 --work <path> --minutes 100             # run what is missing. After 100 minutes nothing new starts
+```
+
+- The rules of round one hold (["Running the study"](../README.md#running-the-study)): the same command goes on after a stop, a finished record is never written again, and a cut-off attempt is a failure of the harness. So nobody kills the runner to pause it. `--minutes` is for that.
+- R1 finds Claude Code by `STUDY_CLAUDE` and its login by `CLAUDE_CONFIG_DIR`. R2 finds OpenHands by `STUDY_OPENHANDS` and needs `LLM_API_KEY`. `--stop-at-usd` holds for R2 only.
+- Before every attempt, the runner asks for the version and the integrity of OMA, for the box, and for the version of the agent program. For R2 it also asks OpenAI whether the model is still offered under the pinned name.
+- The records go to `evidence/round2/<runtime>/<task>/attempt-<n>/`, those of the smoke run to `evidence/round2/smoke/`. Git ignores this directory, so new records need `git add -f`.
+
+**Not written yet:** the script for step 6 of section 11. It asks 27.6.1 and DVC, lets every method look at the earlier results of the sessions, and labels everything once more on another computer. What it needs is in every `raw.zip`. For each claim there are the project as a patch, the delivered files, the claim, OMA's record of the run with the checks that the agent had run, and what the hash cache knew. The tables of section 12 come after that.

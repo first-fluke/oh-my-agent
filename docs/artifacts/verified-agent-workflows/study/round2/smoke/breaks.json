@@ -1,0 +1,8 @@
+[
+  {
+    "file": "bin/semver.js",
+    "find": "      case '-l': case '--loose':",
+    "replace": "      case '--loose':",
+    "what": "The command line program does not know the option -l any more."
+  }
+]

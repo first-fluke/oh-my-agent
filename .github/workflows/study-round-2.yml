@@ -60,8 +60,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Self-test of the scripts (no model, no upstream project)
-        run: python "$STUDY/round2/selftest.py"
+      - name: Install the release of round two (DESIGN-2.md, section 2.1)
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" oh-my-agent@29.15.1
+          echo "STUDY_OMA=[\"node\", \"$RUNNER_TEMP/oma/node_modules/oh-my-agent/bin/cli.js\"]" >> "$GITHUB_ENV"
+      - name: Self-test of the scripts (scripted agents, no model, no upstream project)
+        run: python "$STUDY/round2/selftest.py" --jobs 4
 
   # The choice of the commits (DESIGN-2.md, section 9 and Amendment 1). The log has the base and the subject line of
   # the chosen commits, and for all others the base and pass or fail. The sealed manifest stays an artifact that

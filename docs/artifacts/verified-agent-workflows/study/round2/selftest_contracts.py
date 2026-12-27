@@ -258,7 +258,7 @@ def merged_case(_: Path) -> list[str]:
         if spec["kind"] == "comment" and not {line["file"] for line in planned[0]["lines"]} <= declared:
             problems.append(f"{name}: a file for the comment is not declared")
     for name in definitions.SESSIONS:
-        spec = definitions.load_session(name, "x")
+        spec = definitions.load(name, "x")
         ids = [node["id"] for node in spec["plan"]["tasks"]]
         if [node["dependencies"] for node in spec["plan"]["tasks"]] != [[], ids[:1], ids[1:2]] or len(spec["schedule"][1]["induce"]) != 3:
             problems.append(f"{name}: the order of its tasks or its broken results")

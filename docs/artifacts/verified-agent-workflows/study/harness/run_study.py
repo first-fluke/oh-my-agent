@@ -119,7 +119,7 @@ def cost(result: dict, prices: tuple[float, float, float]) -> float:
 
 def raw_files(harness: Harness):
     """(name, path) of the raw output of one attempt. Whole trees are left out, their patches hold the same."""
-    for base, names in ((harness.out, RAW_OUTPUT), (harness.home, RAW_STATE)):
+    for base, names in ((harness.out, getattr(harness, "raw_output", RAW_OUTPUT)), (harness.home, getattr(harness, "raw_state", RAW_STATE))):
         for path in (base / name for name in names):
             for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
                 name = rel(str(file.relative_to(base)))
@@ -188,9 +188,28 @@ class Study:
     def home(self, runtime: str, task: str, number: int) -> Path:
         return self.work / f"{runtime}-{task}-{number}"
 
+    # Round two answers these four in its own way (round2/run_round.py).
+    def kinds(self, result: dict) -> list[str]:
+        """The resolution runs that follow an attempt."""
+        return resolution.kinds(result)
+
+    def open(self, task: str, history: list[dict], repetitions) -> list[int]:
+        """The repetitions of a task that still run."""
+        return open_repetitions(history, repetitions)
+
+    def problem(self, runtime: str) -> str | None:
+        """Why no attempt can start on this machine now, or None."""
+        return self.driver(runtime).problem(self.work)
+
+    def enough(self, runtime: str) -> str | None:
+        """Why no attempt should start now although one could, or None."""
+        if runtime in PRICES and self.too_dear(runtime):
+            return f"{self.bill(runtime)}. One more like it could pass the {self.stop_at:.2f} USD of --stop-at-usd"
+        return None
+
     def pending(self, attempt: dict) -> list[str]:
         """The resolution runs of a finished attempt that are still missing. They are replaced by the same rule."""
-        return [kind for kind in (resolution.kinds(attempt["result"]) if attempt["result"] else [])
+        return [kind for kind in (self.kinds(attempt["result"]) if attempt["result"] else [])
                 if open_repetitions(attempts(attempt["directory"] / "resolution" / kind, resolution.Resolution.result_name),
                                     (attempt["repetition"],))]
 
@@ -277,7 +296,7 @@ class Study:
                              "of_attempt": attempt["attempt"]}
                     make = functools.partial(self.resolution, runtime, task, attempt, kind)
                     return task, functools.partial(self.run_attempt, attempt["directory"] / "resolution" / kind, make, about)
-            waiting += [(repetition, index, task) for repetition in open_repetitions(history, repetitions)[:1]]
+            waiting += [(repetition, index, task) for repetition in self.open(task, history, repetitions)[:1]]
         if not waiting:
             return None
         repetition, _, task = min(waiting)
@@ -303,18 +322,17 @@ class Study:
         for task in tasks:
             self.close_cut_off(self.series(runtime, task), functools.partial(self.repetition, runtime, task))
             for attempt in attempts(self.series(runtime, task)):
-                for kind in resolution.kinds(attempt["result"]):
+                for kind in self.kinds(attempt["result"]):
                     self.close_cut_off(attempt["directory"] / "resolution" / kind,
                                        functools.partial(self.resolution, runtime, task, attempt, kind),
                                        resolution.Resolution.result_name)
         self.tidy(runtime, tasks)  # no agent may find the work of an attempt that was cut off
         failures = 0
         while step := self.next(runtime, tasks, repetitions):
-            if runtime in PRICES and self.too_dear(runtime):
-                self.log(f"stopped, no attempt was started: {self.bill(runtime)}. One more like it could pass the {self.stop_at:.2f} USD of "
-                         "--stop-at-usd")
+            if enough := self.enough(runtime):
+                self.log(f"stopped, no attempt was started: {enough}")
                 return LIMIT
-            problem = self.driver(runtime).problem(self.work)
+            problem = self.problem(runtime)
             if problem:
                 self.log(f"stopped, no attempt was started: {problem}")
                 return PROBLEM
