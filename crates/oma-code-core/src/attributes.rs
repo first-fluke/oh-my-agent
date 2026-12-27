@@ -14,25 +14,12 @@ use memchr::memmem;
 use crate::ProjectPath;
 use crate::git::Repository;
 use crate::gitignore::Gitignore;
+#[cfg(windows)]
+use crate::root::real;
 use crate::settings::{self, Setting, User};
 
 /// Any folder can have a file with this name.
 pub(crate) const ATTRIBUTES: &str = ".gitattributes";
-
-/// Where the settings of the system lie, and its attributes: for the Git of Apple, of Homebrew on new and old Macs, and of
-/// MacPorts.
-const SYSTEM: [&str; 4] = [
-    "/etc",
-    "/opt/homebrew/etc",
-    "/usr/local/etc",
-    "/opt/local/etc",
-];
-
-/// The Git of Apple has more settings where its programs lie.
-const APPLE: [&str; 2] = [
-    "/Library/Developer/CommandLineTools/usr/share/git-core/gitconfig",
-    "/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig",
-];
 
 /// With these Git reads other settings or attributes than those in its files.
 const ELSEWHERE: [&str; 3] = [
@@ -48,7 +35,7 @@ const MOST_SETTINGS: usize = 50;
 #[derive(Debug, Default)]
 pub(crate) struct Attributes {
     /// The folders in which the lines stand, with a slash behind, from the top of the worktree on, and what the lines
-    /// fit. All of it is in small letters, because Git does not care about them on a Mac.
+    /// fit. All of it is in small letters, because Git does not care about them on a Mac and on Windows.
     lines: Vec<(String, Gitignore)>,
 }
 
@@ -130,8 +117,8 @@ fn for_everything(repository: &Repository, user: &User) -> Option<Vec<PathBuf>> 
     if ELSEWHERE.iter().any(|name| env::var_os(name).is_some()) {
         return None;
     }
-    let mut waiting: Vec<_> = APPLE.map(PathBuf::from).into();
-    waiting.extend(SYSTEM.map(|folder| Path::new(folder).join("gitconfig")));
+    let (system, mut waiting) = of_system();
+    waiting.extend(system.iter().map(|folder| folder.join("gitconfig")));
     waiting.extend([user.file("config"), user.home.join(".gitconfig")]);
     let others = ["GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"];
     waiting.extend(
@@ -142,7 +129,7 @@ fn for_everything(repository: &Repository, user: &User) -> Option<Vec<PathBuf>> 
     );
     waiting.extend(repository.settings());
     let mut found = vec![repository.attributes(), user.file("attributes")];
-    found.extend(SYSTEM.map(|folder| Path::new(folder).join("gitattributes")));
+    found.extend(system.iter().map(|folder| folder.join("gitattributes")));
     let mut number = 0;
     while let Some(next) = waiting.pop() {
         number += 1;
@@ -170,6 +157,60 @@ fn for_everything(repository: &Repository, user: &User) -> Option<Vec<PathBuf>> 
         }
     }
     Some(found)
+}
+
+/// The folders where the settings of the system can lie, and its attributes, and files with more settings.
+#[cfg(not(windows))]
+fn of_system() -> (Vec<PathBuf>, Vec<PathBuf>) {
+    // For the Git of Apple, of Homebrew on new and old Macs, and of MacPorts.
+    let folders = [
+        "/etc",
+        "/opt/homebrew/etc",
+        "/usr/local/etc",
+        "/opt/local/etc",
+    ];
+    // The Git of Apple has more where its programs lie.
+    let others = [
+        "/Library/Developer/CommandLineTools/usr/share/git-core/gitconfig",
+        "/Applications/Xcode.app/Contents/Developer/usr/share/git-core/gitconfig",
+    ];
+    (
+        folders.map(PathBuf::from).into(),
+        others.map(PathBuf::from).into(),
+    )
+}
+
+/// The folders where the settings of the system can lie, and its attributes, and files with more settings.
+///
+/// Git for Windows has them beside its programs, wherever these lie.
+#[cfg(windows)]
+fn of_system() -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let set = |name: &str| env::var_os(name).map(PathBuf::from);
+    let program_data = set("ProgramData");
+    // Where its installer puts it, for everybody or for one user.
+    let mut folders: Vec<_> = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"]
+        .into_iter()
+        .filter_map(|name| Some(set(name)?.join("Git")))
+        .collect();
+    folders.extend(set("LOCALAPPDATA").map(|folder| folder.join("Programs").join("Git")));
+    // Where Scoop puts it. In the PATH stands another program then, which only starts it.
+    let own = set("SCOOP").or_else(|| Some(env::home_dir()?.join("scoop")));
+    let of_all = set("SCOOP_GLOBAL").or_else(|| Some(program_data.as_ref()?.join("scoop")));
+    let scoop = [own, of_all].into_iter().flatten();
+    folders.extend(scoop.map(|folder| folder.join("apps").join("git").join("current")));
+    // The one that a shell finds. It lies in a folder like `cmd` or `mingw64\bin`.
+    let path = env::var_os("PATH").unwrap_or_default();
+    let mut programs = env::split_paths(&path).map(|folder| folder.join("git.exe"));
+    let program = programs.find(|program| program.is_file());
+    let program = program.and_then(|program| real(&program).ok());
+    let around = program.iter().flat_map(|program| program.ancestors());
+    folders.extend(around.skip(2).take(2).map(Path::to_owned));
+    folders.sort_unstable();
+    folders.dedup();
+    let folders = folders.into_iter().map(|folder| folder.join("etc"));
+    // Older versions had more here.
+    let others = program_data.map(|folder| folder.join("Git").join("config"));
+    (folders.collect(), others.into_iter().collect())
 }
 
 #[cfg(test)]
@@ -269,5 +310,26 @@ mod tests {
         }
         project.write(".git/two", "[include]\npath = nothing");
         assert_eq!(all().unwrap().len(), 4);
+    }
+
+    /// The Git that runs in these tests says where it looks.
+    #[cfg(windows)]
+    #[test]
+    fn the_settings_of_the_system() {
+        use crate::testing::git;
+
+        let project = Project::new(&[]);
+        for (variable, name) in [
+            ("GIT_CONFIG_SYSTEM", "gitconfig"),
+            ("GIT_ATTR_SYSTEM", "gitattributes"),
+        ] {
+            let there = git(&project, "", &format!("var {variable}"));
+            let there = real(Path::new(there.trim())).unwrap();
+            let (folders, _) = of_system();
+            let mut files = folders
+                .iter()
+                .filter_map(|folder| real(&folder.join(name)).ok());
+            assert!(files.any(|file| file == there), "{there:?} in {folders:?}");
+        }
     }
 }

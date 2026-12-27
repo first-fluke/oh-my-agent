@@ -16,7 +16,7 @@ use super::{Kind, State, There};
 /// its times are exact. Another one can lie at the end of a network, where every question takes its time.
 ///
 /// After a restart the number can be another one.
-pub(crate) fn apfs(folder: &Path) -> Option<u32> {
+pub(crate) fn exact_disk(folder: &Path) -> Option<u32> {
     let number = folder.metadata().ok()?.dev();
     let folder = CString::new(folder.as_os_str().as_bytes()).ok()?;
     // SAFETY: this is plain data, for which zeros are a value.
@@ -89,17 +89,17 @@ fn said(answer: &[u8]) -> Option<(&[u8], There)> {
         kind: Kind::Other,
         entries: 0,
         disk: number(DISK)?,
-        state: State {
-            changed: [number(CHANGED)?, number(CHANGED + 8)?],
-            written: [number(WRITTEN)?, number(WRITTEN + 8)?],
-            number: number(NUMBER)?,
-            size: 0,
-        },
+        state: None,
     };
     match number(KIND)? {
         FILE if number(16)? == ASKED.fileattr => {
             there.kind = Kind::File;
-            there.state.size = number(SIZE)?;
+            there.state = Some(State {
+                changed: [number(CHANGED)?, number(CHANGED + 8)?],
+                written: [number(WRITTEN)?, number(WRITTEN + 8)?],
+                number: number(NUMBER)?,
+                size: number(SIZE)?,
+            });
         }
         FOLDER if number(12)? == ASKED.dirattr => {
             there.kind = Kind::Folder;
@@ -261,8 +261,8 @@ mod tests {
         let project = Project::new(&[("a/b.ts", ""), ("a/c/d.ts", ""), ("a/.e", "")]);
         let root = project.root().path();
         symlink(root.join("a/b.ts"), root.join("a/link")).unwrap();
-        assert_eq!(apfs(root), Some(there(&root.join("a")).unwrap().disk));
-        assert_eq!(apfs(Path::new("/dev")), None);
+        assert_eq!(exact_disk(root), Some(there(&root.join("a")).unwrap().disk));
+        assert_eq!(exact_disk(Path::new("/dev")), None);
         let about = |there: There| (there.kind, there.entries);
         for (path, expected) in [
             ("a", Some((Kind::Folder, 4))),
@@ -307,8 +307,9 @@ mod tests {
                 number: now.ino() as u32,
                 size: now.size() as u32,
             };
-            assert_eq!((there.state, there.disk), (expected, now.dev() as u32));
-            there.state
+            let state = there.state.unwrap();
+            assert_eq!((state, there.disk), (expected, now.dev() as u32));
+            state
         };
         let before = state("a");
         assert_eq!(state("a"), before);

@@ -1,32 +1,33 @@
 //! Texts out of Git's packs, for files that nobody has changed.
 //!
-//! On a Mac it takes much longer to open a small file than to unpack its text. When Git looks at a file, it notes the
-//! state of it on the disk. As long as that is still the same, the file has the text that Git keeps, and nobody has to
-//! open it.
+//! On a Mac and on Windows it takes much longer to open a small file than to unpack its text. When Git looks at a file, it
+//! notes the state of it on the disk. As long as that is still the same, the file has the text that Git keeps, and nobody
+//! has to open it.
 //!
 //! This is never the only way. Whatever is unusual gives nothing here, and then the file is opened as always.
-//! [`apfs`](crate::system::apfs) switches all of it on.
+//! [`exact_disk`](crate::system::exact_disk) switches all of it on.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use memchr::memmem;
+use memchr::{memchr, memchr_iter, memmem, memrchr};
 
 use crate::ProjectPath;
 use crate::attributes::Attributes;
-use crate::git::{Blob, Id, Repository, varint};
-use crate::system::{Mapped, map, unpack};
+use crate::git::{Blob, Id, LARGEST, Repository, varint};
+use crate::system::{Mapped, exact_disk, map, unpack};
 
-/// To open the packs takes as long as to open so many files.
+/// To find out what can be taken from the packs takes as long as to open so many files.
 const FEW: usize = 64;
 
-/// Git can leave behind some dozens of packs, the last ones with a few objects each.
-const MOST_PACKS: usize = 8;
+/// Git can leave behind more than a hundred packs, the last ones with a few objects each. One more of them is worth its
+/// time when somebody reads so many files.
+const WORTH: usize = 8;
 
 /// So many bytes are unpacked for a file at most, with everything that its text is put together from. More takes as long
 /// as to open it.
-const MOST: usize = 96 * 1024;
+const MOST: usize = 3 * LARGEST as usize;
 
 /// What Git keeps of the files of a project.
 #[derive(Debug)]
@@ -47,7 +48,9 @@ pub(crate) struct Packs {
 #[derive(Debug)]
 struct Opened {
     attributes: Attributes,
-    packs: Vec<Pack>,
+    /// The largest one first. Each is opened when somebody looks for a text that those before it do not have. One that
+    /// cannot be read here, or that `git gc` has just removed, is no pack for us.
+    packs: Vec<(PathBuf, OnceLock<Option<Pack>>)>,
 }
 
 impl Packs {
@@ -81,22 +84,24 @@ impl Packs {
         let opened = self.opened()?;
         let known = self.files.binary_search_by(|(known, _)| known.cmp(path));
         let (_, blob) = &self.files[known.ok()?];
-        let mut packs = opened.packs.iter();
-        let (pack, at) = packs.find_map(|pack| Some((pack, pack.find(&blob.id)?)))?;
         if opened.attributes.can_differ(&self.prefix, path) {
             return None;
         }
-        // Rules that nobody has any more can have changed the ends of lines, or something else. Then the size is another
-        // one, except where one `$Id: … $` took the place of another.
+        let worth = self.asked.load(Ordering::Relaxed) / WORTH;
+        let (pack, at) = opened.packs.iter().take(worth).find_map(|(index, pack)| {
+            let pack = pack.get_or_init(|| Pack::open(index)).as_ref()?;
+            Some((pack, pack.find(&blob.id)?))
+        })?;
         pack.unpack(at, blob.state.size as usize, text)?;
+        // Git can have put something else in the place of this one.
         memmem::find(text, b"$Id").is_none().then_some(())
     }
 
     fn opened(&self) -> Option<&Opened> {
+        let asked = self.asked.fetch_add(1, Ordering::Relaxed);
         if let Some(opened) = self.opened.get() {
             return opened.as_ref();
         }
-        let asked = self.asked.fetch_add(1, Ordering::Relaxed);
         // One opens them, and the others go on with files.
         if asked < FEW || self.is_opening.swap(true, Ordering::Relaxed) {
             return None;
@@ -109,17 +114,19 @@ impl Packs {
             return None;
         }
         let attributes = Attributes::read(&self.top, &self.attributes, &self.repository)?;
+        let folder = self.repository.packs();
+        // Whoever reads a file that lies in memory ends with an error when its disk goes away.
+        exact_disk(&folder)?;
         let mut packs = Vec::new();
-        for entry in std::fs::read_dir(self.repository.packs()).ok()? {
-            let path = entry.ok()?.path();
+        for entry in std::fs::read_dir(folder).ok()? {
+            let (entry, path) = (entry.as_ref().ok()?, entry.as_ref().ok()?.path());
             if path.extension().is_some_and(|end| end == "idx") {
-                packs.push((path.metadata().ok()?.len(), path));
+                packs.push((entry.metadata().ok()?.len(), path));
             }
         }
         packs.sort_unstable_by(|one, other| other.cmp(one));
-        let packs = packs.iter().take(MOST_PACKS);
-        // One that cannot be read here, or that `git gc` has just removed, is no pack for us.
-        let packs: Vec<_> = packs.filter_map(|(_, path)| Pack::open(path)).collect();
+        let packs = packs.into_iter().map(|(_, path)| (path, OnceLock::new()));
+        let packs: Vec<_> = packs.collect();
         (!packs.is_empty()).then_some(Opened { attributes, packs })
     }
 }
@@ -165,8 +172,8 @@ impl Pack {
         Some(long(&self.index, far)? << 32 | long(&self.index, far + 4)?)
     }
 
-    /// Unpacks an object of this size. Many a text is only described by what is different in it from another one, which can
-    /// be described in this way as well.
+    /// Unpacks the text of a file that has this size. Many a text is only described by what is different in it from another
+    /// one, which can be described in this way as well.
     fn unpack(&self, mut at: usize, whole: usize, text: &mut Vec<u8>) -> Option<()> {
         const TEXT: u8 = 3;
         const CHANGES_AT: u8 = 6;
@@ -179,7 +186,7 @@ impl Pack {
             // Even nothing counts a little, so that this comes to an end.
             left = left.checked_sub(size)?.checked_sub(64)?;
             let base = match kind {
-                TEXT if ends.is_empty() && size != whole => return None,
+                TEXT if ends.is_empty() && !(size..=2 * size).contains(&whole) => return None,
                 TEXT => None,
                 CHANGES_AT => {
                     let (less, next) = varint(&self.objects, begin)?;
@@ -213,7 +220,7 @@ impl Pack {
             changes.truncate(end);
             std::mem::swap(text, &mut new);
         }
-        (text.len() == whole).then_some(())
+        as_on_disk(text, whole)
     }
 
     /// What an object is, how large it is, and where the rest of it begins.
@@ -270,6 +277,33 @@ fn changed(text: &[u8], mut changes: &[u8], new: &mut Vec<u8>) -> Option<()> {
     (new.len() == size).then_some(())
 }
 
+/// Makes the text of a file out of the one that Git keeps for it. Nothing when it is not sure from the size what the file
+/// has.
+///
+/// At a checkout Git can write `\r\n` at the end of each line, and on Windows it mostly does. Rules and settings say for which
+/// files, but these can have changed since then. The size cannot: when each line has made the file longer by one, all of them
+/// end like this. Any other size can mean that only some do, or that something else is different.
+fn as_on_disk(text: &mut Vec<u8>, whole: usize) -> Option<()> {
+    let more = whole.checked_sub(text.len())?;
+    if more == 0 {
+        return Some(());
+    }
+    if memchr_iter(b'\n', text).count() != more || memchr(b'\r', text).is_some() {
+        return None;
+    }
+    // From the end on, so that each part moves only once.
+    let (mut from, mut to) = (text.len(), whole);
+    text.resize(whole, 0);
+    while from < to {
+        let line = memrchr(b'\n', &text[..from])?;
+        text.copy_within(line..from, to - (from - line));
+        to -= from - line + 1;
+        text[to] = b'\r';
+        from = line;
+    }
+    Some(())
+}
+
 /// Takes the size of a text from the front.
 fn size(changes: &mut &[u8]) -> Option<usize> {
     let mut size = 0;
@@ -283,7 +317,7 @@ fn size(changes: &mut &[u8]) -> Option<usize> {
     None
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, any(target_os = "macos", windows)))]
 mod tests {
     use std::fs::{self, File};
     use std::time::SystemTime;
@@ -342,7 +376,7 @@ mod tests {
     fn texts_that_are_described_by_others() {
         let project = Project::new(&[("empty.ts", ""), ("a.ts", "a"), ("ü.ts", "ü")]);
         alike(&project);
-        let small = 32 * 1024 - 1;
+        let small = LARGEST as usize - 1;
         project.write("small.ts", &"a".repeat(small));
         project.write("large.ts", &"a".repeat(small + 1));
         git(&project, "", "init -q");
@@ -377,7 +411,9 @@ mod tests {
                 .path()
                 .join(format!(".git/objects/pack/{end}"))
         };
-        fs::rename(place("new.idx"), place(&format!("{name}.idx"))).unwrap();
+        let old = place(&format!("{name}.idx"));
+        fs::remove_file(&old).unwrap();
+        fs::rename(place("new.idx"), old).unwrap();
         assert_eq!(packed(&project).len(), 64);
     }
 
@@ -431,17 +467,19 @@ mod tests {
         assert!(only_odd(&project));
         // The settings can name a file, and other settings.
         let project = place("a.ts");
-        project.write(".git/more", "[Core]attributesFile = \"/no/file\"");
+        let name = |file: &str| {
+            let file = project.root().path().join(file).display().to_string();
+            file.replace('\\', "/")
+        };
+        let nothing = format!("[Core]attributesFile = \"{}\"", name("no/file"));
+        project.write(".git/more", &nothing);
         project.write(".git/info/rules", RULE);
         let more = "[includeIf \"gitdir:/no/\"]\n\tpath = more\n";
         let config = fs::read_to_string(project.root().path().join(".git/config")).unwrap();
         project.write(".git/config", &(config.clone() + more));
         assert!(has(&project, "sub/a.odd"));
-        let file = project.root().path().join(".git/info/rules");
-        project.write(
-            ".git/more",
-            &format!("[core]\nattributesFile = {}", file.display()),
-        );
+        let rules = format!("[core]\nattributesFile = {}", name(".git/info/rules"));
+        project.write(".git/more", &rules);
         assert!(only_odd(&project));
         for unsure in [
             "[core]\nattributesFile = ~you/rules",
@@ -476,10 +514,78 @@ mod tests {
         }
         git(&project, "", "checkout -q -- .");
         assert!(git(&project, "", "show HEAD:a.turn").starts_with("uryyb"));
-        assert_eq!(packed(&project), [".gitattributes", "a.ts"]);
+        assert_eq!(packed(&project), [".gitattributes", "a.crlf", "a.ts"]);
         // Without the rules it is still seen that Git has something else, except for a program that keeps the size.
         project.write(".gitattributes", "*.turn filter\n");
-        assert_eq!(packed(&project), ["a.ts"]);
+        assert_eq!(packed(&project), ["a.crlf", "a.ts"]);
+    }
+
+    /// On Windows Git mostly writes another end of a line than it keeps, and people write what they want.
+    #[test]
+    fn ends_of_lines() {
+        let project = Project::new(&[]);
+        git(&project, "", "init -q");
+        git(&project, "", "config core.autocrlf true");
+        git(&project, "", "config core.safecrlf false");
+        let texts = ["", "a", "a\n", "\n\n", "a\n\nb", "ü\nb\n", "a\rb"];
+        for (number, text) in texts.iter().enumerate() {
+            project.write(&format!("{number}.ts"), text);
+        }
+        project.write("long.ts", &"some words\n".repeat(2000));
+        pack(&project, ONE_PACK);
+        for file in packed(&project) {
+            fs::remove_file(project.root().path().join(file)).unwrap();
+        }
+        git(&project, "", "checkout -q -- .");
+        // The clock of Windows makes steps, and Git writes the index in the same one as the last files.
+        git(&project, "", "status");
+        let disk = |file: &str| fs::read_to_string(project.root().path().join(file)).unwrap();
+        assert_eq!(
+            (disk("4.ts"), disk("6.ts")),
+            ("a\r\n\r\nb".into(), "a\rb".into())
+        );
+        assert_eq!(disk("long.ts").len(), 24_000);
+        assert_eq!(packed(&project).len(), texts.len() + 1);
+        // For Git all of these are the same text, and the size says that only the first one has no other ends.
+        for (name, text) in [
+            ("one", "a\nb\n"),
+            ("some", "a\r\nb\n"),
+            ("all", "a\r\nb\r\n"),
+        ] {
+            project.write(name, text);
+        }
+        pack(&project, ONE_PACK);
+        let ids = git(&project, "", "rev-parse HEAD:one HEAD:some HEAD:all");
+        assert_eq!(
+            ids.lines().collect::<std::collections::BTreeSet<_>>().len(),
+            1
+        );
+        let found = packed(&project);
+        let has = |name: &str| found.contains(&name.to_owned());
+        assert!(has("one") && !has("some") && has("all"));
+    }
+
+    #[test]
+    fn a_text_with_longer_ends_of_lines() {
+        let mut pick = dice(1);
+        for _ in 0..2000 {
+            let text: Vec<u8> = (0..pick(40)).map(|_| b"\nab"[pick(3)]).collect();
+            let long = String::from_utf8(text.clone())
+                .unwrap()
+                .replace('\n', "\r\n");
+            for whole in 0..2 * text.len() + 2 {
+                let mut found = text.clone();
+                let expected = match whole {
+                    _ if whole == text.len() => Some(text.as_slice()),
+                    _ if whole == long.len() => Some(long.as_bytes()),
+                    _ => None,
+                };
+                let is_sure = as_on_disk(&mut found, whole).is_some();
+                assert_eq!(is_sure.then_some(found.as_slice()), expected);
+            }
+        }
+        // Git leaves such a file as it is, or it has changed another part of it.
+        assert_eq!(as_on_disk(&mut b"a\r\nb\n".to_vec(), 7), None);
     }
 
     #[test]
@@ -591,7 +697,6 @@ mod tests {
     #[test]
     fn nobody_knows_what_happens_in_the_same_moment() {
         let project = odd(&[]);
-        pack(&project, ONE_PACK);
         let stamp = |file: &str, time: SystemTime| {
             let file = File::options()
                 .write(true)
@@ -608,6 +713,11 @@ mod tests {
                 .modified()
                 .unwrap()
         };
+        // The clock of Windows makes steps.
+        while time("sub/a.odd") == time("sub/a.ts") {
+            project.write("sub/a.odd", "text");
+        }
+        pack(&project, ONE_PACK);
         assert_eq!(packed(&project).len(), 2);
         // As if the index had been written when the second one was, or before.
         let (one, other) = (
@@ -682,8 +792,9 @@ mod tests {
                         time(&new, before.modified().unwrap());
                         fs::rename(&new, &one).unwrap();
                     }
-                    // One file with two names, to which somebody writes later.
-                    2 if one != other => {
+                    // One file with two names, to which somebody writes later. On Windows the folder of the one does not
+                    // show what happens under the other one, and Git does not see it either.
+                    2 if one != other && !cfg!(windows) => {
                         drop(fs::remove_file(&other));
                         fs::hard_link(&one, &other).unwrap();
                     }

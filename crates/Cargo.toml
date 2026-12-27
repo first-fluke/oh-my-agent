@@ -61,6 +61,7 @@ tsrs_sourcemap = "=7.1.0"
 tsrs_tsoptions = "=7.1.0"
 tsrs_vfs = "=7.1.0"
 windows-sys = "0.61.2"
+zlib-rs = { version = "0.6.10", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
