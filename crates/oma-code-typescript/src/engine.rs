@@ -292,20 +292,7 @@ pub struct Loaded {
     _regions: Arc<ProgramRegions>,
 }
 
-/// Takes the `paths` out of the options of a project, and gives back the options with them. Only the resolver needs them. The
-/// compiler goes over all to check them, and the checker does it again for each message about something in another module,
-/// because that says how a user would import it. A large repository can have thousands.
-fn without_paths(line: &mut ParsedCommandLine) -> Option<P<CompilerOptions>> {
-    let options = &mut line.parsed_config.compiler_options;
-    let full = options.filter(|options| options.paths.is_some())?;
-    *options = Some(P::new(CompilerOptions {
-        paths: None,
-        ..(*full).clone()
-    }));
-    Some(full)
-}
-
-/// What says where imports lead. `full`: the options when the compiler does not have all of them, see [`without_paths`].
+/// What says where imports lead. `full`: the options when the compiler does not have all of them, see [`Sources::line`].
 fn with_paths(
     options: ResolverOptions<'static>,
     full: Option<P<CompilerOptions>>,
@@ -332,11 +319,8 @@ impl Loaded {
         };
         let region = Region::new(64 << 10);
         let scope = region.enter();
-        let mut line = sources.line(config).ok_or("the config is not there")?;
-        let full = match is_for_errors {
-            true => None,
-            false => without_paths(&mut line),
-        };
+        let line = sources.line(config, is_for_errors);
+        let (line, full) = line.ok_or("the config is not there")?;
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
         options.use_source_of_project_reference = true;
@@ -544,14 +528,37 @@ impl Sources {
         }))
     }
 
-    /// What a config says, with the paths that count more.
-    fn line(&self, config: &str) -> Option<ParsedCommandLine> {
-        let told = self.files.paths(config).map(|paths| CompilerOptions {
-            paths: Some(paths),
+    /// What a config says, with the `paths` that count more. Without `has_paths` they are left out, and all options come
+    /// beside it, for the resolver. Nobody else needs them. The compiler goes over all of them for each project, to look for
+    /// `${configDir}` and to check them, and the checker does it again for each message about something in another module,
+    /// because that says how a user would import it. A large repository can have thousands.
+    fn line(
+        &self,
+        config: &str,
+        has_paths: bool,
+    ) -> Option<(ParsedCommandLine, Option<P<CompilerOptions>>)> {
+        let paths = self.files.paths(config);
+        // These are absolute, so there is no `${configDir}` in them.
+        let told = paths.clone().map(|paths| CompilerOptions {
+            paths: Some(if has_paths { paths } else { Arc::default() }),
             paths_base_path: folder(config).unwrap_or_default().to_owned(),
             ..CompilerOptions::default()
         });
-        get_parsed_command_line_of_config_file(config, told.as_ref(), None, self, None).0
+        let line = get_parsed_command_line_of_config_file(config, told.as_ref(), None, self, None);
+        let mut line = line.0?;
+        let options = line.parsed_config.compiler_options;
+        let full = options.filter(|_| !has_paths).and_then(|options| {
+            let with = |paths| {
+                P::new(CompilerOptions {
+                    paths,
+                    ..(*options).clone()
+                })
+            };
+            let paths = paths.or_else(|| options.paths.clone())?;
+            line.parsed_config.compiler_options = Some(with(None));
+            Some(with(Some(paths)))
+        });
+        Some((line, full))
     }
 
     fn parse(&self, options: SourceFileParseOptions) -> Option<Parsed> {
@@ -624,16 +631,20 @@ impl CompilerHost for Sources {
         config: &str,
         _: Path,
     ) -> Option<P<ParsedCommandLine>> {
-        self.line(config).map(P::new)
+        // The files of a reference take their paths from it.
+        self.line(config, true).map(|(line, _)| P::new(line))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use oma_code_core::testing::Project;
+    use serde_json::json;
 
     use super::*;
+    use crate::config::Options;
     use crate::disk::{Disk, join};
+    use crate::given::Written;
 
     #[test]
     fn a_panic_is_the_failure_of_one_question() {
@@ -671,7 +682,8 @@ mod tests {
         assert!(matches!(gone, Err(Failure::Unexpected(why)) if why.contains("gone.json")));
     }
 
-    /// Only the resolver gets the `paths` of a config, unless somebody asks what is wrong in a file.
+    /// Only the resolver gets the `paths` of a config, unless somebody asks what is wrong in a file. That holds for those that
+    /// the config says and for those that count more.
     #[test]
     fn who_gets_the_paths_of_a_config() {
         let options =
@@ -680,23 +692,50 @@ mod tests {
             ("tsconfig.json", options),
             ("a.ts", "import { total } from \"shop/b\";"),
             ("src/b.ts", "export const total = 1;"),
+            ("other/b.ts", "export const total = 2;"),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
         let files = Arc::new(Files::new(&context, disk.folders()));
         let engine = Engine::start(&context, &files, 25).unwrap();
-        for (how, has_file, has_paths) in [
-            (Load::Whole, true, false),
-            (Load::Small(usize::MAX), true, false),
-            (Load::Late(HashSet::default()), false, false),
-            (Load::ForErrors, true, true),
+        let written = || {
+            let mut written = Written::default();
+            let of = |folder| {
+                let paths = json!({ "paths": { "shop/*": [join(disk.root(), folder)] } });
+                Options::from(paths.as_object().unwrap().clone())
+            };
+            let config = json!({ "extends": "./tsconfig.json" });
+            for (name, options) in [
+                ("tsconfig.same.json", Options::default()),
+                ("tsconfig.other.json", of("other/*")),
+                ("tsconfig.none.json", of("none/*")),
+            ] {
+                written.config(&join(disk.root(), name), config.clone(), options);
+            }
+            written
+        };
+        for (config, leads_to) in [
+            ("tsconfig.json", Some("/src/b.ts")),
+            ("tsconfig.same.json", Some("/src/b.ts")),
+            ("tsconfig.other.json", Some("/other/b.ts")),
+            ("tsconfig.none.json", None),
         ] {
-            let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
-            let loaded = loaded.unwrap().unwrap();
-            let mut files = loaded.program.get_source_files().iter();
-            let found = files.any(|file| file.file_name().ends_with("/src/b.ts"));
-            let is_told = loaded.program.options().paths.is_some();
-            assert_eq!((found, is_told), (has_file, has_paths));
+            for (how, has_all, has_paths) in [
+                (Load::Whole, true, false),
+                (Load::Small(usize::MAX), true, false),
+                (Load::Late(HashSet::default()), false, false),
+                (Load::ForErrors, true, true),
+            ] {
+                files.prepare(written(), false);
+                let loaded = engine.load(&join(disk.root(), config), how);
+                let loaded = loaded.unwrap().unwrap();
+                let all = loaded.program.get_source_files().iter();
+                let mut all = all.map(|file| file.file_name().trim_start_matches(disk.root()));
+                let found = all.find(|name| name.ends_with("/b.ts"));
+                assert_eq!(found, leads_to.filter(|_| has_all), "{config}");
+                let is_told = loaded.program.options().paths.is_some();
+                assert_eq!(is_told, has_paths, "{config}");
+            }
         }
     }
 
