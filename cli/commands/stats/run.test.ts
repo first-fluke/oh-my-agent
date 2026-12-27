@@ -119,8 +119,10 @@ describe("metrics of repeated runs", () => {
   });
 
   it("counts each workflow session once, when it has ended", async () => {
+    // One moment for all of them: under load, an event takes its time to write.
+    const now = Date.now();
     const at = (minutes: number) =>
-      new Date(Date.now() + minutes * 60_000).toISOString();
+      new Date(now + minutes * 60_000).toISOString();
     const session = (sid: string, category: string, start: string) =>
       emitEvent(root, sid, {
         kind: "session.created",

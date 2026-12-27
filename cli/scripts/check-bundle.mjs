@@ -80,13 +80,13 @@ for (const args of [["--version"], ["--help"], ["update", "--help"]]) {
   console.log(`${label} OK`);
 }
 
-// `oma hook …` starts on every event of an agent and reads a bundle of its own.
-// That bundle stays small, needs no other, and answers as the whole CLI does.
+// A hook starts on every event of an agent and reads a bundle of its own. That
+// bundle stays small, needs no other, and answers as the whole CLI does.
 const hookBundle = join(dirname(entry), HOOK_BUNDLE_FILE);
 invariant(existsSync(hookBundle), `missing hook bundle: ${hookBundle}`);
 
 // A quarter above the size of the bundle when the limit was set.
-const HOOK_BUNDLE_LIMIT = 1_030_000;
+const HOOK_BUNDLE_LIMIT = 920_000;
 const hookBytes = statSync(hookBundle).size;
 invariant(
   hookBytes <= HOOK_BUNDLE_LIMIT,
@@ -116,7 +116,7 @@ const hookCases = [
     answer: /ULTRAWORK/,
   },
   {
-    args: ["run", "--raw", "--vendor", "opencode", "--event", "PreToolUse"],
+    args: ["run", "--vendor", "opencode", "--event", "PreToolUse", "--raw"],
     payload: toolCall,
     answer: /scm-guard/,
   },
@@ -125,6 +125,9 @@ const hookCases = [
     payload: toolCall,
     answer: /scm-guard/,
   },
+];
+// These have nothing to do with a host.
+const otherCases = [
   { args: ["--help"], answer: /Usage:/ },
   {
     args: ["run", "--vendor", "claude", "--event", "Stop", "--nope"],
@@ -133,9 +136,9 @@ const hookCases = [
 ];
 
 // The copy stands beside the real folder, so that it finds the same
-// node_modules. Its bundle of the whole CLI cannot be loaded.
-// To compare, the same file name then holds the whole CLI: the entry, the paths
-// and the arguments stay what they were, and only the bundle differs.
+// node_modules. Its bundle of the whole CLI cannot be loaded at first. To
+// compare, the bundle of the hooks then has nothing in it, and the same calls
+// reach the whole CLI.
 const copy = mkdtempSync(join(dirname(entry), "..", ".hook-check-"));
 const scratch = mkdtempSync(join(tmpdir(), "oma-bundle-hooks-"));
 try {
@@ -163,6 +166,9 @@ try {
     "OMA_HOOK_BRIDGE_DIR",
     "OMA_HOOK_GLOBAL",
     "OMA_STATE_HOME",
+    // A session of Orca waits for its workers and never blocks a stop.
+    "ORCA_CLI_COMMAND",
+    "ORCA_TERMINAL_HANDLE",
   ])
     delete env[name];
 
@@ -199,11 +205,8 @@ try {
       .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "<time>");
   };
 
-  const answersOf = (content) => {
-    cpSync(content, join(copy, HOOK_BUNDLE_FILE));
-    return hookCases.map(answerOf);
-  };
-  const own = answersOf(hookBundle);
+  cpSync(hookBundle, join(copy, HOOK_BUNDLE_FILE));
+  const own = hookCases.map(answerOf);
 
   // The HTTP client and Node's network modules wait for a request
   // (cli/io/http.ts). A hook that sends none must not load them.
@@ -238,7 +241,15 @@ try {
   );
   console.log("CLI hook bundle loads no network modules OK");
 
-  const whole = answersOf(bundle);
+  cpSync(bundle, join(copy, BUNDLE_FILE));
+  for (const other of otherCases) {
+    const label = `CLI bundle hook ${other.args.join(" ")}`;
+    invariantMatch(answerOf(other), other.answer, `${label}: wrong answer`);
+    console.log(`${label} OK`);
+  }
+
+  writeFileSync(join(copy, HOOK_BUNDLE_FILE), "");
+  const whole = hookCases.map(answerOf);
   for (const [index, { args, answer }] of hookCases.entries()) {
     const label = `CLI hook bundle hook ${args.join(" ")}`;
     invariantMatch(own[index], answer, `${label}: wrong answer`);

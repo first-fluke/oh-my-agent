@@ -15,7 +15,7 @@ function recallFromCliHook(
   return withSelectedHookMemory(
     projectDir,
     () => recallFacts(query, limit, projectDir),
-    "agentmemory",
+    async () => "agentmemory",
   );
 }
 

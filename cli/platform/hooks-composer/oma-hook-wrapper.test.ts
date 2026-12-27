@@ -4,8 +4,8 @@
  * declares `scm.merge_invariants`, which is denied (exit 2 + reason) so the
  * declared gate cannot silently disappear with the CLI.
  *
- * Runs the real script under bash (Git Bash on Windows) with a minimal PATH
- * and a scratch HOME so no installed oma is reachable.
+ * Runs the real script under bash (Git Bash on Windows) and under sh, with a
+ * minimal PATH and a scratch HOME so no installed oma is reachable.
  */
 
 import { spawnSync } from "node:child_process";
@@ -14,12 +14,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveGitBash } from "../../../.agents/hooks/core/merge-invariants.ts";
 import {
@@ -31,7 +32,12 @@ import {
   removeOldVendorWrapper,
 } from "./oma-hook-wrapper.js";
 
-const bash = process.platform === "win32" ? resolveGitBash().bash : "/bin/bash";
+const bash =
+  (process.platform === "win32" ? resolveGitBash().bash : "/bin/bash") ?? "";
+/** Its first line asks for sh, and some hosts start it with bash. */
+const shells = [bash, bash.replace(/bash(?=(?:\.exe)?$)/, "sh")].filter(
+  existsSync,
+);
 
 const DECLARED = [
   "scm:",
@@ -52,9 +58,9 @@ function payload(command: string, tool = "Bash") {
   });
 }
 
-describe.skipIf(!bash || !existsSync(bash))(
-  "oma-hook wrapper without oma",
-  () => {
+describe.each(shells)(
+  "oma-hook wrapper without any oma, run by %s",
+  (shell) => {
     let dir: string;
     let wrapper: string;
 
@@ -93,7 +99,7 @@ describe.skipIf(!bash || !existsSync(bash))(
       args: string[],
       extraEnv: Record<string, string> = {},
     ) {
-      return spawnSync(bash as string, [wrapper, ...args], {
+      return spawnSync(shell, [wrapper, ...args], {
         cwd: dir,
         input: stdin,
         encoding: "utf-8",
@@ -138,7 +144,7 @@ describe.skipIf(!bash || !existsSync(bash))(
       declare();
       const elsewhere = mkdtempSync(join(tmpdir(), "oma-wrapper-cwd-"));
       try {
-        const result = spawnSync(bash as string, [wrapper, ...claude], {
+        const result = spawnSync(shell, [wrapper, ...claude], {
           cwd: elsewhere,
           input: payload("git merge feature"),
           encoding: "utf-8",
@@ -208,9 +214,9 @@ describe.skipIf(!bash || !existsSync(bash))(
   },
 );
 
-describe.skipIf(!bash || !existsSync(bash))(
-  "oma-hook wrapper with an npm oma",
-  () => {
+describe.each(shells)(
+  "oma-hook wrapper with an npm oma, run by %s",
+  (shell) => {
     let dir: string;
     let prefix: string;
     let wrapper: string;
@@ -260,7 +266,7 @@ describe.skipIf(!bash || !existsSync(bash))(
     });
 
     function run(args: string[], env: Record<string, string> = {}) {
-      return spawnSync(bash as string, [wrapper, ...args], {
+      return spawnSync(shell, [wrapper, ...args], {
         cwd: dir,
         input: stdin,
         encoding: "utf-8",
@@ -315,6 +321,21 @@ describe.skipIf(!bash || !existsSync(bash))(
         OMA_BIN: `${prefix.replaceAll("\\", "/")}/oma`,
       });
 
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('ARGS ["hook","run"');
+      expect(result.stdout).not.toContain("sh script ran");
+    });
+
+    it("finds the oma of npm on the PATH, also in a folder with spaces", () => {
+      const spaced = join(dir, "npm of a user");
+      renameSync(prefix, spaced);
+
+      const result = run(args, {
+        OMA_BIN: "",
+        PATH: [spaced, process.env.PATH].join(delimiter),
+      });
+
+      expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('ARGS ["hook","run"');
       expect(result.stdout).not.toContain("sh script ran");
@@ -378,7 +399,7 @@ describe.skipIf(!bash || !existsSync(bash))(
 
       // On stdin, because the wrapper is a file too: some versions of Git for
       // Windows turn two backslashes of an argument into one.
-      const probe = spawnSync(bash as string, ["-s"], {
+      const probe = spawnSync(shell, ["-s"], {
         encoding: "utf-8",
         input: [
           'for p in "C:/Users/a\\npm\\oma" "C:\\Users\\a/npm\\oma" "C:\\Users\\a\\npm/oma"; do',

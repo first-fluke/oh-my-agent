@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { OmaConfigSchema } from "../platform/agent-config/schemas.js";
 import { createMemoryProvider } from "../state/semantic-memory.js";
+import { PROVIDER_CHOICES, readProviders } from "./provider-choices.js";
 import {
   ExaConfigSchema,
   HonchoConfigSchema,
@@ -144,6 +146,38 @@ describe("capability provider selection", () => {
     expect(HonchoConfigSchema.safeParse({ timeout_ms: -1 }).success).toBe(
       false,
     );
+  });
+});
+
+describe("readProviders", () => {
+  const choices = Object.entries(PROVIDER_CHOICES).flatMap(
+    ([selector, values]) => values.map((value) => ({ [selector]: value })),
+  );
+
+  it.each([
+    undefined,
+    {},
+    ...choices,
+    Object.assign({ web: "brave" }, ...choices),
+    // More than selectors.
+    { docs: undefined, semantic_memory: "none" },
+    { honcho: { workspace_id: "team" }, semantic_memory: "honcho" },
+  ])("says the same as the schema about %j", async (block) => {
+    expect(await readProviders(block)).toEqual(resolveProviders(block));
+  });
+
+  it.each<{ block: unknown }>([
+    { block: null },
+    { block: "none" },
+    { block: [] },
+    { block: { docs: "other" } },
+    { block: { web: "No Name" } },
+    { block: { semantic_memory: true } },
+    { block: { semantic_memori: "none" } },
+    { block: { constructor: "none" } },
+  ])("rejects $block as the schema does", async ({ block }) => {
+    expect(() => resolveProviders(block)).toThrow(ZodError);
+    await expect(readProviders(block)).rejects.toThrow(ZodError);
   });
 });
 

@@ -19,7 +19,6 @@ import {
   renderHookResult,
   runConfiguredHookChain,
 } from "./dispatch.js";
-import { resolveHookConfig } from "./hook-config.js";
 import type {
   HandlerCtx,
   HookInput,
@@ -88,7 +87,6 @@ export async function runStandaloneHookScript(
   const input = normalizeInput(handlerVendor, nativeEvent, rawStdin);
   if (!input) return { output: "" };
   const projectRoot = resolveProjectRoot(input.cwd || req.cwd);
-  const hookConfig = resolveHookConfig(projectRoot);
   const ctx: HandlerCtx = {
     vendor: handlerVendor,
     ...(handlerVendor !== vendor ? { host: vendor } : {}),
@@ -102,7 +100,6 @@ export async function runStandaloneHookScript(
     [{ id, run, timeoutMs: kind === "stop" ? 30_000 : 5_000 }],
     input,
     ctx,
-    hookConfig,
   );
   return renderHookResult(
     result,

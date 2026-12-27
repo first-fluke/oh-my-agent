@@ -1,23 +1,15 @@
 // Hook router + merge — design 019, Section 2.
 // This module owns routing (vendor × event → handler chain) and merge rules.
 
-import * as codeIntelligenceGuard from "../../../.agents/hooks/core/code-intelligence-guard.js";
-import * as codeIntelligencePrimer from "../../../.agents/hooks/core/code-intelligence-primer.js";
 import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
-import * as keywordDetector from "../../../.agents/hooks/core/keyword-detector.js";
-import * as persistentMode from "../../../.agents/hooks/core/persistent-mode.js";
-import * as refactorGuard from "../../../.agents/hooks/core/refactor-guard.js";
-import * as roleGuard from "../../../.agents/hooks/core/role-guard.js";
-import * as scmGuard from "../../../.agents/hooks/core/scm-guard.js";
-import * as skillInjector from "../../../.agents/hooks/core/skill-injector.js";
-import * as skillRoute from "../../../.agents/hooks/core/skill-route.js";
-import * as stateBoundary from "../../../.agents/hooks/core/state-boundary.js";
-import * as testFilter from "../../../.agents/hooks/core/test-filter.js";
 import { isOpencodeFamily } from "../../constants/opencode-family.js";
 import type { StandaloneHookVendor } from "../../constants/standalone-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
-import { withLifecycleHookEvents } from "../../platform/hooks-composer/lifecycle.js";
+import {
+  isLifecycleHookEvent,
+  withLifecycleHookEvents,
+} from "../../platform/hooks-composer/lifecycle.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
 import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import { withSelectedHookMemory } from "../../state/hook-memory.js";
@@ -30,10 +22,8 @@ import {
   normalizeInput,
 } from "./adapters.js";
 import { deliversPromptContext, takeCliVersionNotice } from "./cli-version.js";
-import * as diagnosticFeedback from "./diagnostic-feedback.js";
 import { passHeldContext } from "./held-context.js";
-import { resolveHookConfig } from "./hook-config.js";
-import { recordLifecycleHook } from "./lifecycle.js";
+import { type ResolvedHookConfig, resolveHookConfig } from "./hook-config.js";
 import type {
   HandlerCtx,
   HandlerResult,
@@ -52,19 +42,46 @@ type RunFn = (
   ctx: HandlerCtx,
 ) => Promise<HandlerResult | null>;
 
+/** Loads a handler when it is its turn, so that an event pays for its own only. */
+function onDemand(load: () => Promise<{ run: RunFn }>): RunFn {
+  return async (input, ctx) => (await load()).run(input, ctx);
+}
+
 export const HANDLER_REGISTRY: Readonly<Record<string, RunFn>> = {
-  "keyword-detector": keywordDetector.run,
-  "skill-injector": skillInjector.run,
-  "skill-route": skillRoute.run,
-  "code-intelligence-primer": codeIntelligencePrimer.run,
-  "state-boundary": stateBoundary.run,
-  "scm-guard": scmGuard.run,
-  "code-intelligence-guard": codeIntelligenceGuard.run,
-  "role-guard": roleGuard.run,
-  "refactor-guard": refactorGuard.run,
-  "test-filter": testFilter.run,
-  "persistent-mode": persistentMode.run,
-  "diagnostic-feedback": diagnosticFeedback.run,
+  "keyword-detector": onDemand(
+    () => import("../../../.agents/hooks/core/keyword-detector.js"),
+  ),
+  "skill-injector": onDemand(
+    () => import("../../../.agents/hooks/core/skill-injector.js"),
+  ),
+  "skill-route": onDemand(
+    () => import("../../../.agents/hooks/core/skill-route.js"),
+  ),
+  "code-intelligence-primer": onDemand(
+    () => import("../../../.agents/hooks/core/code-intelligence-primer.js"),
+  ),
+  "state-boundary": onDemand(
+    () => import("../../../.agents/hooks/core/state-boundary.js"),
+  ),
+  "scm-guard": onDemand(
+    () => import("../../../.agents/hooks/core/scm-guard.js"),
+  ),
+  "code-intelligence-guard": onDemand(
+    () => import("../../../.agents/hooks/core/code-intelligence-guard.js"),
+  ),
+  "role-guard": onDemand(
+    () => import("../../../.agents/hooks/core/role-guard.js"),
+  ),
+  "refactor-guard": onDemand(
+    () => import("../../../.agents/hooks/core/refactor-guard.js"),
+  ),
+  "test-filter": onDemand(
+    () => import("../../../.agents/hooks/core/test-filter.js"),
+  ),
+  "persistent-mode": onDemand(
+    () => import("../../../.agents/hooks/core/persistent-mode.js"),
+  ),
+  "diagnostic-feedback": onDemand(() => import("./diagnostic-feedback.js")),
 };
 
 // ---------------------------------------------------------------------------
@@ -218,13 +235,23 @@ export function runConfiguredHookChain(
   chain: ResolvedHandler[],
   input: HookInput,
   ctx: Omit<HandlerCtx, "config">,
-  { config, memory } = resolveHookConfig(ctx.cwd),
 ): Promise<HandlerResult | null> {
-  const handlerCtx = config ? { ...ctx, config } : ctx;
+  // Read when a handler asks for it: most calls of a tool end before that.
+  let resolved: ResolvedHookConfig | undefined;
+  const config = () => {
+    resolved ??= resolveHookConfig(ctx.cwd);
+    return resolved;
+  };
+  const handlerCtx: HandlerCtx = {
+    ...ctx,
+    get config() {
+      return config().config;
+    },
+  };
   return withSelectedHookMemory(
     ctx.cwd,
     () => runChain(chain, input, handlerCtx),
-    memory,
+    () => config().memory(),
   );
 }
 
@@ -288,7 +315,11 @@ function withCliNotice(
 
 export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
   const { vendor, nativeEvent, rawStdin, cwd, sid } = req;
-  if (recordLifecycleHook(req)) return { output: "" };
+  if (isLifecycleHookEvent(vendor, nativeEvent)) {
+    const { recordLifecycleHook } = await import("./lifecycle.js");
+    recordLifecycleHook(req);
+    return { output: "" };
+  }
   // Copilot's PascalCase compatibility payloads use the canonical Claude
   // tool names. Core handlers stay shared; output is rendered below for Copilot.
   const handlerVendor = coreHookVendor(vendor);

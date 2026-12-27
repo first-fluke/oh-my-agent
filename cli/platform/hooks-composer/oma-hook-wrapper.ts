@@ -88,6 +88,10 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  * When a project and a global install both register an event, the global one
  * yields: its wrapper sets `OMA_HOOK_GLOBAL`, see `shouldYieldToProject`.
  *
+ * An agent waits for it at every tool call, and on Windows each process takes
+ * 10 to 20 ms before it does anything. So it is plain `sh`, which needs no `env`
+ * in its first line, and it starts nothing but oma.
+ *
  * On Windows npm's `oma` is a shell script that runs `dirname`, `sed`,
  * `uname` and `cygpath` before Node. When `$__oma_bin` is actually that npm
  * `oma` shell shim and `node_modules/oh-my-agent/bin/cli.js` lies beside it,
@@ -110,13 +114,15 @@ export function generateOmaHookWrapper(omaHome?: string): string {
       permissionDecisionReason: MISSING_OMA_MERGE_INVARIANT_REASON,
     },
   });
-  return `#!/usr/bin/env bash
+  return `#!/bin/sh
 ${omaHome ? `export OMA_HOME='${omaHome.replaceAll("'", "'\"'\"'")}'\nexport OMA_HOOK_GLOBAL=1\n` : ""}\
 __oma_bin=""
 if [ -n "\${OMA_BIN:-}" ] && [ -x "\${OMA_BIN}" ]; then
   __oma_bin="\${OMA_BIN}"
 elif command -v oma >/dev/null 2>&1; then
-  __oma_bin="$(command -v oma)"
+  # On Windows each "$( )" starts one more process. Bash 4 can do without.
+  [ "\${BASH_VERSINFO:-0}" -ge 4 ] && hash oma && eval '__oma_bin="\${BASH_CMDS[oma]:-}"'
+  [ -n "$__oma_bin" ] || __oma_bin="$(command -v oma)"
 else
   # PATH is minimal under GUI-launched agents; check the usual install dirs.
   for __oma_candidate in ${OMA_BIN_CANDIDATES.join(" ")}; do
@@ -146,30 +152,30 @@ if [ -n "$__oma_bin" ]; then
       if [ -f "$__oma_bin" ] && [ ! -L "$__oma_bin" ]; then
         __oma_cli="$__oma_dir/node_modules/oh-my-agent/bin/cli.js"
         if [ -f "$__oma_cli" ]; then
-          __oma_head=""
-          IFS= read -r -n 11 __oma_head < "$__oma_bin" 2>/dev/null || __oma_head=""
-          if [ "\${__oma_head%$'\\r'}" = "#!/bin/sh" ]; then
-            __oma_shim_basedir=0
-            __oma_shim_target=0
-            __oma_lines=0
-            while IFS= read -r __oma_line; do
-              __oma_lines=$((__oma_lines + 1))
-              [ "$__oma_lines" -gt 32 ] && break
-              case "$__oma_line" in
-                'basedir=$(dirname '*)
-                  __oma_shim_basedir=1
-                  ;;
-                *' "$basedir/node_modules/oh-my-agent/bin/cli.js"'*)
-                  __oma_shim_target=1
-                  ;;
-              esac
-            done < "$__oma_bin"
-            if [ "$__oma_shim_basedir" = 1 ] && [ "$__oma_shim_target" = 1 ]; then
-              if [ -x "$__oma_dir/node.exe" ]; then
-                __oma_node="$__oma_dir/node.exe"
-              elif command -v node >/dev/null 2>&1; then
-                __oma_node="node"
-              fi
+          __oma_shim_basedir=0
+          __oma_shim_target=0
+          __oma_lines=0
+          while IFS= read -r __oma_line; do
+            __oma_lines=$((__oma_lines + 1))
+            [ "$__oma_lines" -gt 32 ] && break
+            case "$__oma_lines $__oma_line" in
+              '1 #!/bin/sh'*) ;;
+              '1 '*)
+                break
+                ;;
+              *' basedir=$(dirname '*)
+                __oma_shim_basedir=1
+                ;;
+              *' "$basedir/node_modules/oh-my-agent/bin/cli.js"'*)
+                __oma_shim_target=1
+                ;;
+            esac
+          done < "$__oma_bin"
+          if [ "$__oma_shim_basedir" = 1 ] && [ "$__oma_shim_target" = 1 ]; then
+            if [ -x "$__oma_dir/node.exe" ]; then
+              __oma_node="$__oma_dir/node.exe"
+            elif command -v node >/dev/null 2>&1; then
+              __oma_node="node"
             fi
           fi
         fi
@@ -225,6 +231,8 @@ exit 0
  * OMA-generated copies and never removes user-modified scripts.
  */
 const HISTORICAL_OMA_WRAPPER_HASHES: ReadonlySet<string> = new Set([
+  // 47df82bf7 — Windows npm shim shortcut v2, the last one for bash
+  "c92bb865a1ebd8c5e9f37ad41586d869b2d00a8798b0762e4d86bff2af4257ec",
   // 8c0596fde — Windows npm shim shortcut v1
   "abd63a13e896d5bd2aa5f739fed707145dd53a3ffd0091361b67e8d92c2c5903",
   // 6a98ca651 — OMA_HOOK_GLOBAL without Windows npm shim shortcut
@@ -244,13 +252,12 @@ const HISTORICAL_OMA_WRAPPER_HASHES: ReadonlySet<string> = new Set([
 ]);
 
 function normalizeWrapperBody(text: string): string {
-  const normalized = text.replace(/\r\n/g, "\n");
-  const shebang = "#!/usr/bin/env bash\n";
-  if (!normalized.startsWith(shebang)) return normalized;
-  let rest = normalized.slice(shebang.length);
-  rest = rest.replace(/^export OMA_HOME='(?:[^']|'"'"')*'\n/, "");
-  rest = rest.replace(/^export OMA_HOOK_GLOBAL=1\n/, "");
-  return `${shebang}${rest}`;
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(
+      /^(#!.*\n)(?:export OMA_HOME='(?:[^']|'"'"')*'\n)?(?:export OMA_HOOK_GLOBAL=1\n)?/,
+      "$1",
+    );
 }
 
 function wrapperBodyHash(text: string): string {

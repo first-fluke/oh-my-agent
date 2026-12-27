@@ -68,12 +68,25 @@ describe("readCommandLine", () => {
     ["a &> f", { writes: true }],
     ["> f", { words: [], writes: true }],
     ["a 2>/dev/null >&2 b", { words: ["a", "b"], writes: false }],
-    ["a 2> errors.txt", { writes: false }],
+    ["a 2> errors.txt", { writes: false, writesErrors: true }],
     ["a < f", { words: ["a"], writes: false, reads: true }],
+    ["a <> f", { writes: true, reads: true }],
     ["a <<< 'b c'", { words: ["a"], reads: true }],
     ["(a; b) > f", { writes: true }],
+    ["2> f", { words: [], writes: false, writesErrors: true }],
   ])("reads the redirections of %j", (command, expected) => {
     expect(first(command)).toMatchObject(expected);
+  });
+
+  it.each([
+    ["a $'it\\'s'", true],
+    ["a *(e:'b':)", true],
+    ["x=(b c)", true],
+    ["a 'b", true],
+    ['a "b\\"', true],
+    ["a \"$'\" 'b(c)' \\(d $x", undefined],
+  ])("knows whether shells differ on %j", (command, expected) => {
+    expect(first(command).unclear).toBe(expected);
   });
 
   it("gives a block to the call that reads it", () => {

@@ -17,15 +17,18 @@ describe("write-bin-entry", () => {
     roots.length = 0;
   });
 
-  function setup(
-    bundleSource: string,
-    hookBundleSource = bundleSource,
-  ): { root: string; entry: string } {
+  /** The bundle of the hooks says what it is asked, and only knows "run". */
+  const HOOK_BUNDLE = `export function runInstalledHook(words) {
+    console.log("asked for", ...words);
+    return words[0] === "run";
+  }`;
+
+  function setup(bundleSource: string): { root: string; entry: string } {
     const root = mkdtempSync(join(tmpdir(), "oma-bin-entry-"));
     roots.push(root);
     writeFileSync(join(root, "package.json"), '{"type":"module"}\n');
     writeFileSync(join(root, BUNDLE_FILE), bundleSource);
-    writeFileSync(join(root, HOOK_BUNDLE_FILE), hookBundleSource);
+    writeFileSync(join(root, HOOK_BUNDLE_FILE), HOOK_BUNDLE);
     return { root, entry: writeBinEntry(root) };
   }
 
@@ -53,31 +56,28 @@ describe("write-bin-entry", () => {
       ].join("\n"),
     );
 
-    const result = run(entry, root, ["hook", "run"]);
+    const result = run(entry, root, ["doctor", "--json"]);
 
     expect(result.stderr).toBe("");
     expect(result.status).toBe(3);
     expect(JSON.parse(result.stdout)).toEqual({
       argv1: entry,
-      args: ["hook", "run"],
+      args: ["doctor", "--json"],
     });
   });
 
   it.each([
-    [["hook", "run", "--vendor", "claude"], "hook"],
-    [["hook", "script"], "hook"],
-    [["hook", "--help"], "hook"],
-    [["hook"], "hook"],
-    [["hook", "probe"], "main"],
+    [["hook", "run", "--vendor", "claude"], "asked for run --vendor claude"],
+    [["hook", "probe"], "asked for probe\nmain"],
+    [["hook"], "asked for\nmain"],
     [["hook:probe"], "main"],
-    [["hook", "cli-update"], "hook"],
     [["-g", "hook", "run"], "main"],
     [["update"], "main"],
     [[], "main"],
-  ])("loads the bundle for %j", (args, bundle) => {
-    const { root, entry } = setup('console.log("main")', 'console.log("hook")');
+  ])("loads the whole CLI for %j unless it is a hook", (args, output) => {
+    const { root, entry } = setup('console.log("main")');
 
-    expect(run(entry, root, args).stdout.trim()).toBe(bundle);
+    expect(run(entry, root, args).stdout.trim()).toBe(output);
   });
 
   it("enables the compile cache before the bundle loads", () => {
