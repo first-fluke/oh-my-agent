@@ -1,7 +1,7 @@
 //! The files of a question, each read once.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::iter;
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, Found, Language, ProjectPath, Refusal, Unread};
 use oma_code_syntax::Outline;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use toml::Table;
 
 use crate::mentions::module_path;
@@ -711,7 +712,7 @@ impl<'c> Files<'c> {
         if let Some(known) = self.own_names.get() {
             return Ok(known);
         }
-        let mut names = HashSet::new();
+        let mut names = HashSet::default();
         let tree = self.tree()?;
         for path in &tree.settings {
             let Ok(text) = self.context.read(path) else {
@@ -808,7 +809,7 @@ impl<'c> Files<'c> {
     /// less than the tree.
     pub fn with_module(&self, module: &[&str]) -> Vec<ProjectPath> {
         let modules = self.modules.get_or_init(|| {
-            let mut modules = HashMap::<_, Vec<_>>::new();
+            let mut modules = HashMap::<_, Vec<_>>::default();
             let mut files = self.all().unwrap_or_default();
             files.retain(|file| Language::of(file) == Some(Language::Python));
             for file in files {

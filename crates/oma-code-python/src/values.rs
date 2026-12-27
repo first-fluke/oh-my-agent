@@ -8,11 +8,11 @@ mod parents;
 mod types;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashMap as HashMap;
 
 use self::members::{Line, Own};
 use self::types::text_of;

@@ -1,9 +1,11 @@
 //! The calls that get the name of a module as a text, like `import_module(f"{SHOP}.cart")`, and what that text can be.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::{iter, mem};
+
+use rustc_hash::FxHashMap as HashMap;
 
 use super::{Kind, Tokens, in_name};
 use crate::scopes::simple;
@@ -344,7 +346,7 @@ impl<'t> Texts<'t> {
             let tokens = self.tokens;
             let is_sign =
                 |at| matches!(tokens.text(at), "=" | "+=") && tokens.bracket(at).is_none();
-            let mut given = Given::new();
+            let mut given = Given::default();
             for (name, value) in tokens.given(is_sign) {
                 given.entry(name).or_default().push(value);
             }

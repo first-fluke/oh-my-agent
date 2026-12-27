@@ -2,7 +2,7 @@
 
 mod alone;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::mem;
 use std::ops::Range;
 use std::sync::Arc;
@@ -11,6 +11,7 @@ use oma_code_core::{
     Answer, Context, Declaration, Found, Location, Open, Place, Position, ProjectPath, Refusal,
     SourceText, Why,
 };
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::attributes::by_own;
 use crate::decorators;
@@ -84,7 +85,7 @@ pub fn states(files: &Files, places: &[Place]) -> Result<Vec<State>, Refusal> {
         }
         left.push((number, spot));
     }
-    let environments = environments.about(about, HashSet::new());
+    let environments = environments.about(about, HashSet::default());
     let mut rounds = ROUNDS.map(|_| vec![]);
     rounds[0] = left;
     for (round, way) in ROUNDS.into_iter().enumerate() {

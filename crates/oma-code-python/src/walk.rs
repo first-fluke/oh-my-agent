@@ -12,10 +12,11 @@
 
 use std::cell::OnceCell;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Why};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::around::{Around, Lead, Leads};
 use crate::tokens::{Import, Tokens};
@@ -109,7 +110,7 @@ impl<'w> Walk<'w> {
         let mut walk = Self {
             around,
             files: Vec::new(),
-            numbers: HashMap::new(),
+            numbers: HashMap::default(),
             starts: Vec::new(),
         };
         let mut next = Vec::new();
@@ -233,7 +234,7 @@ impl<'w> Walk<'w> {
         let files = self.files.iter();
         let behind = files.map(|file| file.leads().any(|(_, lead)| lead.behind().is_some()));
         let behind = self.spread(behind.map(|is_so| is_so.then_some(())).collect());
-        let mut all = HashMap::new();
+        let mut all = HashMap::default();
         for (own, settings) in &self.starts {
             let mut next = [&[*own], &settings[..]].concat();
             next.retain(|number| behind[*number].is_some());
@@ -318,11 +319,11 @@ impl<'w> Walk<'w> {
         });
         let reasons: Vec<Option<Rc<Reason>>> = reasons.collect();
         if reasons.iter().all(Option::is_none) {
-            return HashMap::new();
+            return HashMap::default();
         }
         let reasons = self.spread(reasons);
         let reason = |number: usize| reasons[number].as_deref().cloned();
-        let mut all = HashMap::new();
+        let mut all = HashMap::default();
         for (own, settings) in &self.starts {
             let file = &self.files[*own];
             let settings = settings.iter();
@@ -418,7 +419,7 @@ mod tests {
     ) -> Vec<String> {
         let context = project.context();
         let files = Files::new(&context);
-        let environments = Environments::with(&files, |_| None).about(about, HashSet::new());
+        let environments = Environments::with(&files, |_| None).about(about, HashSet::default());
         let folder = ProjectPath::new(folder).unwrap();
         let way = (Step::Hidden, Order::Own);
         let groups = environments.groups(&files, &[path(file)], &folder, way);
@@ -543,7 +544,7 @@ mod tests {
                 read.collect()
             });
             let seen = Seen {
-                used: ["main.py", "one.py"].map(path).into(),
+                used: HashSet::from_iter(["main.py", "one.py"].map(path)),
                 read: read.clone(),
                 ..Seen::default()
             };
@@ -577,8 +578,8 @@ mod tests {
             let groups = environments.groups(&files, &[path(file)], &ProjectPath::root(), way);
             let read = [file, "one.py", "two.py"].map(|file| (path(file), vec![]));
             let seen = Seen {
-                used: [path(file)].into(),
-                read: Some(read.into()),
+                used: HashSet::from_iter([path(file)]),
+                read: Some(HashMap::from_iter(read)),
                 guessed: guessed.iter().map(|file| path(file)).collect(),
                 ..Seen::default()
             };

@@ -217,7 +217,8 @@ fn without_packages(modules: &Modules) -> Result<Temporary, Refusal> {
 #[cfg(test)]
 mod tests {
     use std::cell::{OnceCell, RefCell};
-    use std::collections::HashSet;
+
+    use rustc_hash::FxHashSet as HashSet;
 
     use super::*;
 
@@ -238,7 +239,7 @@ mod tests {
             version: Some("3.12".to_owned()),
             linked: vec!["/a/src".into()],
             hooked: vec![],
-            names: HashSet::new(),
+            names: HashSet::default(),
             copied: OnceCell::new(),
             listed: RefCell::default(),
         }

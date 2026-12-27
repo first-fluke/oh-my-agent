@@ -5,9 +5,9 @@
 //! because most of what comes through another file has no type for another reason.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use oma_code_core::{ProjectPath, Why};
+use rustc_hash::FxHashMap as HashMap;
 
 use crate::around::Around;
 use crate::definition::unknown;
@@ -58,7 +58,7 @@ impl<'a> Missing<'a> {
             let begin = tokens.range(import.all.start).start;
             Some((Some(begin), (Why::Missing, gone)))
         });
-        let missing = HashMap::from([(path.clone(), missing.collect())]);
+        let missing = HashMap::from_iter([(path.clone(), missing.collect())]);
         Doubts::new(self.around.files, &missing).ok()
     }
 }
@@ -95,9 +95,8 @@ fn is_without_type(tokens: &Tokens, name: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
     use oma_code_core::testing::Project;
+    use rustc_hash::FxHashSet as HashSet;
 
     use super::*;
     use crate::environment::{Environments, Order};
@@ -110,7 +109,7 @@ mod tests {
     fn check(project: &Project, places: &[(&str, &str)]) {
         let context = project.context();
         let files = Files::new(&context);
-        let environments = Environments::new(&files).about(About::default(), HashSet::new());
+        let environments = Environments::new(&files).about(About::default(), HashSet::default());
         let asked = [path("app.py")];
         let way = (Step::Real, Order::Shared);
         let groups = environments.groups(&files, &asked, &ProjectPath::root(), way);

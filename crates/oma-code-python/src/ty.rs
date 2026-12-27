@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -20,6 +20,7 @@ use oma_code_core::{
 use oma_code_memory::free_mb;
 use oma_code_syntax::Outline;
 use oma_code_ty::{About, File, Found, Known, Project, Settings};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::environment::{Installed, among_packages, is_among_links, real};
 use crate::files::Files;
@@ -200,12 +201,12 @@ impl<'c> Ty<'c> {
             context,
             _work: work,
             project: Some(Project::begin(settings).map_err(failed)?),
-            opened: HashMap::new(),
-            named: HashMap::new(),
+            opened: HashMap::default(),
+            named: HashMap::default(),
             types: RefCell::default(),
             asked: BTreeSet::new(),
             names: BTreeSet::new(),
-            declared: HashMap::new(),
+            declared: HashMap::default(),
             installed: setup.installed,
             _temporary: setup.temporary,
         })
@@ -223,7 +224,7 @@ impl<'c> Ty<'c> {
         let followed = self.project().followed().into_iter();
         let used = followed.filter_map(|file| in_project(self.context, Path::new(&file)));
         let used: HashSet<_> = used.collect();
-        let mut guessed = HashSet::new();
+        let mut guessed = HashSet::default();
         let read = self.project().read().map(|read| {
             let read = read.into_iter();
             let read = read.filter_map(|(file, read)| {
@@ -293,7 +294,7 @@ impl<'c> Ty<'c> {
                 || declared.iter().any(is_itself) && declared.iter().any(is_elsewhere)
         })?;
         // Many places lead to the same declaration.
-        let mut known = HashMap::new();
+        let mut known = HashMap::default();
         for targets in all.iter_mut().flatten() {
             targets.retain(|target| {
                 let known = known.entry(target.clone());
@@ -539,7 +540,7 @@ impl<'c> Ty<'c> {
         // The places file by file, and the number of each among the spots.
         let mut places: Vec<(String, Vec<u32>)> = Vec::new();
         let mut numbers: Vec<Vec<usize>> = Vec::new();
-        let mut files = HashMap::new();
+        let mut files = HashMap::default();
         for (number, Spot { path, offset }) in spots.iter().enumerate() {
             let file = match files.get(path) {
                 Some(file) => *file,
@@ -900,7 +901,7 @@ mod tests {
     fn nothing_was_asked() {
         let project = Project::new(&[("a.py", "")]);
         let context = project.context();
-        assert_eq!(begun(&context).seen().unwrap().used, HashSet::new());
+        assert_eq!(begun(&context).seen().unwrap().used, HashSet::default());
     }
 
     #[test]
@@ -967,7 +968,10 @@ mod tests {
         let seen = ask(json!({}));
         assert_eq!(seen.asked, [shop_path.clone()].into());
         assert_eq!(seen.names, ["size".to_owned()].into());
-        assert_eq!(seen.used, [shop_path.clone(), path("two.py")].into());
+        assert_eq!(
+            seen.used,
+            HashSet::from_iter([shop_path.clone(), path("two.py")])
+        );
         // Another line names a file for which the project has settings.
         let settings = "[[overrides]]\ninclude = ['two.py']\nrules = { all = 'warn' }\n";
         project.write("ty.toml", settings);

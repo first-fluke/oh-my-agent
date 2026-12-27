@@ -4,10 +4,11 @@
 //! other. Two that only override the same third one have nothing to do with each other. The text says what a class is made
 //! from. What it does not say, and classes that are not in the project, count for nothing.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::environment::{Alike, Environments, ROUNDS};
 use crate::files::Files;
@@ -228,11 +229,11 @@ pub fn exact(
     alike: &[Alike],
     mentions: &[Mention],
 ) -> HashSet<Spot> {
-    let mut by_file = HashMap::<_, Vec<_>>::new();
+    let mut by_file = HashMap::<_, Vec<_>>::default();
     for mention in mentions {
         by_file.entry(&mention.spot.path).or_default().push(mention);
     }
-    let mut exact = HashSet::new();
+    let mut exact = HashSet::default();
     for alike in alike {
         let origins = Origins::new(files, Rc::clone(&alike.around));
         for path in alike.numbers.iter().map(|number| &paths[*number]) {

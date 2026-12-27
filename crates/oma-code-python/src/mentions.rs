@@ -2,13 +2,14 @@
 //! and at which places it could mean what was asked. What it does mean there is for `ty`.
 
 use std::cell::LazyCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
 use oma_code_core::{
     Answer, Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word,
     parallel,
 };
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::environment::Environments;
 use crate::files::Files;

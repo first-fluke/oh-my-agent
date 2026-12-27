@@ -6,13 +6,13 @@
 mod settings;
 
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::iter;
 use std::ops::Range;
 use std::sync::LazyLock;
 
 use memchr::memmem::Finder;
 use oma_code_core::ProjectPath;
+use rustc_hash::FxHashSet as HashSet;
 
 use crate::files::Files;
 use crate::fixtures::fixture_name;
