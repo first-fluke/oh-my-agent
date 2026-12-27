@@ -4,6 +4,7 @@
 
 mod analyzer;
 mod definition;
+mod dependents;
 mod diagnostics;
 mod doubt;
 mod kin;
@@ -29,8 +30,8 @@ mod yaml;
 use std::time::Duration;
 
 use oma_code_core::{
-    Answer, Context, Declaration, Engine, EngineStatus, Language, Limits, Look, Next, Operation,
-    Place, Reason, Refusal, Symbol, Use,
+    Answer, Change, Context, Declaration, Engine, EngineStatus, Language, Limits, Look, Next,
+    Operation, Place, ProjectPath, Reason, Refusal, Symbol, Use,
 };
 
 /// How much stack a question may use. Texts can nest deeply, and the main thread of Windows has 1 MB.
@@ -87,6 +88,10 @@ impl Engine for Dart {
     fn meanings(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
         let sdk = sdk::named()?;
         deep(|| definition::meanings(context, places, sdk.as_deref()))
+    }
+
+    fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
+        deep(|| dependents::dependents(context, changes))
     }
 
     fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {

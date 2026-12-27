@@ -2,7 +2,7 @@
 
 pub mod arena;
 pub mod ast;
-mod lexer;
+pub(crate) mod lexer;
 pub mod parser;
 pub mod skip;
 pub mod token;
