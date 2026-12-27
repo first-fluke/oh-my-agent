@@ -145,18 +145,33 @@ impl Project {
         files.expect("the files that it began with")
     }
 
+    fn files_mut(&mut self) -> &mut Files {
+        let files = self.db.system_mut().as_any_mut().downcast_mut();
+        files.expect("the files that it began with")
+    }
+
     /// Another text for a file than the one on the disk.
     pub fn write(&mut self, file: &str, text: &str) -> Said<()> {
         safely(|| self.put(file, text))
     }
 
+    /// A change of text alone does not tell the import resolver that a module appeared or disappeared.
+    pub fn set_present(&mut self, file: &str, present: bool) -> Said<()> {
+        safely(|| {
+            let file = SystemPath::new(file);
+            if let Some(parent) = file.parent()
+                && self.files_mut().set_present(parent, file, present)
+            {
+                // A failed import may have read only the directory, never the file.
+                File::sync_path_only(&mut self.db, parent);
+                File::sync_path_only(&mut self.db, file);
+            }
+        })
+    }
+
     fn put(&mut self, file: &str, text: &str) {
         let file = SystemPath::new(file);
-        let files = self.db.system_mut().as_any_mut();
-        let files = files
-            .downcast_mut::<Files>()
-            .expect("the files that it began with");
-        files.write(file, text);
+        self.files_mut().write(file, text);
         // Only the text of a source file changes. This is the part of `apply_changes` that
         // updates its revision without checking the environment, settings and ignore files.
         File::sync_path_only(&mut self.db, file);

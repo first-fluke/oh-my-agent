@@ -42,7 +42,7 @@ struct Check<'q> {
     files: &'q Files<'q>,
     environments: Environments<'q>,
     /// These count in place of the texts on the disk.
-    texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    texts: BTreeMap<ProjectPath, Option<Arc<SourceText>>>,
     /// Whoever compares two looks must not find a difference that only comes from the threads of `ty`.
     is_steady: bool,
     /// See [`Setup::may_guess`].
@@ -62,6 +62,14 @@ struct Checker<'q> {
 }
 
 impl Checker<'_> {
+    fn apply(&mut self, path: &ProjectPath, text: &Option<Arc<SourceText>>) -> Result<(), Refusal> {
+        self.ty.set_present(path, text.is_some())?;
+        if let Some(text) = text {
+            self.write(path, text.clone())?;
+        }
+        Ok(())
+    }
+
     fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
         let known = self.written.insert(path.clone(), text.clone());
         if known.is_some_and(|known| Arc::ptr_eq(&known, &text)) {
@@ -72,19 +80,18 @@ impl Checker<'_> {
 }
 
 impl<'q> Check<'q> {
-    fn check(&mut self, mut look: Look) -> Answer<Vec<Checked>> {
-        let texts = look.take_texts();
+    fn check(&mut self, look: Look) -> Answer<Vec<Checked>> {
         for checker in &mut self.checkers {
-            for (path, text) in &texts {
-                checker.write(path, text.clone())?;
+            for (path, text) in &look.texts {
+                checker.apply(path, text)?;
             }
         }
-        self.texts.extend(texts);
+        self.texts.extend(look.texts);
         self.files.add(&look.files);
         let texts = self.texts.iter();
         let view = self
             .files
-            .with(texts.map(|(path, text)| (path, text.as_str())));
+            .with(texts.filter_map(|(path, text)| Some((path, text.as_ref()?.as_str()))));
         let (found, is_guess) = self.look(&look.files, &view)?;
         if !is_guess {
             return Ok(found);
@@ -161,7 +168,7 @@ impl<'q> Check<'q> {
 
     /// The text of a file that counts now.
     fn text(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
-        match self.texts.get(path) {
+        match self.texts.get(path).and_then(Option::as_ref) {
             Some(text) => Ok(text.clone()),
             None => self.files.context.read(path),
         }
@@ -197,7 +204,7 @@ impl<'q> Check<'q> {
                     written: HashMap::default(),
                 };
                 for (path, text) in &self.texts {
-                    checker.write(path, text.clone())?;
+                    checker.apply(path, text)?;
                 }
                 self.checkers.push(checker);
                 self.checkers.len() - 1
@@ -262,7 +269,7 @@ mod tests {
     use oma_code_core::testing::{Project, looks};
 
     use super::*;
-    use crate::testing::{environment, parts};
+    use crate::testing::{environment, parts, path};
 
     fn ask(context: &Context, texts: &[(&str, Option<&str>)]) -> (Vec<Checked>, Vec<Open>) {
         let found = looks(texts, |first, next| diagnostics(context, first, next));
@@ -328,6 +335,51 @@ mod tests {
         assert_eq!(found[0].message, "Cannot resolve imported module `gone`");
         assert_eq!(found[1].code.as_deref(), Some("missing-attribute"));
         assert_eq!(found.len(), 2);
+    }
+
+    #[test]
+    fn a_moved_module_is_importable_only_in_the_earlier_look() {
+        for (new, error) in [
+            ("plugins/cart.py", "import-not-found"),
+            ("shop/cart/base.py", "missing-module-member"),
+        ] {
+            let text = "class Cart: ...\n";
+            let project = Project::new(&[
+                ("shop/__init__.py", ""),
+                (new, text),
+                ("order.py", "from shop.cart import Cart\n"),
+            ]);
+            let now = Look {
+                files: vec![path("order.py")],
+                is_compared: true,
+                ..Look::default()
+            };
+            let mut before = now.clone();
+            before
+                .texts
+                .insert(path("shop/cart.py"), Some(Arc::new(SourceText::new(text))));
+            let mut again = now.clone();
+            again.texts.insert(path("shop/cart.py"), None);
+            let mut looks = [before, again].into_iter();
+            let mut answers = Vec::new();
+            let end = diagnostics(&project.context(), now, &mut |found| {
+                let (checked, open) = parts(found);
+                assert!(open.is_empty(), "{open:?}");
+                let [Checked::Analysed(found)] = &checked[..] else {
+                    panic!("expected order.py")
+                };
+                answers.push(
+                    found
+                        .iter()
+                        .map(|one| one.code.clone().unwrap())
+                        .collect::<Vec<_>>(),
+                );
+                Ok(looks.next())
+            })
+            .unwrap();
+            assert!(parts(end).1.is_empty());
+            assert_eq!(answers, [vec![error], vec![], vec![error]]);
+        }
     }
 
     /// A function gets another name, and its use as well. Beside the new text of the other file, each of the
