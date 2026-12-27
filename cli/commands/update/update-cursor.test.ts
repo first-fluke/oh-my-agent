@@ -514,6 +514,29 @@ describe("update cursor vendor adaptations", () => {
     );
   });
 
+  it("registers Serena without installing or starting a provider", async () => {
+    const projectDir = makeTempRoot("oma-update-serena-project-");
+    extractedRepoDir = makeTempRoot("oma-update-serena-repo-");
+    mockInstallRoot = projectDir;
+    writeRepoConfig(extractedRepoDir, ["codex"]);
+    createExistingVendorRoots(projectDir, ["codex"]);
+    providerState.loadProviders.mockReturnValue({
+      docs: "context7",
+      web: "native",
+      code_intelligence: "serena",
+      semantic_memory: "agentmemory",
+    });
+
+    process.chdir(projectDir);
+    await update({ ci: true });
+
+    expect(omaCodeState.setUpOmaCode).not.toHaveBeenCalled();
+    expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
+    expect(
+      readFileSync(join(projectDir, ".codex", "config.toml"), "utf8"),
+    ).toContain("[mcp_servers.serena]");
+  });
+
   it("sets up only oma-code by default", async () => {
     const projectDir = makeTempRoot("oma-update-code-project-");
     const repoDir = makeTempRoot("oma-update-code-repo-");

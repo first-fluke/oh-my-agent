@@ -485,10 +485,10 @@ The guides cover four layers (L3, L4, mesh, L7), four boundaries (multi-tenant, 
 - Search for similar patterns elsewhere
 - Write a bug report under `.agents/results/bugs/` when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug (form: `resources/bug-report-template.md`)
 
-**Code intelligence tools used (`oma-code` or Gortex):**
-- `code_symbols` or Gortex symbol navigation: locate the function
-- `code_references` or Gortex impact analysis: find all usages
-- `code_search` or Gortex search: find similar issues
+**Code intelligence tools used (`oma-code`, Serena, or Gortex):**
+- `code_symbols`, `find_symbol`, or Gortex symbol navigation: locate the function
+- `code_references`, `find_referencing_symbols`, or Gortex impact analysis: find all usages
+- `code_search`, `search_for_pattern`, or Gortex search: find similar issues
 
 ---
 

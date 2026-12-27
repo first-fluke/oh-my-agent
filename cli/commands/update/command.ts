@@ -65,7 +65,7 @@ export function registerUpdate(program: Command): void {
   command
     .command("mcp")
     .description(
-      "Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI)",
+      "Choose browsers and sync the configured code-intelligence MCP server",
     )
     .option("-y, --yes", "Keep saved selection, or use Aside by default")
     .option("--ci", "Run without prompts")

@@ -514,6 +514,7 @@ describe("runBackgroundCliUpdate", () => {
   it.each([
     ["oma-code", 1],
     ["gortex", 0],
+    ["serena", 0],
   ])("lets a new CLI get its oma-code (%s: %i)", async (provider, times) => {
     mkdirSync(join(root, ".agents"), { recursive: true });
     writeFileSync(

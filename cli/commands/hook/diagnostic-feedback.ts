@@ -276,7 +276,9 @@ async function beginCall(
   const tool = input.toolName.toLowerCase();
   const isEdit = EDIT_TOOLS.has(tool);
   if (!isEdit && !SHELL_TOOLS.has(tool)) return null;
-  if (!ctx.sid || !findOmaCode()) return null;
+  if (!ctx.sid) return null;
+  const options = await diagnosticFeedbackOptions(ctx);
+  if (!options.enabled || !findOmaCode()) return null;
   const root = realpathSync(ctx.cwd);
   const paths = isEdit ? editedFiles(root, input) : undefined;
   if (paths?.length === 0) return null;
@@ -289,8 +291,6 @@ async function beginCall(
   // only reads as well. Most calls end here.
   if (!isEdit && (isBefore || changesNoFile(input, ctx)) && hasBegun(lookDir))
     return null;
-  const options = await diagnosticFeedbackOptions(ctx);
-  if (!options.enabled) return null;
   const signal = AbortSignal.timeout(options.timeoutMs);
   const lock = acquireOwnedDirectoryLock(`${stateDir}.lock`);
   if (!lock.ok) return null;

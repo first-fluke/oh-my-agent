@@ -68,7 +68,7 @@ describe("readingTools", () => {
     expect(new Set(marks.map(([, mark]) => mark))).toEqual(new Set(["true"]));
   });
 
-  it.each(["gortex", "toString"])("has none of %s", (server) => {
+  it.each(["gortex", "serena", "toString"])("has none of %s", (server) => {
     expect(readingTools(server)).toEqual([]);
   });
 });

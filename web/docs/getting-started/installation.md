@@ -33,7 +33,8 @@ The [agent installation guide](https://github.com/first-fluke/oh-my-agent/blob/m
 - **An AI-powered IDE or CLI**: at least one supported host such as Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot, or Hermes
 - **bun**: JavaScript runtime and package manager (auto-installed by the install script if missing)
 - **uv**: Python package manager (the bootstrap script offers to install it when missing)
-- **Code intelligence provider**: `oma-code` is the default provider. The installer fetches it; if that fails, it continues with a warning, and `oma code install` tries again. Gortex is also supported when selected in provider configuration. With Gortex selected, project-mode `oma install` and `oma update` register the project with the Gortex daemon (`gortex track`) when it is not tracked yet and add OMA's generated directories to that project's exclude list through the Gortex CLI; nothing is written into the project tree. Gortex itself must be installed separately.
+- **Code intelligence provider**: `oma-code` is the default provider. The installer fetches it; if that fails, it continues with a warning, and `oma code install` tries again. With Gortex selected, project-mode `oma install` and `oma update` register the project with the Gortex daemon (`gortex track`) when it is not tracked yet and add OMA's generated directories to that project's exclude list through the Gortex CLI; nothing is written into the project tree. Gortex itself must be installed separately.
+- To use **Serena**, install it separately and put `serena` on the MCP host's `PATH`. Select it with `oma install --code-intelligence serena`. OMA skips the `oma-code` download and registers Serena over stdio without starting a background service.
 
 The installer groups integrations by capability. Hook vendors include Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro, and Qwen; OpenCode and pi use extension bridges; Hermes receives skill links; and ZCode receives MCP servers. You can select more than one vendor, but the first task only needs the host you plan to use.
 
@@ -362,7 +363,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -390,7 +391,7 @@ agents:
 | `model_preset` | string | Yes | Active [model preset](./glossary.md#model-preset) key. `auto` follows the current runtime; fixed keys include `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, and `mixed`. See [Per-Agent Models](../guide/per-agent-models.md). |
 | `preset` | string | No | Saved role install preset (`all`, `engineer`, `researcher`, or `marketing`) chosen at install time. `oma update` re-applies its new-skill policy and `oma update mcp` its browser seed; pass `--preset` to either command to override and persist a new bundle. See [Presets](#presets). This is distinct from `model_preset`. |
 | `agents` | map | No | Per-role model overrides; `agents.default` holds `cli` (read by `oma agent spawn` only: the vendor to spawn when the runtime is unknown) plus default `effort`, `thinking`, and `memory`. |
-| `providers` | map | No | Capability providers: `code_intelligence` (`oma-code` or `gortex`), `code_intelligence_guard` (`block` or `off`), `docs` (`context7`), `web` (`native` or `brave`), and `semantic_memory` (`agentmemory`, `honcho`, or `none`); their credential sections (`brave`, `exa`, `honcho`); and named LLM providers such as `free` (the FreeLLMAPI gateway used by `model_preset: free`). Keep API keys in environment variables. |
+| `providers` | map | No | Capability providers: `code_intelligence` (`oma-code`, `gortex`, or `serena`), `code_intelligence_guard` (`block` or `off`), `docs` (`context7`), `web` (`native` or `brave`), and `semantic_memory` (`agentmemory`, `honcho`, or `none`); their credential sections (`brave`, `exa`, `honcho`); and named LLM providers such as `free` (the FreeLLMAPI gateway used by `model_preset: free`). Keep API keys in environment variables. |
 | `date_format` | string | No | Timestamp format (`ISO`, `US`, `EU`). Default: `ISO`. |
 | `timezone` | string | No | Timezone identifier (for example, `Asia/Seoul`). Omitted values use the host system timezone. |
 | `auto_update_cli` | boolean | No | Whether `oma update` also updates the CLI. The command waits for the package manager and checks which version PATH selects. Default: `true` (opt out with `false`). If the CLI is older than the project's assets, `oma update` updates the CLI first and asks you to run it again; if it cannot, it stops without changing the assets. |
@@ -417,11 +418,12 @@ oma doctor
 
 This command checks:
 - The selected host CLI is installed and accessible; optional tools are reported separately
-- Configured MCP server entries are valid (for example, `oma-code`, Gortex, Context7, or DevTools)
+- Configured MCP server entries are valid (for example, `oma-code`, Gortex, Serena, Context7, or DevTools)
 - Skill files exist with valid SKILL.md frontmatter
 - Symlinks and hook scripts point to valid targets
 - Hooks are properly configured in vendor settings files
 - Selected code-intelligence and memory providers are reachable (with Gortex, also whether the current project is in the daemon's tracked set)
+- For Serena, `oma doctor` checks `PATH` and the MCP entry.
 - `oma-config.yaml` is valid with required fields
 
 If anything is wrong, `oma doctor` identifies the missing or invalid item and separates first-task blockers from optional integration warnings.

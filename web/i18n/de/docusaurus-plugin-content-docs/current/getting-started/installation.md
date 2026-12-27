@@ -25,7 +25,8 @@ Die [Installationsanleitung für Agenten](https://github.com/first-fluke/oh-my-a
 - **Eine KI-gestützte IDE oder CLI:** mindestens ein unterstützter Host wie Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot oder Hermes
 - **bun:** JavaScript-Laufzeit und Paketmanager (wird vom Installationsskript automatisch angeboten, wenn es fehlt)
 - **uv:** Python-Paketmanager (das Bootstrap-Skript bietet die Installation an, wenn es fehlt)
-- **Code-Intelligence-Provider:** `oma-code` ist der Standardprovider. Bei entsprechender Provider-Konfiguration wird auch Gortex unterstützt. Der Installer lädt `oma-code`; schlägt das fehl, fährt er mit einer Warnung fort, und `oma code install` versucht es erneut. Ist Gortex ausgewählt, registrieren `oma install` und `oma update` im Projektmodus das Projekt beim Gortex-Daemon (`gortex track`), sofern es noch nicht verfolgt wird, und tragen die von OMA erzeugten Verzeichnisse über die Gortex-CLI in die Ausschlussliste dieses Projekts ein; in den Projektbaum wird nichts geschrieben. Gortex selbst muss separat installiert werden.
+- **Code-Intelligence-Provider:** `oma-code` ist der Standardprovider. Der Installer lädt `oma-code`; schlägt das fehl, fährt er mit einer Warnung fort, und `oma code install` versucht es erneut. Ist Gortex ausgewählt, registrieren `oma install` und `oma update` im Projektmodus das Projekt beim Gortex-Daemon (`gortex track`), sofern es noch nicht verfolgt wird, und tragen die von OMA erzeugten Verzeichnisse über die Gortex-CLI in die Ausschlussliste dieses Projekts ein; in den Projektbaum wird nichts geschrieben. Gortex selbst muss separat installiert werden.
+- Wenn Sie Serena wählen, installieren Sie es separat und stellen Sie sicher, dass `serena` im `PATH` des MCP-Hosts liegt. Wählen Sie Serena mit `oma install --code-intelligence serena` aus. OMA überspringt den Download von `oma-code` und registriert Serena über stdio, ohne einen Hintergrunddienst zu starten.
 
 Der Installer gruppiert Integrationen nach Fähigkeiten. Zu den Hook-Vendors gehören Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro und Qwen; OpenCode und pi verwenden Erweiterungsbrücken; Hermes erhält Skill-Links; ZCode erhält MCP-Server. Sie können mehrere Vendors auswählen, für die erste Aufgabe genügt jedoch der Host, den Sie verwenden möchten.
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | Ja | Aktiver Schlüssel des [Modell-Presets](./glossary.md#model-preset). `auto` folgt der aktuellen Laufzeit; feste Schlüssel sind `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` und `mixed`. Siehe [Modelle pro Agent](../guide/per-agent-models.md). |
 | `preset` | string | Nein | Gespeichertes Rollen-Installations-Preset (`all`, `engineer`, `researcher` oder `marketing`), das bei der Installation gewählt wurde. `oma update` wendet seine Richtlinie für neue Skills erneut an und `oma update mcp` seine Browser-Vorbelegung; übergeben Sie `--preset` an einen der beiden Befehle, um ein neues Bündel zu setzen und zu speichern. Siehe [Presets](#presets). Dies ist getrennt von `model_preset`. |
 | `agents` | map | Nein | Modell-Überschreibungen pro Rolle; `agents.default` enthält `cli` (wird nur von `oma agent spawn` gelesen: der Vendor, der gestartet wird, wenn die Laufzeit unbekannt ist) sowie die Standardwerte für `effort`, `thinking` und `memory`. |
-| `providers` | map | Nein | Capability-Provider: `code_intelligence` (`oma-code` oder `gortex`), `code_intelligence_guard` (`block` oder `off`), `docs` (`context7`), `web` (`native` oder `brave`) und `semantic_memory` (`agentmemory`, `honcho` oder `none`); deren Abschnitte für Zugangsdaten (`brave`, `exa`, `honcho`); und benannte LLM-Provider wie `free` (das FreeLLMAPI-Gateway, das `model_preset: free` verwendet). API-Schlüssel gehören in Umgebungsvariablen. |
+| `providers` | map | Nein | Capability-Provider: `code_intelligence` (`oma-code`, `gortex` oder `serena`), `code_intelligence_guard` (`block` oder `off`), `docs` (`context7`), `web` (`native` oder `brave`) und `semantic_memory` (`agentmemory`, `honcho` oder `none`); deren Abschnitte für Zugangsdaten (`brave`, `exa`, `honcho`); und benannte LLM-Provider wie `free` (das FreeLLMAPI-Gateway, das `model_preset: free` verwendet). API-Schlüssel gehören in Umgebungsvariablen. |
 | `date_format` | string | Nein | Zeitstempelformat (`ISO`, `US`, `EU`). Standard: `ISO`. |
 | `timezone` | string | Nein | Zeitzonenkennung (zum Beispiel `Asia/Seoul`). Ohne Wert wird die Zeitzone des Hosts verwendet. |
 | `auto_update_cli` | boolean | Nein | Ob `oma update` auch die CLI aktualisiert. Der Befehl wartet auf den Paketmanager und prüft, welche Version PATH auswählt. Standard: `true` (mit `false` deaktivieren). Ist die CLI älter als die Assets des Projekts, aktualisiert `oma update` zuerst die CLI und bittet um einen erneuten Lauf; gelingt das nicht, hält es an, ohne die Assets zu ändern. |
@@ -371,11 +372,12 @@ oma doctor
 
 Dieser Befehl prüft:
 - Die ausgewählte Host-CLI ist installiert und erreichbar; optionale Tools werden getrennt gemeldet.
-- Konfigurierte MCP-Servereinträge sind gültig (zum Beispiel `oma-code`, Gortex, Context7 oder DevTools).
+- Konfigurierte MCP-Servereinträge sind gültig (zum Beispiel `oma-code`, Gortex, Serena, Context7 oder DevTools).
 - Skill-Dateien existieren mit gültigem SKILL.md-Frontmatter.
 - Symlinks und Hook-Skripte zeigen auf gültige Ziele.
 - Hooks sind in den Vendor-Einstellungsdateien korrekt konfiguriert.
 - Ausgewählte Code-Intelligence- und Memory-Provider sind erreichbar (bei Gortex zusätzlich, ob sich das aktuelle Projekt in der Menge der vom Daemon verfolgten Projekte befindet).
+- Bei Serena prüft `oma doctor` den `PATH` und den MCP-Eintrag.
 - `oma-config.yaml` ist mit den erforderlichen Feldern gültig.
 
 Wenn etwas nicht stimmt, nennt `oma doctor` das fehlende oder ungültige Element und trennt Blocker für die erste Aufgabe von Warnungen zu optionalen Integrationen.

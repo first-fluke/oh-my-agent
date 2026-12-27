@@ -68,6 +68,11 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
               ]
             : []),
           `Code intelligence: ${providers.codeIntelligence.provider}${providers.codeIntelligence.experimental ? " (experimental)" : ""}${providers.codeIntelligence.tracked === undefined ? "" : `; project ${providers.codeIntelligence.tracked ? "tracked" : "not tracked"}`}`,
+          ...(providers.codeIntelligence.mcpConfigured === undefined
+            ? []
+            : [
+                `  Binary ${providers.codeIntelligence.binaryAvailable ? "on PATH" : "missing from PATH"}, MCP ${providers.codeIntelligence.mcpConfigured ? "configured" : "missing or disabled"}`,
+              ]),
           ...(providers.codeIntelligence.languages ?? []).map(
             ({ language, engine, version, ready, message }) =>
               `  ${language}: ${engine} ${ready ? (version ?? "ready") : `is not ready: ${message}`}`,

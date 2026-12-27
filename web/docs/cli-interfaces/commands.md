@@ -101,13 +101,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | Option | Accepted values |
 |:-------|:----------------|
 | `--preset <name>` | A role install preset (`all`, `engineer`, `researcher`, or `marketing`) or a legacy skill-only preset (`frontend`, `research`, `fullstack`, and the other [named skill presets](../getting-started/installation.md#presets)). Individual Custom selection uses the interactive menu. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Honcho API origin (new connection default: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | Honcho workspace ID (new connection default: `oma`) |
@@ -265,7 +266,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` has its own `--yes`, `--ci`, `--all`, `--vendor <vendors>`, and `--preset <name>` options. It selects supported browser MCP servers (Aside, Chrome DevTools, or Firefox DevTools), or the ego lite CLI, for the chosen project-scoped vendors.
+`oma update mcp` has its own `--yes`, `--ci`, `--all`, `--vendor <vendors>`, and `--preset <name>` options. It selects supported browser MCP servers (Aside, Chrome DevTools, or Firefox DevTools), or the ego lite CLI, for the chosen project-scoped vendors. It also syncs the MCP entry for `providers.code_intelligence`.
 
 ### uninstall
 
@@ -707,7 +708,7 @@ A review changes no file. Each CLI starts in the narrowest mode in which it stil
 | `qwen` | 0.21.5 | Plan mode without editing tools, in which only commands that read run. |
 | `grok` | 1.0.114 | Its read-only sandbox. It has no editing tools. This is the version in npm, which the Grok of the installer prints as `public`. |
 
-- The only MCP tools are those of the code-intelligence provider that do nothing but read. With `gortex` there are none, so the reviewer searches with `rg`, `grep`, and `find`.
+- The reviewer can use the read-only MCP tools of `oma-code`. With `gortex` or `serena`, the reviewer searches with `rg`, `grep`, and `find`.
 - On Linux, the sandbox of `claude` needs `bubblewrap` and `socat`, and that of `grok` needs `bubblewrap`. Without `bubblewrap`, Grok does not start. Claude Code says that its sandbox is off, and then runs only commands that read and those that the user's own settings allow.
 - On Windows, `claude` and `grok` have no such sandbox: a command that the user's own settings allow can still change files. OMA says so when the review starts.
 - Two gaps remain. Claude Code runs a command outside its sandbox when the user's settings name it in `sandbox.excludedCommands` and a rule allows it. On Linux, a command of Grok can still change the permissions of a file.

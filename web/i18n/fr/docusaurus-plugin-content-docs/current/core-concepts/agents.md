@@ -485,10 +485,10 @@ Les guides couvrent quatre couches (L3, L4, mesh, L7), quatre frontières (multi
 - rechercher ailleurs des motifs similaires ;
 - rédiger un rapport de bug sous `.agents/results/bugs/` lorsque l’utilisateur ou le workflow actif le demande, ou pour un bug CRITICAL/HIGH (modèle : `resources/bug-report-template.md`).
 
-**Outils d’intelligence du code (`oma-code` ou Gortex) :**
-- `code_symbols` ou navigation de symboles Gortex : localiser la fonction ;
-- `code_references` ou analyse d’impact Gortex : trouver toutes les utilisations ;
-- `code_search` ou recherche Gortex : trouver les problèmes similaires.
+**Outils d’intelligence du code (`oma-code`, Serena ou Gortex) :**
+- `code_symbols`, `find_symbol` ou navigation de symboles Gortex : localiser la fonction ;
+- `code_references`, `find_referencing_symbols` ou analyse d’impact Gortex : trouver toutes les utilisations ;
+- `code_search`, `search_for_pattern` ou recherche Gortex : trouver les problèmes similaires.
 
 ---
 

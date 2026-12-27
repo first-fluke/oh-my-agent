@@ -1,17 +1,15 @@
+import { isSerenaInstalled } from "../../../.agents/hooks/core/code-intelligence-unavailable.js";
 import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
 import { isGortexTracked } from "../../io/gortex.js";
 import { askOmaCode, type CodeEngine } from "../../io/oma-code.js";
 import { createSearchContext } from "../../platform/search-context.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
+import { readVendorsFromConfig } from "../../platform/skills-installer.js";
 import { createMemoryProvider } from "../../state/semantic-memory.js";
 import type { MemoryProviderStatus } from "../../types/memory.js";
 import type { SearchProviderInspection } from "../../types/search-provider.js";
-import {
-  type CodeProviderName,
-  DEFAULT_CODE_PROVIDER,
-  loadProviders,
-} from "../../utils/providers.js";
-import { checkCLI } from "./environment-checks.js";
+import { type CodeProviderName, loadProviders } from "../../utils/providers.js";
+import { checkCLI, checkMCPConfig } from "./environment-checks.js";
 
 export interface ProviderDoctorCheck {
   web: SearchProviderInspection & {
@@ -31,6 +29,8 @@ export interface ProviderDoctorCheck {
     provider: CodeProviderName;
     experimental: boolean;
     binaryAvailable?: boolean;
+    /** Serena only: at least one selected host has its MCP server enabled. */
+    mcpConfigured?: boolean;
     /** oma-code only: what it says about each language it has a compiler for. */
     languages?: CodeEngine[];
     /**
@@ -72,6 +72,65 @@ async function omaCodeStatus(
   }
 }
 
+async function checkCodeIntelligence(
+  root: string,
+  provider: CodeProviderName,
+  issues: string[],
+): Promise<ProviderDoctorCheck["codeIntelligence"]> {
+  const status = {
+    provider,
+    experimental: provider === "gortex",
+    fallback: "native search/read; no automatic provider switch",
+  };
+  if (provider === "oma-code") {
+    const { issue, languages } = await omaCodeStatus(root);
+    if (issue) issues.push(issue);
+    return {
+      ...status,
+      binaryAvailable: !issue,
+      ...(languages ? { languages } : {}),
+    };
+  }
+  if (provider === "serena") {
+    const binaryAvailable = isSerenaInstalled();
+    const mcpConfigured = readVendorsFromConfig(root).some(
+      (vendor) => checkMCPConfig(root, vendor, "serena").configured,
+    );
+    if (!binaryAvailable)
+      issues.push(
+        "Serena is missing from PATH. Install Serena separately. Native search is available in the meantime.",
+      );
+    if (!mcpConfigured)
+      issues.push(
+        "No selected host has Serena MCP enabled. Check the host settings or run `oma link`.",
+      );
+    return { ...status, binaryAvailable, mcpConfigured };
+  }
+  const { installed } = await checkCLI(
+    "gortex",
+    "gortex",
+    "Install Gortex separately; then explicitly track the intended repositories",
+    ["version"],
+  );
+  if (!installed)
+    issues.push(
+      "Selected Gortex binary is unavailable; native search fallback applies",
+    );
+  // A present binary is not enough: an untracked root makes every Gortex
+  // graph tool answer `repo_not_tracked`. Unknown (daemon unresponsive) is
+  // reported as neither tracked nor an issue — no false positives.
+  const tracked = installed ? isGortexTracked(root) : null;
+  if (tracked === false)
+    issues.push(
+      "Gortex does not track this project; run `oma update` (or `gortex track <root>`) so graph tools can answer",
+    );
+  return {
+    ...status,
+    binaryAvailable: installed,
+    ...(tracked === null ? {} : { tracked }),
+  };
+}
+
 export async function collectProviderCheck(
   root: string,
   legacy: MemoryProviderStatus,
@@ -111,33 +170,6 @@ export async function collectProviderCheck(
   if (providers.semantic_memory === "honcho" && !semanticMemory.reachable) {
     issues.push(semanticMemory.reason ?? "Honcho unavailable");
   }
-  const binary =
-    providers.code_intelligence === "gortex"
-      ? await checkCLI(
-          "gortex",
-          "gortex",
-          "Install Gortex separately; then explicitly track the intended repositories",
-          ["version"],
-        )
-      : undefined;
-  if (binary && !binary.installed)
-    issues.push(
-      "Selected Gortex binary is unavailable; native search fallback applies",
-    );
-  const omaCode =
-    providers.code_intelligence === "oma-code"
-      ? await omaCodeStatus(root)
-      : undefined;
-  if (omaCode?.issue) issues.push(omaCode.issue);
-  const binaryAvailable = omaCode ? !omaCode.issue : binary?.installed;
-  // A present binary is not enough: an untracked root makes every Gortex
-  // graph tool answer `repo_not_tracked`. Unknown (daemon unresponsive) is
-  // reported as neither tracked nor an issue — no false positives.
-  const tracked = binary?.installed ? isGortexTracked(root) : null;
-  if (tracked === false)
-    issues.push(
-      "Gortex does not track this project; run `oma update` (or `gortex track <root>`) so graph tools can answer",
-    );
   return {
     web,
     docs: {
@@ -150,14 +182,11 @@ export async function collectProviderCheck(
       reachability: "not-probed",
       fallback: "official documentation via web search",
     },
-    codeIntelligence: {
-      provider: providers.code_intelligence,
-      experimental: providers.code_intelligence !== DEFAULT_CODE_PROVIDER,
-      ...(binaryAvailable === undefined ? {} : { binaryAvailable }),
-      ...(omaCode?.languages ? { languages: omaCode.languages } : {}),
-      ...(tracked === null ? {} : { tracked }),
-      fallback: "native search/read; no automatic provider switch",
-    },
+    codeIntelligence: await checkCodeIntelligence(
+      root,
+      providers.code_intelligence,
+      issues,
+    ),
     semanticMemory,
     issues,
   };

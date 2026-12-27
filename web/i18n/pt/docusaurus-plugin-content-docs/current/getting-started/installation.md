@@ -25,7 +25,8 @@ O [guia de instalação por agente](https://github.com/first-fluke/oh-my-agent/b
 - **Uma IDE ou CLI com IA**: pelo menos um host compatível, como Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot ou Hermes
 - **bun**: runtime JavaScript e gerenciador de pacotes (instalado automaticamente pelo script de instalação se estiver ausente)
 - **uv**: gerenciador de pacotes Python (o script de bootstrap oferece a instalação quando estiver ausente)
-- **Provider de inteligência de código**: `oma-code` é o provider padrão. Gortex também é compatível quando selecionado na configuração de providers. O instalador baixa o `oma-code`; se isso falhar, continua e exibe um aviso, e `oma code install` tenta de novo. Com o Gortex selecionado, `oma install` e `oma update` em modo de projeto registram o projeto no daemon do Gortex (`gortex track`) quando ele ainda não está rastreado e adicionam os diretórios gerados pelo OMA à lista de exclusão desse projeto por meio da CLI do Gortex; nada é gravado na árvore do projeto. O próprio Gortex precisa ser instalado separadamente.
+- **Provider de inteligência de código**: `oma-code` é o provider padrão. O instalador baixa o `oma-code`; se isso falhar, continua e exibe um aviso, e `oma code install` tenta de novo. Com o Gortex selecionado, `oma install` e `oma update` em modo de projeto registram o projeto no daemon do Gortex (`gortex track`) quando ele ainda não está rastreado e adicionam os diretórios gerados pelo OMA à lista de exclusão desse projeto por meio da CLI do Gortex; nada é gravado na árvore do projeto. O próprio Gortex precisa ser instalado separadamente.
+- Se escolher o Serena, instale-o separadamente e verifique se `serena` está no `PATH` do host MCP. Selecione o Serena com `oma install --code-intelligence serena`. O OMA registra o Serena via stdio sem baixar o `oma-code` nem iniciar serviços em segundo plano.
 
 O instalador agrupa as integrações por capacidade. Os vendors de hooks incluem Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro e Qwen; OpenCode e pi usam bridges de extensão; Hermes recebe links para skills; e ZCode recebe servidores MCP. Você pode selecionar mais de um vendor, mas a primeira tarefa precisa apenas do host que pretende usar.
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | Sim | Chave do [preset de modelo](./glossary.md#model-preset) ativo. `auto` segue o runtime atual; as chaves fixas incluem `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` e `mixed`. Consulte [Modelos por agente](../guide/per-agent-models.md). |
 | `preset` | string | Não | Preset de instalação por função salvo (`all`, `engineer`, `researcher` ou `marketing`) escolhido na instalação. `oma update` reaplica sua política de novas skills e `oma update mcp` sua seleção inicial de navegador; passe `--preset` a qualquer um dos dois comandos para substituir e salvar um novo pacote. Consulte [Presets](#presets). É distinto de `model_preset`. |
 | `agents` | map | Não | Overrides de modelo por papel; `agents.default` define `cli` (lido apenas por `oma agent spawn`: o vendor a iniciar quando o runtime é desconhecido), além de `effort`, `thinking` e `memory` padrão. |
-| `providers` | map | Não | Providers de capacidade: `code_intelligence` (`oma-code` ou `gortex`), `code_intelligence_guard` (`block` ou `off`), `docs` (`context7`), `web` (`native` ou `brave`) e `semantic_memory` (`agentmemory`, `honcho` ou `none`); suas seções de credenciais (`brave`, `exa`, `honcho`); e providers de LLM nomeados como `free` (o gateway FreeLLMAPI usado por `model_preset: free`). Mantenha as chaves de API em variáveis de ambiente. |
+| `providers` | map | Não | Providers de capacidade: `code_intelligence` (`oma-code`, `gortex` ou `serena`), `code_intelligence_guard` (`block` ou `off`), `docs` (`context7`), `web` (`native` ou `brave`) e `semantic_memory` (`agentmemory`, `honcho` ou `none`); suas seções de credenciais (`brave`, `exa`, `honcho`); e providers de LLM nomeados como `free` (o gateway FreeLLMAPI usado por `model_preset: free`). Mantenha as chaves de API em variáveis de ambiente. |
 | `date_format` | string | Não | Formato do timestamp (`ISO`, `US`, `EU`). Padrão: `ISO`. |
 | `timezone` | string | Não | Identificador de fuso horário (por exemplo, `Asia/Seoul`). Valores omitidos usam o fuso horário do sistema host. |
 | `auto_update_cli` | boolean | Não | Define se `oma update` também atualiza a CLI. O comando aguarda o gerenciador de pacotes e verifica qual versão o PATH seleciona. Padrão: `true` (desative com `false`). Se a CLI for mais antiga que os assets do projeto, `oma update` atualiza primeiro a CLI e pede que você o execute de novo; se não puder, para sem alterar os assets. |
@@ -371,11 +372,12 @@ oma doctor
 
 Este comando verifica:
 - A CLI do host selecionado está instalada e acessível; as ferramentas opcionais são informadas separadamente
-- As entradas configuradas de servidores MCP são válidas (por exemplo, `oma-code`, Gortex, Context7 ou DevTools)
+- As entradas configuradas de servidores MCP são válidas (por exemplo, `oma-code`, Gortex, Serena, Context7 ou DevTools)
 - Os arquivos de skills existem com frontmatter válido em SKILL.md
 - Os symlinks e scripts de hook apontam para destinos válidos
 - Os hooks estão configurados corretamente nos arquivos de configuração do vendor
 - Os providers selecionados de inteligência de código e memória estão acessíveis (com o Gortex, também se o projeto atual está no conjunto rastreado pelo daemon)
+- Para o Serena, `oma doctor` verifica o `PATH` e a entrada MCP.
 - `oma-config.yaml` é válido e contém os campos obrigatórios
 
 Se algo estiver errado, `oma doctor` identifica o item ausente ou inválido e separa os bloqueadores da primeira tarefa dos avisos de integrações opcionais.

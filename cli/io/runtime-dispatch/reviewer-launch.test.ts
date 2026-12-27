@@ -280,27 +280,30 @@ describe("the MCP tools of a reviewer", () => {
       expect(reviewerLaunch(vendor, vendor, project).env).toEqual({});
   });
 
-  it("are none when the provider has no such tool, which opens the shell search", () => {
-    useProvider("gortex");
+  it.each(["gortex", "serena"])(
+    "opens native search for %s in isolated reviews",
+    (provider) => {
+      useProvider(provider);
 
-    const claude = launchArgs("claude");
-    expect(claude).toContain("--strict-mcp-config");
-    expect(claude).not.toContain("--mcp-config");
-    expect(claude).not.toContain("--allowedTools");
-    const qwen = launchArgs("qwen");
-    expect(valuesOf(qwen, "--allowed-mcp-server-names")).toEqual(["none"]);
-    expect(qwen).not.toContain("--mcp-config");
-    const grok = launchArgs("grok");
-    expect(valuesOf(grok, "--disallowed-tools")[0]).toMatch(
-      /,use_tool,CallMcpTool$/,
-    );
-    expect(grok.join(" ")).not.toContain("MCPTool");
+      const claude = launchArgs("claude");
+      expect(claude).toContain("--strict-mcp-config");
+      expect(claude).not.toContain("--mcp-config");
+      expect(claude).not.toContain("--allowedTools");
+      const qwen = launchArgs("qwen");
+      expect(valuesOf(qwen, "--allowed-mcp-server-names")).toEqual(["none"]);
+      expect(qwen).not.toContain("--mcp-config");
+      const grok = launchArgs("grok");
+      expect(valuesOf(grok, "--disallowed-tools")[0]).toMatch(
+        /,use_tool,CallMcpTool$/,
+      );
+      expect(grok.join(" ")).not.toContain("MCPTool");
 
-    const open = { OMA_CODE_INTELLIGENCE_UNAVAILABLE: "1" };
-    expect(reviewerEnv(project)).toEqual(open);
-    for (const vendor of VENDORS)
-      expect(reviewerLaunch(vendor, vendor, project).env).toEqual(open);
-  });
+      const open = { OMA_CODE_INTELLIGENCE_UNAVAILABLE: "1" };
+      expect(reviewerEnv(project)).toEqual(open);
+      for (const vendor of VENDORS)
+        expect(reviewerLaunch(vendor, vendor, project).env).toEqual(open);
+    },
+  );
 
   it("leave out every server that codex has listed", () => {
     says.servers = '[{"name":"my notes"},{"name":"oma-code"}]';

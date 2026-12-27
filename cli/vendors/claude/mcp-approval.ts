@@ -25,7 +25,8 @@
  */
 
 import { join } from "node:path";
-import { readJsonForMerge } from "../../utils/merge-read.js";
+import { readJsonForMerge, warnUnmergeable } from "../../utils/merge-read.js";
+import { safeWriteJson } from "../../utils/safe-write.js";
 
 /** `<project>/.claude/settings.local.json`, where Claude records the answer. */
 export function claudeLocalSettingsPath(projectRoot: string): string {
@@ -75,6 +76,22 @@ export function approveClaudeMcpServer(
   }
 
   return { changed, wasRejected };
+}
+
+/** Link and update mcp repair the same project-level rejection. */
+export function syncClaudeMcpApproval(
+  root: string,
+  server: string,
+  dryRun = false,
+): { path: string; wasRejected: boolean } | undefined {
+  const path = claudeLocalSettingsPath(root);
+  const settings = readJsonForMerge(path);
+  if (settings.status === "invalid") warnUnmergeable(path, settings.reason);
+  if (settings.status !== "ok") return;
+  const approval = approveClaudeMcpServer(settings.value, server);
+  if (!approval.changed) return;
+  if (!dryRun) safeWriteJson(path, settings.value);
+  return { path, wasRejected: approval.wasRejected };
 }
 
 /**

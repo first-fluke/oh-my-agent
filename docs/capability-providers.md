@@ -2,20 +2,20 @@
 
 OMA separates documentation, code intelligence, semantic recall, and deterministic
 workflow state. AgentMemory supplies the default persistent semantic memory (L2).
-Gortex and Honcho are opt-in integrations; Context7 and `oma-code` are the defaults
-for documentation and code intelligence.
+Context7 and `oma-code` are the defaults for documentation and code intelligence.
+Serena, Gortex and Honcho are opt-in integrations.
 
 | Capability | Default | Alternatives | Fallback |
 | --- | --- | --- | --- |
 | Documentation | Context7 | — | Official documentation through web search |
 | General web search | Runtime native search | Brave Search, Exa Search | Explicit failure; no automatic provider switch |
-| Code intelligence | [`oma-code`](#oma-code) | Gortex (experimental) | Native search/read |
+| Code intelligence | [`oma-code`](#oma-code) | [Serena](#serena), [Gortex](#gortex) (experimental) | Native search/read |
 | Semantic memory | AgentMemory | Honcho (experimental), `none` | Local evidence only |
 | Coordination and verification | `.agents/state/` | — | No external memory dependency |
 
 ## Configuration
 
-`oma install` offers a code-intelligence choice (`oma-code` or Gortex) and a semantic
+`oma install` offers a code-intelligence choice (`oma-code`, Gortex or Serena) and a semantic
 memory choice (Agent Memory, Honcho, or none). Fresh installs default to **`oma-code`
 and Agent Memory**, including AgentMemory installation, startup, and a health
 check. Web search offers Native (default), Brave Search or Exa Search; reinstalling retains
@@ -30,9 +30,11 @@ Honcho selection also prompts for its server URL and workspace. New connections
 default to the local origin above, workspace `oma`, and `recall_mode: messages`;
 existing connection settings, credentials references, and recall mode are retained.
 The selection is saved before native configurations and hook routing are linked.
-With Gortex selected, OMA does not fetch `oma-code`. Gortex and the
-Honcho server must be installed separately; selecting them does not start services
-or track repositories. Use `oma memory keys` to configure the credentials needed
+Selecting Serena or Gortex skips the `oma-code` download. Install the chosen
+program separately and make it available on the host's `PATH`. Gortex also
+[tracks the project](#project-setup-install-and-update).
+
+Install the Honcho server separately. Use `oma memory keys` to configure the credentials needed
 by your deployment, then `oma memory status` to check access. Selecting Agent
 Memory enables its automatic lifecycle setup during install and update.
 
@@ -77,8 +79,7 @@ oma memory status
 ```
 
 Run `oma link` after changing providers, including when reverting to defaults.
-There is no automatic Gortex/Honcho installation, service deployment, or repository
-tracking in this integration.
+OMA preserves custom MCP commands when you switch providers.
 
 ## Search provider extension interface
 
@@ -319,28 +320,45 @@ oma-code search 'total\(' src --globs '*.ts' --ignore-case
 | `OMA_CODE_BIN` | Start this program instead of the one that OMA fetched |
 | `OMA_CODE_DART` | Use this Dart. Without it, `oma-code` takes the SDK that the package was set up with, then `flutter` or `dart` from mise or the `PATH` |
 
-### From a version with Serena
+### Upgrading from managed Serena
 
-Up to version 28, Serena was the default. The first `oma update` to a newer version:
+Up to version 28, templates saved `code_intelligence: serena` by default.
+On the first update from those versions, migration 046 changes that setting
+to `oma-code` and explains the change. It replaces OMA's Serena MCP entries
+and permissions, including the entry in the project's `.agents/mcp.json`.
 
-- saves `code_intelligence: oma-code` and says once what changes;
-- replaces the MCP entries that OMA wrote for Serena, also the one in the project's
-  `.agents/mcp.json`, and the permissions for them;
-- takes away what OMA set up for Serena on this computer: shared servers, timers, changes
-  to the package `serena-agent`, and the trust in every project that OMA wrote into
-  `~/.serena/serena_config.yml`. While an older session still uses such a server, this
-  waits, and the timer does it afterwards.
+The migration retires OMA's shared servers and timers, removes OMA's patches
+to `serena-agent`, and revokes the blanket project trust OMA granted in
+`~/.serena/serena_config.yml`. If an older session still uses a shared
+server, the cleanup timer finishes this work after the session ends.
+Your custom Serena entries, `.serena/` folders, memories and `serena-agent`
+installation stay in place.
 
-Your `.serena/` folders and their memories stay. So do a Serena that you configured
-yourself and the tool `serena-agent`, which `uv tool uninstall serena-agent` removes.
+## Serena
 
-Serena knows symbols in more languages, such as Go, Java, Rust or Terraform, and can
-rename them. To keep it, add it to your agent yourself, under another name than `serena`.
-OMA leaves such an entry alone. A command that works for it:
+Choose Serena for symbol navigation in languages such as Go, Java, Rust, Kotlin,
+Swift or Terraform. Install Serena separately so your MCP host can find
+`serena` on `PATH`. On a fresh installation or after migration 046, run
+
+```sh
+oma install --code-intelligence serena
+oma doctor
+```
+
+You can also set `providers.code_intelligence` to `serena` in
+`.agents/oma-config.yaml` and run `oma link`. Subsequent updates keep the
+choice. The host starts Serena over stdio with this command.
 
 ```sh
 serena start-mcp-server --context ide --project-from-cwd
 ```
+
+OMA skips the `oma-code` download and its post-edit diagnostics. It does
+not install, upgrade or patch Serena, start a background service, or require
+a top-level `serena:` block. `oma doctor` checks the executable and MCP entry.
+The session reminder directs agents to `search_for_pattern`, `find_symbol`
+and `find_referencing_symbols`. The search guard allows native search if
+`serena` is missing from `PATH` or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1`.
 
 ## Gortex
 

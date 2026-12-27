@@ -485,10 +485,10 @@ Die Leitfäden umfassen vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Multi-T
 - Nach ähnlichen Mustern an anderen Stellen suchen
 - Einen Bug-Bericht unter `.agents/results/bugs/` schreiben, wenn der Benutzer oder der aktive Workflow ihn verlangt oder der Bug CRITICAL/HIGH ist (Vorlage: `resources/bug-report-template.md`)
 
-**Verwendete Code-Intelligenz-Tools (`oma-code` oder Gortex):**
-- `code_symbols` oder Gortex-Symbolnavigation: Funktion lokalisieren
-- `code_references` oder Gortex-Impact-Analyse: alle Verwendungen finden
-- `code_search` oder Gortex-Suche: ähnliche Probleme finden
+**Verwendete Code-Intelligenz-Tools (`oma-code`, Serena oder Gortex):**
+- `code_symbols`, `find_symbol` oder Gortex-Symbolnavigation: Funktion lokalisieren
+- `code_references`, `find_referencing_symbols` oder Gortex-Impact-Analyse: alle Verwendungen finden
+- `code_search`, `search_for_pattern` oder Gortex-Suche: ähnliche Probleme finden
 
 ---
 

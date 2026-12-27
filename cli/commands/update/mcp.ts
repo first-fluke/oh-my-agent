@@ -15,11 +15,14 @@ import {
   isInstallPresetName,
 } from "../../platform/install-presets.js";
 import { hasInstalledProject } from "../../platform/manifest.js";
+import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { loadDevToolsBrowsers } from "../../utils/config.js";
 import { installCommand } from "../../utils/install-mode-text.js";
+import { loadProviders } from "../../utils/providers.js";
 import { isUnattended } from "../../utils/unattended.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
+import { syncClaudeMcpApproval } from "../../vendors/claude/mcp-approval.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
 import type { UpdateOptions } from "./types.js";
 import { resolveUpdateVendors } from "./vendors.js";
@@ -59,11 +62,15 @@ export async function updateMcp(options: UpdateOptions = {}): Promise<void> {
     );
     const syncOptions = { global: getInstallMode() === "global" };
     syncBrowserMcp(root, browsers, vendors, { ...syncOptions, dryRun: true });
+    syncProviderMcp(root, vendors, { ...syncOptions, dryRun: true });
     await ensureAsideInstalled(browsers);
     reportEgoStatus(browsers);
     saveDevToolsBrowsers(root, browsers);
     if (requestedPreset) saveInstallPreset(root, requestedPreset);
     syncBrowserMcp(root, browsers, vendors, syncOptions);
+    syncProviderMcp(root, vendors, syncOptions);
+    if (!syncOptions.global && vendors.includes("claude"))
+      syncClaudeMcpApproval(root, loadProviders(root).code_intelligence);
     p.log.success(`Browser MCP servers: ${browsers.join(", ") || "none"}`);
   } finally {
     release();

@@ -96,7 +96,7 @@ Các block này được chấp nhận qua configuration passthrough và đượ
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | search provider ID (chữ thường, chữ số, `_`, `-`), chẳng hạn `native` hoặc `brave` | `native` |
-| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
+| `code_intelligence` | `oma-code`, `gortex`, `serena` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 

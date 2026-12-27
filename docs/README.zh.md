@@ -344,7 +344,7 @@ oma install --preset frontend --yes
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
 | 角色守卫 | 在 Claude Code 和 Codex 中，阻止只做审查或调研的角色编辑项目，并阻止任何角色编辑 `.agents/` | `role_guard.enabled: false`；无法发现通过 shell 进行的编辑 |
 | 密钥守卫 | 阻止对 `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` 等文件执行 `git add` | 在那一条命令前加上 `OMA_SCM_ALLOW_SECRETS=1` |
-| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 `oma-code` 或 Gortex。同时执行其他工作的命令仍会运行，并附带提示 | `providers.code_intelligence_guard: off` |
+| 代码搜索守卫 | 阻止在项目中使用原生递归搜索，让 agent 改用 `oma-code`、Serena 或 Gortex。同时执行其他工作的命令仍会运行，并附带提示 | `providers.code_intelligence_guard: off` |
 | 测试过滤器 | 只保留测试输出中的失败和摘要，从而少花 token | `OMA_TEST_FILTER=0` |
 | 会话记忆 | 当你切换或恢复会话（或在压缩之后）时，重新注入当前会话的近期事件以及 AgentMemory 召回的内容 | 记忆提供商设为 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 会关闭召回；本地事件快照仍会保留 |
 
@@ -371,7 +371,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | 文档 | Context7 | — |
 | 网络搜索 | 运行时原生搜索 | Brave Search |
-| 代码智能 | `oma-code` | Gortex（实验性） |
+| 代码智能 | `oma-code` | Serena、Gortex（实验性） |
 | 语义记忆 | AgentMemory | Honcho（实验性）、none |
 | 浏览器 MCP | Aside | Chrome DevTools、Firefox DevTools、ego lite |
 
@@ -620,7 +620,7 @@ agents:
 - **[基准测试报告](../benchmarks/README.md)**：用同一个 prompt 试跑 oma、纯 Claude Code、superpowers、ECC 和 oh-my-claudecode 的结果，含方法、分数、截图与注意事项
 - **[支持的 Agent](./SUPPORTED_AGENTS.md)**：各运行时的支持矩阵
 - **[详细文档](./AGENTS_SPEC.md)**：技术规格和架构
-- **[能力提供商](./capability-providers.md)**：`oma-code`，以及实验性 Gortex 与 Honcho 的配置、路由和限制
+- **[能力提供商](./capability-providers.md)**：`oma-code`、Serena，以及实验性 Gortex 与 Honcho 的配置、路由和限制
 
 > 在 GitHub 上为项目加星：
 >

@@ -3,6 +3,7 @@ import { PRESETS } from "../../constants/index.js";
 import { INSTALL_PRESET_NAMES } from "../../platform/install-presets.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
 import { runAction } from "../../utils/cli-framework.js";
+import { PROVIDER_CHOICES } from "../../utils/provider-choices.js";
 import type { InstallOptions } from "./environment.js";
 import { install } from "./run.js";
 
@@ -60,8 +61,8 @@ export function registerInstall(program: Command): void {
     .addOption(
       new Option(
         "--code-intelligence <provider>",
-        "Code intelligence provider (default: oma-code, also for serena, which it replaces; retains saved choice)",
-      ).choices(["oma-code", "gortex", "serena"]),
+        "Code intelligence defaults to oma-code in every preset and retains saved choices. Install Serena or Gortex (experimental) separately on PATH.",
+      ).choices(PROVIDER_CHOICES.code_intelligence),
     )
     .addOption(
       new Option(

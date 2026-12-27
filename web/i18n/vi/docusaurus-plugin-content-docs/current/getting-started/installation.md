@@ -25,7 +25,8 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 - **IDE hoặc CLI có AI**: ít nhất một host được hỗ trợ như Claude Code, Codex CLI, Qwen Code, Antigravity CLI (`agy`), Cursor, OpenCode, Kimi Code CLI, Kiro, CommandCode, pi, GitHub Copilot hoặc Hermes
 - **bun**: runtime JavaScript và trình quản lý package (script cài đặt tự cài nếu thiếu)
 - **uv**: trình quản lý package Python (bootstrap script đề nghị cài khi thiếu)
-- **Provider code intelligence**: `oma-code` là provider mặc định. Gortex cũng được hỗ trợ khi chọn trong cấu hình provider. Installer tải `oma-code`; nếu thất bại, installer vẫn tiếp tục và đưa ra cảnh báo, và `oma code install` sẽ thử lại. Khi chọn Gortex, `oma install` và `oma update` ở project mode đăng ký project với Gortex daemon (`gortex track`) nếu project chưa được theo dõi, đồng thời thêm các thư mục do OMA tạo vào danh sách loại trừ của project đó thông qua Gortex CLI; không có gì được ghi vào cây thư mục của project. Bản thân Gortex phải được cài riêng.
+- **Provider code intelligence**: `oma-code` là provider mặc định. Installer tải `oma-code`; nếu thất bại, installer vẫn tiếp tục và đưa ra cảnh báo, và `oma code install` sẽ thử lại. Khi chọn Gortex, `oma install` và `oma update` ở project mode đăng ký project với Gortex daemon (`gortex track`) nếu project chưa được theo dõi, đồng thời thêm các thư mục do OMA tạo vào danh sách loại trừ của project đó thông qua Gortex CLI; không có gì được ghi vào cây thư mục của project. Bản thân Gortex phải được cài riêng.
+- Nếu chọn Serena, hãy cài riêng công cụ này và đảm bảo lệnh `serena` có trong `PATH` của MCP host. Chọn Serena bằng `oma install --code-intelligence serena`. OMA đăng ký Serena qua stdio mà không tải `oma-code` hay khởi động dịch vụ nền.
 
 Installer nhóm các tích hợp theo capability. Vendor hook gồm Antigravity, Claude, Codex, CommandCode, Copilot, Cursor, Grok, Kimi, Kiro và Qwen; OpenCode và pi dùng extension bridge; Hermes nhận link skill; ZCode nhận MCP server. Bạn có thể chọn nhiều vendor, nhưng task đầu tiên chỉ cần host bạn định dùng.
 
@@ -316,7 +317,7 @@ telemetry: false
 #   docs: context7
 #   web: native
 #   code_intelligence: oma-code
-#   code_intelligence_guard: block   # deny native Grep/Glob/rg while oma-code is configured (off to disable)
+#   code_intelligence_guard: block   # deny native Grep/Glob/rg while the provider is available (off to disable)
 #   semantic_memory: agentmemory
 
 # Optional — browser DevTools MCP. Omit to preserve the current setup.
@@ -344,7 +345,7 @@ agents:
 | `model_preset` | string | Có | Key [model preset](./glossary.md#model-preset) đang hoạt động. `auto` theo runtime hiện tại; key cố định gồm `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` và `mixed`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md). |
 | `preset` | string | Không | Preset cài đặt theo vai trò đã lưu (`all`, `engineer`, `researcher` hoặc `marketing`) được chọn khi cài đặt. `oma update` áp dụng lại chính sách skill mới và `oma update mcp` áp dụng lại lựa chọn trình duyệt mặc định; truyền `--preset` cho một trong hai lệnh để ghi đè và lưu gói mới. Xem [Preset](#presets). Field này tách biệt với `model_preset`. |
 | `agents` | map | Không | Override model theo role; `agents.default` giữ `cli` (chỉ `oma agent spawn` đọc: vendor được spawn khi không xác định được runtime) cùng `effort`, `thinking` và `memory` mặc định. |
-| `providers` | map | Không | Capability provider: `code_intelligence` (`oma-code` hoặc `gortex`), `code_intelligence_guard` (`block` hoặc `off`), `docs` (`context7`), `web` (`native` hoặc `brave`) và `semantic_memory` (`agentmemory`, `honcho` hoặc `none`); các section credential của chúng (`brave`, `exa`, `honcho`); và các LLM provider có tên như `free` (gateway FreeLLMAPI mà `model_preset: free` dùng). Giữ API key trong biến môi trường. |
+| `providers` | map | Không | Capability provider: `code_intelligence` (`oma-code`, `gortex` hoặc `serena`), `code_intelligence_guard` (`block` hoặc `off`), `docs` (`context7`), `web` (`native` hoặc `brave`) và `semantic_memory` (`agentmemory`, `honcho` hoặc `none`); các section credential của chúng (`brave`, `exa`, `honcho`); và các LLM provider có tên như `free` (gateway FreeLLMAPI mà `model_preset: free` dùng). Giữ API key trong biến môi trường. |
 | `date_format` | string | Không | Định dạng timestamp (`ISO`, `US`, `EU`). Mặc định: `ISO`. |
 | `timezone` | string | Không | Định danh timezone (ví dụ `Asia/Seoul`). Giá trị bỏ trống dùng timezone của hệ thống host. |
 | `auto_update_cli` | boolean | Không | `oma update` có cập nhật luôn CLI hay không. Lệnh chờ trình quản lý gói và kiểm tra phiên bản mà PATH chọn. Mặc định: `true` (tắt bằng `false`). Nếu CLI cũ hơn asset của dự án, `oma update` cập nhật CLI trước và yêu cầu bạn chạy lại; nếu không được, nó dừng mà không thay đổi asset. |
@@ -371,11 +372,12 @@ oma doctor
 
 Lệnh này kiểm tra:
 - CLI host đã chọn được cài đặt và có thể truy cập; tool tùy chọn được báo riêng
-- Entry MCP server đã cấu hình hợp lệ (ví dụ `oma-code`, Gortex, Context7 hoặc DevTools)
+- Entry MCP server đã cấu hình hợp lệ (ví dụ `oma-code`, Gortex, Serena, Context7 hoặc DevTools)
 - Tệp skill tồn tại và frontmatter SKILL.md hợp lệ
 - Symlink và hook script trỏ tới target hợp lệ
 - Hook được cấu hình đúng trong tệp setting của vendor
 - Provider code-intelligence và memory đã chọn có thể truy cập (với Gortex, còn kiểm tra project hiện tại có nằm trong tập được daemon theo dõi hay không)
+- Với Serena, `oma doctor` kiểm tra `PATH` và mục MCP.
 - `oma-config.yaml` hợp lệ với các field bắt buộc
 
 Nếu có vấn đề, `oma doctor` chỉ ra mục thiếu hoặc không hợp lệ và tách blocker của task đầu tiên khỏi cảnh báo tích hợp tùy chọn.

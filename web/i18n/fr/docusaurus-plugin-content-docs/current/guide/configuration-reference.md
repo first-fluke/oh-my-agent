@@ -96,7 +96,7 @@ Ces blocs sont acceptés par le passthrough de configuration et interprétés pa
 | --- | --- | --- |
 | `docs` | `context7` | `context7` |
 | `web` | ID de fournisseur de recherche (lettres minuscules, chiffres, `_`, `-`), comme `native` ou `brave` | `native` |
-| `code_intelligence` | `oma-code`, `gortex` | `oma-code` |
+| `code_intelligence` | `oma-code`, `gortex`, `serena` | `oma-code` |
 | `code_intelligence_guard` | `block`, `off` | `block` |
 | `semantic_memory` | `agentmemory`, `honcho`, `none` | `agentmemory` |
 

@@ -67,8 +67,7 @@ describe("capability provider selection", () => {
       resolveProviders(providers).code_intelligence;
     expect(codeProvider()).toBe("oma-code");
     expect(codeProvider({ web: "native" })).toBe("oma-code");
-    // Older releases have saved this in every project.
-    expect(codeProvider({ code_intelligence: "serena" })).toBe("oma-code");
+    expect(codeProvider({ code_intelligence: "serena" })).toBe("serena");
     expect(codeProvider({ code_intelligence: "gortex" })).toBe("gortex");
     for (const [value, path] of [
       [null, []],

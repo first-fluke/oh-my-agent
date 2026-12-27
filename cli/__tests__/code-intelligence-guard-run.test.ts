@@ -391,10 +391,35 @@ describe("code-intelligence-guard run() — gating", () => {
     expect(await runShell("rg foo")).toBeNull();
   });
 
-  it("takes a saved serena for the provider that replaced it", async () => {
+  it("guards with Serena tools only while Serena is available", async () => {
     writeConfig("providers:\n  code_intelligence: serena\n");
-    const result = await runTool("Grep", { pattern: "foo" });
-    expect((result as { reason: string }).reason).toContain("`code_search`");
+    vi.stubEnv("PATH", externalDir);
+    mkdirSync(join(externalDir, "serena"));
+    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+    expect(await runShell("rg foo")).toBeNull();
+
+    const program = process.platform === "win32" ? "serena.exe" : "serena";
+    vi.stubEnv("PATH", projectDir);
+    writeFileSync(join(projectDir, program), "", { mode: 0o755 });
+    expect(await runTool("Grep", { pattern: "foo" })).toMatchObject({
+      type: "block",
+      reason: expect.stringMatching(/Serena.*`search_for_pattern`/),
+    });
+    expect(await runTool("Glob", { pattern: "*.go" })).toMatchObject({
+      type: "block",
+      reason: expect.stringMatching(/Serena.*`find_file`.*`git ls-files`/),
+    });
+    expect(await runShell("rg foo")).toMatchObject({
+      type: "block",
+      reason: expect.stringMatching(
+        /Serena.*`search_for_pattern`.*`find_file`/,
+      ),
+    });
+    expect(await runShell("git ls-files")).toBeNull();
+    expect(await runTool("mcp__serena__search_for_pattern")).toBeNull();
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
+    expect(await runTool("Glob", { pattern: "*.go" })).toBeNull();
+    expect(await runShell("rg foo")).toBeNull();
   });
 
   it("names Gortex when it is the provider", async () => {

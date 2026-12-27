@@ -183,6 +183,31 @@ describe("install command options", () => {
     expect(installMock).not.toHaveBeenCalled();
   });
 
+  it("passes Serena alongside a role preset and explains separate installation", async () => {
+    const program = makeProgram();
+    await program.parseAsync([
+      "node",
+      "oma",
+      "install",
+      "--yes",
+      "--preset",
+      "engineer",
+      "--code-intelligence",
+      "serena",
+    ]);
+    expect(installMock).toHaveBeenCalledWith({
+      yes: true,
+      preset: "engineer",
+      codeIntelligence: "serena",
+    });
+    const help = program.commands
+      .find((command) => command.name() === "install")
+      ?.helpInformation();
+    expect(help?.replace(/\s+/g, " ")).toContain(
+      "Install Serena or Gortex (experimental) separately on PATH.",
+    );
+  });
+
   it.each(["brave", "exa"])(
     "passes %s web selection to the installer",
     async (webSearch) => {

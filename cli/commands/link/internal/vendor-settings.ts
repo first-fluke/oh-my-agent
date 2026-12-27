@@ -9,20 +9,12 @@ import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
 import type { CliVendor } from "../../../types/index.js";
 import { hostFolder } from "../../../utils/host-folder.js";
-import {
-  readJsonForMerge,
-  warnUnmergeable,
-} from "../../../utils/merge-read.js";
 import { loadProviders } from "../../../utils/providers.js";
-import { safeWriteJson } from "../../../utils/safe-write.js";
 import {
   installAntigravityHud,
   refreshProjectAgyHooks,
 } from "../../../vendors/antigravity/hud.js";
-import {
-  approveClaudeMcpServer,
-  claudeLocalSettingsPath,
-} from "../../../vendors/claude/mcp-approval.js";
+import { syncClaudeMcpApproval } from "../../../vendors/claude/mcp-approval.js";
 import {
   claudeJsonPath,
   ensureClaudeWorkspaceTrust,
@@ -204,35 +196,28 @@ export function syncVendorSettings(
     safeGetInstallMode() !== "global" &&
     configuredVendors.includes("claude")
   ) {
-    const localSettingsPath = claudeLocalSettingsPath(nativeRoot);
-    const localSettings = readJsonForMerge(localSettingsPath);
     let server: string | undefined;
     try {
       server = loadProviders(root).code_intelligence;
     } catch {
       // An invalid provider choice is reported by the provider sync below.
     }
-    if (server && localSettings.status === "ok") {
-      const approval = approveClaudeMcpServer(localSettings.value, server);
-      if (approval.changed) {
+    if (server) {
+      const approval = syncClaudeMcpApproval(nativeRoot, server, dryRun);
+      if (approval) {
         record(
-          localSettingsPath,
+          approval.path,
           "write",
           approval.wasRejected
             ? `claude mcp approval (un-reject ${server})`
             : `claude mcp approval (${server})`,
         );
-        if (!dryRun) {
-          safeWriteJson(localSettingsPath, localSettings.value);
-          if (approval.wasRejected && !quiet) {
-            console.log(
-              `${pc.green("✓")} claude: re-approved the rejected ${server} MCP server (.claude/settings.local.json)`,
-            );
-          }
+        if (!dryRun && approval.wasRejected && !quiet) {
+          console.log(
+            `${pc.green("✓")} claude: re-approved the rejected ${server} MCP server (.claude/settings.local.json)`,
+          );
         }
       }
-    } else if (localSettings.status === "invalid") {
-      warnUnmergeable(localSettingsPath, localSettings.reason);
     }
   }
 

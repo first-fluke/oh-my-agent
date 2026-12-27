@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | オプション | 指定できる値 |
 |:-------|:----------------|
 | `--preset <name>` | ロールインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）または従来のスキル専用プリセット（`frontend`、`research`、`fullstack`、その他の[名前付きスキルプリセット](../getting-started/installation.md#presets)）。Custom で個別に選ぶ場合はインタラクティブメニューを使います。 |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Honcho API のオリジン（新規接続のデフォルト値: `http://127.0.0.1:8000`） |
 | `--honcho-workspace <id>` | Honcho のワークスペース ID（新規接続のデフォルト値: `oma`） |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` には独自の `--yes`、`--ci`、`--all`、`--vendor <vendors>`、`--preset <name>` オプションがあります。選択したプロジェクト対象ベンダー向けに、対応ブラウザー MCP サーバー（Aside、Chrome DevTools、Firefox DevTools）または ego lite CLI を選択します。
+`oma update mcp` には独自の `--yes`、`--ci`、`--all`、`--vendor <vendors>`、`--preset <name>` オプションがあります。選択したプロジェクト対象ベンダー向けに、対応ブラウザー MCP サーバー（Aside、Chrome DevTools、Firefox DevTools）または ego lite CLI を選択します。`providers.code_intelligence` に対応する MCP エントリも同期します。
 
 ### uninstall {#uninstall}
 
@@ -686,7 +687,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 以降 | 編集ツールのないプランモード。読み取るだけのコマンドしか動きません。 |
 | `grok` | 1.0.114 以降 | 読み取り専用サンドボックス。編集ツールもありません。これは npm のバージョンで、インストーラー版の Grok では `public` として表示されます。 |
 
-- 使える MCP ツールは、コードインテリジェンスのプロバイダーのツールのうち、読み取りしかしないものだけです。`gortex` には該当するツールがないため、レビュアーは `rg`、`grep`、`find` で検索します。
+- レビュアーが使える MCP ツールは `oma-code` の読み取り専用ツールに限られます。`gortex` または `serena` を選択した場合は、`rg`、`grep`、`find` で検索します。
 - Linux では、`claude` のサンドボックスに `bubblewrap` と `socat`、`grok` のサンドボックスに `bubblewrap` が必要です。`bubblewrap` がないと Grok は起動しません。Claude Code はサンドボックスが無効だと表示し、読み取るだけのコマンドと、ユーザーの設定が許可するコマンドだけを実行します。
 - Windows では、`claude` と `grok` にこのサンドボックスがありません。ユーザーの設定が許可するコマンドは、ファイルを変更できます。OMA はレビューの開始時にその旨を表示します。
 - すき間が 2 つ残ります。ユーザーの設定が `sandbox.excludedCommands` に挙げ、さらにルールで許可しているコマンドは、Claude Code がサンドボックスの外で実行します。Linux では、Grok のコマンドがファイルの権限を変更できます。

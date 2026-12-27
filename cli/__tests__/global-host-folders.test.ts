@@ -12,6 +12,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { link } from "../commands/link/run.js";
 import { uninstall } from "../commands/uninstall/run.js";
@@ -192,9 +193,9 @@ describe("a global installation when a host has two folders", () => {
     run();
 
     for (const file of files) {
-      const text = readFileSync(file, "utf8");
-      expect(text).toContain("[mcp_servers.oma-code]");
-      expect(text).not.toContain("serena");
+      const servers = parseToml(readFileSync(file, "utf8")).mcp_servers;
+      expect(servers).toHaveProperty("oma-code");
+      expect(servers).not.toHaveProperty("serena");
     }
 
     // A Serena that the user has set up is theirs.

@@ -345,7 +345,7 @@ oma install --preset frontend --yes
 | リファクタガード | 終了時に、500 行を超える編集済みファイルを `refactor-engineer` 向けにフラグ付けします | オプトイン: `refactor_guard.enabled` |
 | ロールガード | Claude Code と Codex で、レビューや調査だけを行うロールによるプロジェクトの編集と、すべてのロールによる `.agents/` の編集を止めます | `role_guard.enabled: false`。シェル経由の編集は検出できません |
 | シークレットガード | `*.env`、`*.pem`、`id_rsa*`、`*.tfstate` などのファイルの `git add` をブロックします | そのコマンドにだけ `OMA_SCM_ALLOW_SECRETS=1` を前置 |
-| コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに `oma-code` か Gortex を使わせます。ほかの作業も兼ねるコマンドはヒント付きでそのまま実行されます | `providers.code_intelligence_guard: off` |
+| コード検索ガード | プロジェクト内でのネイティブな再帰検索をブロックし、エージェントに `oma-code`、Serena か Gortex を使わせます。ほかの作業も兼ねるコマンドはヒント付きでそのまま実行されます | `providers.code_intelligence_guard: off` |
 | テストフィルター | テスト出力から失敗とサマリーだけを残し、消費トークンを減らします | `OMA_TEST_FILTER=0` |
 | セッションメモリー | セッションを切り替えたり再開したりしたとき（またはコンパクション後）、アクティブなセッションの最近のイベントと AgentMemory の想起結果を再注入します | メモリープロバイダー `none` または `OMA_NO_AGENTMEMORY=1` で想起をオフ。ローカルのイベントスナップショットは残る |
 
@@ -372,7 +372,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | ドキュメント | Context7 | — |
 | Web 検索 | ランタイム標準の検索 | Brave Search |
-| コードインテリジェンス | `oma-code` | Gortex（実験的） |
+| コードインテリジェンス | `oma-code` | Serena、Gortex（実験的） |
 | セマンティックメモリー | AgentMemory | Honcho（実験的）、none |
 | ブラウザ MCP | Aside | Chrome DevTools、Firefox DevTools、ego lite |
 
@@ -621,7 +621,7 @@ agents:
 - **[ベンチマークレポート](../benchmarks/README.md)**: 1 つのプロンプトで oma、素の Claude Code、superpowers、ECC、oh-my-claudecode を試した結果。方法論、スコア、スクリーンショット、注意点つき
 - **[対応エージェント](./SUPPORTED_AGENTS.md)**: ランタイムごとの対応マトリクス
 - **[詳細ドキュメント](./AGENTS_SPEC.md)**: 技術仕様とアーキテクチャ
-- **[機能プロバイダー](./capability-providers.md)**: `oma-code`、および実験的な Gortex と Honcho の設定、ルーティング、制限
+- **[機能プロバイダー](./capability-providers.md)**: `oma-code`、Serena、および実験的な Gortex と Honcho の設定、ルーティング、制限
 
 > GitHub でプロジェクトにスターを付けるには:
 >

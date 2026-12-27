@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | Параметр | Допустимые значения |
 |:-------|:----------------|
 | `--preset <name>` | Ролевой пресет установки (`all`, `engineer`, `researcher` или `marketing`) либо устаревший пресет только для навыков (`frontend`, `research`, `fullstack` и другие [именованные пресеты навыков](../getting-started/installation.md#presets)). Выбор отдельных навыков (Custom) доступен в интерактивном меню. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Origin API Honcho (по умолчанию для нового подключения: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | ID рабочего пространства Honcho (по умолчанию для нового подключения: `oma`) |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-У `oma update mcp` есть собственные параметры `--yes`, `--ci`, `--all`, `--vendor <vendors>` и `--preset <name>`. Команда выбирает поддерживаемые браузерные MCP-серверы (Aside, Chrome DevTools или Firefox DevTools) либо ego lite CLI для выбранных вендоров уровня проекта.
+У `oma update mcp` есть собственные параметры `--yes`, `--ci`, `--all`, `--vendor <vendors>` и `--preset <name>`. Команда выбирает поддерживаемые браузерные MCP-серверы (Aside, Chrome DevTools или Firefox DevTools) либо ego lite CLI для выбранных вендоров уровня проекта. Команда также синхронизирует запись MCP для `providers.code_intelligence`.
 
 ### uninstall
 
@@ -693,7 +694,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 | Режим планирования без инструментов редактирования, в котором выполняются только читающие команды. |
 | `grok` | 1.0.114 | Песочница только для чтения. Инструментов редактирования нет. Это версия из npm, которую Grok из установщика выводит как `public`. |
 
-- Из MCP-инструментов доступны только инструменты провайдера code intelligence, которые лишь читают. С `gortex` таких нет, поэтому ревьюер ищет с помощью `rg`, `grep` и `find`.
+- Ревьюеру доступны только инструменты MCP из `oma-code`, которые работают в режиме чтения. При выборе `gortex` или `serena` ревьюер ищет с помощью `rg`, `grep` и `find`.
 - В Linux песочнице `claude` нужны `bubblewrap` и `socat`, а песочнице `grok` нужен `bubblewrap`. Без `bubblewrap` Grok не запускается. Claude Code сообщает, что песочница отключена, и тогда выполняет только читающие команды и те, что разрешены настройками пользователя.
 - В Windows у `claude` и `grok` такой песочницы нет: команда, разрешённая настройками пользователя, по-прежнему может изменить файлы. OMA сообщает об этом в начале ревью.
 - Остаются два пробела. Claude Code выполняет команду вне песочницы, если настройки пользователя называют её в `sandbox.excludedCommands` и правило её разрешает. В Linux команда Grok по-прежнему может изменить права доступа к файлу.

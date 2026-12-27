@@ -110,26 +110,27 @@ it("retains saved selections, Honcho credentials and hybrid recall on reinstall"
   });
 });
 
-it.each([
-  ["oma-code", "oma-code"],
-  ["serena", "oma-code"],
-  ["gortex", "gortex"],
-])("preselects for a saved %s: %s", async (saved, preselected) => {
-  writeFileSync(config, `providers:\n  code_intelligence: ${saved}\n`);
-  prompts.select
-    .mockResolvedValueOnce(preselected)
-    .mockResolvedValueOnce("agentmemory")
-    .mockResolvedValueOnce("native");
+it.each(["oma-code", "serena", "gortex"])(
+  "preselects a saved %s",
+  async (saved) => {
+    writeFileSync(config, `providers:\n  code_intelligence: ${saved}\n`);
+    prompts.select
+      .mockResolvedValueOnce(saved)
+      .mockResolvedValueOnce("agentmemory")
+      .mockResolvedValueOnce("native");
 
-  await promptProviders(root, false, vi.fn());
+    await promptProviders(root, false, vi.fn());
 
-  const { initialValue, options } = prompts.select.mock.calls[0]?.[0] ?? {};
-  expect(initialValue).toBe(preselected);
-  expect(options.map((option: { value: string }) => option.value)).toEqual([
-    "oma-code",
-    "gortex",
-  ]);
-});
+    const { initialValue, options } = prompts.select.mock.calls[0]?.[0] ?? {};
+    expect(initialValue).toBe(saved);
+    expect(options.map((option: { value: string }) => option.value)).toEqual([
+      "oma-code",
+      "gortex",
+      "serena",
+    ]);
+    expect(options[2].hint).toMatch(/install Serena separately.*PATH/);
+  },
+);
 
 it("changes Honcho settings that an update already moved under providers", async () => {
   writeFileSync(
@@ -162,11 +163,12 @@ it("explicit flags override saved choices and preserve inactive Honcho settings"
   expect(parse(readFileSync(config, "utf8"))).toEqual({
     providers: {
       web: "native",
-      code_intelligence: "oma-code",
+      code_intelligence: "serena",
       semantic_memory: "none",
     },
     honcho: { workspace_id: "saved" },
   });
+  expect(await promptProviders(root, true, vi.fn())).toEqual(selection);
 });
 
 it("supports unattended Honcho connection flags without prompting for secrets", async () => {

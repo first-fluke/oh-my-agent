@@ -159,7 +159,10 @@ async function refreshCodeProvider(
   cwd: string,
   ui: UpdateUI,
 ): Promise<boolean> {
-  const usesGortex = loadProviders(cwd).code_intelligence === "gortex";
+  const provider = loadProviders(cwd).code_intelligence;
+  // The host starts the user's Serena over stdio. There is no setup step.
+  if (provider === "serena") return true;
+  const usesGortex = provider === "gortex";
   // A global install's root is $HOME, which is not a codebase to track.
   if (usesGortex && getInstallMode() === "global") return true;
   const name = usesGortex ? "Gortex" : "oma-code";

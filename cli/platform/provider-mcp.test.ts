@@ -42,6 +42,10 @@ const VENDORS = [
   "qoder",
 ];
 const GORTEX = { command: "gortex", args: ["mcp", "--tools", "compact"] };
+const SERENA = {
+  command: "serena",
+  args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
+};
 /** What an older release wrote, and what a user did. */
 const OMA_SERENA = {
   command: "oma",
@@ -146,12 +150,25 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
 
   it("holds the selected server, and no other one, after every change", () => {
     const before = readFileSync(template(), "utf8");
-    for (const provider of ["oma-code", "gortex", "oma-code", "gortex"]) {
+    const expected = {
+      "oma-code": omaCode,
+      gortex,
+      serena: (target: BrowserMcpTarget) => ({
+        serena: nativeEntry(target, SERENA),
+      }),
+    };
+    for (const provider of [
+      "oma-code",
+      "gortex",
+      "serena",
+      "oma-code",
+      "serena",
+      "gortex",
+      "oma-code",
+    ] as const) {
       select(provider);
       sync(VENDORS, { global });
-      expect(servers()).toEqual(
-        everywhere(provider === "gortex" ? gortex : omaCode),
-      );
+      expect(servers()).toEqual(everywhere(expected[provider]));
       expect(sync(VENDORS, { global })).toEqual([]);
     }
     expect(readFileSync(template(), "utf8")).toBe(before);
@@ -168,6 +185,38 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
 });
 
 describe("what the user has set up", () => {
+  it("replaces a bridge with direct stdio and preserves a shared user-level Serena", () => {
+    const path = write(".mcp.json", { mcpServers: { serena: OMA_SERENA } });
+    const shared = write("home/.claude.json", {
+      mcpServers: { serena: SERENA },
+    });
+    select("serena");
+    sync(["claude"]);
+    expect(read(path).mcpServers).toEqual({ serena: SERENA });
+    select("oma-code");
+    sync(["claude"]);
+    expect(read(shared).mcpServers).toEqual({ serena: SERENA });
+  });
+
+  it.each(["serena", "gortex", "oma-code"])(
+    "preserves user edits made after selecting %s",
+    (provider) => {
+      select(provider);
+      sync(["claude"]);
+      const path = join(root, ".mcp.json");
+      const custom = {
+        ...read(path).mcpServers[provider],
+        env: { CUSTOM: "yes" },
+      };
+      write(".mcp.json", { mcpServers: { [provider]: custom } });
+      for (const next of ["serena", "gortex", "oma-code"]) {
+        select(next);
+        sync(["claude"]);
+        expect(read(path).mcpServers[provider]).toEqual(custom);
+      }
+    },
+  );
+
   it.each(["oma-code", "gortex"])("a Serena stays beside %s", (provider) => {
     const path = write(".mcp.json", { mcpServers: { serena: MY_SERENA } });
     select(provider);
@@ -424,14 +473,17 @@ describe("a file that is broken", () => {
     );
   });
 
-  it("holds up Gortex before anything is written", () => {
-    select("gortex");
+  it.each(["gortex", "serena"])(
+    "holds up %s before anything is written",
+    (provider) => {
+      select(provider);
 
-    expect(() => sync(["claude", "codex"])).toThrow(/Invalid TOML document/);
+      expect(() => sync(["claude", "codex"])).toThrow(/Invalid TOML document/);
 
-    expect(read(healthy)).toEqual({ mcpServers: {} });
-    expect(existsSync(join(root, ".agents/state"))).toBe(false);
-  });
+      expect(read(healthy)).toEqual({ mcpServers: {} });
+      expect(existsSync(join(root, ".agents/state"))).toBe(false);
+    },
+  );
 });
 
 it("names the selected server in the generated instructions", () => {
@@ -443,7 +495,8 @@ it("names the selected server in the generated instructions", () => {
 
   expect(instructions("gortex")).toContain("Gortex is the selected");
   expect(instructions("gortex")).not.toContain("`code_search`");
-  // What older releases have saved.
-  expect(instructions("serena")).toContain("`code_search`");
-  expect(instructions("serena")).not.toMatch(/Gortex is the selected|Serena/);
+  expect(instructions("serena")).toContain("`search_for_pattern`");
+  expect(instructions("serena")).not.toMatch(
+    /Gortex is the selected|`code_search`/,
+  );
 });

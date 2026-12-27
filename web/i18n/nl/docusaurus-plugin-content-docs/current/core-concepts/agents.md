@@ -485,10 +485,10 @@ De gidsen behandelen vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenant, 
 - Zoek elders naar vergelijkbare patronen
 - Schrijf een bugrapport onder `.agents/results/bugs/` wanneer de gebruiker of de actieve workflow erom vraagt, of bij een CRITICAL/HIGH-bug (sjabloon: `resources/bug-report-template.md`)
 
-**Gebruikte code-intelligentietools (`oma-code` of Gortex):**
-- `code_symbols` of symbolnavigatie in Gortex: lokaliseer de functie
-- `code_references` of impactanalyse in Gortex: vind alle gebruiken
-- `code_search` of zoeken in Gortex: vind vergelijkbare problemen
+**Gebruikte code-intelligentietools (`oma-code`, Serena of Gortex):**
+- `code_symbols`, `find_symbol` of symbolnavigatie in Gortex: lokaliseer de functie
+- `code_references`, `find_referencing_symbols` of impactanalyse in Gortex: vind alle gebruiken
+- `code_search`, `search_for_pattern` of zoeken in Gortex: vind vergelijkbare problemen
 
 ---
 

@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | Option | Zulässige Werte |
 |:-------|:----------------|
 | `--preset <name>` | Ein Rollen-Installations-Preset (`all`, `engineer`, `researcher` oder `marketing`) oder ein älteres reines Skill-Preset (`frontend`, `research`, `fullstack` und die anderen [benannten Skill-Presets](../getting-started/installation.md#presets)). Die individuelle Custom-Auswahl nutzt das interaktive Menü. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Honcho-API-Origin (Standard für eine neue Verbindung: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | Honcho-Workspace-ID (Standard für eine neue Verbindung: `oma`) |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` besitzt eigene Optionen `--yes`, `--ci`, `--all`, `--vendor <vendors>` und `--preset <name>`. Damit werden unterstützte Browser-MCP-Server (Aside, Chrome DevTools oder Firefox DevTools) oder die ego lite CLI für die ausgewählten projektbezogenen Vendors ausgewählt.
+`oma update mcp` besitzt eigene Optionen `--yes`, `--ci`, `--all`, `--vendor <vendors>` und `--preset <name>`. Damit werden unterstützte Browser-MCP-Server (Aside, Chrome DevTools oder Firefox DevTools) oder die ego lite CLI für die ausgewählten projektbezogenen Vendors ausgewählt. Der Befehl synchronisiert auch den MCP-Eintrag für `providers.code_intelligence`.
 
 ### uninstall
 
@@ -693,7 +694,7 @@ Ein Review ändert keine Datei. Jede CLI startet im engsten Modus, in dem sie no
 | `qwen` | 0.21.5 | Der Plan-Modus ohne Tools zum Bearbeiten, in dem nur lesende Befehle laufen. |
 | `grok` | 1.0.114 | Die Read-only-Sandbox. Es gibt keine Tools zum Bearbeiten. Gemeint ist die Version in npm, die das Grok des Installers als `public` ausgibt. |
 
-- Als MCP-Tools gibt es nur die des Code-Intelligence-Providers, die ausschließlich lesen. Mit `gortex` gibt es keine, deshalb sucht der Reviewer mit `rg`, `grep` und `find`.
+- Dem Reviewer stehen nur die lesenden MCP-Tools von `oma-code` zur Verfügung. Bei `gortex` oder `serena` sucht er mit `rg`, `grep` und `find`.
 - Unter Linux braucht die Sandbox von `claude` `bubblewrap` und `socat`, die von `grok` braucht `bubblewrap`. Ohne `bubblewrap` startet Grok nicht. Claude Code meldet, dass die Sandbox aus ist, und führt dann nur lesende Befehle aus und solche, die die eigenen Einstellungen des Nutzers erlauben.
 - Unter Windows haben `claude` und `grok` keine solche Sandbox: Ein Befehl, den die eigenen Einstellungen des Nutzers erlauben, kann weiterhin Dateien ändern. OMA weist beim Start des Reviews darauf hin.
 - Zwei Lücken bleiben. Claude Code führt einen Befehl außerhalb der Sandbox aus, wenn die Einstellungen des Nutzers ihn in `sandbox.excludedCommands` nennen und eine Regel ihn erlaubt. Unter Linux kann ein Befehl von Grok weiterhin die Zugriffsrechte einer Datei ändern.

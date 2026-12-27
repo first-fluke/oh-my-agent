@@ -408,6 +408,46 @@ describe("install home policy", () => {
     expect(omaCodeState.installOmaCode).toHaveBeenCalledOnce();
   });
 
+  it("keeps Serena with a role preset and leaves code provider setup to the user", async () => {
+    await install({
+      yes: true,
+      preset: "engineer",
+      codeIntelligence: "serena",
+    });
+
+    expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
+    expect(omaCodeState.installOmaCode).not.toHaveBeenCalled();
+    expect(promptState.log.info).toHaveBeenCalledWith(
+      expect.stringMatching(/Install Serena separately.*PATH.*oma doctor/),
+    );
+  });
+
+  it("respects a private Serena override without copying it to the shared config", async () => {
+    const agents = join(process.cwd(), ".agents");
+    const local = join(agents, "oma-config.local.yaml");
+    const shared = join(agents, "oma-config.yaml");
+    fsState.existsSync.mockImplementation(
+      (path) => path === agents || path === local || path === shared,
+    );
+    fsState.readFileSync.mockImplementation((path) =>
+      path === local
+        ? "providers: {code_intelligence: serena}\n"
+        : "language: en\nvendors: []\n",
+    );
+
+    await install({ yes: true });
+
+    expect(omaCodeState.installOmaCode).not.toHaveBeenCalled();
+    expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
+    expect(promptState.log.info).toHaveBeenCalledWith(
+      expect.stringContaining("Serena selected"),
+    );
+    expect(fsState.writeFileSync).not.toHaveBeenCalledWith(
+      shared,
+      expect.stringContaining("code_intelligence: serena"),
+    );
+  });
+
   // --- Hermes consent gate: explicit opt-in required ---
 
   it("does NOT add hermes to selectedClis when consent declined", async () => {

@@ -143,9 +143,7 @@ export type CodeProviderName = CodeIntelligenceProvider;
 /** The capability selectors only, as a project has them. */
 export type ProviderSelectors = z.infer<typeof CapabilityProvidersSchema>;
 /** The capability selectors only, each with a value. */
-export type CapabilityProviders = Required<ProviderSelectors> & {
-  code_intelligence: CodeProviderName;
-};
+export type CapabilityProviders = Required<ProviderSelectors>;
 export type SemanticMemoryProviderName = "agentmemory" | "honcho" | "none";
 
 /** The LLM provider objects under `providers:`, without the reserved keys. */

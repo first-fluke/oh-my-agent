@@ -99,13 +99,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | Tùy chọn | Giá trị chấp nhận |
 |:-------|:----------------|
 | `--preset <name>` | Preset cài đặt theo vai trò (`all`, `engineer`, `researcher` hoặc `marketing`) hoặc preset cũ chỉ gồm skill (`frontend`, `research`, `fullstack` và các [skill preset có tên](../getting-started/installation.md#presets) khác). Chọn Custom từng skill dùng menu tương tác. |
 | `--web-search <provider>` | `native`, `brave` |
-| `--code-intelligence <provider>` | `oma-code`, `gortex` |
+| `--code-intelligence <provider>` | `oma-code`, `gortex`, `serena` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
 | `--honcho-url <url>` | Origin của Honcho API (mặc định cho kết nối mới: `http://127.0.0.1:8000`) |
 | `--honcho-workspace <id>` | ID workspace Honcho (mặc định cho kết nối mới: `oma`) |
@@ -251,7 +252,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` có các tùy chọn `--yes`, `--ci`, `--all`, `--vendor <vendors>` và `--preset <name>` riêng. Lệnh này chọn các browser MCP server được hỗ trợ (Aside, Chrome DevTools hoặc Firefox DevTools), hoặc ego lite CLI, cho các vendor phạm vi project đã chọn.
+`oma update mcp` có các tùy chọn `--yes`, `--ci`, `--all`, `--vendor <vendors>` và `--preset <name>` riêng. Lệnh này chọn các browser MCP server được hỗ trợ (Aside, Chrome DevTools hoặc Firefox DevTools), hoặc ego lite CLI, cho các vendor phạm vi project đã chọn. Lệnh này cũng đồng bộ mục MCP cho `providers.code_intelligence`.
 
 ### uninstall
 
@@ -693,7 +694,7 @@ Một lần review không thay đổi file nào. Mỗi CLI chạy ở chế đ�
 | `qwen` | 0.21.5 | Chế độ plan không có tool chỉnh sửa, trong đó chỉ các lệnh đọc được chạy. |
 | `grok` | 1.0.114 | Sandbox chỉ đọc. Không có tool chỉnh sửa. Đây là phiên bản trên npm, được Grok từ trình cài đặt in ra là `public`. |
 
-- Các MCP tool duy nhất là những tool chỉ đọc của provider code-intelligence. Với `gortex` thì không có tool nào như vậy, nên reviewer tìm kiếm bằng `rg`, `grep` và `find`.
+- Reviewer chỉ có thể dùng các MCP tool chỉ đọc của `oma-code`. Khi chọn `gortex` hoặc `serena`, reviewer tìm kiếm bằng `rg`, `grep` và `find`.
 - Trên Linux, sandbox của `claude` cần `bubblewrap` và `socat`, còn sandbox của `grok` cần `bubblewrap`. Thiếu `bubblewrap`, Grok không khởi động. Claude Code báo rằng sandbox đang tắt, rồi chỉ chạy các lệnh đọc và những lệnh mà cài đặt của người dùng cho phép.
 - Trên Windows, `claude` và `grok` không có sandbox như vậy: lệnh mà cài đặt của người dùng cho phép vẫn có thể thay đổi file. OMA thông báo điều này khi bắt đầu review.
 - Còn hai lỗ hổng. Claude Code chạy một lệnh bên ngoài sandbox khi cài đặt của người dùng nêu lệnh đó trong `sandbox.excludedCommands` và một rule cho phép nó. Trên Linux, một lệnh của Grok vẫn có thể thay đổi quyền truy cập của file.

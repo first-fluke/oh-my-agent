@@ -49,6 +49,21 @@ it("respects local config overrides and environment limits", async () => {
   }
 });
 
+it.each(["gortex", "serena"])(
+  "skips oma-code diagnostics when %s is selected, even with feedback enabled",
+  async (provider) => {
+    const options = await diagnosticFeedbackOptions(
+      {
+        vendor: "codex",
+        cwd: tmpdir(),
+        config: { providers: { code_intelligence: provider } },
+      },
+      { OMA_DIAGNOSTIC_FEEDBACK: "true" },
+    );
+    expect(options.enabled).toBe(false);
+  },
+);
+
 // Windows starts no script by its first line.
 describe.skipIf(process.platform === "win32")(
   "after-edit feedback from oma-code",
@@ -248,7 +263,6 @@ describe.skipIf(process.platform === "win32")(
       {},
       { diagnostic_feedback: { enabled: true } },
       { providers: { web: "native" } },
-      { providers: { code_intelligence: "serena" } },
     ])("asks oma-code by default, as for %j", async (config) => {
       const asked = answeringOmaCode(folder, { diagnostics: complete });
       ctx.config = {
@@ -268,6 +282,7 @@ describe.skipIf(process.platform === "win32")(
       { diagnostic_feedback: { host_diagnostics: true } },
       ...[
         { code_intelligence: "gortex" },
+        { code_intelligence: "serena" },
         { code_intelligence: "none" },
         { code_intelligence: null },
         null,

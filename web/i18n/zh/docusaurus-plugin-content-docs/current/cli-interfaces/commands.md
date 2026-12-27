@@ -100,13 +100,14 @@ oma
 oma install
 oma install --preset frontend --yes
 oma install --web-search native --code-intelligence gortex --semantic-memory agentmemory
+oma install --code-intelligence serena
 ```
 
 | 选项 | 可接受的值 |
 |:-------|:----------------|
 | `--preset <name>` | 角色安装预设（`all`、`engineer`、`researcher` 或 `marketing`）或旧版纯技能预设（`frontend`、`research`、`fullstack` 及其他[具名技能预设](../getting-started/installation.md#presets)）。逐项 Custom 选择需使用交互式菜单。 |
 | `--web-search <provider>` | `native`、`brave` |
-| `--code-intelligence <provider>` | `oma-code`、`gortex` |
+| `--code-intelligence <provider>` | `oma-code`、`gortex`、`serena` |
 | `--semantic-memory <provider>` | `agentmemory`、`honcho`、`none` |
 | `--honcho-url <url>` | Honcho API 源地址（新连接的默认值：`http://127.0.0.1:8000`） |
 | `--honcho-workspace <id>` | Honcho 工作区 ID（新连接的默认值：`oma`） |
@@ -252,7 +253,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` 有自己的 `--yes`、`--ci`、`--all`、`--vendor <vendors>` 和 `--preset <name>` 选项。它为所选的项目级供应商选择受支持的浏览器 MCP 服务器（Aside、Chrome DevTools 或 Firefox DevTools），或 ego lite CLI。
+`oma update mcp` 有自己的 `--yes`、`--ci`、`--all`、`--vendor <vendors>` 和 `--preset <name>` 选项。它为所选的项目级供应商选择受支持的浏览器 MCP 服务器（Aside、Chrome DevTools 或 Firefox DevTools），或 ego lite CLI。该命令还会同步 `providers.code_intelligence` 对应的 MCP 条目。
 
 ### uninstall（卸载） {#uninstall}
 
@@ -658,7 +659,7 @@ oma agent review [--vendor <vendor>] [-p <prompt>] [-w <path>] [--no-uncommitted
 | `qwen` | 0.21.5 | 没有编辑工具的计划模式，其中只能运行读取类命令。 |
 | `grok` | 1.0.114 | 只读沙箱，且没有编辑工具。这是 npm 中的版本，安装程序提供的 Grok 将其显示为 `public`。 |
 
-- 可用的 MCP 工具只有代码智能提供方中仅执行读取的工具。使用 `gortex` 时没有这类工具，因此审查者使用 `rg`、`grep` 和 `find` 搜索。
+- 审查者只能使用 `oma-code` 的只读 MCP 工具。选择 `gortex` 或 `serena` 时，审查者会使用 `rg`、`grep` 和 `find` 搜索。
 - 在 Linux 上，`claude` 的沙箱需要 `bubblewrap` 和 `socat`，`grok` 的沙箱需要 `bubblewrap`。缺少 `bubblewrap` 时，Grok 不会启动；Claude Code 会提示沙箱已关闭，然后只运行读取类命令以及用户设置所允许的命令。
 - 在 Windows 上，`claude` 和 `grok` 没有这种沙箱：用户设置所允许的命令仍可更改文件。OMA 会在审查开始时提示这一点。
 - 仍有两处缺口。如果用户设置在 `sandbox.excludedCommands` 中列出某个命令，并且有规则允许它，Claude Code 就会在沙箱之外运行该命令。在 Linux 上，Grok 的命令仍可更改文件的权限。

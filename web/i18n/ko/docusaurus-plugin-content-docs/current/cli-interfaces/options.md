@@ -205,7 +205,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--vendor <vendors>` | | 쉼표로 구분한 벤더 목록을 만들거나 업데이트합니다. 예: `claude,qwen`. | 이미 있는 벤더 디렉토리만 |
 | `--preset <name>` | | 다시 적용하고 저장할 설치 프리셋입니다: `all`, `engineer`, `researcher`, `marketing`. 없으면 `oma update`는 저장된 `preset:`을 읽어 새 스킬 정책을 정하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 그 번들의 브라우저 초기값을 다시 적용합니다. 기존 스킬 전용 이름은 여기서 받지 않습니다. | 저장된 `preset:`(없으면 없음) |
 
-`oma update mcp`는 같은 `--yes`, `--ci`, `--all`, `--vendor`, `--preset` 제어를 사용해 브라우저 MCP 서버를 선택합니다. `--force`나 `--with-new-skills`는 사용하지 않습니다.
+`oma update mcp`는 같은 `--yes`, `--ci`, `--all`, `--vendor`, `--preset` 제어를 사용해 브라우저 MCP 서버를 선택합니다. `--force`나 `--with-new-skills`는 사용하지 않습니다. `providers.code_intelligence`에 해당하는 MCP 항목도 동기화합니다.
 
 저장되었거나 새로 넘긴 역할 번들은 `--with-new-skills`가 없을 때 `oma update`의 새 스킬 정책도 결정합니다. `all`은 새 릴리스에서 추가된 스킬을 유지하지만, 엄선된 번들(`engineer`, `researcher`, `marketing`)은 유지하지 않습니다. `--with-new-skills`를 명시하면 어떤 번들에서도 새 릴리스 스킬을 설치합니다.
 
@@ -735,7 +735,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `test-smells` | `[files...]` | `--base <ref>`, `--project-root <path>` (default: `.`), `--options <json>`, `--explain [smells...]`, `--json`, `--output <format>` | Find test smells in Vitest, pytest and Dart tests with oma-code |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
 | `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
-| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
+| `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers and sync the configured code-intelligence MCP server |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |

@@ -342,7 +342,7 @@ oma install --preset frontend --yes
 | Refactor guard | ตอนหยุด จะชี้ไฟล์ที่แก้ไขซึ่งยาวเกิน 500 บรรทัดให้ `refactor-engineer` | ต้องเปิดเอง: `refactor_guard.enabled` |
 | Role guard | ใน Claude Code และ Codex กันไม่ให้บทบาทที่มีหน้าที่แค่รีวิวหรือค้นคว้าแก้ไขโปรเจกต์ และกันไม่ให้ทุกบทบาทแก้ไข `.agents/` | `role_guard.enabled: false` ทั้งนี้มองไม่เห็นการแก้ไขผ่าน shell |
 | Secret guard | บล็อก `git add` ของ `*.env`, `*.pem`, `id_rsa*`, `*.tfstate` และไฟล์ทำนองเดียวกัน | เติม `OMA_SCM_ALLOW_SECRETS=1` หน้าคำสั่งนั้นเพียงคำสั่งเดียว |
-| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ `oma-code` หรือ Gortex คำสั่งที่ทำงานอื่นด้วยจะยังคงรันได้พร้อมคำแนะนำ | `providers.code_intelligence_guard: off` |
+| Code-search guard | บล็อกการค้นหาแบบ recursive ของเครื่องมือเนทีฟในโปรเจกต์ เพื่อให้เอเจนต์ใช้ `oma-code`, Serena หรือ Gortex คำสั่งที่ทำงานอื่นด้วยจะยังคงรันได้พร้อมคำแนะนำ | `providers.code_intelligence_guard: off` |
 | Test filter | เก็บเฉพาะความล้มเหลวและสรุปจากเอาต์พุตของเทสต์ เพื่อใช้ token น้อยลง | `OMA_TEST_FILTER=0` |
 | Session memory | เมื่อคุณสลับหรือกลับมาทำเซสชันต่อ (หรือหลัง compaction) จะฉีด event ล่าสุดของเซสชันที่ทำงานอยู่กลับเข้าไปพร้อมสิ่งที่ AgentMemory เรียกคืนได้ | ตั้ง memory provider เป็น `none` หรือ `OMA_NO_AGENTMEMORY=1` เพื่อปิดการเรียกคืน ส่วน snapshot ของ event บนเครื่องยังคงอยู่ |
 
@@ -369,7 +369,7 @@ oma install --preset frontend --yes
 |---|---|---|
 | Docs | Context7 | — |
 | ค้นหาเว็บ | การค้นหาเนทีฟของ runtime | Brave Search |
-| Code intelligence | `oma-code` | Gortex (ทดลอง) |
+| Code intelligence | `oma-code` | Serena, Gortex (ทดลอง) |
 | Semantic memory | AgentMemory | Honcho (ทดลอง), none |
 | Browser MCP | Aside | Chrome DevTools, Firefox DevTools, ego lite |
 
@@ -618,7 +618,7 @@ agents:
 - **[รายงานเบนช์มาร์ก](../benchmarks/README.md)**: บิลด์ทดลองด้วย oma, Claude Code แบบปกติ, superpowers, ECC และ oh-my-claudecode บน prompt เดียว พร้อมวิธีการวัดผล คะแนน ภาพหน้าจอ และข้อควรระวัง
 - **[เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)**: เมทริกซ์การรองรับแยกตาม runtime
 - **[รายละเอียดสเปก (Docs)](./AGENTS_SPEC.md)**: สเปกทางเทคนิคและสถาปัตยกรรม
-- **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: `oma-code` รวมถึงการตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง
+- **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: `oma-code` และ Serena รวมถึงการตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง
 
 > ให้ดาวโปรเจกต์นี้บน GitHub:
 >

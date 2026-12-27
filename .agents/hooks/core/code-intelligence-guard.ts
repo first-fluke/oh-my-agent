@@ -1,5 +1,5 @@
 // PreToolUse hook — Sends agents from native code search to the configured
-// code-intelligence provider (oma-code / Gortex), so the AGENTS.md "Code Search"
+// code-intelligence provider, so the AGENTS.md "Code Search"
 // rule does not rely on model compliance.
 // Works with: Claude Code, Codex CLI, Cursor, Grok, Kimi, Kiro, Qwen Code.
 //
@@ -14,7 +14,7 @@
 //  - Gating: only fires when `providers.code_intelligence` names a provider and
 //    `providers.code_intelligence_guard` is not `off`. Fails open when
 //    `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable, and
-//    when `oma-code` is selected but not installed.
+//    when `oma-code` or `serena` is selected but not installed.
 //  - Searches pass when every path lies outside the project, holds nothing but
 //    files git ignores, or is a named file. A path the guard cannot resolve
 //    counts as project source.
@@ -87,6 +87,7 @@ function judge(
 const PROVIDER_LABELS: Record<CodeIntelligenceProvider, string> = {
   "oma-code": "oma-code",
   gortex: "Gortex",
+  serena: "Serena",
 };
 
 function replacementFor(
@@ -95,6 +96,16 @@ function replacementFor(
 ): string {
   if (provider === "gortex") {
     return "the Gortex MCP search/navigation tools";
+  }
+  if (provider === "serena") {
+    // Serena's IDE context can omit the file discovery tools.
+    const paths =
+      "`find_file` or `list_dir` when available, otherwise `git ls-files`";
+    return {
+      grep: "`search_for_pattern` for text or `find_symbol` for declarations",
+      glob: paths,
+      shell: `\`search_for_pattern\` for content and ${paths} for paths`,
+    }[kind];
   }
   return {
     grep: "`code_search` for text or `code_symbols` for declarations",

@@ -44,7 +44,7 @@ describe("code-intelligence-primer", () => {
 
   it.each([
     ["oma-code", "oma-code"],
-    ["serena", "oma-code"],
+    ["serena", "serena"],
     ["gortex", "gortex"],
   ])("detects for %s in oma-config.yaml: %s", (saved, provider) => {
     writeFileSync(
@@ -68,6 +68,36 @@ describe("code-intelligence-primer", () => {
 
   it("returns null when no code-intelligence provider is configured", () => {
     expect(detectCodeIntelligenceProvider(config())).toBeNull();
+  });
+
+  it("introduces Serena tools once when the executable is on PATH", async () => {
+    writeFileSync(
+      join(projectDir, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: serena\n",
+    );
+    vi.stubEnv("PATH", projectDir);
+    const prompt = () =>
+      runCodeIntelligencePrimer(
+        { kind: "prompt", prompt: "find references", cwd: projectDir },
+        ctx("sess-serena"),
+      );
+
+    expect(await prompt()).toBeNull();
+    const program = process.platform === "win32" ? "serena.exe" : "serena";
+    writeFileSync(join(projectDir, program), "", { mode: 0o755 });
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
+    expect(await prompt()).toBeNull();
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", undefined);
+
+    const result = await prompt();
+    assert(result?.type === "context");
+    expect(result.additionalContext).toContain("[OMA SERENA PRIMER]");
+    expect(result.additionalContext).toContain("Serena MCP tools");
+    expect(result.additionalContext).toContain("`search_for_pattern`");
+    expect(result.additionalContext).toContain("`find_file`");
+    expect(result.additionalContext).toContain("`find_symbol`");
+    expect(result.additionalContext).toContain("`git ls-files`");
+    expect(await prompt()).toBeNull();
   });
 
   it("injects OMA GORTEX PRIMER for gortex provider", async () => {

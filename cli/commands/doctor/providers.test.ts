@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectProviderCheck } from "./providers.js";
 
 let root: string;
@@ -49,4 +49,58 @@ it("reports the Bun Context7 launcher and environment authentication", async () 
 
   vi.stubEnv("CONTEXT7_API_KEY", "fixture");
   expect((await docsStatus()).authentication).toBe("api-key");
+});
+
+describe("Serena", () => {
+  beforeEach(() => {
+    vi.stubEnv("CODEX_HOME", join(root, "codex-home"));
+    writeFileSync(
+      join(root, ".agents", "oma-config.yaml"),
+      "vendors: [codex]\nproviders: {code_intelligence: serena}\n",
+    );
+  });
+
+  const check = () =>
+    collectProviderCheck(root, { provider: "agentmemory", reachable: true });
+
+  it("checks the PATH and host MCP entry without running Serena", async () => {
+    writeFileSync(join(root, "serena"), "", { mode: 0o755 });
+    mkdirSync(join(root, ".codex"));
+    writeFileSync(
+      join(root, ".codex/config.toml"),
+      '[mcp_servers.serena]\ncommand = "serena"\nargs = ["start-mcp-server", "--context", "ide", "--project-from-cwd"]\n',
+    );
+
+    const report = await check();
+    expect(report.codeIntelligence).toEqual({
+      provider: "serena",
+      experimental: false,
+      binaryAvailable: true,
+      mcpConfigured: true,
+      fallback: expect.any(String),
+    });
+    expect(report.issues).toEqual([]);
+  });
+
+  it("ignores the template and unrelated servers when reporting missing setup", async () => {
+    writeFileSync(
+      join(root, ".agents", "mcp.json"),
+      '{"mcpServers":{"serena":{"command":"serena"}}}',
+    );
+    mkdirSync(join(root, ".codex"));
+    writeFileSync(
+      join(root, ".codex/config.toml"),
+      '[mcp_servers.other]\ncommand = "other"\n',
+    );
+
+    const report = await check();
+    expect(report.codeIntelligence).toMatchObject({
+      binaryAvailable: false,
+      mcpConfigured: false,
+    });
+    expect(report.issues).toEqual([
+      expect.stringContaining("Serena is missing from PATH"),
+      expect.stringMatching(/Serena MCP.*oma link/),
+    ]);
+  });
 });

@@ -53,6 +53,32 @@ describe("checkMCPConfig", () => {
     expect(checkMCPConfig(root, "qwen").path).toBe(file);
   });
 
+  it("checks for a specific server and respects an explicit project opt-out", () => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "");
+    const user = write(
+      "home/.claude.json",
+      '{"mcpServers":{"serena":{"command":"my-serena"}}}',
+    );
+    write(".mcp.json", '{"mcpServers":{"other":{}}}');
+    expect(checkMCPConfig(root, "claude", "serena")).toEqual({
+      configured: true,
+      path: user,
+    });
+    write(".mcp.json", '{"mcpServers":{"serena":{"disabled":true}}}');
+    expect(checkMCPConfig(root, "claude", "serena").configured).toBe(false);
+    write(
+      ".mcp.json",
+      '{"mcpServers":{"serena":{"command":"oma","args":["bridge","--context","ide"]}}}',
+    );
+    expect(checkMCPConfig(root, "claude", "serena").configured).toBe(false);
+    write(".mcp.json", '{"mcpServers":{"serena":{"command":"my-serena"}}}');
+    write(
+      ".claude/settings.local.json",
+      '{"disabledMcpjsonServers":["serena"]}',
+    );
+    expect(checkMCPConfig(root, "claude", "serena").configured).toBe(false);
+  });
+
   it("looks into the folder that the host reads, also when it is a mirror", () => {
     const user = write("home/.claude.json", '{"mcpServers":{"a":{}}}');
     vi.stubEnv("CLAUDE_CONFIG_DIR", join(root, "account"));

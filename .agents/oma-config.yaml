@@ -112,6 +112,7 @@ telemetry: false
 # Credential sections for the selectors live here too (`providers.brave`,
 # `providers.exa` for `web`; `providers.honcho` for `semantic_memory`).
 providers:
+  # oma-code (default), serena or gortex (experimental). Install the latter two separately on PATH.
   code_intelligence: oma-code
   # code_intelligence_guard: block
   # web: brave
