@@ -2,7 +2,7 @@
 //! Find those uses before asking for types. A type for the settings proxy cannot say
 //! which module supplied an attribute.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal, Why};
@@ -123,19 +123,18 @@ impl Settings {
         Ok(settings)
     }
 
-    fn verdict(&self, judge: &Judge, path: &ProjectPath) -> Verdict {
-        let nearest = self
-            .modules
+    fn nearest(&self, path: &ProjectPath) -> Option<ProjectPath> {
+        self.modules
             .iter()
             .map(|(file, _)| file.folder())
             .filter(|folder| path.is_within(folder))
-            .max_by_key(|folder| folder.as_str().len());
+            .max_by_key(|folder| folder.as_str().len())
+    }
+
+    fn verdict(&self, judge: &Judge, nearest: Option<&ProjectPath>) -> Verdict {
         let mut verdict = None;
         for (file, module) in &self.modules {
-            if nearest
-                .as_ref()
-                .is_some_and(|folder| file.folder() != *folder)
-            {
+            if nearest.is_some_and(|folder| file.folder() != *folder) {
                 continue;
             }
             let parts: Vec<_> = module.split('.').collect();
@@ -143,10 +142,17 @@ impl Settings {
                 return Verdict::Unclear;
             };
             for (origin, count) in ways {
-                if count != parts.len() || !matches!(origin, Origin::Module(_)) {
+                let Origin::Module(there) = &origin else {
+                    return Verdict::Unclear;
+                };
+                if count != parts.len() {
                     return Verdict::Unclear;
                 }
-                let found = judge.origins.member(&origin, &judge.asked.name);
+                let name = &judge.asked.name;
+                let found = match judge.origins.member(&origin, name) {
+                    Some(Origin::Unclear) => judge.origins.after_assignment(there, name),
+                    other => other,
+                };
                 let Some(found @ Origin::Made(..)) = found else {
                     return Verdict::Unclear;
                 };
@@ -256,6 +262,9 @@ impl Judge<'_, '_, '_> {
             }
             _ => return None,
         };
+        if tokens.kind(object) != Some(Kind::Name) {
+            return None;
+        }
         let imported = matches!(self.origins.at(read, object), Origin::Foreign(ref path) if path == "django.conf.settings");
         let from_test = || {
             !settings.modules.is_empty()
@@ -289,6 +298,7 @@ pub fn uses(
     for alike in environments.alike(files, paths, &ProjectPath::root(), ROUNDS[0].0)? {
         let origins = Origins::new(files, Rc::clone(&alike.around));
         let judge = Judge::new(asked, &mentions.modules, &origins);
+        let mut by_folder = BTreeMap::new();
         for number in alike.numbers {
             let Some(read) = origins.read(&paths[number]) else {
                 continue;
@@ -305,7 +315,12 @@ pub fn uses(
                 };
                 let spot = Spot::new(&read.path, offset);
                 known.insert(spot.clone());
-                match verdict.get_or_insert_with(|| settings.verdict(&judge, &read.path)) {
+                match verdict.get_or_insert_with(|| {
+                    let folder = settings.nearest(&read.path);
+                    *by_folder
+                        .entry(folder)
+                        .or_insert_with_key(|folder| settings.verdict(&judge, folder.as_ref()))
+                }) {
                     Verdict::Use => {
                         uses.insert(spot);
                     }

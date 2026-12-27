@@ -128,3 +128,40 @@ def test_two(settings: Options):
         ),
     ]);
 }
+
+/// Importing the setting back through a plugin preserves the assignment.
+#[test]
+fn a_setting_imported_back_from_a_plugin() {
+    let config = (
+        "pytest.ini",
+        "[pytest]\nDJANGO_SETTINGS_MODULE = shop.settings\n",
+    );
+    let package = ("shop/__init__.py", "");
+    let module = (
+        "shop/settings.py",
+        "TOTAL: int = 1  # is:TOTAL\nfrom plugin import *\n",
+    );
+    check(&[
+        config,
+        package,
+        module,
+        (
+            "plugin.py",
+            "from shop.settings import TOTAL  # use:TOTAL\n",
+        ),
+        (
+            "view.py",
+            "from django.conf import settings\nsettings.TOTAL  # use:TOTAL\n",
+        ),
+    ]);
+    check(&[
+        config,
+        package,
+        module,
+        ("plugin.py", "TOTAL = 2\n"),
+        (
+            "view.py",
+            "from django.conf import settings\nsettings.TOTAL  # open:TOTAL\n",
+        ),
+    ]);
+}
