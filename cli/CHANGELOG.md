@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.16.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.0...cli-v29.16.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **hooks:** notice what a command changes in large repositories ([#1796](https://github.com/first-fluke/oh-my-agent/issues/1796)) ([a236a12](https://github.com/first-fluke/oh-my-agent/commit/a236a12aa59cc758ef1b79789855c4b453a3bd62))
+
 ## [29.16.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.15.3...cli-v29.16.0) (2026-12-27)
 
 
