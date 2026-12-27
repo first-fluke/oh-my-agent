@@ -300,6 +300,69 @@ describe.each(shells)(
       expect(result.stdout).not.toContain("sh script ran");
     });
 
+    function front(version: string, script: string) {
+      writeFileSync(wrapper, generateOmaHookWrapper(undefined, "0.3.4"));
+      const home = join(dir, "oma home");
+      const versions = join(home, "tools", "oma-code");
+      mkdirSync(join(versions, version), { recursive: true });
+      writeFileSync(join(versions, "hook-v1"), `${version}\n`);
+      writeFileSync(
+        join(versions, version, "oma-code"),
+        `#!/bin/sh\n${script}`,
+        {
+          mode: 0o755,
+        },
+      );
+      return { OMA_HOME: home, OMA_CODE_BIN: "" };
+    }
+
+    it("emits no extra checks or processes for a 0.3.3 pin", () => {
+      const previous = generateOmaHookWrapper(undefined, "0.3.3");
+      expect(previous).not.toContain("hook-v1");
+      writeFileSync(wrapper, previous);
+      expect(isOmaWrapperScript(wrapper)).toBe(true);
+    });
+
+    it("gives the pinned program the original command and stdin", () => {
+      const env = front("0.3.4", 'echo "$1 $3 $4 $5 $6 $7 $8 $9"\ncat\n');
+      const result = run(args, env);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(result.stdout).toMatch(
+        /^hook .*cli\.js hook run --vendor claude --event PreToolUse/,
+      );
+      expect(result.stdout).toContain(stdin);
+      expect(result.stdout).not.toContain("ARGS");
+    });
+
+    it("passes an unsupported command through once without consuming stdin", () => {
+      const result = run(args, front("0.3.4", "exit 2\n"));
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.stdout.match(/ARGS /g)).toHaveLength(1);
+      expect(result.stdout).toContain(`STDIN ${JSON.stringify(stdin)}`);
+    });
+
+    it("never probes older tools, custom paths, missing tools or unrelated events", () => {
+      const trap = "echo unexpected\n";
+      const old = front("0.3.3", trap);
+      expect(run(args, old).stdout).toContain("ARGS");
+      const env = front("0.3.4", trap);
+      const versions = join(env.OMA_HOME, "tools", "oma-code");
+      const override = join(versions, "0.3.3", "oma-code");
+      expect(run(args, { ...env, OMA_CODE_BIN: override }).stdout).toContain(
+        "ARGS",
+      );
+      expect(
+        run(["--vendor", "claude", "--event", "Stop"], env).stdout,
+      ).toContain("ARGS");
+      expect(
+        run(["--vendor", "kiro", "--event", "PreToolUse"], env).stdout,
+      ).toContain("ARGS");
+      rmSync(join(versions, "0.3.4", "oma-code"));
+      expect(run(args, env).stdout).toContain("ARGS");
+    });
+
     it("prefers node.exe beside oma", () => {
       writeFileSync(
         join(prefix, "node.exe"),
