@@ -30,7 +30,7 @@ use tsrs_core::{
     CheckerLifetime, CompilerOptions, P, ensure_script_kind_from_file_name, get_checker_lifetime,
 };
 use tsrs_diagnostics::Message;
-use tsrs_module::new_resolver;
+use tsrs_module::{DefaultResolver, ResolverOptions, new_resolver};
 use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
 use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled};
@@ -83,6 +83,8 @@ fn said(panic: &(dyn Any + Send)) -> &str {
 pub enum Load {
     /// All from the beginning.
     Whole,
+    /// The same with every option of the user, because somebody asks what is wrong in a file.
+    ForErrors,
     /// The same, but there is no program when they have more text than this.
     Small(usize),
     /// Most of them come only when the checker asks for them. These are files of packages for which one has asked before,
@@ -290,10 +292,37 @@ pub struct Loaded {
     _regions: Arc<ProgramRegions>,
 }
 
+/// Takes the `paths` out of the options of a project, and gives back the options with them. Only the resolver needs them. The
+/// compiler goes over all to check them, and the checker does it again for each message about something in another module,
+/// because that says how a user would import it. A large repository can have thousands.
+fn without_paths(line: &mut ParsedCommandLine) -> Option<P<CompilerOptions>> {
+    let options = &mut line.parsed_config.compiler_options;
+    let full = options.filter(|options| options.paths.is_some())?;
+    *options = Some(P::new(CompilerOptions {
+        paths: None,
+        ..(*full).clone()
+    }));
+    Some(full)
+}
+
+/// What says where imports lead. `full`: the options when the compiler does not have all of them, see [`without_paths`].
+fn with_paths(
+    options: ResolverOptions<'static>,
+    full: Option<P<CompilerOptions>>,
+) -> DefaultResolver<'static> {
+    let compiler_options = full.unwrap_or(options.compiler_options);
+    new_resolver(ResolverOptions {
+        compiler_options,
+        ..options
+    })
+    .with_shared_paths()
+}
+
 impl Loaded {
     fn new(sources: &Arc<Sources>, config: &str, how: Load) -> Result<Option<Self>, &'static str> {
+        let is_for_errors = matches!(how, Load::ForErrors);
         let (most, late) = match how {
-            Load::Whole => (usize::MAX, None),
+            Load::Whole | Load::ForErrors => (usize::MAX, None),
             Load::Small(most) => (most, None),
             Load::Late(brought) => (usize::MAX, Some(brought)),
         };
@@ -303,7 +332,11 @@ impl Loaded {
         };
         let region = Region::new(64 << 10);
         let scope = region.enter();
-        let line = sources.line(config).ok_or("the config is not there")?;
+        let mut line = sources.line(config).ok_or("the config is not there")?;
+        let full = match is_for_errors {
+            true => None,
+            false => without_paths(&mut line),
+        };
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
         options.use_source_of_project_reference = true;
@@ -316,7 +349,7 @@ impl Loaded {
             let known = leads.clone();
             options.create_module_resolver = Some(Arc::new(move |options| {
                 let leads = known.get_or_init(|| Leads {
-                    resolver: Arc::new(new_resolver(options)),
+                    resolver: Arc::new(with_paths(options, full)),
                     alone: alone.clone(),
                 });
                 Box::new(leads.clone())
@@ -330,6 +363,8 @@ impl Loaded {
                 Box::new(Checkers::new(*late))
             }));
         } else {
+            options.create_module_resolver =
+                Some(Arc::new(move |options| Box::new(with_paths(options, full))));
             options.create_checker_pool =
                 Some(Arc::new(|program| Box::new(Checkers::new(program))));
         }
@@ -634,6 +669,35 @@ mod tests {
         let gone = engine.load(&join(disk.root(), "gone.json"), Load::Whole);
         let gone = gone.map(drop);
         assert!(matches!(gone, Err(Failure::Unexpected(why)) if why.contains("gone.json")));
+    }
+
+    /// Only the resolver gets the `paths` of a config, unless somebody asks what is wrong in a file.
+    #[test]
+    fn who_gets_the_paths_of_a_config() {
+        let options =
+            r#"{"compilerOptions": {"paths": {"shop/*": ["./src/*"]}}, "files": ["a.ts"]}"#;
+        let project = Project::new(&[
+            ("tsconfig.json", options),
+            ("a.ts", "import { total } from \"shop/b\";"),
+            ("src/b.ts", "export const total = 1;"),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Arc::new(Files::new(&context, disk.folders()));
+        let engine = Engine::start(&context, &files, 25).unwrap();
+        for (how, has_file, has_paths) in [
+            (Load::Whole, true, false),
+            (Load::Small(usize::MAX), true, false),
+            (Load::Late(HashSet::default()), false, false),
+            (Load::ForErrors, true, true),
+        ] {
+            let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
+            let loaded = loaded.unwrap().unwrap();
+            let mut files = loaded.program.get_source_files().iter();
+            let found = files.any(|file| file.file_name().ends_with("/src/b.ts"));
+            let is_told = loaded.program.options().paths.is_some();
+            assert_eq!((found, is_told), (has_file, has_paths));
+        }
     }
 
     /// That can happen at each file, also at one of the library. The next program gets all of them again.

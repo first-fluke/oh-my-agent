@@ -737,6 +737,7 @@ impl<'q> Compiler<'q> {
             let how = match level {
                 Level::Small => Load::Small(self.at_once),
                 Level::Late => Load::Late(project.brought.values().flatten().cloned().collect()),
+                Level::Errors => Load::ForErrors,
                 _ => Load::Whole,
             };
             let Some(loaded) = self.engine.load(&path, how)? else {
