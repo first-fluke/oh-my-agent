@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.10.6](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.5...web-v20.10.6) (2026-12-27)
+
+
+### Performance
+
+* **hooks:** let an agent wait less for the hooks around a command ([#1811](https://github.com/first-fluke/oh-my-agent/issues/1811)) ([2f9e0e4](https://github.com/first-fluke/oh-my-agent/commit/2f9e0e48d08dc090fbc28d4d0ccb27294b5efc61))
+
 ## [20.10.5](https://github.com/first-fluke/oh-my-agent/compare/web-v20.10.4...web-v20.10.5) (2026-12-27)
 
 
