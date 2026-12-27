@@ -1,0 +1,225 @@
+name: Study, round two
+
+# Credential-free parts of round two of the verified-workflow study
+# (docs/artifacts/verified-agent-workflows/study/DESIGN-2.md). No agent runs
+# and no model is called here. Round one has a workflow of its own
+# (study-selftest.yml).
+
+on:
+  pull_request:
+    paths:
+      - "docs/artifacts/verified-agent-workflows/study/**"
+      - ".github/workflows/study-round-2.yml"
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "What to run. 'selection' chooses the commits (section 9) and counts once. 'replace' drops one commit after its third draft (section 10)"
+        type: choice
+        options: [selftest, selection, replace]
+        default: selftest
+      task:
+        description: "With 'replace': the task whose commit is dropped, for example S15"
+        type: string
+        default: ""
+      selection_run:
+        description: "With 'replace': the ID of the run that chose the commits"
+        type: string
+        default: ""
+      manifest_run:
+        description: "With 'replace': the ID of the run whose sealed manifest is in force. Its hash is in round2/manifest.sealed.sha256"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A newer commit of a pull request cancels the older run. Manual runs have a
+# group of their own and are never cancelled.
+concurrency:
+  group: study-round-2-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  STUDY: docs/artifacts/verified-agent-workflows/study
+
+jobs:
+  selftest:
+    name: round two, self-test
+    if: ${{ github.event_name == 'pull_request' || inputs.step == 'selftest' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study, where the agents run (DESIGN-2.md, section 2.3)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Self-test of the scripts (no model, no upstream project)
+        run: python "$STUDY/round2/selftest.py"
+
+  # The choice of the commits (DESIGN-2.md, section 9 and Amendment 1). The log has the base and the subject line of
+  # the chosen commits, and for all others the base and pass or fail. The sealed manifest stays an artifact that
+  # nobody opens until the contracts are merged. Only its hash is committed.
+  selection-list:
+    name: list the candidates
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.step == 'selection' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: The 24 newest commits that fit, up to today (UTC), without those of round one
+        run: |
+          python "$STUDY/round2/selection.py" list --cutoff "$(date -u +%F)" \
+            --work "$RUNNER_TEMP/list" --out "$RUNNER_TEMP/candidates"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-candidates
+          path: ${{ runner.temp }}/candidates/
+
+  # Round one's check, unchanged and with its versions of Node.js and Python.
+  selection-verify:
+    name: verify as in round one (${{ matrix.slot }})
+    needs: selection-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [RA, RB, RC, RD]
+    env:
+      SLOT: ${{ matrix.slot }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-candidates
+          path: ${{ runner.temp }}/results
+      - name: Fail before, pass after (prints pass or fail only)
+        run: |
+          unset GITHUB_STEP_SUMMARY GITHUB_OUTPUT GITHUB_ENV GITHUB_PATH GITHUB_STATE # a test could write into the page of the run
+          python "$STUDY/tasks/select/verify_candidates.py" --candidates "$RUNNER_TEMP/results/candidates-$SLOT.json" \
+            --work "$RUNNER_TEMP/verify" --out "$RUNNER_TEMP/verified"
+          mv "$RUNNER_TEMP/verified/verified-posix.json" "$RUNNER_TEMP/verified/verified-$SLOT.json"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-verified-${{ matrix.slot }}
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+
+  selection-confirm:
+    name: confirm with the oracle (${{ matrix.slot }})
+    needs: selection-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [RA, RB, RC, RD]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-candidates
+          path: ${{ runner.temp }}/results
+      - name: Upstream's tests as the oracle runs them (prints pass or fail only)
+        run: |
+          python "$STUDY/round2/selection.py" confirm --slot "${{ matrix.slot }}" --results "$RUNNER_TEMP/results" \
+            --work "$RUNNER_TEMP/confirm" --out "$RUNNER_TEMP/confirmed"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-confirmed-${{ matrix.slot }}
+          path: ${{ runner.temp }}/confirmed/
+          if-no-files-found: error
+
+  selection-assign:
+    name: give the commits to the tasks
+    needs: [selection-verify, selection-confirm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: round2-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: The sessions first, then the other tasks
+        run: |
+          python "$STUDY/round2/selection.py" assign --results "$RUNNER_TEMP/results" \
+            --work "$RUNNER_TEMP/assign" --out "$RUNNER_TEMP/manifest"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-manifest
+          path: ${{ runner.temp }}/manifest/
+          if-no-files-found: error
+
+  selection-replace:
+    name: replace the commit of ${{ inputs.task }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.step == 'replace' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: round2-c* # the candidates and the results of `confirm`
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+          run-id: ${{ inputs.selection_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: round2-verified-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+          run-id: ${{ inputs.selection_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-manifest
+          path: ${{ runner.temp }}/previous
+          run-id: ${{ inputs.manifest_run }}
+          github-token: ${{ github.token }}
+      - name: Drop the commit and choose again
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          python "$STUDY/round2/selection.py" replace --task "$TASK" --results "$RUNNER_TEMP/results" \
+            --previous "$RUNNER_TEMP/previous/manifest.sealed.json" --work "$RUNNER_TEMP/replace" --out "$RUNNER_TEMP/manifest"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-manifest
+          path: ${{ runner.temp }}/manifest/
+          if-no-files-found: error
