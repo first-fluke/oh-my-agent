@@ -216,6 +216,24 @@ has the answer, at most as long as its time allows.
 
 `oma-code --version` starts nothing.
 
+## Installed hooks
+
+`oma-code hook <node> <cli.js> hook run --vendor <vendor> --event <event> [--matcher <pattern>]`
+is for the installed wrapper. Both paths are absolute. Standard input is the original host payload.
+Only a CLI with `omaHookProtocol: 1` in its package can use the shortcut. Change that number if a
+new handler, state path or routing rule invalidates any early return in `src/hook/quiet.rs`.
+
+For Claude and Codex a plain Read or a simple Bash command at a Git root can end silently before
+Node starts. The first diagnostic look still runs. After Bash only a subset of read-only commands
+qualifies, and on Windows only for Claude. Node handles possible skill loads, guards, edits, version
+updates and anything uncertain. It gets the original arguments and bytes. Exit 2 leaves stdin for the
+wrapper to run Node itself. Once the hook takes the input the wrapper must never repeat the event.
+
+From the repository root, with CLI dependencies installed, Node, Bun, Git and Rust on PATH, run
+`bun crates/oma-code/tests/hooks/parity.mjs crates/target/debug/oma-code` (append `.exe` on Windows).
+It compares the executable with the TypeScript source across all host routes. A skipped call must
+leave output, project and profile state, requests to memory and questions to oma-code untouched.
+
 ## For coding agents
 
 `oma-code mcp` is a server for the Model Context Protocol, with standard input and output. Its tools are

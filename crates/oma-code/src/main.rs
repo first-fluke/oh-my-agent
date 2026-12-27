@@ -4,6 +4,7 @@
 mod answer;
 mod arguments;
 mod elsewhere;
+mod hook;
 mod mcp;
 mod offers;
 mod project;
@@ -126,11 +127,16 @@ fn limit_threads() {
 }
 
 fn main() -> ExitCode {
-    forget_settings();
-    limit_threads();
     // One that is closed cannot be changed, and says so when it is used.
     #[cfg(unix)]
     let _ = let_streams_wait();
+    // The installed hook must inherit the host's environment unchanged.
+    let mut words = std::env::args_os().skip(1);
+    if words.next().as_deref() == Some("hook".as_ref()) {
+        return hook::run(&words.collect::<Vec<_>>());
+    }
+    forget_settings();
+    limit_threads();
     let here = std::env::current_dir().unwrap_or_default();
     let done = match command(std::env::args_os().skip(1), &here) {
         Ok(Command::One {
