@@ -59,8 +59,8 @@ pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()
         overlaid: Vec::new(),
     };
     let mut look = Some(first);
-    while let Some(now) = look {
-        check.texts.extend(now.texts);
+    while let Some(mut now) = look {
+        check.texts.extend(now.take_texts());
         check.all = now.files.iter().map(|_| Checked::Excluded).collect();
         check.files = now.files;
         server.look(&mut check)?;

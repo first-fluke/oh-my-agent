@@ -4,18 +4,20 @@
 //! and `careful`, and when one begins with `perhaps`, only by some settings. It is not installed for a language when one of
 //! the files begins with `# nobody`, and it falls over a name with `crash`. A name with `module` stands for the whole file
 //! `cart`. Only the one for Python lists the uses of files: each place with such a name or with that of the file.
+//! `wants cart.py total` is wrong when that file does not declare the name.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use oma_code_core::testing::Project;
-use oma_code_core::{EngineStatus, Next, UseKind};
+use oma_code_core::{Before, Change, Checked, EngineStatus, Look, Next, Severity, UseKind};
 use serde_json::{Value, json};
 
 use super::*;
 
-struct Toy;
+pub(super) struct Toy;
 struct Engines(Language);
 
 const ENGINES: [Engines; 3] = [
@@ -28,7 +30,7 @@ thread_local! {
     /// Which engines were asked, and whether they could leave their memory to the end of the process.
     static ASKED: RefCell<Vec<(Language, bool)>> = const { RefCell::new(Vec::new()) };
     /// At which files the compilers looked, and the files with another text than on the disk.
-    static LOOKS: RefCell<Vec<[String; 2]>> = const { RefCell::new(Vec::new()) };
+    pub(super) static LOOKS: RefCell<Vec<[String; 2]>> = const { RefCell::new(Vec::new()) };
 }
 
 impl Engines {
@@ -281,21 +283,38 @@ impl Engine for Engines {
         let usual = self.limits(Operation::Diagnostics);
         assert_eq!(context.limits().time < usual.time, slow);
         context.check()?;
-        let mut texts = BTreeMap::new();
-        let check = |path: &ProjectPath, text: Option<&Arc<SourceText>>| {
-            let text = match text {
-                Some(text) => text.clone(),
-                None => context.read(path)?,
+        let mut texts = BTreeMap::<ProjectPath, Option<Arc<SourceText>>>::new();
+        let read = |path: &ProjectPath, texts: &BTreeMap<_, Option<Arc<SourceText>>>| {
+            let known = texts.get(path).cloned();
+            known.unwrap_or_else(|| context.read(path).ok())
+        };
+        let check = |path: &ProjectPath, texts: &BTreeMap<_, _>| {
+            let Some(text) = read(path, texts) else {
+                return Err(context.read(path).unwrap_err().into());
             };
             if text.as_str().starts_with("# nobody") {
                 return Err(Refusal::new(Reason::NotInstalled, "it is not here"));
             }
-            if text.as_str().starts_with("# excluded") {
+            assert!(!text.as_str().starts_with("# panic"), "it cannot go on");
+            if text.as_str().starts_with("# excluded")
+                && (!text.as_str().starts_with("# excluded before") || !texts.is_empty())
+            {
                 return Ok(Checked::Excluded);
             }
+            let is_missing = |line: &str| {
+                let (file, name) = line.strip_prefix("wants ")?.split_once(' ')?;
+                let text = read(&ProjectPath::new(file).unwrap(), texts)?;
+                Some(!declares(&text, name))
+            };
             let found = text.as_str().lines().zip(1..).filter_map(|(line, number)| {
                 let severity = match line {
-                    line if line.contains("wrong") => Severity::Error,
+                    line if line.contains("wrong") || line.starts_with("wants gone") => {
+                        Severity::Error
+                    }
+                    line if line.starts_with("wants ") => match is_missing(line) {
+                        Some(false) => return None,
+                        _ => Severity::Error,
+                    },
                     line if line.contains("careful") => Severity::Warning,
                     _ => return None,
                 };
@@ -323,12 +342,54 @@ impl Engine for Engines {
             LOOKS.with_borrow_mut(|looks| looks.push(named));
             texts.extend(now.texts);
             let files = now.files.iter();
-            let checked = files.map(|path| check(path, texts.get(path)));
+            let checked = files.map(|path| check(path, &texts));
             let checked = checked.collect::<Result<_, Refusal>>()?;
-            look = next(Found::new(checked, vec![]))?;
+            let unknown = now.files.iter().filter(|path| {
+                read(path, &texts).is_some_and(|text| text.as_str().starts_with("# unknown"))
+            });
+            let gaps =
+                unknown.map(|path| Open::file(path.clone(), Why::Undecided, "unknown settings"));
+            look = next(Found::new(checked, gaps.collect()))?;
         }
         Ok(Found::new((), vec![]))
     }
+
+    /// Those that want something of a changed file which is only in one of its texts. For Dart nobody knows them.
+    fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
+        if self.0 == Language::Dart {
+            let open = changes.iter().map(|change| change.path.clone());
+            let open = open.map(|path| Open::file(path, Why::Undecided, "who uses it?"));
+            return Ok(Found::new(vec![], open.collect()));
+        }
+        let is_other = |change: &Change, name: &str| {
+            let is_there = |text: &SourceText| declares(text, name);
+            let now = context.read(&change.path).is_ok_and(|text| is_there(&text));
+            match &change.before {
+                Before::Unknown => true,
+                Before::Nothing => now,
+                Before::Text(before) => is_there(before) != now,
+            }
+        };
+        let sees = |line: &str, change: &Change| {
+            let wanted = line
+                .strip_prefix("wants ")
+                .and_then(|line| line.split_once(' '));
+            wanted
+                .is_some_and(|(path, name)| path == change.path.as_str() && is_other(change, name))
+        };
+        let files = context.scan(self.0, |_, text| {
+            let mut lines = text.as_str().lines();
+            let has = lines.any(|line| changes.iter().any(|change| sees(line, change)));
+            has.then_some(())
+        })?;
+        Ok(files.map(|files| files.into_iter().map(|(path, ())| path).collect()))
+    }
+}
+
+/// Has it `def` with this name?
+fn declares(text: &SourceText, name: &str) -> bool {
+    let mut lines = text.as_str().lines();
+    lines.any(|line| line.strip_prefix("def ") == Some(name))
 }
 
 const ORDER: &str = "def Order\ndef Order/total\ndef Refund/total\ndef pay\n";
@@ -342,17 +403,18 @@ fn shop() -> Project {
     ])
 }
 
-fn ask(project: &Project, question: Value) -> Value {
+pub(super) fn ask(project: &Project, question: Value) -> Value {
     ask_in_time(project, question, None)
 }
 
 fn ask_in_time(project: &Project, question: Value, time: Option<Duration>) -> Value {
     let question = serde_json::from_value(question).unwrap();
-    serde_json::to_value(answer(&question, &mut project.context(), &Toy, time)).unwrap()
+    let reply = answer(&question, &mut project.context(), &Toy, time, &|_, _| {});
+    serde_json::to_value(reply).unwrap()
 }
 
 /// Every place in a list as text, for a complete answer.
-fn places(reply: &Value) -> Vec<String> {
+pub(super) fn places(reply: &Value) -> Vec<String> {
     let place = |item: &Value| {
         let path = item["path"].as_str().unwrap();
         format!("{path}:{}:{}", item["line"], item["column"])
@@ -1049,7 +1111,7 @@ fn only_the_last_engine_leaves_its_memory_to_the_end() {
         context.guard(drop);
         let question = serde_json::from_value(question).unwrap();
         ASKED.take();
-        answer(&question, &mut context, &Toy, None);
+        answer(&question, &mut context, &Toy, None, &|_, _| {});
         ASKED.take()
     };
     let (script, python) = (Language::TypeScript, Language::Python);

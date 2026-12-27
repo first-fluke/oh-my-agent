@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use oma_code_core::testing::Project;
 use oma_code_core::{
-    Body, Declaration, Diagnostic, EngineStatus, Flag, Found, Language, Location, Match,
-    MemoryStatus, Open, Place, Position, ProjectPath, Question, Reason, Refusal, Reply, Severity,
-    Shown, Span, Status, Symbol, SymbolKind, Use, UseKind, Why,
+    About, Body, Declaration, Diagnostic, Elsewhere, EngineStatus, Flag, Found, Language, Location,
+    Match, MemoryStatus, Open, Place, Position, Problem, ProjectPath, Question, Reason, Refusal,
+    Reply, Severity, Shown, Span, Status, Symbol, SymbolKind, Use, UseKind, Why,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -248,7 +248,11 @@ fn uses_of_a_symbol() {
         shown(taken, "  const { total } = cart;"),
         shown(paid, "  return total();"),
     ]);
-    check("references-several", &both.noting(Some(note.to_owned())));
+    let about = About {
+        note: Some(note.to_owned()),
+        ..About::default()
+    };
+    check("references-several", &both.with(about));
 
     let line = "    return order.total()";
     let sure = found("shop/report.py", 5, 18, UseKind::Call);
@@ -292,6 +296,57 @@ fn what_a_compiler_says() {
     );
 }
 
+/// A change has broken a file that nobody asked about, and for another one there was no time.
+#[test]
+fn what_breaks_elsewhere() {
+    let problem = |file: &str, places: [(u32, u32); 2], severity, code: &str, message: &str| {
+        let [from, to] = places.map(|(line, column)| at(line, column));
+        Problem {
+            found: Diagnostic {
+                path: path(file),
+                span: Span { from, to },
+                severity,
+                code: Some(code.to_owned()),
+                message: message.to_owned(),
+                doubt: None,
+            },
+            elsewhere: file == "src/checkout.ts",
+        }
+    };
+    let found = vec![
+        problem(
+            "src/cart.ts",
+            [(5, 9), (5, 14)],
+            Severity::Warning,
+            "6133",
+            "'price' is declared but its value is never read.",
+        ),
+        problem(
+            "src/checkout.ts",
+            [(4, 3), (4, 9)],
+            Severity::Error,
+            "2322",
+            "Type 'string' is not assignable to type 'number'.",
+        ),
+    ];
+    let late = path("test/cart.test.ts");
+    let message = format!("there was no time left to look at {late}");
+    let late = Open::file(late, Why::Late, message);
+    let text = "This change also breaks 1 other file that uses what has changed: 1 new error:\n\
+                error 2322: Type 'string' is not assignable to type 'number'.\n  \
+                src/checkout.ts:4\n\
+                There was no time left to look at 1 of the 2 files that use what has changed: test/cart.test.ts.";
+    let about = About {
+        elsewhere: Some(Elsewhere {
+            files: 2,
+            text: Some(text.to_owned()),
+        }),
+        ..About::default()
+    };
+    let reply = Reply::new(&project().context(), Ok(Found::new(found, vec![late])));
+    check("diagnostics-elsewhere", &reply.with(about));
+}
+
 /// A package in Dart: its settings are checked like its sources, and a file that they leave out is named.
 #[test]
 fn what_a_compiler_does_not_look_at() {
@@ -306,7 +361,11 @@ fn what_a_compiler_does_not_look_at() {
         message: "The include file 'package:lints/recommended.yaml' can't be found.".to_owned(),
         doubt: None,
     };
-    let reply = complete(vec![missing]).excluding(vec![path("lib/api.g.dart")]);
+    let about = About {
+        excluded: vec![path("lib/api.g.dart")],
+        ..About::default()
+    };
+    let reply = complete(vec![missing]).with(about);
     check("diagnostics-excluded", &reply);
 }
 

@@ -183,10 +183,19 @@ pub struct References {
 pub struct Diagnostics {
     /// Files, or folders for every file in them that has a compiler.
     pub paths: Vec<String>,
-    /// Earlier texts of these files. The answer then has only what is new since.
+    /// Earlier texts of these files. The answer then has only what is new in them since, and everything that is wrong in the
+    /// others. All of these texts together are the state before: a file without one was as it is now.
     pub baseline: Vec<Baseline>,
-    /// Nothing that is less severe. Without it only errors.
+    /// Also new errors in the files that use what has changed. That are the files of `baseline`, also one that `paths` does
+    /// not have because it is gone. Without any earlier text it is everything in `paths`, and then the answer has all
+    /// errors of those files.
+    pub dependents: bool,
+    /// The answer comes when the question has taken so many milliseconds, with what is known by then about files that use
+    /// something. What is wrong in those of `paths` it always says. Without it they get most of the time of a question.
+    pub within_ms: Option<u32>,
+    /// Nothing that is less severe. Without it only errors. In files that use something only errors count.
     pub severity: Option<Severity>,
+    /// At most so many items, without those in files that use something.
     pub limit: Option<usize>,
 }
 
@@ -195,7 +204,9 @@ pub struct Diagnostics {
 #[serde(deny_unknown_fields)]
 pub struct Baseline {
     pub path: String,
-    pub text: String,
+    /// Nothing, written as `null`: there was no such file.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub text: Option<String>,
 }
 
 /// What is installed and how busy it is.
@@ -397,6 +408,26 @@ mod tests {
             let refusal = wrong.places().unwrap_err();
             assert_eq!(refusal.reason, Reason::InvalidQuestion);
         }
+    }
+
+    /// Whoever forgets the text does not mean that there was no file.
+    #[test]
+    fn an_earlier_text() {
+        let texts = |baseline: &str| {
+            let question = read(&format!(
+                r#"{{"operation":"diagnostics","paths":["a.ts"],"dependents":true,"withinMs":2500,"baseline":[{baseline}]}}"#
+            ))?;
+            let Question::Diagnostics(asked) = question else {
+                panic!("{question:?}");
+            };
+            assert!(asked.dependents && asked.within_ms == Some(2500));
+            let texts = asked.baseline.into_iter().map(|one| one.text);
+            Ok::<_, String>(texts.collect::<Vec<_>>())
+        };
+        let both = texts(r#"{"path":"a.ts","text":""},{"path":"b.ts","text":null}"#);
+        assert_eq!(both, Ok(vec![Some(String::new()), None]));
+        let forgotten = texts(r#"{"path":"a.ts"}"#).unwrap_err();
+        assert!(forgotten.contains("missing field `text`"), "{forgotten}");
     }
 
     #[test]

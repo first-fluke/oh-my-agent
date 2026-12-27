@@ -3,6 +3,7 @@
 
 mod answer;
 mod arguments;
+mod elsewhere;
 mod mcp;
 mod offers;
 mod project;

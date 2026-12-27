@@ -224,6 +224,20 @@ pub struct Diagnostic {
     pub doubt: Option<String>,
 }
 
+/// What a compiler says, as an answer has it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Problem {
+    #[serde(flatten)]
+    pub found: Diagnostic,
+    /// Nobody asked about its file. It uses something of those in the question.
+    #[serde(skip_serializing_if = "is_false")]
+    pub elsewhere: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
 /// The worst comes first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

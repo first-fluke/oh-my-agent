@@ -2,13 +2,14 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
+use std::mem;
 use std::sync::Arc;
 
 use serde::Serialize;
 
 use crate::{
     Answer, Context, Declaration, Diagnostic, EngineStatus, Found, Limits, Open, Operation, Place,
-    ProjectPath, Reason, Refusal, SourceText, Symbol, Use,
+    ProjectPath, Reason, Refusal, SourceText, Symbol, Use, Why,
 };
 
 /// A language whose types somebody here understands. Text search and names of files work for all files.
@@ -167,6 +168,42 @@ pub trait Engine: Sync {
     /// # Errors
     /// There is no answer at all.
     fn diagnostics(&self, context: &Context, first: Look, next: &mut Next<'_>) -> Answer<()>;
+
+    /// The files in which something can be wrong because these have changed, those with the fewest imports in between first.
+    /// The changed ones are not among them, and neither is a file that sees nothing of what is different: after an edit
+    /// inside of a body there are none.
+    ///
+    /// This decides what the compiler looks at, so it has to cost much less than the compiler does. Where nobody can say
+    /// which files use a changed one, that is named as [`Open`](crate::Open).
+    ///
+    /// # Errors
+    /// The question is over.
+    fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
+        let _ = context;
+        let open = changes.iter().map(|change| {
+            let message = format!("nobody here knows which files use {}", change.path);
+            Open::file(change.path.clone(), Why::Undecided, message)
+        });
+        Ok(Found::new(Vec::new(), open.collect()))
+    }
+}
+
+/// A file that was written, or that is gone or new.
+#[derive(Debug, Clone)]
+pub struct Change {
+    pub path: ProjectPath,
+    /// What it was before. Of today it is what [`Context::read`] says.
+    pub before: Before,
+}
+
+/// What a file was before a change.
+#[derive(Debug, Clone)]
+pub enum Before {
+    /// Nobody has said it, so everything in the file counts as changed.
+    Unknown,
+    /// It was not there.
+    Nothing,
+    Text(Arc<SourceText>),
 }
 
 impl Found<Vec<Use>> {
@@ -192,11 +229,24 @@ pub struct Look {
     /// Each of them once.
     pub files: Vec<ProjectPath>,
     /// From this look on these count in place of the texts on the disk, and for every file. One change can go over several
-    /// files, and the earlier text of one means something only beside those of the others.
-    pub texts: BTreeMap<ProjectPath, Arc<SourceText>>,
+    /// files, and the earlier text of one means something only beside those of the others. A file with none is not there.
+    /// Where a compiler cannot be told that, it is empty.
+    pub texts: BTreeMap<ProjectPath, Option<Arc<SourceText>>>,
     /// Somebody compares this look with another one. So what the compiler says must not depend on which of its threads is
     /// the fastest.
     pub is_compared: bool,
+}
+
+impl Look {
+    /// Its texts for a compiler that cannot be told that a file is not there.
+    pub fn take_texts(&mut self) -> BTreeMap<ProjectPath, Arc<SourceText>> {
+        let texts = mem::take(&mut self.texts).into_iter();
+        let texts = texts.map(|(path, text)| {
+            let text = text.unwrap_or_else(|| Arc::new(SourceText::new("")));
+            (path, text)
+        });
+        texts.collect()
+    }
 }
 
 /// Hears what the compiler says about each file of a look, in their order, and gives the next look. With none it was the

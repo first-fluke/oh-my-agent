@@ -8,8 +8,8 @@ use std::iter::zip;
 
 use oma_code_core::question::{Files, Question, Search, Symbols};
 use oma_code_core::{
-    Body, Declaration, Diagnostic, Flag, Location, Match, Open, Position, ProjectPath, Reply,
-    Severity, Shown, Status, Symbol, Use, UseKind, Why,
+    About, Body, Declaration, Diagnostic, Elsewhere, Flag, Location, Match, Open, Position,
+    Problem, ProjectPath, Reply, Severity, Shown, Status, Symbol, Use, UseKind, Why,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -66,18 +66,13 @@ type Noun = (&'static str, &'static str);
 /// Without the question a reply says a little less about what else to ask.
 pub fn text(question: Option<&Question>, reply: &Reply<Results>) -> String {
     match reply {
-        Reply::Complete {
-            result,
-            note,
-            excluded,
-        } => show(question, result, &[], 0, note.as_deref(), excluded),
+        Reply::Complete { result, about } => show(question, result, &[], 0, about),
         Reply::Incomplete {
             partial,
             open,
             omitted,
-            note,
-            excluded,
-        } => show(question, partial, open, *omitted, note.as_deref(), excluded),
+            about,
+        } => show(question, partial, open, *omitted, about),
         Reply::Refused {
             reason,
             message,
@@ -97,16 +92,19 @@ fn show(
     results: &Results,
     open: &[Shown<Open>],
     omitted: usize,
-    note: Option<&str>,
-    excluded: &[ProjectPath],
+    about: &About,
 ) -> String {
     let (noun, items) = items(question, results);
     let limit = question.and_then(limit).unwrap_or(usize::MAX);
-    let (without, others) = apart(open);
+    // The text about other files says for which of them there was no time.
+    let (late, open): (Vec<_>, Vec<_>) = open.iter().partition(|one| one.item.why == Why::Late);
+    let (without, others) = apart(&open);
     let (open_items, sizes) = open_places(&others[..others.len().min(limit)]);
     let mut kept = String::new();
     fill(&mut kept, &open_items, MOST_OPEN);
-    let room = MOST - kept.len();
+    let elsewhere = about.elsewhere.as_ref();
+    let broken = elsewhere.and_then(|elsewhere| elsewhere.text.as_deref());
+    let room = (MOST - kept.len()).saturating_sub(broken.map_or(0, str::len));
     let mut page = String::new();
     let mut shown = fill(&mut page, &items, room);
     let mut without_lines = false;
@@ -117,6 +115,9 @@ fn show(
         page.clear();
         without_lines = true;
         shown = fill_places(&mut page, uses, room);
+    }
+    if let Some(text) = broken {
+        page.push_str(&format!("\n{text}\n"));
     }
     let fitting = fill(&mut page, &open_items, MOST);
     let shown_open: usize = sizes[..fitting].iter().sum();
@@ -143,6 +144,16 @@ fn show(
     }
     if omitted > 0 {
         first.push_str(&format!(", and {omitted} more that a larger `limit` shows"));
+    }
+    if let (Results::Diagnostics(found), Some(elsewhere)) = (results, elsewhere) {
+        let is_known = open.is_empty();
+        first.push_str(&in_others(
+            question,
+            found,
+            elsewhere,
+            !late.is_empty(),
+            is_known,
+        ));
     }
     for (number, message) in without.iter().enumerate() {
         let and = if number == 0 { "but" } else { "and" };
@@ -178,11 +189,14 @@ fn show(
     if without_lines {
         first.push_str(" These are the places without their lines, because there are so many.");
     }
-    if let Some(note) = note {
+    if let Some(note) = &about.note {
         first.push_str(&format!(" {note}."));
     }
-    let is_all =
-        omitted == 0 && shown == items.len() && shown_open == others.len() && cut.is_none();
+    let is_all = omitted == 0
+        && shown == items.len()
+        && shown_open == others.len()
+        && cut.is_none()
+        && late.is_empty();
     let undecided = "could not be decided and can belong to the answer";
     let some = how_many(others.iter().copied());
     first.push_str(&match (others.len(), items.is_empty()) {
@@ -204,19 +218,53 @@ fn show(
     } else if open.is_empty() {
         "Complete".to_owned()
     } else {
-        if excluded.is_empty() {
+        if about.excluded.is_empty() {
             first.push_str(" Nothing else is missing.");
         }
         format!("Complete except for {}", how_many(open))
     };
-    let excluded = if excluded.is_empty() {
+    let excluded = if about.excluded.is_empty() {
         String::new()
     } else {
-        left_out(excluded)
+        left_out(&about.excluded)
     };
     format!("{how}: {first}\n{excluded}{page}")
 }
 
+/// What the first line says about the files that use something of those in the question. What is wrong there stands below.
+/// `is_known`: somebody can say which files these are.
+fn in_others(
+    question: Option<&Question>,
+    found: &[Problem],
+    elsewhere: &Elsewhere,
+    is_late: bool,
+    is_known: bool,
+) -> String {
+    let is_compared =
+        matches!(question, Some(Question::Diagnostics(asked)) if !asked.baseline.is_empty());
+    let (what, error) = match is_compared {
+        true => ("what has changed", ("new error", "new errors")),
+        false => ("something of these", ("error", "errors")),
+    };
+    let (broken, own): (Vec<_>, Vec<_>) = found.iter().partition(|one| one.elsewhere);
+    let files: BTreeSet<_> = broken.iter().map(|one| &one.found.path).collect();
+    let mut said = String::new();
+    if !broken.is_empty() {
+        let and = if own.is_empty() { "but" } else { "and" };
+        let use_ = ("other file that uses", "other files that use");
+        let (errors, files) = (count(broken.len(), error), count(files.len(), use_));
+        said = format!(", {and} {errors} in {files} {what}");
+    }
+    said + &match elsewhere.files {
+        _ if is_late => format!(". Not all files that use {what} were looked at: see the end"),
+        _ if !broken.is_empty() => String::new(),
+        _ if !is_known => String::new(),
+        0 if is_compared => ". Nothing has changed for other files".to_owned(),
+        0 => format!(". No other file uses {what}"),
+        1 => format!(". The other file that uses {what} is fine"),
+        files => format!(". The {files} other files that use {what} are fine"),
+    }
+}
 /// How many of these uses do what: ` (2 reads, 1 call)`.
 fn by_kind(uses: &[Shown<Use>]) -> String {
     let mut numbers = BTreeMap::new();
@@ -400,7 +448,8 @@ fn items<'a>(question: Option<&Question>, results: &'a Results) -> (Noun, Vec<It
             } else {
                 ("message", "messages")
             };
-            (noun, found.iter().map(diagnostic).collect())
+            let own = found.iter().filter(|one| !one.elsewhere);
+            (noun, own.map(|one| diagnostic(&one.found)).collect())
         }
         Results::Status(status) => (("line", "lines"), about(status)),
     }
@@ -506,11 +555,12 @@ fn how_many<'a>(open: impl IntoIterator<Item = &'a Shown<Open>>) -> String {
 }
 
 /// What the first line says about files that nobody could look at, and the places that are left for the end.
-fn apart(open: &[Shown<Open>]) -> (Vec<&str>, Vec<&Shown<Open>>) {
+fn apart<'a>(open: &[&'a Shown<Open>]) -> (Vec<&'a str>, Vec<&'a Shown<Open>>) {
     let is_short = |open: &Open| says_all(open) && !open.message.contains('\n');
-    let (files, others): (Vec<_>, Vec<_>) = open.iter().partition(|one| is_short(&one.item));
+    let (files, others): (Vec<_>, Vec<_>) =
+        open.iter().copied().partition(|one| is_short(&one.item));
     if files.len() > FEW_FILES {
-        return (Vec::new(), open.iter().collect());
+        return (Vec::new(), open.to_vec());
     }
     let messages = files.iter().map(|one| one.item.message.as_str());
     (messages.collect(), others)

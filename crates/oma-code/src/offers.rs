@@ -182,6 +182,11 @@ pub const OFFERS: &[Offer] = &[
         fields: &[
             needed("paths", Kind::Texts, "Files and folders"),
             field(
+                "dependents",
+                Kind::Switch,
+                "Also check for errors in files that use these files",
+            ),
+            field(
                 "severity",
                 Kind::Severity,
                 "Also what is less severe than an error",
@@ -302,7 +307,9 @@ mod tests {
             let known = known.as_object_mut().unwrap();
             assert_eq!(known.remove("operation"), Some(offer.operation.into()));
             // Only for programs: a model does not have the text that a file had before.
-            known.remove("baseline");
+            for name in ["baseline", "withinMs"] {
+                known.remove(name);
+            }
             assert_eq!(known, &all);
             // And those that are needed are enough.
             let needed = offer.fields.iter().filter(|field| field.needed);

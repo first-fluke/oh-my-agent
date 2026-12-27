@@ -622,6 +622,13 @@ impl<'q> Compiler<'q> {
         self.hidden.push(path);
     }
 
+    /// From the next project on, this file is not there.
+    pub fn hide(&mut self, path: &ProjectPath) {
+        let path = self.disk.full(path);
+        self.given.hide(&path);
+        self.hidden.push(path);
+    }
+
     /// Loads these projects in place of those that were loaded before.
     ///
     /// # Errors

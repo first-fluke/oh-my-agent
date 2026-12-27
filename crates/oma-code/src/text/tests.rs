@@ -25,8 +25,7 @@ fn place(file: &str, line: u32, column: u32) -> Place {
 fn complete(result: Results) -> String {
     let reply = Reply::Complete {
         result,
-        note: None,
-        excluded: vec![],
+        about: About::default(),
     };
     text(None, &reply)
 }
@@ -36,10 +35,16 @@ fn incomplete(partial: Results, open: Vec<Shown<Open>>, omitted: usize) -> Strin
         partial,
         open,
         omitted,
-        note: None,
-        excluded: vec![],
+        about: About::default(),
     };
     text(None, &reply)
+}
+
+fn excluded(files: &[&str]) -> About {
+    About {
+        excluded: files.iter().map(|file| path(file)).collect(),
+        ..About::default()
+    }
 }
 
 fn used(file: &str, line: u32, column: u32, text: &str) -> Shown<Use> {
@@ -258,12 +263,14 @@ fn a_name_that_is_not_there() {
 /// What the uses are of comes before the places that nobody could decide.
 #[test]
 fn what_an_answer_is_about() {
-    let note = Some("These are the uses of both".to_owned());
+    let about = About {
+        note: Some("These are the uses of both".to_owned()),
+        ..About::default()
+    };
     let uses = || Results::Uses(vec![used("a.ts", 3, 10, "const { total } = cart;")]);
     let complete = Reply::Complete {
         result: uses(),
-        note: note.clone(),
-        excluded: vec![],
+        about: about.clone(),
     };
     let places = "\na.ts\n3:10 read: const { total } = cart;\n";
     let first = "Complete: 1 use in 1 file (1 read). These are the uses of both.\n";
@@ -274,8 +281,7 @@ fn what_an_answer_is_about() {
         partial: uses(),
         open: vec![open(untyped, "total")],
         omitted: 0,
-        note,
-        excluded: vec![],
+        about,
     };
     let first = "Complete except for 1 place: 1 use in 1 file (1 read). These are the uses of both. What could not be \
         decided is at the end and can belong to the answer, too. Nothing else is missing.";
@@ -370,8 +376,7 @@ fn a_limit_holds_for_both_parts() {
             ),
             open: (1..=50).map(one).collect(),
             omitted,
-            note: None,
-            excluded: vec![],
+            about: About::default(),
         };
         text(Some(&serde_json::from_value(question).unwrap()), &reply)
     };
@@ -498,8 +503,7 @@ fn where_nobody_has_looked() {
     let nothing = |question, result| {
         let reply = Reply::Complete {
             result,
-            note: None,
-            excluded: vec![],
+            about: About::default(),
         };
         text(Some(&serde_json::from_value(question).unwrap()), &reply)
     };
@@ -531,16 +535,19 @@ fn where_nobody_has_looked() {
 
 #[test]
 fn what_a_compiler_says() {
-    let found = |severity, code: Option<&str>, message: &str| Diagnostic {
-        path: path("a.ts"),
-        span: Span {
-            from: at(4, 3),
-            to: at(4, 9),
+    let found = |severity, code: Option<&str>, message: &str| Problem {
+        found: Diagnostic {
+            path: path("a.ts"),
+            span: Span {
+                from: at(4, 3),
+                to: at(4, 9),
+            },
+            severity,
+            code: code.map(str::to_owned),
+            message: message.to_owned(),
+            doubt: None,
         },
-        severity,
-        code: code.map(str::to_owned),
-        message: message.to_owned(),
-        doubt: None,
+        elsewhere: false,
     };
     let all = vec![
         found(
@@ -556,8 +563,7 @@ fn what_a_compiler_says() {
     };
     let reply = |result| Reply::Complete {
         result: Results::Diagnostics(result),
-        note: None,
-        excluded: vec![path("b.ts"), path("c.ts")],
+        about: excluded(&["b.ts", "c.ts"]),
     };
     // Nobody has looked at these, so something else is missing.
     let gone = Open::file(path("d.ts"), Why::Unread, "there is no d.ts");
@@ -565,8 +571,7 @@ fn what_a_compiler_says() {
         partial: Results::Diagnostics(all[..1].to_vec()),
         open: vec![open(gone, "")],
         omitted: 0,
-        note: None,
-        excluded: vec![path("b.ts")],
+        about: excluded(&["b.ts"]),
     };
     let expected = "Complete except for 1 file: 1 error in 1 file, but there is no d.ts.
 The settings of the project exclude these, so nobody looked at them: b.ts
@@ -587,6 +592,112 @@ a.ts
     assert!(none.starts_with("Complete: no errors.\n"), "{none}");
     let none = text(Some(&question(Some("warning"))), &reply(vec![]));
     assert!(none.starts_with("Complete: no messages.\n"), "{none}");
+}
+
+/// The first line tells of the files that nobody asked about, and what is wrong there stands behind the others.
+#[test]
+fn what_a_change_breaks_elsewhere() {
+    let problem = |file: &str, elsewhere| Problem {
+        found: Diagnostic {
+            path: path(file),
+            span: Span {
+                from: at(4, 3),
+                to: at(4, 9),
+            },
+            severity: Severity::Error,
+            code: Some("2322".to_owned()),
+            message: "It is wrong.".to_owned(),
+            doubt: None,
+        },
+        elsewhere,
+    };
+    let (own, other) = (problem("a.ts", false), problem("b.ts", true));
+    let ask = |baseline: bool, found: &[&Problem], files, text: Option<&str>, open: Vec<_>| {
+        let baseline = baseline.then(|| json!([{ "path": "a.ts", "text": "" }]));
+        let question = json!({
+            "operation": "diagnostics",
+            "paths": ["a.ts"],
+            "dependents": true,
+            "baseline": baseline.unwrap_or(json!([])),
+        });
+        let found = found.iter().map(|one| (*one).clone()).collect();
+        let result = Results::Diagnostics(found);
+        let text = text.map(str::to_owned);
+        let about = About {
+            elsewhere: Some(Elsewhere { files, text }),
+            ..About::default()
+        };
+        let reply = match open.is_empty() {
+            true => Reply::Complete { result, about },
+            false => Reply::Incomplete {
+                partial: result,
+                open,
+                omitted: 0,
+                about,
+            },
+        };
+        super::text(Some(&serde_json::from_value(question).unwrap()), &reply)
+    };
+    for (baseline, files, said) in [
+        (true, 0, "Nothing has changed for other files."),
+        (
+            true,
+            1,
+            "The other file that uses what has changed is fine.",
+        ),
+        (
+            true,
+            7,
+            "The 7 other files that use what has changed are fine.",
+        ),
+        (false, 0, "No other file uses something of these."),
+        (
+            false,
+            7,
+            "The 7 other files that use something of these are fine.",
+        ),
+    ] {
+        let expected = format!("Complete: no errors. {said}\n");
+        assert_eq!(ask(baseline, &[], files, None, vec![]), expected);
+    }
+    let expected =
+        "Complete: 1 error in 1 file, and 1 new error in 1 other file that uses what has changed.
+
+a.ts
+4:3: error 2322: It is wrong.
+
+This is broken.
+";
+    let said = ask(true, &[&own, &other], 7, Some("This is broken."), vec![]);
+    assert_eq!(said, expected);
+    let said = ask(false, &[&other], 7, Some("This is broken."), vec![]);
+    let expected = "Complete: no errors, but 1 error in 1 other file that uses something of these.\n\nThis is broken.\n";
+    assert_eq!(said, expected);
+
+    // One of the others was too much for the time, and of one more file nobody knows who uses it.
+    let late = Open::file(
+        path("c.ts"),
+        Why::Late,
+        "there was no time left to look at c.ts",
+    );
+    let unknown = Open::file(
+        path("d.py"),
+        Why::Undecided,
+        "nobody here knows which files use d.py",
+    );
+    let left = ask(
+        true,
+        &[],
+        7,
+        Some("No time for c.ts."),
+        vec![open(late, "")],
+    );
+    let expected = "INCOMPLETE: no errors. Not all files that use what has changed were looked at: see the end.\n\n\
+        No time for c.ts.\n";
+    assert_eq!(left, expected);
+    let first = "INCOMPLETE: no errors, but nobody here knows which files use d.py.";
+    let said = ask(true, &[], 0, None, vec![open(unknown, "")]);
+    assert!(said.starts_with(first), "{said}");
 }
 
 #[test]
