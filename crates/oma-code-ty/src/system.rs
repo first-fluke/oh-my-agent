@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::env::VarError;
 use std::fmt;
 use std::fs;
+use std::io::ErrorKind;
 use std::ops::Range;
 use std::panic::RefUnwindSafe;
 use std::path::Path;
@@ -74,6 +75,8 @@ pub fn guessing(is_so: bool) {
 pub struct Files {
     /// The other texts, and how many there were of each file. With another number it is another file for `ty`.
     texts: Arc<HashMap<SystemPathBuf, (Arc<str>, u32)>>,
+    /// A module that was moved can be in a different directory listing in the earlier look.
+    folders: HashMap<SystemPathBuf, Folder>,
     /// The virtual environment. The question knows which one it is, and not what it was started with.
     environment: Option<String>,
     known: Known,
@@ -84,10 +87,17 @@ pub struct Files {
     pub read: Option<Arc<Mutex<HashMap<SystemPathBuf, Read>>>>,
 }
 
+#[derive(Debug, Clone, Default)]
+struct Folder {
+    entries: HashMap<SystemPathBuf, bool>,
+    revision: u64,
+}
+
 impl Files {
     pub fn new(folder: &SystemPath, environment: Option<String>, known: Known) -> Self {
         Self {
             texts: Arc::default(),
+            folders: HashMap::new(),
             environment,
             known,
             disk: OsSystem::new(folder),
@@ -105,10 +115,40 @@ impl Files {
         *own = text.into();
         *number += 1;
     }
+
+    /// Only changes of presence affect the directory listing that `ty` uses to resolve imports.
+    pub fn set_present(&mut self, parent: &SystemPath, file: &SystemPath, present: bool) -> bool {
+        if self.is_file(file) == present {
+            return false;
+        }
+        let folder = self.folders.entry(parent.to_path_buf()).or_default();
+        folder.entries.insert(file.to_path_buf(), present);
+        folder.revision += 1;
+        true
+    }
+
+    fn hidden(&self, path: &SystemPath) -> bool {
+        !self.folders.is_empty()
+            && path
+                .parent()
+                .and_then(|parent| self.folders.get(parent))
+                .and_then(|folder| folder.entries.get(path))
+                == Some(&false)
+    }
 }
 
 impl System for Files {
     fn path_metadata(&self, path: &SystemPath) -> Result<Metadata> {
+        if let Some(folder) = self.folders.get(path) {
+            return Ok(Metadata::new(
+                folder.revision.into(),
+                None,
+                FileType::Directory,
+            ));
+        }
+        if self.hidden(path) {
+            return Err(ErrorKind::NotFound.into());
+        }
         match self.texts.get(path) {
             Some((_, number)) => {
                 let revision = FileRevision::new(u128::from(*number));
@@ -119,6 +159,9 @@ impl System for Files {
     }
 
     fn read_to_string(&self, path: &SystemPath) -> Result<String> {
+        if self.hidden(path) {
+            return Err(ErrorKind::NotFound.into());
+        }
         let (text, left_out) = match self.texts.get(path) {
             Some((text, _)) => (text.to_string(), vec![]),
             None => {
@@ -142,7 +185,7 @@ impl System for Files {
     }
 
     fn is_file_open(&self, path: &FilePath) -> bool {
-        matches!(path, FilePath::System(path) if self.texts.contains_key(&**path))
+        matches!(path, FilePath::System(path) if self.texts.contains_key(&**path) && !self.hidden(path))
     }
 
     fn canonicalize_path(&self, path: &SystemPath) -> Result<SystemPathBuf> {
@@ -188,7 +231,21 @@ impl System for Files {
         &'a self,
         path: &SystemPath,
     ) -> Result<Box<dyn Iterator<Item = Result<DirectoryEntry>> + 'a>> {
-        self.disk.read_directory(path)
+        let Some(folder) = self.folders.get(path) else {
+            return self.disk.read_directory(path);
+        };
+        let disk = self.disk.read_directory(path)?;
+        let disk = disk.filter(|entry| {
+            !entry
+                .as_ref()
+                .is_ok_and(|entry| folder.entries.contains_key(entry.path()))
+        });
+        let added = folder
+            .entries
+            .iter()
+            .filter(|(_, present)| **present)
+            .map(|(file, _)| Ok(DirectoryEntry::new(file.clone(), FileType::File)));
+        Ok(Box::new(disk.chain(added)))
     }
 
     fn walk_directory(&self, path: &SystemPath) -> WalkDirectoryBuilder {

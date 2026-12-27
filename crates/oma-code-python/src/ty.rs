@@ -254,6 +254,11 @@ impl<'c> Ty<'c> {
         Ok(())
     }
 
+    pub fn set_present(&mut self, path: &ProjectPath, present: bool) -> Result<(), Refusal> {
+        let file = self.absolute(path)?;
+        self.project().set_present(&file, present).map_err(failed)
+    }
+
     /// Gives `ty` another text for a file than the one on the disk.
     pub fn write(&mut self, path: &ProjectPath, text: Arc<SourceText>) -> Result<(), Refusal> {
         let file = self.absolute(path)?;
