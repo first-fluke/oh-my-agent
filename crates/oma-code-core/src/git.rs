@@ -1,7 +1,9 @@
 //! What Git knows about a worktree, read from its files. Git itself is not started.
 
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{ErrorKind, Read};
+use std::ops::Index;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -20,13 +22,92 @@ pub(crate) struct Repository {
     common: PathBuf,
 }
 
+/// Many paths. One text for all of them takes less time and memory than a text for each.
+#[derive(Debug, Default)]
+pub(crate) struct Paths {
+    text: String,
+    /// Where each of them ends.
+    ends: Vec<usize>,
+}
+
+impl Paths {
+    pub(crate) fn with_capacity(count: usize, size: usize) -> Self {
+        Self {
+            text: String::with_capacity(size),
+            ends: Vec::with_capacity(count),
+        }
+    }
+
+    pub(crate) fn push(&mut self, path: &str) {
+        self.text.push_str(path);
+        self.ends.push(self.text.len());
+    }
+
+    pub(crate) fn append(&mut self, others: &Self) {
+        let before = self.text.len();
+        self.text.push_str(&others.text);
+        self.ends.extend(others.ends.iter().map(|end| before + end));
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    /// How many bytes all of them have.
+    pub(crate) fn size(&self) -> usize {
+        self.text.len()
+    }
+
+    pub(crate) fn get(&self, number: usize) -> Option<&str> {
+        let end = *self.ends.get(number)?;
+        let begin = number.checked_sub(1).map_or(0, |before| self.ends[before]);
+        Some(&self.text[begin..end])
+    }
+
+    pub(crate) fn iter(&self) -> impl DoubleEndedIterator<Item = &str> + ExactSizeIterator {
+        (0..self.len()).map(|number| &self[number])
+    }
+
+    /// The number of the first one for which this is not true. They have the order of their paths.
+    pub(crate) fn find(&self, is_before: impl Fn(&str) -> bool) -> usize {
+        let (mut from, mut to) = (0, self.len());
+        while from < to {
+            let middle = usize::midpoint(from, to);
+            if is_before(&self[middle]) {
+                from = middle + 1;
+            } else {
+                to = middle;
+            }
+        }
+        from
+    }
+}
+
+impl Index<usize> for Paths {
+    type Output = str;
+
+    fn index(&self, number: usize) -> &str {
+        self.get(number).expect("there are as many")
+    }
+}
+
+impl<'p> FromIterator<&'p str> for Paths {
+    fn from_iter<T: IntoIterator<Item = &'p str>>(paths: T) -> Self {
+        let mut all = Self::default();
+        paths.into_iter().for_each(|path| all.push(path));
+        all
+    }
+}
+
 /// What Git tracks in a worktree.
 #[derive(Debug, Default)]
 pub(crate) struct Tracked {
     /// The files in the order of their paths, which begin at the top of the worktree.
-    pub(crate) files: Vec<String>,
+    pub(crate) files: Paths,
     /// What texts some of them have, with the number of the file, in the same order.
     pub(crate) blobs: Vec<(u32, Blob)>,
+    /// The paths of the submodules.
+    pub(crate) submodules: Vec<String>,
 }
 
 /// A text that Git keeps, and the state that a file was in when it had this text.
@@ -96,8 +177,14 @@ impl Repository {
         packed.is_some_and(has) || others.iter().any(|other| other.exists())
     }
 
-    /// The files that Git tracks, without those that a sparse checkout leaves out, links and submodules. Nothing when
-    /// the index has a form that is not known here.
+    /// How many bytes the index has.
+    pub(crate) fn index_size(&self) -> u64 {
+        let index = self.own.join("index").metadata();
+        index.map_or(0, |index| index.len())
+    }
+
+    /// The files that Git tracks, without links and those that a sparse checkout leaves out, and the submodules. Nothing
+    /// when the index has a form that is not known here.
     ///
     /// For the small files whose path begins with `inside` also their texts, where the state of a file says for sure
     /// whether it still has this one.
@@ -125,12 +212,14 @@ impl Repository {
             let bytes = std::fs::read(self.own.join(format!("sharedindex.{shared}"))).ok()?;
             read_index(&bytes, hash, None, &mut tracked)?;
         }
-        if !tracked.files.is_sorted() {
+        if !tracked.files.iter().is_sorted() {
             // Two parts are mixed here, and the numbers of the files are others now.
             tracked.blobs.clear();
-            tracked.files.sort_unstable();
-            tracked.files.dedup();
+            let all: BTreeSet<_> = tracked.files.iter().collect();
+            tracked.files = all.into_iter().collect();
         }
+        tracked.submodules.sort_unstable();
+        tracked.submodules.dedup();
         Some(tracked)
     }
 }
@@ -153,7 +242,11 @@ fn read_index(
     let count = long(8)?;
     // Lists that grow leave their smaller ones behind. No entry takes less than this, whatever stands there.
     let most = (count as usize).min(bytes.len() / 48);
-    tracked.files.reserve(most);
+    tracked.files.ends.reserve(most);
+    tracked
+        .files
+        .text
+        .reserve(bytes.len().saturating_sub(62 * most));
     if texts.is_some_and(|(inside, _)| inside.is_empty()) {
         tracked.blobs.reserve(most);
     }
@@ -161,7 +254,7 @@ fn read_index(
     let mut path = Vec::new();
     for _ in 0..count {
         let begin = at;
-        let is_file = long(begin + 24)? >> 12 == 0o10;
+        let kind = long(begin + 24)? >> 12;
         at += 40 + hash + 2;
         let flags = short(at - 2)?;
         let mut left_out = false;
@@ -186,11 +279,20 @@ fn read_index(
         }
         // Git reads this one also when it is not on the disk.
         left_out &= !path.ends_with(ATTRIBUTES.as_bytes());
-        let (true, false, Ok(file)) = (is_file, left_out, str::from_utf8(&path)) else {
+        let (0o10 | 0o16, false, Ok(file)) = (kind, left_out, str::from_utf8(&path)) else {
             continue;
         };
+        if kind == 0o16 {
+            tracked.submodules.push(file.to_owned());
+            continue;
+        }
+        // It only says something else about one of the shared part, which has the path.
+        if file.is_empty() {
+            continue;
+        }
         // In a conflict it stands there up to three times.
-        if tracked.files.last().is_some_and(|last| last == file) {
+        let last = tracked.files.len().checked_sub(1);
+        if last.is_some_and(|last| tracked.files[last] == *file) {
             continue;
         }
         if let Some((_, index)) = texts.filter(|(inside, _)| file.starts_with(inside)) {
@@ -209,7 +311,7 @@ fn read_index(
                 tracked.blobs.push((number, Blob { id, state }));
             }
         }
-        tracked.files.push(file.to_owned());
+        tracked.files.push(file);
     }
     // Extensions follow, each with a name and a length, and at the end a hash of everything.
     while at + 8 + hash <= bytes.len() {
@@ -236,76 +338,93 @@ pub(crate) fn varint(bytes: &[u8], mut at: usize) -> Option<(usize, usize)> {
     Some((value, at + 1))
 }
 
-impl Repository {
-    /// Hands each path that Git tracks here to `each`, and says whether it is a submodule. The files are those of
-    /// [`tracked`](Self::tracked), but nobody makes a text for each of them: a question about one file needs few. Nothing when
-    /// the index has a form that is not known here.
-    ///
-    /// They come in their order. In a conflict one comes several times, and behind an index that is split its shared part.
-    pub(crate) fn each_path(&self, mut each: impl FnMut(&str, bool)) -> Option<()> {
-        let index = match std::fs::read(self.own.join("index")) {
-            Ok(index) => index,
-            // A new repository has none.
-            Err(error) if error.kind() == ErrorKind::NotFound => return Some(()),
-            Err(_) => return None,
-        };
-        let config = std::fs::read_to_string(self.common.join("config")).unwrap_or_default();
-        let hash = if config.contains("sha256") { 32 } else { 20 };
-        if let Some(shared) = paths_in(&index, hash, &mut each)? {
-            let index = std::fs::read(self.own.join(format!("sharedindex.{shared}"))).ok()?;
-            paths_in(&index, hash, &mut each)?;
-        }
-        Some(())
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Project, git};
 
-/// The paths in an index, see [`read_index`], and the name of its shared part when it is split.
-fn paths_in(
-    bytes: &[u8],
-    hash: usize,
-    each: &mut impl FnMut(&str, bool),
-) -> Option<Option<String>> {
-    let long = |at: usize| Some(u32::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
-    let short = |at: usize| Some(u16::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
-    let version = long(4)?;
-    if !bytes.starts_with(b"DIRC") || !(2..=4).contains(&version) {
-        return None;
+    /// The files that Git tracks and a sparse checkout does not leave out, and the submodules.
+    fn known_to_git(project: &Project) -> (Vec<String>, Vec<String>) {
+        let (mut files, mut submodules) = (Vec::new(), Vec::new());
+        for entry in git(project, "", "ls-files -z -s -t").split_terminator('\0') {
+            let (about, path) = entry.split_once('\t').unwrap();
+            if about.contains(" 160000 ") {
+                submodules.push(path.to_owned());
+            } else if !about.starts_with("S ") {
+                files.push(path.to_owned());
+            }
+        }
+        // In a conflict one comes several times.
+        files.dedup();
+        (files, submodules)
     }
-    let mut at = 12;
-    let mut whole = Vec::new();
-    for _ in 0..long(8)? {
-        let begin = at;
-        at += 40 + hash + 2;
-        let has_more = short(at - 2)? & 0x4000 != 0;
-        let is_left_out = has_more && short(at)? & 0x4000 != 0;
-        at += 2 * usize::from(has_more);
-        if version == 4 {
-            let (less, next) = varint(bytes, at)?;
-            whole.truncate(whole.len().checked_sub(less)?);
-            at = next;
-        }
-        let rest = bytes.get(at..)?;
-        let mut path = &rest[..memchr::memchr(0, rest)?];
-        at += path.len() + 1;
-        if version == 4 {
-            whole.extend_from_slice(path);
-            path = &whole;
-        } else {
-            at = begin + (at - begin).next_multiple_of(8);
-        }
-        let is_there = !is_left_out || path.ends_with(ATTRIBUTES.as_bytes());
-        // Links count as little as the folders of a sparse index.
-        let kind = long(begin + 24)? >> 12;
-        if let (0o10 | 0o16, true, Ok(path)) = (kind, is_there, str::from_utf8(path)) {
-            each(path, kind == 0o16);
+
+    #[test]
+    fn every_form_of_an_index() {
+        for format in ["sha1", "sha256"] {
+            let project = Project::new(&[
+                ("a.ts", "1"),
+                ("b/c.ts", ""),
+                ("b/größe/d.ts", ""),
+                ("b/größe/e.ts", ""),
+                ("new.ts", ""),
+                ("sub/f.ts", ""),
+                ("vendor/deep/sub/g.ts", ""),
+            ]);
+            let commit = "commit -q -a -m a --no-verify --no-gpg-sign";
+            for folder in ["sub", "vendor/deep/sub", ""] {
+                git(
+                    &project,
+                    folder,
+                    &format!("init -q --object-format={format}"),
+                );
+                git(
+                    &project,
+                    folder,
+                    if folder.is_empty() {
+                        "add a.ts b sub vendor"
+                    } else {
+                        "add ."
+                    },
+                );
+                git(&project, folder, commit);
+            }
+            let check = |form: &str, count| {
+                let tracked = Repository::at(project.root().path()).unwrap();
+                let tracked = tracked.tracked(None).unwrap();
+                let (files, submodules) = known_to_git(&project);
+                assert_eq!(tracked.files.iter().collect::<Vec<_>>(), files, "{form}");
+                assert_eq!(files.len(), count, "{form}");
+                assert_eq!(tracked.submodules, submodules, "{form}");
+                assert_eq!(submodules, ["sub", "vendor/deep/sub"], "{form}");
+            };
+            check("version 2", 4);
+            git(&project, "", "add -N new.ts");
+            check("version 3", 5);
+            git(&project, "", "update-index --index-version 4");
+            check("version 4", 5);
+            git(&project, "", "update-index --skip-worktree b/c.ts");
+            check("one that a sparse checkout leaves out", 4);
+            git(&project, "", "update-index --split-index");
+            project.write("b/new.ts", "");
+            git(&project, "", "add b/new.ts");
+            check("in two parts", 5);
+
+            // All three sides of a conflict stand there.
+            git(&project, "", "update-index --no-split-index");
+            git(&project, "", "update-index --no-skip-worktree b/c.ts");
+            for (branch, text) in [("other", "2"), ("main", "3")] {
+                git(&project, "", &format!("checkout -q -B {branch} main"));
+                project.write("a.ts", text);
+                git(&project, "", commit);
+                git(&project, "", &format!("tag {branch}-tip"));
+                git(&project, "", "reset -q --hard HEAD~1");
+            }
+            git(&project, "", "reset -q --hard main-tip");
+            git(&project, "", "read-tree -m main-tip~1 main-tip other-tip");
+            let conflict = git(&project, "", "ls-files --unmerged");
+            assert_eq!(conflict.lines().count(), 3);
+            check("a conflict", 6);
         }
     }
-    while at + 8 + hash <= bytes.len() {
-        if bytes[at..].starts_with(b"link") {
-            let shared = bytes.get(at + 8..at + 8 + hash)?.iter();
-            return Some(Some(shared.map(|byte| format!("{byte:02x}")).collect()));
-        }
-        at += 8 + long(at + 4)? as usize;
-    }
-    Some(None)
 }

@@ -15,7 +15,7 @@ use memchr::{memchr, memchr_iter, memmem, memrchr};
 
 use crate::ProjectPath;
 use crate::attributes::Attributes;
-use crate::git::{Blob, Id, LARGEST, Repository, varint};
+use crate::git::{Id, LARGEST, Repository, varint};
 use crate::system::{Mapped, exact_disk, map, unpack};
 
 /// To find out what can be taken from the packs takes as long as to open so many files.
@@ -36,8 +36,8 @@ pub(crate) struct Packs {
     top: PathBuf,
     /// What leads from the top of the worktree to the project.
     prefix: String,
-    /// Files of the project that nobody has changed, in the order of their paths.
-    files: Vec<(ProjectPath, Blob)>,
+    /// Files of the project that nobody has changed, in the order of their paths, each with its text and its size.
+    files: Vec<(ProjectPath, Id, u32)>,
     /// The folders with attributes that can count for them, from the top on.
     attributes: Vec<String>,
     asked: AtomicUsize,
@@ -58,7 +58,7 @@ impl Packs {
         repository: Repository,
         top: PathBuf,
         prefix: String,
-        files: Vec<(ProjectPath, Blob)>,
+        files: Vec<(ProjectPath, Id, u32)>,
         attributes: Vec<String>,
     ) -> Self {
         Self {
@@ -82,17 +82,17 @@ impl Packs {
     /// has.
     pub(crate) fn read(&self, path: &ProjectPath, text: &mut Vec<u8>) -> Option<()> {
         let opened = self.opened()?;
-        let known = self.files.binary_search_by(|(known, _)| known.cmp(path));
-        let (_, blob) = &self.files[known.ok()?];
+        let known = self.files.binary_search_by(|(known, ..)| known.cmp(path));
+        let (_, id, size) = &self.files[known.ok()?];
         if opened.attributes.can_differ(&self.prefix, path) {
             return None;
         }
         let worth = self.asked.load(Ordering::Relaxed) / WORTH;
         let (pack, at) = opened.packs.iter().take(worth).find_map(|(index, pack)| {
             let pack = pack.get_or_init(|| Pack::open(index)).as_ref()?;
-            Some((pack, pack.find(&blob.id)?))
+            Some((pack, pack.find(id)?))
         })?;
-        pack.unpack(at, blob.state.size as usize, text)?;
+        pack.unpack(at, *size as usize, text)?;
         // Git can have put something else in the place of this one.
         memmem::find(text, b"$Id").is_none().then_some(())
     }

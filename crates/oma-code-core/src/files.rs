@@ -1,15 +1,16 @@
 //! Which files a project has.
 
 use std::io::ErrorKind;
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
 use crate::attributes::ATTRIBUTES;
-use crate::git::{Blob, Repository, Tracked};
+use crate::git::{Id, Paths, Repository, Tracked};
 use crate::gitignore::Gitignore;
 use crate::packs::Packs;
 use crate::system::{COUNTS_ENTRIES, Kind, State, There, exact_disk, inside, there};
-use crate::threads::parallel_from;
+use crate::threads::{both, parallel, parallel_from};
 use crate::{Context, Found, Open, ProjectPath, Refusal, Why};
 
 /// Where version control keeps its own data: no files of the project.
@@ -17,6 +18,9 @@ const STORES: [&str; 4] = [".git", ".hg", ".jj", ".svn"];
 
 /// To ask for so many files one by one costs as much as to open their folder.
 const FEW: usize = 10;
+
+/// It takes longer to read so many bytes of Git's index than to start a thread for it.
+const LONG: u64 = 256 * 1024;
 
 /// Python leaves this in every folder of a project that has run.
 const PYCACHE: &str = "__pycache__";
@@ -30,10 +34,57 @@ pub(crate) struct Listed {
     ignored: Vec<ProjectPath>,
     /// The folders that Git ignores, into which nobody has looked yet. Their paths begin at the top.
     closed: Vec<String>,
+    /// What the walk can tell a compiler about the folders it has already listed.
+    contents: Vec<Contents>,
     /// Folders and files that could not be looked at.
     pub(crate) open: Vec<Open>,
     /// What texts Git has for them, where it costs much to open a file.
     pub(crate) packs: Option<Packs>,
+}
+
+/// The files themselves already stand in the list. Keep just the other names and how many entries there were.
+#[derive(Debug)]
+struct Contents {
+    path: ProjectPath,
+    folders: Vec<String>,
+    count: usize,
+}
+
+impl Listed {
+    pub(crate) fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+        let at = self
+            .contents
+            .binary_search_by(|known| known.path.cmp(folder))
+            .ok()?;
+        let known = &self.contents[at];
+        let mut names = Vec::with_capacity(known.count);
+        names.extend(known.folders.iter().map(|name| (name.as_str(), true)));
+        let begin = match folder.as_str() {
+            "" => String::new(),
+            path => format!("{path}/"),
+        };
+        let first = self
+            .files
+            .partition_point(|file| file.as_str() < begin.as_str());
+        let mut rest = &self.files[first..];
+        while let Some(file) = rest.first()
+            && let Some(name) = file.as_str().strip_prefix(&begin)
+        {
+            if let Some(end) = name.find('/') {
+                // All files below this child stand together.
+                let child = &file.as_str()[..begin.len() + end + 1];
+                rest = &rest[rest.partition_point(|file| file.as_str().starts_with(child))..];
+            } else {
+                names.push((name, false));
+                rest = &rest[1..];
+            }
+        }
+        if names.len() != known.count {
+            return None;
+        }
+        names.sort_unstable();
+        Some(names)
+    }
 }
 
 /// Lists these files and folders, or the whole project when none is given; with `everything` also what Git
@@ -69,7 +120,7 @@ pub(crate) fn ignored(context: &Context, listed: &Listed) -> Result<Vec<ProjectP
         ignored: true,
         entries: None,
     });
-    let seen = Walk::new(context, false).walk(folders.collect())?;
+    let seen = Walk::new(context, false).walk(folders.collect(), |_| true)?;
     let mut all = [listed.ignored.as_slice(), &seen.listed.ignored].concat();
     // Git tracks some of them all the same.
     all.retain(|path| listed.files.binary_search(path).is_err());
@@ -80,6 +131,24 @@ pub(crate) fn ignored(context: &Context, listed: &Listed) -> Result<Vec<ProjectP
 fn sort<T: Ord>(files: &mut Vec<T>) {
     files.sort_unstable();
     files.dedup();
+}
+
+/// Puts a few more files where they belong in a sorted list. To sort a long one again would compare all of its paths.
+pub(crate) fn add(files: &mut Vec<ProjectPath>, mut more: Vec<ProjectPath>) {
+    sort(&mut more);
+    more.retain(|path| files.binary_search(path).is_err());
+    if more.is_empty() {
+        return;
+    }
+    let mut all = Vec::with_capacity(files.len() + more.len());
+    let mut rest = std::mem::take(files).into_iter();
+    for path in more {
+        let before = rest.as_slice().partition_point(|file| *file < path);
+        all.extend(rest.by_ref().take(before));
+        all.push(path);
+    }
+    all.extend(rest);
+    *files = all;
 }
 
 /// Is this a file that the compiler of TypeScript reads for the whole project, although it was generated and Git
@@ -147,13 +216,102 @@ struct Folder {
     entries: Option<u32>,
 }
 
-/// A file, and the state in which it was when the walk came by. Nothing where only the file itself says that.
-type Passed = (ProjectPath, Option<State>);
+/// A folder that the walk has come by.
+struct Passed {
+    /// From the top, with a slash at the end.
+    path: String,
+    /// Those for the files in it. None when all of them count.
+    rules: Option<Arc<Rules>>,
+    /// The numbers of its files, see [`Way`].
+    files: Range<usize>,
+}
+
+impl Passed {
+    /// Does a rule ignore this file, which lies in the folder? For one that Git tracks that says nothing.
+    fn ignores(&self, path: &str) -> bool {
+        let rules = self.rules.as_ref();
+        rules.is_some_and(|rules| rules.ignore(path, false))
+    }
+}
+
+/// All folders that the walk has come by. A file takes little room here, because there are as many as in the whole project.
+#[derive(Default)]
+struct Way {
+    folders: Vec<Passed>,
+    /// The names of the files. Those in one folder stand together, in their order.
+    names: Paths,
+    /// The state in which each file was, and nothing where only the file itself says that.
+    states: Vec<Option<State>>,
+}
+
+impl Way {
+    /// With room for all of these. A list that grows keeps up to twice as much as it needs.
+    fn for_all<'w>(ways: impl Iterator<Item = &'w Self> + Clone) -> Self {
+        let sum = |of: fn(&Self) -> usize| ways.clone().map(of).sum();
+        Self {
+            folders: Vec::with_capacity(sum(|way| way.folders.len())),
+            names: Paths::with_capacity(sum(|way| way.names.len()), sum(|way| way.names.size())),
+            states: Vec::with_capacity(sum(|way| way.states.len())),
+        }
+    }
+
+    fn add(
+        &mut self,
+        path: String,
+        rules: Option<Arc<Rules>>,
+        mut files: Vec<(String, Option<State>)>,
+    ) {
+        files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
+        let first = self.names.len();
+        for (name, state) in &files {
+            self.names.push(name);
+            self.states.push(*state);
+        }
+        let files = first..self.names.len();
+        self.folders.push(Passed { path, rules, files });
+    }
+
+    fn append(&mut self, mut other: Self) {
+        let before = self.names.len();
+        self.names.append(&other.names);
+        self.states.append(&mut other.states);
+        for Passed { files, .. } in &mut other.folders {
+            *files = before + files.start..before + files.end;
+        }
+        self.folders.append(&mut other.folders);
+    }
+
+    /// Goes through the files of all folders in the order of their paths. To sort the folders takes a tenth of the time that
+    /// it takes to sort the files.
+    fn in_order(mut self, mut take: impl FnMut(&[Passed], &str, Option<State>)) {
+        let sorted = &mut self.folders;
+        sorted.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+        // When the question names a folder and one in it, both sets of rules count.
+        let visits = sorted.chunk_by(|one, other| one.path == other.path);
+        // Those around the one at hand, each with the files that still come.
+        let mut around: Vec<(&[Passed], Range<usize>)> = Vec::new();
+        for next in visits.map(Some).chain([None]) {
+            while let Some((folder, files)) = around.last_mut() {
+                let inside = next.and_then(|next| next[0].path.strip_prefix(&folder[0].path));
+                let is_before = |name: &str| inside.is_none_or(|inside| name < inside);
+                while files.start < files.end && is_before(&self.names[files.start]) {
+                    take(folder, &self.names[files.start], self.states[files.start]);
+                    files.start += 1;
+                }
+                if inside.is_some() {
+                    break;
+                }
+                around.pop();
+            }
+            around.extend(next.map(|folder| (folder, folder[0].files.clone())));
+        }
+    }
+}
 
 /// What a thread has seen on its way.
 #[derive(Default)]
 struct Seen {
-    files: Vec<Passed>,
+    way: Way,
     /// Without [`files`](Listed::files).
     listed: Listed,
     repositories: Vec<(String, Repository)>,
@@ -176,6 +334,8 @@ struct Walk<'a> {
     /// what state the files have, see [`exact_disk`].
     disk: Option<u32>,
     everything: bool,
+    /// Only the list of the whole project is shared with readers.
+    keep_folders: bool,
 }
 
 impl<'a> Walk<'a> {
@@ -199,65 +359,189 @@ impl<'a> Walk<'a> {
             tracked: None,
             disk: exact_disk(top),
             everything,
+            keep_folders: false,
         }
     }
 
     fn read_index(&mut self) {
+        self.tracked = self.index();
+    }
+
+    fn index(&self) -> Option<Tracked> {
         let repository = self.repository.as_ref().filter(|_| !self.everything);
         let inside = self.disk.map(|_| self.prefix.as_str());
-        self.tracked = repository.and_then(|repository| repository.tracked(inside));
+        repository?.tracked(inside)
     }
 
     fn list(mut self, within: &[ProjectPath]) -> Result<Listed, Refusal> {
-        self.read_index();
+        self.keep_folders = within.is_empty() && !self.everything;
         let whole = [ProjectPath::root()];
         let within = if within.is_empty() { &whole } else { within };
-        let is_file = |path: &&ProjectPath| self.context.root().absolute(path).is_file();
-        let (files, folders): (Vec<_>, Vec<_>) = within.iter().partition(is_file);
-        let folders = folders.into_iter().map(|folder| self.start(folder));
+        let is_file = |path: &ProjectPath| self.context.root().absolute(path).is_file();
+        let (mut more, folders): (Vec<_>, Vec<_>) = within.iter().cloned().partition(is_file);
+        let starts: Vec<_> = folders.iter().map(|folder| self.begin(folder)).collect();
+        let folders = folders.iter().map(|folder| self.start(folder)).collect();
+        let has_much = |repository: &Repository| repository.index_size() > LONG;
+        let seen = if !self.everything
+            && !COUNTS_ENTRIES
+            && self.repository.as_ref().is_some_and(has_much)
+        {
+            let (index, seen) = both(|| self.index(), || self.walk(folders, |_| true));
+            self.tracked = index;
+            seen
+        } else {
+            self.read_index();
+            self.walk(folders, |_| true)
+        };
         let Seen {
-            files: mut passed,
+            way,
             listed: mut all,
             repositories,
             mut attributes,
-        } = self.walk(folders.collect())?;
-        passed.extend(files.into_iter().map(|path| (path.clone(), None)));
-        passed.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
-        passed.dedup_by(|(one, _), (other, _)| one == other);
-        all.open.sort_by(|one, other| one.path.cmp(&other.path));
-        if !self.everything {
-            if let Some(repository) = self.repository.take() {
-                let tracked = self.tracked.take();
-                let is_sure = tracked.as_ref().filter(|tracked| !tracked.blobs.is_empty());
-                let is_sure = is_sure.is_some_and(|tracked| {
-                    self.finds_attributes(tracked, within, &all.closed, &mut attributes)
-                });
-                let texts = self.add_tracked("", tracked, within, &mut passed, &mut all.open);
-                all.packs = is_sure.then(|| {
-                    let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
-                    Packs::new(repository, top, prefix, texts, attributes)
-                });
-            }
-            for (at, repository) in &repositories {
-                let tracked = repository.tracked(None);
-                self.add_tracked(at, tracked, within, &mut passed, &mut all.open);
+        } = seen?;
+        let mut tracked = self.tracked.take();
+        let texts = self.put_together(way, tracked.as_mut(), &starts, &mut all, &mut more);
+        if let Some(repository) = self.repository.take().filter(|_| !self.everything) {
+            match &tracked {
+                Some(tracked) if !tracked.blobs.is_empty() => {
+                    let is_sure =
+                        self.finds_attributes(tracked, within, &all.closed, &mut attributes);
+                    all.packs = is_sure.then(|| {
+                        let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
+                        Packs::new(repository, top, prefix, texts, attributes)
+                    });
+                }
+                Some(_) => {}
+                None => all.open.push(self.without_index("")),
             }
         }
-        all.files = passed.into_iter().map(|(path, _)| path).collect();
+        for (at, repository) in repositories.iter().filter(|_| !self.everything) {
+            match repository.tracked(None) {
+                Some(tracked) => {
+                    self.add_missing(at, &tracked.files, &starts, &all.files, &mut more);
+                }
+                None => all.open.push(self.without_index(at)),
+            }
+        }
+        let more = parallel(&more, |_, path| {
+            // It can be deleted. And where the system does not care about upper and lower case, the disk
+            // can have another spelling than Git: then the walk has found the file under that one.
+            let root = self.context.root();
+            let path = root.locate(path.as_str()).ok()?;
+            root.absolute(&path).is_file().then_some(path)
+        });
+        add(&mut all.files, more.into_iter().flatten().collect());
+        all.contents.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+        all.open.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(all)
     }
 
-    /// Looks into these folders, and into those that lie in them.
-    fn walk(&self, folders: Vec<Folder>) -> Result<Seen, Refusal> {
+    /// How the paths of everything in a folder of the project begin, seen from the top.
+    fn begin(&self, folder: &ProjectPath) -> String {
+        match folder.as_str() {
+            "" => self.prefix.clone(),
+            path => format!("{}{path}/", self.prefix),
+        }
+    }
+
+    /// Puts together what lies in the folders: what Git tracks, and of the others what no rule ignores. `missing` gets what
+    /// Git tracks behind one of these `starts` and the walk has not come by.
+    ///
+    /// For files that are still in the state that Git knows this gives back which texts they have, and their size.
+    fn put_together(
+        &self,
+        way: Way,
+        tracked: Option<&mut Tracked>,
+        starts: &[String],
+        all: &mut Listed,
+        missing: &mut Vec<ProjectPath>,
+    ) -> Vec<(ProjectPath, Id, u32)> {
+        let is_asked = |file: &&str| starts.iter().any(|start| file.starts_with(start));
+        let mut nothing = Tracked::default();
+        let Tracked { files, blobs, .. } = tracked.unwrap_or(&mut nothing);
+        let mut next = files.find(|file| *file < *self.prefix);
+        // Those of unchanged files come to the front, each with the number that its file has among all. They get a list of
+        // their own when what the walk has seen is gone, because this is where most memory is needed.
+        let (mut next_blob, mut unchanged) = (0, 0);
+        let mut path = String::new();
+        all.files.reserve(way.names.len());
+        way.in_order(|visits, name, state| {
+            path.clear();
+            path.extend([&visits[0].path, name]);
+            while let Some(file) = files.get(next).filter(|file| **file < *path) {
+                missing.extend(
+                    Some(file)
+                        .filter(is_asked)
+                        .map(|file| self.project_path(file)),
+                );
+                next += 1;
+            }
+            if files.get(next) == Some(&path) {
+                while blobs
+                    .get(next_blob)
+                    .is_some_and(|(of, _)| (*of as usize) < next)
+                {
+                    next_blob += 1;
+                }
+                if let Some(&(of, blob)) = blobs.get(next_blob)
+                    && of as usize == next
+                    && Some(blob.state) == state
+                {
+                    blobs[unchanged] = (all.files.len() as u32, blob);
+                    unchanged += 1;
+                    // The slot can now hold the number of a later file. Never read it again.
+                    next_blob += 1;
+                }
+                all.files.push(self.project_path(&path));
+                next += 1;
+            } else if visits.iter().any(|folder| !folder.ignores(&path)) {
+                all.files.push(self.project_path(&path));
+            } else if speaks_for_the_project(&path) {
+                all.ignored.push(self.project_path(&path));
+            }
+        });
+        let rest = (next..files.len()).map(|number| &files[number]);
+        let rest = rest.take_while(|file| file.starts_with(&self.prefix));
+        missing.extend(rest.filter(is_asked).map(|file| self.project_path(file)));
+        let texts = blobs[..unchanged].iter().map(|(number, blob)| {
+            let file = all.files[*number as usize].clone();
+            (file, blob.id, blob.state.size)
+        });
+        texts.collect()
+    }
+
+    /// Says what cannot be known without the index of the repository in this folder.
+    fn without_index(&self, folder: &str) -> Open {
+        let message = "Git's index cannot be read: files that it tracks although a rule ignores them \
+            can be missing";
+        let path = self.project_path(folder.trim_end_matches('/'));
+        Open::file(path, Why::Unread, message)
+    }
+
+    /// Looks into these folders, and into those that lie in them, as far as `goes_into` takes them. It gets their paths.
+    fn walk(
+        &self,
+        folders: Vec<Folder>,
+        goes_into: impl Fn(&str) -> bool + Sync,
+    ) -> Result<Seen, Refusal> {
         let look = |folder: Folder, seen: &mut Seen| match self.context.check() {
-            Ok(()) => self.look(&folder, seen),
+            Ok(()) => {
+                let mut inner = self.look(&folder, seen);
+                inner.retain(|inner| goes_into(&inner.path));
+                inner
+            }
             Err(_) => Vec::new(),
         };
-        let mut all = Seen::default();
-        for seen in parallel_from(folders, look) {
-            all.files.extend(seen.files);
+        let parts = parallel_from(folders, look);
+        let mut all = Seen {
+            way: Way::for_all(parts.iter().map(|seen| &seen.way)),
+            ..Seen::default()
+        };
+        for seen in parts {
+            all.way.append(seen.way);
             all.listed.ignored.extend(seen.listed.ignored);
             all.listed.closed.extend(seen.listed.closed);
+            all.listed.contents.extend(seen.listed.contents);
             all.listed.open.extend(seen.listed.open);
             all.repositories.extend(seen.repositories);
             all.attributes.extend(seen.attributes);
@@ -351,6 +635,19 @@ impl<'a> Walk<'a> {
         if has(".gitignore") {
             rules = rules.map(|rules| rules.read(&full.join(".gitignore"), begin.len()));
         }
+        if self.keep_folders
+            && entries
+                .iter()
+                .all(|entry| entry.exact && entry.kind != Kind::Other)
+        {
+            let folders = entries.iter().filter(|entry| entry.kind == Kind::Folder);
+            seen.listed.contents.push(Contents {
+                path: self.project_path(&folder.path),
+                folders: folders.map(|entry| entry.name.clone()).collect(),
+                count: entries.len(),
+            });
+        }
+        let mut files = Vec::new();
         for Entry {
             name,
             kind,
@@ -363,12 +660,17 @@ impl<'a> Walk<'a> {
             if name.eq_ignore_ascii_case(ATTRIBUTES) {
                 seen.attributes.push(begin.clone());
             }
-            let path = format!("{begin}{name}");
             let (is_folder, is_file) = (kind == Kind::Folder, kind == Kind::File);
             let is_skipped = name == "node_modules" && !self.everything;
             if STORES.contains(&name.as_str()) || (is_folder && is_skipped) {
                 continue;
             }
+            if is_file && exact && !folder.ignored {
+                // Nobody has to ask the rules about a file that Git tracks.
+                files.push((name, state));
+                continue;
+            }
+            let path = format!("{begin}{name}");
             let ignored = folder.ignored
                 || rules
                     .as_ref()
@@ -388,8 +690,6 @@ impl<'a> Walk<'a> {
                 seen.listed
                     .open
                     .push(Open::file(path, Why::Unread, message));
-            } else if is_file && !ignored {
-                seen.files.push((self.project_path(&path), state));
             } else if exact
                 && speaks_for_the_project(&path)
                 && (is_file || is_config(&name) && full.join(&name).is_file())
@@ -398,69 +698,33 @@ impl<'a> Walk<'a> {
                 seen.listed.ignored.push(self.project_path(&path));
             }
         }
+        if !files.is_empty() {
+            seen.way.add(begin, rules, files);
+        }
         inner
     }
 
-    /// Adds the files that Git tracks although a rule ignores them. The walk has found all others. For those of them that
-    /// are still in the state that Git knows this gives back which texts they have.
-    fn add_tracked(
+    /// Adds what Git tracks in the repository in this folder and is not among the files, because a rule ignores it.
+    fn add_missing(
         &self,
         folder: &str,
-        tracked: Option<Tracked>,
-        within: &[ProjectPath],
-        files: &mut Vec<Passed>,
-        open: &mut Vec<Open>,
-    ) -> Vec<(ProjectPath, Blob)> {
-        let Some(tracked) = tracked else {
-            let message = "Git's index cannot be read: files that it tracks although a rule ignores \
-                them can be missing";
-            let path = self.project_path(folder.trim_end_matches('/'));
-            open.push(Open::file(path, Why::Unread, message));
-            return Vec::new();
-        };
-        let mut texts = Vec::with_capacity(tracked.blobs.len());
-        let mut more = Vec::new();
-        // All of these have the order of the paths.
-        let mut found = files.iter().peekable();
-        let mut blobs = tracked.blobs.into_iter().peekable();
-        for (number, file) in (0..).zip(tracked.files) {
-            let blob = blobs.next_if(|(of, _)| *of == number);
-            let Some(path) = self.inside(folder, file) else {
-                continue;
-            };
-            while found
-                .next_if(|(found, _)| found.as_str() < path.as_str())
-                .is_some()
-            {}
-            if let Some((found, state)) = found.next_if(|(found, _)| found.as_str() == path) {
-                let blob = blob.filter(|(_, blob)| *state == Some(blob.state));
-                texts.extend(blob.map(|(_, blob)| (found.clone(), blob)));
-            } else {
-                more.push(ProjectPath::of_disk(&path));
+        tracked: &Paths,
+        starts: &[String],
+        files: &[ProjectPath],
+        missing: &mut Vec<ProjectPath>,
+    ) {
+        let first = self.project_path(folder);
+        let first = files.partition_point(|file| *file < first);
+        let mut files = files[first..].iter().peekable();
+        for file in tracked.iter() {
+            let file = format!("{folder}{file}");
+            if starts.iter().any(|start| file.starts_with(start)) {
+                let path = self.project_path(&file);
+                while files.next_if(|found| **found < path).is_some() {}
+                if files.peek() != Some(&&path) {
+                    missing.push(path);
+                }
             }
-        }
-        let more: Vec<_> = more
-            .into_iter()
-            .filter(|path| within.iter().any(|folder| path.is_within(folder)))
-            // It can be deleted. And where the system does not care about upper and lower case, the disk
-            // can have another spelling than Git: then the walk has found the file under that one.
-            .filter_map(|path| self.context.root().locate(path.as_str()).ok())
-            .filter(|path| self.context.root().absolute(path).is_file())
-            .collect();
-        if !more.is_empty() {
-            files.extend(more.into_iter().map(|path| (path, None)));
-            files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
-            files.dedup_by(|(one, _), (other, _)| one == other);
-        }
-        texts
-    }
-
-    /// The path in the project of a file in this folder, which begins at the top. Nothing for one outside of the project.
-    fn inside(&self, folder: &str, file: String) -> Option<String> {
-        match (folder, self.prefix.as_str()) {
-            ("", "") => Some(file),
-            ("", prefix) => file.strip_prefix(prefix).map(str::to_owned),
-            (folder, prefix) => Some(format!("{}{file}", folder.strip_prefix(prefix)?)),
         }
     }
 
@@ -474,11 +738,7 @@ impl<'a> Walk<'a> {
         closed: &[String],
         folders: &mut Vec<String>,
     ) -> bool {
-        let start = |path: &ProjectPath| match path.as_str() {
-            "" => self.prefix.clone(),
-            path => format!("{}{path}/", self.prefix),
-        };
-        let starts: Vec<_> = within.iter().map(start).collect();
+        let starts: Vec<_> = within.iter().map(|path| self.begin(path)).collect();
         for start in &starts {
             let above = start.match_indices('/').map(|(at, _)| &start[..=at]);
             let above = std::iter::once("").chain(above);
@@ -563,10 +823,10 @@ impl<'a> Walk<'a> {
 
 /// What lies in a folder of these files, when these are few. The files have the order of their paths, and the folder has a
 /// slash at the end.
-fn tracked_in(files: &[String], folder: &str) -> Option<Vec<Entry>> {
-    let mut rest = &files[files.partition_point(|file| file.as_str() < folder)..];
+fn tracked_in(files: &Paths, folder: &str) -> Option<Vec<Entry>> {
+    let mut next = files.find(|file| file < folder);
     let mut entries = Vec::new();
-    while let Some(path) = rest.first().and_then(|file| file.strip_prefix(folder)) {
+    while let Some(path) = files.get(next).and_then(|file| file.strip_prefix(folder)) {
         if entries.len() == FEW {
             return None;
         }
@@ -574,13 +834,13 @@ fn tracked_in(files: &[String], folder: &str) -> Option<Vec<Entry>> {
             Some((name, _)) => (name, Kind::Folder),
             None => (path, Kind::File),
         };
-        rest = &rest[match kind {
+        next = match kind {
             Kind::Folder => {
-                let begin = &rest[0][..folder.len() + name.len() + 1];
-                rest.partition_point(|file| file.starts_with(begin))
+                let begin = &files[next][..folder.len() + name.len() + 1];
+                files.find(|file| file < begin || file.starts_with(begin))
             }
-            _ => 1,
-        }..];
+            _ => next + 1,
+        };
         entries.push(Entry::of(name.to_owned(), kind));
     }
     (!entries.is_empty()).then_some(entries)
@@ -593,7 +853,7 @@ struct Entry {
     exact: bool,
     /// See [`Folder::entries`].
     entries: Option<u32>,
-    /// See [`Passed`].
+    /// See [`Way::states`].
     state: Option<State>,
 }
 
@@ -654,22 +914,15 @@ impl<'a> ShortWalk<'a> {
     /// each folder that this comes by, from the top of the repository on.
     pub(crate) fn files(&self, goes_into: impl Fn(&str) -> bool + Sync) -> Result<Short, Refusal> {
         let Self(walk) = self;
-        let look = |folder: Folder, seen: &mut Seen| match walk.context.check() {
-            Ok(()) => {
-                let mut inner = walk.look(&folder, seen);
-                inner.retain(|inner| goes_into(&inner.path));
-                inner
+        let seen = walk.walk(vec![walk.start(&ProjectPath::root())], goes_into)?;
+        let mut files = Vec::new();
+        seen.way.in_order(|visits, name, _| {
+            let path = format!("{}{name}", visits[0].path);
+            if !visits[0].ignores(&path) {
+                files.push(walk.project_path(&path));
             }
-            Err(_) => Vec::new(),
-        };
-        let (mut files, mut open, mut repositories) = (Vec::new(), Vec::new(), Vec::new());
-        for seen in parallel_from(vec![walk.start(&ProjectPath::root())], look) {
-            files.extend(seen.files.into_iter().map(|(path, _)| path));
-            open.extend(seen.listed.open);
-            repositories.extend(seen.repositories);
-        }
-        walk.context.check()?;
-        Ok((Found::new(files, open), repositories))
+        });
+        Ok((Found::new(files, seen.listed.open), seen.repositories))
     }
 }
 
@@ -823,6 +1076,7 @@ mod tests {
             (path, std::fs::read_to_string(file).unwrap())
         });
         assert_eq!(rules, None);
+        assert!(ours.is_sorted());
         // Neither all nor nothing.
         assert!((1000..3000).contains(&ours.len()), "{}", ours.len());
     }
@@ -938,6 +1192,176 @@ mod tests {
         assert_eq!(ignored(&quick), ignored(&slow));
         assert_eq!(quick.open, slow.open);
         assert_eq!(names(&quick.files), known_to_git_and_there(&project));
+        assert!(all_known_folders(&project, &quick).len() > 100);
+    }
+
+    /// The folders of which the list says everything. It has to be what lies there.
+    fn all_known_folders(project: &Project, listed: &Listed) -> Vec<String> {
+        let (mut known, mut waiting) = (Vec::new(), vec![String::new()]);
+        while let Some(folder) = waiting.pop() {
+            let mut names = Vec::new();
+            for entry in std::fs::read_dir(project.root().path().join(&folder)).unwrap() {
+                let entry = entry.unwrap();
+                let name = entry.file_name().into_string().unwrap();
+                let kind = entry.file_type().unwrap();
+                if kind.is_dir() {
+                    waiting.push(
+                        format!("{folder}/{name}")
+                            .trim_start_matches('/')
+                            .to_owned(),
+                    );
+                }
+                names.push((name, kind.is_dir()));
+            }
+            names.sort_unstable();
+            if let Some(said) = listed.names_in(&ProjectPath::new(&folder).unwrap()) {
+                let said = said
+                    .iter()
+                    .map(|&(name, is_folder)| (name.to_owned(), is_folder));
+                assert_eq!(said.collect::<Vec<_>>(), names, "{folder}");
+                known.push(folder);
+            }
+        }
+        known.sort_unstable();
+        known
+    }
+
+    #[test]
+    fn folders_of_which_the_list_says_everything() {
+        let project = Project::new(&[
+            (".gitignore", "*.out\n/closed/\n/env/\n"),
+            ("all/a.ts", ""),
+            ("all/inner/b.ts", ""),
+            ("all.ts", ""),
+            ("closed/tracked/c.ts", ""),
+            ("closed/tracked/new.ts", ""),
+            ("env/d.ts", ""),
+            ("half/e.out", ""),
+            ("half/f.ts", ""),
+            ("half/inner/g.ts", ""),
+            ("nothing/h.out", ""),
+            ("packages/i.ts", ""),
+            ("packages/node_modules/j/index.js", ""),
+        ]);
+        std::fs::create_dir(project.root().path().join("empty")).unwrap();
+        git(&project, "", "init -q");
+        git(&project, "", "add -f closed/tracked/c.ts");
+        let context = project.context();
+        let reader = context.reader();
+        assert_eq!(reader.names_in(&ProjectPath::root()), None);
+        let known = all_known_folders(&project, context.listed().unwrap());
+        assert_eq!(
+            known,
+            ["", "all", "all/inner", "empty", "half/inner", "packages"]
+        );
+        for (folder, names) in [
+            ("all", Some(vec![("a.ts", false), ("inner", true)])),
+            (
+                "packages",
+                Some(vec![("i.ts", false), ("node_modules", true)]),
+            ),
+            ("empty", Some(vec![])),
+            ("all/a.ts", None),
+            ("gone", None),
+        ] {
+            let folder = ProjectPath::new(folder).unwrap();
+            assert_eq!(reader.names_in(&folder), names, "{folder}");
+        }
+    }
+
+    /// `a-b/c` stands before `a/b`, and `a.ts` between them: a sign can come before the one that ends the name of a folder.
+    #[test]
+    fn folders_and_files_have_one_order() {
+        const NAMES: [&str; 7] = ["a", "a-", "a.b", "a b", "ab", "b", "\u{e4}"];
+        let mut pick = dice(1);
+        for _ in 0..500 {
+            let mut path = || {
+                let names = (0..=pick(3)).map(|_| NAMES[pick(NAMES.len())]);
+                names.collect::<Vec<_>>().join("/")
+            };
+            let mut files: Vec<_> = std::iter::repeat_with(&mut path).take(12).collect();
+            sort(&mut files);
+            // Nothing is a file and a folder.
+            let all = files.clone();
+            files.retain(|file| {
+                !all.iter()
+                    .any(|other| other.starts_with(&format!("{file}/")))
+            });
+            let mut folders: Vec<(String, Vec<_>)> = Vec::new();
+            for (number, file) in files.iter().enumerate() {
+                let (path, name) = file.split_at(file.rfind('/').map_or(0, |at| at + 1));
+                let state = State {
+                    changed: [0; 2],
+                    written: [0; 2],
+                    number: number as u32,
+                    size: 0,
+                };
+                let file = (name.to_owned(), Some(state));
+                match folders.iter_mut().find(|(folder, _)| folder == path) {
+                    Some((_, files)) => files.insert(0, file),
+                    None => folders.push((path.to_owned(), vec![file])),
+                }
+            }
+            for from in 0..folders.len() {
+                let to = pick(folders.len());
+                folders.swap(from, to);
+            }
+            // Somebody has asked for a folder and for the one around it.
+            folders.push(folders[pick(folders.len())].clone());
+            // Two threads have come by them.
+            let mut ways = [Way::default(), Way::default()];
+            for (path, files) in folders {
+                ways[pick(2)].add(path, None, files);
+            }
+            let [mut way, other] = ways;
+            way.append(other);
+            let mut found = Vec::new();
+            way.in_order(|folder, name, state| {
+                assert_eq!(state.unwrap().number as usize, found.len());
+                found.push(format!("{}{name}", folder[0].path));
+            });
+            assert_eq!(found, files);
+        }
+    }
+
+    #[test]
+    fn an_untracked_file_moves_the_numbers_of_unchanged_files() {
+        use crate::git::Blob;
+
+        let project = Project::new(&[]);
+        let context = project.context();
+        let walk = Walk::new(&context, false);
+        let state = State {
+            changed: [1; 2],
+            written: [1; 2],
+            number: 0,
+            size: 4,
+        };
+        let mut tracked = Tracked {
+            files: ["b", "c"].into_iter().collect(),
+            blobs: vec![
+                (0, Blob { id: [1; 20], state }),
+                (1, Blob { id: [2; 20], state }),
+            ],
+            ..Tracked::default()
+        };
+        let mut way = Way::default();
+        let files = ["a", "b", "c"].map(|name| (name.to_owned(), Some(state)));
+        way.add(String::new(), None, files.into());
+        let texts = walk.put_together(
+            way,
+            Some(&mut tracked),
+            &[String::new()],
+            &mut Listed::default(),
+            &mut Vec::new(),
+        );
+        assert_eq!(
+            texts,
+            [
+                (ProjectPath::of_disk("b"), [1; 20], 4),
+                (ProjectPath::of_disk("c"), [2; 20], 4),
+            ]
+        );
     }
 
     #[test]
@@ -990,6 +1414,7 @@ mod tests {
             ("sub/b.ts", ""),
             ("sub/b.out", ""),
             ("sub/b.tmp", ""),
+            ("sub/src/a.out", ""),
             ("sub/tracked.tmp", ""),
         ]);
         git(&project, "", "init -q");
@@ -1005,9 +1430,17 @@ mod tests {
             "sub/.gitignore",
             "sub/b.out",
             "sub/b.ts",
+            "sub/src/a.out",
             "sub/tracked.tmp",
         ];
         assert_eq!(list_in(&project.context()), expected);
+        // Entering sub through its parent starts new rules. Starting in sub/src also sees the outer *.out rule.
+        let mut within = [ProjectPath::root(), ProjectPath::of_disk("sub/src")];
+        for _ in 0..2 {
+            let listed = list(&project.context(), &within, false).unwrap();
+            assert_eq!(names(&listed.files), expected);
+            within.reverse();
+        }
         // And seen from there, it is a project like every other.
         let root = Root::open(&project.root().path().join("trees/one")).unwrap();
         assert_eq!(list_in(&project.context_in(root)), ["a.ts"]);
@@ -1090,6 +1523,8 @@ mod tests {
         std::fs::set_permissions(root.join("closed"), allow(0)).unwrap();
         let listed = list(&project.context(), &[], false).unwrap();
         std::fs::set_permissions(root.join("closed"), allow(0o700)).unwrap();
+        // Only the disk knows where the links lead to.
+        assert_eq!(listed.names_in(&ProjectPath::root()), None);
         // Whoever is allowed everything, like root in a container, can list it all the same.
         if names(&listed.files) != ["a.ts", "closed/b.ts"] {
             assert_eq!(names(&listed.files), ["a.ts"]);

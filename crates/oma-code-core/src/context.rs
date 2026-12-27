@@ -86,7 +86,7 @@ pub struct Context {
     is_followed: AtomicBool,
     programs: Arc<Programs>,
     later: Later,
-    listed: OnceLock<Result<Listed, Refusal>>,
+    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
     ignored: OnceLock<Result<Vec<ProjectPath>, Refusal>>,
     texts: Arc<Texts>,
     outside: Store<PathBuf, Result<Arc<SourceText>, Refusal>>,
@@ -174,6 +174,7 @@ impl Texts {
 pub struct Reader {
     root: Root,
     texts: Arc<Texts>,
+    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
 }
 
 impl Reader {
@@ -183,6 +184,12 @@ impl Reader {
     /// The file does not exist or cannot be read.
     pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.texts.read(&self.root, path)
+    }
+
+    /// The names directly in a folder and which of them are folders. Only available after the project was listed,
+    /// and only when the walk can account for every entry. For a link or an omitted file the caller must ask the disk.
+    pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+        self.listed.get()?.as_ref().ok()?.names_in(folder)
     }
 }
 
@@ -219,7 +226,7 @@ impl Context {
             is_followed: AtomicBool::new(false),
             programs: Arc::default(),
             later: Later::default(),
-            listed: OnceLock::new(),
+            listed: Arc::default(),
             ignored: OnceLock::new(),
             texts: Arc::new(Texts {
                 kept: Store::new(),
@@ -336,6 +343,7 @@ impl Context {
         Reader {
             root: self.root.clone(),
             texts: self.texts.clone(),
+            listed: self.listed.clone(),
         }
     }
 
@@ -408,8 +416,7 @@ impl Context {
     pub fn files(&self) -> Answer<Vec<ProjectPath>> {
         let ignored = self.ignored()?;
         Ok(self.unignored_files()?.map(|mut files| {
-            files.extend_from_slice(ignored);
-            files.sort();
+            files::add(&mut files, ignored.to_vec());
             files
         }))
     }
@@ -493,15 +500,20 @@ impl Context {
         language: Language,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
     ) -> Answer<Vec<(ProjectPath, T)>> {
-        let files = match language {
-            Language::TypeScript => self.files()?,
+        let listed = self.listed()?;
+        let ignored = match language {
+            Language::TypeScript => self.ignored()?,
             // No other language reads what Git ignores.
-            Language::Python | Language::Dart => self.unignored_files()?,
+            Language::Python | Language::Dart => &[],
         };
-        files.and_then(|mut files| {
-            files.retain(|path| Language::of(path) == Some(language));
-            self.scan_files(files, look, |_| true)
-        })
+        let [mut files, more] = [&listed.files, ignored].map(|files| {
+            let files = files.iter();
+            let files = files.filter(|path| Language::of(path) == Some(language));
+            files.cloned().collect::<Vec<_>>()
+        });
+        files::add(&mut files, more);
+        let files = Found::new(files, listed.open.clone());
+        files.and_then(|files| self.scan_files(files, look, |_| true))
     }
 
     /// Like [`scan`](Self::scan), in the order of `files`. Every result of `look` is returned, but only

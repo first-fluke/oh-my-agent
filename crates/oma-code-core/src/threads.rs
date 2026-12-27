@@ -72,6 +72,20 @@ pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
     done.into_iter().map(|(_, result)| result).collect()
 }
 
+/// Does two things at once.
+pub(crate) fn both<A: Send, B>(one: impl Fn() -> A + Sync, other: impl FnOnce() -> B) -> (A, B) {
+    thread::scope(|scope| {
+        let Ok(one) = thread::Builder::new().spawn_scoped(scope, &one) else {
+            return (one(), other());
+        };
+        let other = other();
+        (
+            one.join().unwrap_or_else(|panic| resume_unwind(panic)),
+            other,
+        )
+    })
+}
+
 /// Does the same on this thread and on others beside it, and gives what each of them has.
 fn on_threads<R: Send>(threads: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
     thread::scope(|scope| {

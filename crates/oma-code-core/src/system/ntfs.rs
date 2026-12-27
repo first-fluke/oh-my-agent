@@ -136,8 +136,16 @@ fn said(entry: &[u8]) -> Option<(usize, String, There)> {
     let length = number(offset_of!(FILE_FULL_DIR_INFO, FileNameLength))? as usize;
     let name = entry.get(offset_of!(FILE_FULL_DIR_INFO, FileName)..)?;
     let signs = name.get(..length)?.as_chunks().0.iter();
-    let name = char::decode_utf16(signs.map(|sign| u16::from_ne_bytes(*sign)));
-    let name = name.collect::<Result<_, _>>().ok()?;
+    let name = if signs
+        .clone()
+        .all(|&[sign, more]| sign.is_ascii() && more == 0)
+    {
+        // Nearly every one, and so its text gets the right size at once.
+        signs.map(|&[sign, _]| char::from(sign)).collect()
+    } else {
+        let name = char::decode_utf16(signs.map(|sign| u16::from_ne_bytes(*sign)));
+        name.collect::<Result<_, _>>().ok()?
+    };
     let attributes = number(offset_of!(FILE_FULL_DIR_INFO, FileAttributes))?;
     // The kind of a link stands here when there is one.
     let link = number(offset_of!(FILE_FULL_DIR_INFO, EaSize))?;
