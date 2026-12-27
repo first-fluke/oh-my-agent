@@ -56,8 +56,44 @@ interface ConcatArray<T> {
 interface Boolean {
   valueOf(): boolean;
 }
-interface CallableFunction extends Function {}
-interface NewableFunction extends Function {}
+interface CallableFunction extends Function {
+  apply<T, R>(this: (this: T) => R, thisArg: T): R;
+  apply<T, A extends any[], R>(
+    this: (this: T, ...args: A) => R,
+    thisArg: T,
+    args: A,
+  ): R;
+  call<T, A extends any[], R>(
+    this: (this: T, ...args: A) => R,
+    thisArg: T,
+    ...args: A
+  ): R;
+  bind<T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>;
+  bind<T, A extends any[], B extends any[], R>(
+    this: (this: T, ...args: [...A, ...B]) => R,
+    thisArg: T,
+    ...args: A
+  ): (...args: B) => R;
+}
+interface NewableFunction extends Function {
+  apply<T>(this: new () => T, thisArg: T): void;
+  apply<T, A extends any[]>(
+    this: new (...args: A) => T,
+    thisArg: T,
+    args: A,
+  ): void;
+  call<T, A extends any[]>(
+    this: new (...args: A) => T,
+    thisArg: T,
+    ...args: A
+  ): void;
+  bind<T>(this: T, thisArg: any): T;
+  bind<A extends any[], B extends any[], R>(
+    this: new (...args: [...A, ...B]) => R,
+    thisArg: any,
+    ...args: A
+  ): new (...args: B) => R;
+}
 interface IArguments {
   [index: number]: any;
   length: number;
@@ -144,3 +180,12 @@ type ReturnType<T extends (...rest: any) => any> = T extends (
   : any;
 type InstanceType<T extends abstract new (...rest: any) => any> =
   T extends abstract new (...rest: any) => infer R ? R : any;
+type ThisParameterType<T> = T extends (this: infer U, ...rest: never) => any
+  ? U
+  : unknown;
+type OmitThisParameter<T> =
+  unknown extends ThisParameterType<T>
+    ? T
+    : T extends (...rest: infer P) => infer R
+      ? (...rest: P) => R
+      : T;
