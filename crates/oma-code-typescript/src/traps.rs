@@ -929,6 +929,7 @@ fn references_in_the_scripts_of_pages() {
 #[test]
 fn references_beside_the_own_names_of_pages() {
     check(include_str!("../traps/pages-own.txt"), false);
+    check(include_str!("../traps/pages-object.txt"), false);
 }
 
 /// An element of the browser takes what the types of the framework say, and an attribute has one name. So `<p title>` and

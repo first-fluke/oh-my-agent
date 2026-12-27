@@ -85,7 +85,7 @@ import { cart as one } from "./cart"; // open:cart
 export const sum = one.total; // open:Cart/total open:cart
 </script>
 <script setup lang="ts">
-const one = { total: "one" }; // open:Cart/total open:cart
+const one = { total: "one" }; // open:cart
 const shown = one.total; // open:Cart/total open:cart
 </script>
 === src/Broken.vue
@@ -109,7 +109,7 @@ const next = other.total; // open:Cart/total
   let held = $state({ total: 1 });
 </script>
 <svelte:head>
-  <script>const own = { total: 1 };</script> <!-- open:Cart/total -->
+  <script>const own = { total: 1 };</script>
 </svelte:head>
 <p>{sum} {shown} {third}</p>
 === src/Plain.svelte

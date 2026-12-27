@@ -549,6 +549,7 @@ impl<'t> Declared<'t> {
                 inside(of.child(Part::Expression))
             }
             Kind::AS_EXPRESSION => self.is_own(of.child(Part::Type), name),
+            Kind::OBJECT_LITERAL_EXPRESSION => self.creates(of, name),
             Kind::CALL_EXPRESSION => match &*of.child(Part::Expression).text() {
                 "defineProps" => self.has_prop(name),
                 "withDefaults" => given(of).next().is_some_and(inside),
@@ -583,6 +584,18 @@ impl<'t> Declared<'t> {
         }
     }
 
+    /// An object assigned directly to an untyped variable declares its own keys unless a spread or a comment can supply a type.
+    fn creates(&self, object: Node, name: &str) -> bool {
+        let variable = object.parent();
+        variable.kind() == Kind::VARIABLE_DECLARATION
+            && variable.child(Part::Name).kind() == Kind::IDENTIFIER
+            && variable.child(Part::Initializer) == object
+            && variable.child(Part::Type).is_missing()
+            && !self.text.contains("@type")
+            && !self.text.contains("@satisfies")
+            && lists(object, name) == Some(true)
+    }
+
     /// Does this object, in which the name is a key, have the type of something that the page declares?
     fn takes(&self, object: Node, name: &str) -> bool {
         let of = object.parent();
@@ -596,7 +609,9 @@ impl<'t> Declared<'t> {
                 _ => false,
             },
             Kind::PROPERTY_ASSIGNMENT => is_props(of),
-            Kind::VARIABLE_DECLARATION => self.is_own(of.child(Part::Type), name),
+            Kind::VARIABLE_DECLARATION => {
+                self.is_own(of.child(Part::Type), name) || self.creates(object, name)
+            }
             _ => false,
         }
     }
@@ -1078,7 +1093,11 @@ mod tests {
             "const row = all[0]; row.total;",
             "const show = (row: Cart) => row.total;",
             "const row: Cart = { total: 1 };",
-            "const row = { total: 1 };",
+            "const row = { °total: 1 }; row.°total;",
+            "const row = { total: 1, ...extras }; row.total;",
+            "const row = { ...extras, total: 1 }; row.total;",
+            "const row = { total: 1 } satisfies Cart; row.total;",
+            "const row = { °total: 1 }; if (isCart(row)) row.total;",
             "class Row { °total = 1 }",
             "function show() { interface Row { °total: number } }",
             "const °total = 1; const row: { °total: number } = { °total };",
