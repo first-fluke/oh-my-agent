@@ -3,6 +3,7 @@
 
 use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::iter;
 
 use oma_code_core::{
     Answer, Found, Language, Open, ProjectPath, Reason, Refusal, Symbol, SymbolKind, Why, Word,
@@ -11,6 +12,7 @@ use oma_code_core::{
 
 use crate::files::Files;
 use crate::fixtures::{can_ask, fixture_name};
+use crate::named::Named;
 use crate::search_path::{self, Changing};
 use crate::tokens::{Import, Kind, Role, Tokens, in_name};
 use crate::ty::{Spot, Target};
@@ -36,12 +38,31 @@ pub struct Asked {
 pub enum Scope {
     /// By an import, or through the module.
     Module,
+    /// It is a file as a whole: by each import that names it, and by each name that stands for it then.
+    File(Whole),
     /// Through a value of its class.
     Member(Owner),
     /// By name only in a call: `f(total=1)`.
     Parameter,
     /// Not at all: it is known only in its function.
     Local,
+}
+
+/// The files that a question is about as a whole.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Whole {
+    /// The paths of their modules, without an ending.
+    modules: Vec<String>,
+    /// The folders of the packages among them. What lies in one can name it with dots alone.
+    packages: Vec<ProjectPath>,
+}
+
+impl Whole {
+    /// The names that they have themselves.
+    fn names(&self) -> impl Iterator<Item = &str> {
+        let names = self.modules.iter().map(|module| last_of(module));
+        names.filter(|name| !name.is_empty())
+    }
 }
 
 /// The class of a member.
@@ -148,8 +169,83 @@ impl Asked {
         })
     }
 
+    /// These files as a whole, each with its other half.
+    pub fn files(files: &Files, asked: &[ProjectPath]) -> Self {
+        let (mut modules, mut packages) = (BTreeSet::new(), BTreeSet::new());
+        for path in asked {
+            for path in halves(files, path).iter().chain([path]) {
+                modules.insert(module_of(path));
+                if is_package(path) {
+                    packages.insert(path.folder());
+                }
+            }
+        }
+        Self {
+            name: String::new(),
+            declared: vec![],
+            scope: Scope::File(Whole {
+                modules: modules.into_iter().collect(),
+                packages: packages.into_iter().collect(),
+            }),
+            is_class: false,
+            is_function: false,
+            fixture: None,
+            open: vec![],
+        }
+    }
+
     pub fn is_member(&self) -> bool {
         matches!(self.scope, Scope::Member(_))
+    }
+
+    /// Is this module one of the files that are asked about as a whole?
+    pub fn is_file(&self, module: &str) -> bool {
+        self.modules().iter().any(|one| one == module)
+    }
+
+    /// The same for the module of a file of the project.
+    pub fn is_whole(&self, path: &ProjectPath) -> bool {
+        self.is_file(&module_of(path))
+    }
+
+    /// Does one of them lie in the package that this file makes?
+    fn is_in_package_of(&self, path: &ProjectPath) -> bool {
+        let package = module_of(path);
+        let mut above = self.modules().iter();
+        let folder = |module: &str| {
+            module
+                .rsplit_once('/')
+                .map_or(0, |(folder, _)| folder.len())
+        };
+        is_package(path)
+            && above.any(|module| !module.is_empty() && module[..folder(module)] == package)
+    }
+
+    /// The names with which a search begins.
+    pub fn names(&self) -> BTreeSet<String> {
+        match &self.scope {
+            Scope::File(whole) => whole.names().map(str::to_owned).collect(),
+            _ => iter::once(&self.name)
+                .chain(&self.fixture)
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// The modules that are asked about as a whole.
+    pub fn modules(&self) -> &[String] {
+        match &self.scope {
+            Scope::File(whole) => &whole.modules,
+            _ => &[],
+        }
+    }
+
+    /// The folders of the packages among them.
+    fn packages(&self) -> &[ProjectPath] {
+        match &self.scope {
+            Scope::File(whole) => &whole.packages,
+            _ => &[],
+        }
     }
 
     /// Could a standard module hide the file that declares the requested name?
@@ -170,6 +266,19 @@ impl Asked {
 pub fn module_path(path: &ProjectPath) -> &str {
     let (stem, _) = path.as_str().rsplit_once('.').unwrap_or_default();
     stem.strip_suffix("/__init__").unwrap_or(stem)
+}
+
+fn is_package(path: &ProjectPath) -> bool {
+    path.name().starts_with("__init__.")
+}
+
+/// The same path, and nothing for the package that is the project itself.
+fn module_of(path: &ProjectPath) -> String {
+    if is_package(path) {
+        path.folder().as_str().to_owned()
+    } else {
+        module_path(path).to_owned()
+    }
 }
 
 fn parts_of(path: &ProjectPath) -> Vec<&str> {
@@ -271,6 +380,8 @@ pub enum Look {
     Key,
     /// In `__all__`, or in `__slots__` or `__match_args__` of the class.
     Listed,
+    /// The dots alone name the package: `from . import total`.
+    Dots,
     /// In the body of a class that does not have its own yet, so it means that of the module: `total = total`.
     Module,
     /// The text says which member of a value is meant: `getattr(cart, "total")`, or `cart.get("total")` where the
@@ -303,6 +414,8 @@ pub struct Mentions {
     pub open: Vec<Open>,
     /// Names behind a dot in other texts that can be the whole path of something. Nobody has looked yet where it leads.
     pub paths: Vec<Mention>,
+    /// Where a text names one of the asked files among other words.
+    pub named: Vec<Spot>,
 }
 
 /// Functions that find an attribute by its name.
@@ -358,10 +471,14 @@ impl Mentions {
         out.modules = search.modules();
         let modules = out.modules.iter().map(|path| parts_of(path));
         let modules: Vec<_> = modules.collect();
+        let named = Named::new(files, asked);
         for (path, tokens) in &search.seen {
             let before = out.all.len();
             search.look(path, tokens, &modules, (&mut out.all, &mut out.paths));
-            if out.all.len() > before && !out.files.contains(path) {
+            out.named.extend(named.find(path, tokens));
+            // `import_module(f"{SHOP}.cart")` has no place with the name.
+            let is_loading = matches!(asked.scope, Scope::File(_)) && !tokens.loaded().is_empty();
+            if (out.all.len() > before || is_loading) && !out.files.contains(path) {
                 out.files.push(path.clone());
             }
             let mut here = out.all[before..].iter();
@@ -402,9 +519,8 @@ impl Search<'_> {
     fn run(&mut self) -> Result<Vec<Open>, Refusal> {
         let context = self.files.context;
         let mut open = Vec::new();
-        let mut fresh = BTreeSet::from([self.asked.name.clone()]);
-        fresh.extend(self.asked.fixture.clone());
-        while !fresh.is_empty() {
+        let mut fresh = self.asked.names();
+        loop {
             let found = match self.files_with(&fresh)? {
                 Found::Complete(all) => all.into_items(),
                 Found::Incomplete(some) => {
@@ -421,6 +537,9 @@ impl Search<'_> {
             }
             self.names.extend(fresh);
             fresh = self.new_names()?;
+            if fresh.is_empty() {
+                break;
+            }
         }
         open.sort_by(|a, b| a.path.cmp(&b.path));
         open.dedup();
@@ -434,12 +553,14 @@ impl Search<'_> {
         let is_first = changing.get().is_none();
         let words = names.iter().map(|name| Word::new(name, Language::Python));
         let words: Vec<_> = words.collect();
+        let packages = self.asked.packages();
         // In a file that is not readable as text everywhere, only names in ASCII can be found for sure.
         let is_sure = names.iter().all(|name| name.is_ascii());
-        let looked = self.files.context.scan(Language::Python, |_, text| {
+        let looked = self.files.context.scan(Language::Python, |path, text| {
             let is_strange = !is_sure && !text.is_exact();
             let text = text.as_str();
-            let is_ours = words.iter().any(|word| word.is_in(text));
+            let is_ours = words.iter().any(|word| word.is_in(text))
+                || packages.iter().any(|package| path.is_within(package)) && has_dots(text);
             let is_changing = is_first && search_path::is_changing(text);
             (is_ours || is_changing || is_strange).then_some((is_ours, is_changing, is_strange))
         })?;
@@ -463,14 +584,17 @@ impl Search<'_> {
     /// The names that imports give to one of ours.
     fn new_names(&mut self) -> Result<BTreeSet<String>, Refusal> {
         let mut fresh = BTreeSet::new();
-        if self.asked.scope != Scope::Module {
+        let is_file = matches!(self.asked.scope, Scope::File(_));
+        if self.asked.scope != Scope::Module && !is_file {
             return Ok(fresh);
         }
         for (path, tokens) in &self.seen {
-            for import in tokens.imports().iter().filter(|import| import.is_from()) {
+            let imports = tokens.imports().iter();
+            // `import shop.cart as cart` gives a name to a file.
+            for import in imports.filter(|import| is_file || import.is_from()) {
                 for (parts, alias) in &import.names {
                     let Some(alias) = *alias else { continue };
-                    if self.names.contains(tokens.text(parts[0]))
+                    if self.names.contains(tokens.text(parts[parts.len() - 1]))
                         && !self.files.is_foreign(tokens, alias)?
                     {
                         self.renamed
@@ -507,7 +631,7 @@ impl Search<'_> {
     ) {
         let declared = self.asked.declared.iter();
         let declared: Vec<_> = declared.filter(|spot| spot.path == *path).collect();
-        let is_declaring = !declared.is_empty();
+        let is_declaring = !declared.is_empty() || self.asked.is_in_package_of(path);
         let decorators: Vec<_> = if self.asked.scope == Scope::Parameter {
             let functions = declared.iter().filter_map(|spot| {
                 let bracket = tokens.bracket(tokens.at(spot.offset)?)?;
@@ -517,8 +641,20 @@ impl Search<'_> {
         } else {
             vec![]
         };
+        if !self.asked.packages().is_empty() {
+            let imports = tokens.imports().iter();
+            let dots = imports.filter(|import| import.is_from() && import.module.is_empty());
+            all.extend(dots.map(|import| {
+                let token = import.all.start + 1;
+                Mention {
+                    spot: Spot::new(path, tokens.range(token).start),
+                    token,
+                    look: Look::Dots,
+                }
+            }));
+        }
         let can_be_behind = match &self.asked.scope {
-            Scope::Module => true,
+            Scope::Module | Scope::File(_) => true,
             Scope::Member(owner) => !owner.is_dictionary,
             Scope::Parameter | Scope::Local => false,
         };
@@ -553,7 +689,8 @@ impl Search<'_> {
                             // Behind a dot, a type begins with something that the file knows.
                             let first = first_before(text, at);
                             let can_be_type =
-                                self.is_reached(tokens, token, text, at, is_declaring) && *is_type;
+                                self.is_reached(tokens, token, text, (at, name), is_declaring)
+                                    && *is_type;
                             let is_known = can_be_type && {
                                 let first = first.unwrap_or(name);
                                 *known.entry(first).or_insert_with(|| knows(tokens, first))
@@ -565,7 +702,7 @@ impl Search<'_> {
                                 Look::Text
                             } else if let Some(look) = look_of_text {
                                 look
-                            } else if self.is_way_to_it(modules, text, at) {
+                            } else if self.is_way_to_it(modules, text, (at, name)) {
                                 Look::Text
                             } else {
                                 if can_be_behind
@@ -603,6 +740,13 @@ impl Search<'_> {
             return fixture.any(|asked| name == asked || name != self.asked.name);
         }
         match &self.asked.scope {
+            // Each name in `import shop.cart as kart` stands for a file.
+            Scope::File(_) => match role {
+                Role::Import | Role::Attribute => true,
+                // `from .cart import total` in a package gives it the name `cart` as well.
+                Role::Name => is_declaring || imports(tokens, name),
+                _ => false,
+            },
             Scope::Module => match role {
                 // `total` in `import total.a` is a module.
                 Role::Import => tokens.import_at(token).is_some_and(|import| {
@@ -650,7 +794,11 @@ impl Search<'_> {
             }
         }
         match &self.asked.scope {
-            Scope::Module if is_name && list == "__all__" => return Some(Look::Listed),
+            Scope::Module | Scope::File(_) if is_name && list == "__all__" => {
+                return Some(Look::Listed);
+            }
+            // `import_module("cart")`
+            Scope::File(_) if tokens.names_module(token) => return Some(Look::Text),
             Scope::Module
                 if is_name
                     && self.asked.is_class
@@ -706,8 +854,24 @@ impl Search<'_> {
 
     /// Does `shop.engine.ignite` lead to what was asked? A module that has it stands in front of the name, or its
     /// class. Django knows `Order` in `shop/models.py` as `shop.Order`.
-    fn is_way_to_it(&self, modules: &[Vec<&str>], text: &str, at: usize) -> bool {
+    fn is_way_to_it(&self, modules: &[Vec<&str>], text: &str, (at, name): (usize, &str)) -> bool {
+        // A path can begin with a file: `cart` in `cart.total`.
+        if let Scope::File(whole) = &self.asked.scope
+            && at == 0
+        {
+            let is_path = text.len() > name.len() && is_dotted(text);
+            return is_path && whole.names().any(|own| own == name);
+        }
         way_before(text, at).is_some_and(|way| match &self.asked.scope {
+            Scope::File(whole) => {
+                let own = whole
+                    .modules
+                    .iter()
+                    .filter_map(|path| path.rsplit_once('/'));
+                let mut above = own.filter(|(_, last)| *last == name);
+                above.any(|(above, _)| above.split('/').collect::<Vec<_>>().ends_with(&way))
+                    || modules.iter().any(|module| module.ends_with(&way))
+            }
             Scope::Module => modules.iter().any(|module| {
                 module.ends_with(&way)
                     || self.asked.is_class && way.len() == 1 && module.contains(&way[0])
@@ -733,11 +897,13 @@ impl Search<'_> {
         tokens: &Tokens,
         token: usize,
         text: &str,
-        at: usize,
+        (at, name): (usize, &str),
         is_declaring: bool,
     ) -> bool {
         match &self.asked.scope {
             Scope::Module => true,
+            // No type is a file. But `cart.Cart` begins with one.
+            Scope::File(_) => text[at + name.len()..].starts_with('.'),
             Scope::Member(owner) => {
                 let is_inside = || is_declaring && owner.is_around(tokens, token);
                 text[..at].ends_with('.') || self.asked.is_class && is_inside()
@@ -775,7 +941,7 @@ pub fn imports(tokens: &Tokens, name: &str) -> bool {
 }
 
 /// Does this name stand for something in a file?
-fn knows(tokens: &Tokens, name: &str) -> bool {
+pub fn knows(tokens: &Tokens, name: &str) -> bool {
     let stands = |token| matches!(tokens.role_of(token), Role::Name | Role::Declared);
     imports(tokens, name) || (0..tokens.len()).any(|token| tokens.is(token, name) && stands(token))
 }
@@ -832,9 +998,29 @@ fn can_be_parameter(text: &str, at: usize) -> bool {
     before.is_empty() || before.ends_with(['{', '<', ':', '-', ','])
 }
 
-fn is_dotted(text: &str) -> bool {
+/// Does every module have it, like `__file__` and `__name__`?
+pub fn is_usual(name: &str) -> bool {
+    name.len() > 4 && name.starts_with("__") && name.ends_with("__")
+}
+
+/// Is a text nothing else than a path like `shop.cart.total` or `shop.cart:total`?
+pub fn is_dotted(text: &str) -> bool {
     text.split(['.', ':'])
         .all(|part| !part.is_empty() && part.chars().all(in_name))
+}
+
+/// Does a text have an import from dots alone, like `from . import cart`? There can be some too many, but none too few.
+fn has_dots(text: &str) -> bool {
+    text.match_indices("import").any(|(at, _)| {
+        let before = text[..at].trim_end_matches(|c: char| c.is_whitespace() || c == '\\');
+        let is_between = |c: char| c.is_whitespace() || matches!(c, '.' | '\\');
+        before.ends_with('.') && before.trim_end_matches(is_between).ends_with("from")
+    })
+}
+
+/// The last name of a path without an ending.
+fn last_of(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
 }
 
 /// What stands before a name in `shop.engine.ignite` or `shop.engine:ignite`. Nothing for a text of another form.

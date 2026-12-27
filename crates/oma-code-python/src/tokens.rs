@@ -9,7 +9,7 @@ use std::sync::{Arc, OnceLock};
 
 use oma_code_core::SourceText;
 
-pub use loads::{LOADERS, Load};
+pub use loads::{LOADERS, Load, OWN};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -149,6 +149,8 @@ pub struct Tokens {
     ends: Vec<u32>,
     imports: Vec<Import>,
     loaded: OnceLock<Vec<Load>>,
+    /// Where the text around the braces of templates stands, in their order.
+    pieces: Vec<(u32, u32)>,
     sound: bool,
 }
 
@@ -182,6 +184,7 @@ impl Tokens {
             sound: reader.sound && reader.brackets.is_empty(),
             ends: ends.collect(),
             all: reader.all,
+            pieces: reader.pieces,
             imports: Vec::new(),
             loaded: OnceLock::new(),
             source: source.clone(),
@@ -250,6 +253,14 @@ impl Tokens {
             .partition_point(|token| token.from as usize <= offset);
         let token = behind.checked_sub(1)?;
         self.range(token).contains(&offset).then_some(token)
+    }
+
+    /// The text around a place in a template that no token covers: `.cart` in `f"{shop}.cart"`.
+    pub fn piece(&self, offset: usize) -> Option<Range<usize>> {
+        let before = |(_, end): &(u32, u32)| *end as usize <= offset;
+        let (from, to) = *self.pieces.get(self.pieces.partition_point(before))?;
+        let piece = from as usize..to as usize;
+        piece.contains(&offset).then_some(piece)
     }
 
     /// The bracket around a token.
@@ -1996,6 +2007,9 @@ struct Reader<'t> {
     all: Vec<Token>,
     brackets: Vec<u32>,
     frames: Vec<Frame>,
+    pieces: Vec<(u32, u32)>,
+    /// Where the piece of a template begins that is read.
+    piece: usize,
     sound: bool,
 }
 
@@ -2051,6 +2065,10 @@ fn mark(source: &str, span: Range<usize>, truth: Option<bool>) -> String {
     String::from_utf8(gone).expect("these are letters")
 }
 
+fn small(offset: usize) -> u32 {
+    u32::try_from(offset).expect("a text has less than 4 GiB")
+}
+
 /// `$` and the like belong to no name in Python.
 pub fn in_name(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
@@ -2071,6 +2089,8 @@ impl<'t> Reader<'t> {
             all: Vec::new(),
             brackets: Vec::new(),
             frames: Vec::new(),
+            pieces: Vec::new(),
+            piece: 0,
             sound: true,
         }
     }
@@ -2141,7 +2161,6 @@ impl<'t> Reader<'t> {
     }
 
     fn push(&mut self, kind: Kind, length: usize) {
-        let small = |offset: usize| u32::try_from(offset).expect("a text has less than 4 GiB");
         self.all.push(Token::new(
             kind,
             small(self.at),
@@ -2268,6 +2287,7 @@ impl<'t> Reader<'t> {
                 self.brackets.truncate(matching);
                 if field == Some(bracket) {
                     self.frames.pop();
+                    self.piece = self.at;
                 }
             }
             None => {
@@ -2286,6 +2306,7 @@ impl<'t> Reader<'t> {
             let raw = letters.iter().any(|byte| b"rR".contains(byte));
             self.frames.push(Frame::Template { quote, long, raw });
             self.at += prefix + if long { 3 } else { 1 };
+            self.piece = self.at;
             return;
         }
         let mut length = prefix + if long { 3 } else { 1 };
@@ -2335,15 +2356,20 @@ impl<'t> Reader<'t> {
     fn template(&mut self, quote: u8, long: bool, raw: bool) {
         match (self.peek(0), self.peek(1)) {
             _ if self.is_end_of_template(quote, long) => {
+                self.end_piece();
                 self.at += if long { 3 } else { 1 };
                 self.frames.pop();
             }
             (b'\n' | b'\r', _) if !long => {
+                self.end_piece();
                 self.sound = false;
                 self.frames.pop();
             }
             (b'{', b'{') | (b'}', b'}') => self.at += 2,
-            (b'{', _) => self.field(),
+            (b'{', _) => {
+                self.end_piece();
+                self.field();
+            }
             (b'\\', b'N') if !raw && self.peek(2) == b'{' => {
                 // `\N{BULLET}` is one character.
                 let rest = &self.bytes[self.at..];
@@ -2357,6 +2383,12 @@ impl<'t> Reader<'t> {
             (b'\\', b'\r') if self.peek(2) == b'\n' => self.at += 3,
             (b'\\', next) if next.is_ascii() => self.at += 2,
             _ => self.at += 1,
+        }
+    }
+
+    fn end_piece(&mut self) {
+        if self.piece < self.at {
+            self.pieces.push((small(self.piece), small(self.at)));
         }
     }
 
@@ -2397,6 +2429,7 @@ impl<'t> Reader<'t> {
                 .truncate(opened.unwrap_or(self.brackets.len()));
             self.frames.pop();
         }
+        self.piece = self.at;
     }
 }
 
@@ -2520,6 +2553,32 @@ mod tests {
         assert_eq!(tokens("f'{a=}' F'''{b}'''").join(" "), "{ a = } { b }");
         for text in [r#"f"{a}""#, "f'{a=}'", "f'{a:{b}}'", "F'''{a}'''"] {
             assert!(Tokens::of(text).is_sound(), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_text_around_the_braces() {
+        let pieces = |text: &str| {
+            let tokens = Tokens::of(text);
+            let mut pieces: Vec<_> = (0..text.len()).filter_map(|at| tokens.piece(at)).collect();
+            pieces.dedup();
+            let pieces = pieces.into_iter().map(|piece| text[piece].to_owned());
+            pieces.collect::<Vec<_>>()
+        };
+        let long = "f\"\"\"a\nb {c}\"\"\"";
+        for (text, expected) in [
+            (r#"f"{a}.b" + f'c{{d}}' + "e""#, &[".b", "c{{d}}"][..]),
+            // The format of a field and a comment are none.
+            (
+                r#"f"{a:>{b}} c {d['e']}{f'g{h}i'}j" # k"#,
+                &[" c ", "g", "i", "j"],
+            ),
+            (long, &["a\nb "]),
+            (r#"f"a{b"#, &["a"]),
+            ("f'a\nb", &["a"]),
+            ("f'{a:b\nc + f'd'", &["d"]),
+        ] {
+            assert_eq!(pieces(text), expected, "{text}");
         }
     }
 

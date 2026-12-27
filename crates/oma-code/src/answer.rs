@@ -1,11 +1,11 @@
 //! Finds out what a question is about, and gives it to whoever can answer it.
 
 use std::collections::BTreeMap;
-use std::mem;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+use std::{fs, mem, slice};
 
 use oma_code_core::question::{self, Target};
 use oma_code_core::{
@@ -322,7 +322,11 @@ impl<'a> Desk<'a> {
 
     fn references(&mut self, asked: &question::References) -> Answer<Vec<Shown<Use>>> {
         let target = asked.target()?;
-        let (path, language) = self.source(&asked.path)?;
+        let source = self.source(&asked.path);
+        let (path, language) = source.map_err(|refusal| match target {
+            None => self.about_folder(&asked.path, refusal),
+            Some(_) => refusal,
+        })?;
         self.allow(Operation::References, [language]);
         // The engine can be asked twice: what the name means, and for its uses.
         self.context.set_followed(true);
@@ -343,6 +347,27 @@ impl<'a> Desk<'a> {
             };
             uses.into_iter().map(show).collect()
         }))
+    }
+
+    /// Whoever asks for the uses of the folder `shop` means the package, and that has a file: `shop/__init__.py`.
+    fn about_folder(&self, written: &str, mut refusal: Refusal) -> Refusal {
+        let root = self.context.root();
+        let folder = root
+            .locate(written)
+            .map(|path| (root.absolute(&path), path));
+        let Ok((folder, path)) = folder else {
+            return refusal;
+        };
+        let packages = ["__init__.py", "__init__.pyi"];
+        let mut files = packages.iter().filter(|name| folder.join(name).is_file());
+        if let Some(name) = files.next() {
+            let file = Path::new(path.as_str()).join(name);
+            let file = file.display().to_string().replace('\\', "/");
+            refusal.message += &format!(": {file} is that of the package");
+        } else if is_of_python(&folder) {
+            refusal.message += ". It has no `__init__.py`, so no file stands for it";
+        }
+        refusal
     }
 
     /// Every use of what a question in this file is about.
@@ -512,7 +537,7 @@ impl<'a> Desk<'a> {
             Found::Complete(_) => Vec::new(),
             Found::Incomplete(some) => some.open().to_vec(),
         };
-        let mut subject = self.meant(language, places, items(&lists).concat())?;
+        let mut subject = self.meant(language, places, items(&lists))?;
         let Subject { symbols, files, .. } = &subject;
         let refuse = |reason, message| Err(Refusal::new(reason, message));
         if symbols.len() + files.len() > MOST_SYMBOLS {
@@ -552,31 +577,41 @@ impl<'a> Desk<'a> {
         refuse(Reason::NoSymbol, message)
     }
 
-    /// What a name means at these places, by where that is declared.
+    /// What a name means at these places, by where it is declared for each of them.
     fn meant(
         &self,
         language: Language,
         places: &[Place],
-        declared: Vec<Declaration>,
+        declared: &[Vec<Declaration>],
     ) -> Result<Subject, Refusal> {
         let is_local = |symbol: &Symbol| symbol.flags.contains(&Flag::Local);
+        let engine = self.engine(language);
         let mut meant = Subject::default();
-        for declaration in unique(declared) {
-            let path = match declaration.path {
-                Location::Project(path) => path,
+        for declaration in unique(declared.concat()) {
+            let path = match &declaration.path {
+                Location::Project(path) => path.clone(),
                 Location::Outside(path) => {
-                    meant.elsewhere = Some(path);
+                    meant.elsewhere = Some(path.clone());
                     continue;
                 }
             };
             let at = declaration.at;
             let place = Place { path, at };
-            let mut symbol = self.symbol_at(&place)?;
+            let symbol = self.symbol_at(&place)?;
             if at == Position::START && symbol.is_some() {
-                // It can be that this only stands first in the file that is meant.
-                let engine = self.engine(language);
-                if engine.means_file(self.context, places, &place.path)? {
-                    symbol = None;
+                // It can be that this only stands first in the file that is meant. In `from total import total` one name
+                // means the file, and the other what stands first in it.
+                let leading = places.iter().zip(declared);
+                let leading = leading.filter(|(_, list)| list.contains(&declaration));
+                let means = leading.map(|(from, _)| {
+                    engine.means_file(self.context, slice::from_ref(from), &place.path)
+                });
+                let means = means.collect::<Result<Vec<_>, _>>()?;
+                if means.contains(&true) {
+                    meant.files.push(place.path.clone());
+                }
+                if !means.contains(&false) {
+                    continue;
                 }
             }
             let Some(symbol) = symbol else {
@@ -987,6 +1022,16 @@ fn choose(
 fn names(symbols: &[Symbol]) -> String {
     let names: Vec<_> = symbols.iter().map(|symbol| symbol.name.as_str()).collect();
     names.join(", ")
+}
+
+/// Does a module of Python lie in this folder?
+fn is_of_python(folder: &Path) -> bool {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut names = files.map(|file| file.file_name());
+    names.any(|name| {
+        let ending = Path::new(&name).extension();
+        ending.is_some_and(|ending| ending == "py" || ending == "pyi")
+    })
 }
 
 fn invalid(message: impl Into<String>) -> Refusal {

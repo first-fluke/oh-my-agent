@@ -38,6 +38,16 @@ fn ask_where(set: &[(&str, &str)], project: &Project, input: &[u8]) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// The places in an answer.
+fn places(answer: &Value) -> Vec<String> {
+    let found = answer["result"].as_array().into_iter().flatten();
+    let places = found.map(|one| {
+        let path = one["path"].as_str().unwrap();
+        format!("{path}:{}:{}", one["line"], one["column"])
+    });
+    places.collect()
+}
+
 #[test]
 fn a_reply_for_every_question() {
     let project = Project::new(&[("a.ts", "const größe = 1;\n"), ("b.md", "größe")]);
@@ -80,25 +90,87 @@ fn a_python_module_and_what_stands_first_in_it() {
         ("cart.py", "total = 1\n"),
         ("main.py", "import cart\n\nprint(cart.total)\n"),
     ]);
-    let module = ask(
-        &project,
-        br#"{"operation": "references", "path": "main.py", "line": 3, "column": 7}"#,
-    );
-    let message = "`cart` stands for the whole file cart.py, and nobody here lists the uses of a whole file in Python. \
-                   `search` finds its places in main.py";
-    assert_eq!(
-        (&module["reason"], &module["message"]),
-        (&json!("unsupported"), &json!(message))
-    );
+    for question in [
+        &br#"{"operation": "references", "path": "main.py", "line": 3, "column": 7}"#[..],
+        br#"{"operation": "references", "path": "cart.py"}"#,
+    ] {
+        let module = ask(&project, question);
+        assert_eq!(places(&module), ["main.py:1:8", "main.py:3:7"], "{module}");
+        assert_eq!(
+            module["note"],
+            "These are the uses of the whole file cart.py"
+        );
+    }
     let total = ask(
         &project,
         br#"{"operation": "references", "path": "main.py", "line": 3, "column": 12}"#,
     );
-    assert_eq!(total["status"], "complete");
-    assert_eq!(total["result"].as_array().unwrap().len(), 1, "{total}");
+    assert_eq!(places(&total), ["main.py:3:12"], "{total}");
 }
 
-/// The line has both, and only the variable has uses that somebody lists.
+/// Each part of a dotted name has a file of its own, and a folder without an `__init__.py` has none.
+#[test]
+fn a_python_package_and_a_folder() {
+    let project = Project::new(&[
+        ("shop/__init__.py", ""),
+        ("shop/cart.py", ""),
+        ("stall/cart.py", ""),
+        ("web/cart.ts", ""),
+        (
+            "main.py",
+            "import shop.cart, stall.cart\n\nshop.cart, stall.cart\n",
+        ),
+    ]);
+    let at = |column: u32| {
+        let question =
+            json!({"operation": "references", "path": "main.py", "line": 1, "column": column});
+        ask(&project, question.to_string().as_bytes())
+    };
+    for (column, file, uses) in [
+        (8, "shop/__init__.py", ["main.py:1:8", "main.py:3:1"]),
+        (13, "shop/cart.py", ["main.py:1:13", "main.py:3:6"]),
+        (25, "stall/cart.py", ["main.py:1:25", "main.py:3:18"]),
+    ] {
+        let answer = at(column);
+        assert_eq!(places(&answer), uses, "{answer}");
+        let note = format!("These are the uses of the whole file {file}");
+        assert_eq!(answer["note"], note);
+    }
+    let folder = at(19);
+    let message = "nobody can tell which `stall` this is: stall is a folder without `__init__.py`, so no file stands \
+                   for this name";
+    assert_eq!(
+        (&folder["reason"], &folder["message"]),
+        (&json!("noSymbol"), &json!(message))
+    );
+    let whole = |path: &str| {
+        let question = json!({"operation": "references", "path": path}).to_string();
+        ask(&project, question.as_bytes())
+    };
+    assert_eq!(
+        places(&whole("shop/__init__.py")),
+        ["main.py:1:8", "main.py:3:1"]
+    );
+    for (path, message) in [
+        (
+            "shop",
+            "shop is a folder, and this question needs a file: shop/__init__.py is that of the package",
+        ),
+        (
+            "stall/",
+            "stall/ is a folder, and this question needs a file. It has no `__init__.py`, so no file stands for it",
+        ),
+        ("web", "web is a folder, and this question needs a file"),
+    ] {
+        let answer = whole(path);
+        assert_eq!(
+            (&answer["reason"], &answer["message"]),
+            (&json!("invalidQuestion"), &json!(message))
+        );
+    }
+}
+
+/// The line has both.
 #[test]
 fn a_python_module_and_a_variable_with_its_name() {
     let main = "from total import total\n\nprint(total)\n";
@@ -108,11 +180,8 @@ fn a_python_module_and_a_variable_with_its_name() {
             &project,
             br#"{"operation": "references", "path": "main.py", "name": "total", "line": 1}"#,
         );
-        assert_eq!(answer["status"], "complete", "{text}: {answer}");
-        let uses = answer["result"].as_array().unwrap().iter();
-        let uses = Vec::from_iter(uses.map(|found| (&found["line"], &found["column"])));
-        let expected = [(&json!(1), &json!(19)), (&json!(3), &json!(7))];
-        assert_eq!(uses, expected, "{text}: {answer}");
+        let expected = ["main.py:1:6", "main.py:1:19", "main.py:3:7"];
+        assert_eq!(places(&answer), expected, "{text}: {answer}");
     }
 }
 

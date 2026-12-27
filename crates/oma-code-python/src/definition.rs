@@ -28,10 +28,12 @@ pub const UNREACHED: &str = "`ty` thinks that the program never comes here";
 
 /// What is known about one place of the question.
 #[derive(Debug, Default)]
-struct State {
-    targets: Vec<Target>,
+pub struct State {
+    pub targets: Vec<Target>,
     /// Why the name can mean something else as well, or why nobody can tell what it means.
-    open: Option<(Why, String)>,
+    pub open: Option<(Why, String)>,
+    /// The targets themselves can be wrong, because an import on the way can lead elsewhere.
+    pub is_unsure: bool,
 }
 
 /// Does one of the names at these places mean this module, and none of them what stands first in it?
@@ -40,38 +42,38 @@ pub fn means_module(
     places: &[Place],
     module: &ProjectPath,
 ) -> Result<bool, Refusal> {
-    let states = states(context, places)?;
+    let states = states(&Files::new(context), places)?;
     let leads_to = |target| states.iter().any(|state| state.targets.contains(&target));
     let first = context.read(module)?.offset(Position::START);
     let is_first = first.is_some_and(|at| leads_to(Target::Inside(Spot::new(module, at))));
     Ok(leads_to(Target::Module(module.clone())) && !is_first)
 }
 
-fn states(context: &Context, places: &[Place]) -> Result<Vec<State>, Refusal> {
-    let files = Files::new(context);
+/// What the names at these places mean.
+pub fn states(files: &Files, places: &[Place]) -> Result<Vec<State>, Refusal> {
     let mut states = Vec::with_capacity(places.len());
     let mut asked = Vec::with_capacity(places.len());
     for (number, place) in places.iter().enumerate() {
-        let state = match spot(&files, place) {
+        let state = match spot(files, place) {
             Ok(spot) => {
                 asked.push((number, spot));
                 State::default()
             }
             Err(why) => State {
-                targets: vec![],
                 open: Some(why),
+                ..State::default()
             },
         };
         states.push(state);
     }
-    let environments = Environments::new(&files);
+    let environments = Environments::new(files);
     let mut about = About::default();
     let mut left = Vec::new();
     let spots: Vec<_> = asked.iter().map(|(_, spot)| spot).collect();
-    let told = alone::told(&files, &environments, &spots)?;
-    for ((number, spot), targets) in asked.into_iter().zip(told) {
-        if !targets.is_empty() {
-            states[number].targets = targets;
+    let told = alone::told(files, &environments, &spots)?;
+    for ((number, spot), told) in asked.into_iter().zip(told) {
+        if !told.targets.is_empty() || told.open.is_some() {
+            states[number] = told;
             continue;
         }
         let tokens = files.tokens(&spot.path)?;
@@ -89,30 +91,31 @@ fn states(context: &Context, places: &[Place]) -> Result<Vec<State>, Refusal> {
         let (step, _) = way;
         let asked = mem::take(&mut rounds[round]);
         let paths: Vec<_> = asked.iter().map(|(_, spot)| spot.path.clone()).collect();
-        for group in environments.groups(&files, &paths, &ProjectPath::root(), way)? {
+        for group in environments.groups(files, &paths, &ProjectPath::root(), way)? {
             let spots = group.numbers.iter().map(|at| asked[*at].1.clone());
             let spots: Vec<_> = spots.collect();
             let setup = Setup::for_names(&group.modules, step)?;
-            let mut ty = Ty::begin(context, &ProjectPath::root(), setup)?;
-            let mut answers = led(&mut ty, &files, spots.clone())?;
+            let mut ty = Ty::begin(files.context, &ProjectPath::root(), setup)?;
+            let mut answers = led(&mut ty, files, spots.clone())?;
             if step == Step::Real || group.modules.installed.is_none() {
-                in_decorated(&mut ty, &files, &spots, &mut answers)?;
+                in_decorated(&mut ty, files, &spots, &mut answers)?;
             }
-            let ask = |ty: &mut Ty, spots: &[Spot]| led(ty, &files, spots.to_vec());
-            for (number, led) in by_own(&mut ty, &files, &spots, "", ask)? {
+            let ask = |ty: &mut Ty, spots: &[Spot]| led(ty, files, spots.to_vec());
+            for (number, led) in by_own(&mut ty, files, &spots, "", ask)? {
                 answers[number] = Ok(led);
             }
             let checked = environments.check(&group, ty.seen()?);
             ty.keep(&mut answers);
             drop(ty);
-            let doubts = Doubts::new(&files, &checked.unsure)?;
+            let doubts = Doubts::new(files, &checked.unsure)?;
             let missing = group.missing();
             for (at, answer) in group.numbers.iter().zip(answers) {
                 let (number, spot) = &asked[*at];
-                let mut answer = judge(&files, spot, answer)?;
+                let mut answer = judge(files, spot, answer)?;
                 let doubt = doubts.at(spot);
                 if let Some(why) = doubt {
                     answer.open = Some(why.clone());
+                    answer.is_unsure = true;
                 }
                 if step == Step::Real
                     && let Some((why @ Why::Untyped, message)) = &mut answer.open
@@ -136,7 +139,7 @@ fn states(context: &Context, places: &[Place]) -> Result<Vec<State>, Refusal> {
 }
 
 pub fn definition(context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
-    let states = states(context, places)?;
+    let states = states(&Files::new(context), places)?;
     let mut open = Vec::new();
     let mut found = Vec::with_capacity(places.len());
     let read = places.iter().map(|place| &place.path);
@@ -502,8 +505,8 @@ fn judge(files: &Files, spot: &Spot, said: Said<Vec<Target>>) -> Result<State, R
         Ok(targets) => targets,
         Err(why) => {
             return Ok(State {
-                targets: vec![],
                 open: Some((Why::Undecided, why)),
+                ..State::default()
             });
         }
     };
@@ -515,7 +518,11 @@ fn judge(files: &Files, spot: &Spot, said: Said<Vec<Target>>) -> Result<State, R
             open = open.or_else(|| Some((Why::Missing, nowhere(&tokens, at.offset)?)));
         }
     }
-    Ok(State { targets, open })
+    Ok(State {
+        targets,
+        open,
+        is_unsure: false,
+    })
 }
 
 /// `ty` does not know what stands at this place.
@@ -524,11 +531,12 @@ fn nothing(tokens: &Tokens, spot: &Spot) -> Result<State, Refusal> {
         return Ok(State {
             targets: vec![Target::Inside(spot.clone())],
             open: Some((Why::Missing, message)),
+            is_unsure: false,
         });
     }
     Ok(State {
-        targets: vec![],
         open: Some(unknown(tokens, spot.offset)),
+        ..State::default()
     })
 }
 
@@ -1309,14 +1317,17 @@ mod tests {
             found,
             ["shop/parts/wheel.py:1:7", "shop/parts/wheel.py:1:1"]
         );
-        let (found, open) = declared(&project, &[("other/tool.py", "import |shop")]);
-        assert_eq!(
-            (found, open),
-            (
-                vec!["other/tool.py:1:8".to_owned()],
-                vec![(1, Why::Missing)]
-            )
-        );
+        // No file stands for a folder.
+        let places = [
+            "import |shop",
+            "import shop.|parts",
+            "\n|shop.parts",
+            "\nshop.|parts",
+        ];
+        let places = places.map(|line| ("other/tool.py", line));
+        let (found, open) = declared(&project, &places);
+        assert_eq!(found, ["", "", "", ""]);
+        assert_eq!(open, [1, 1, 2, 2].map(|line| (line, Why::Missing)));
     }
 
     /// Each of these is open for a reason of its own, and the good one between them is not spoiled.

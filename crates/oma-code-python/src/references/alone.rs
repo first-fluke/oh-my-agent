@@ -16,7 +16,9 @@ pub use self::paths::in_paths;
 use super::Left;
 use crate::environment::{Alike, Group};
 use crate::files::Files;
-use crate::mentions::{Asked, Look, Mention, Mentions, Owner, Scope as Reach, module_path};
+use crate::mentions::{
+    Asked, Look, Mention, Mentions, Owner, Scope as Reach, is_usual, module_path,
+};
 use crate::origins::{Origin, Origins, Read};
 use crate::scopes::Scope;
 use crate::tokens::{Role, in_name};
@@ -64,7 +66,7 @@ pub fn can_be_told(files: &Files, asked: &Asked) -> bool {
     let can_be = match &asked.scope {
         Reach::Module => true,
         Reach::Member(owner) => !owner.is_dictionary,
-        Reach::Parameter | Reach::Local => false,
+        Reach::File(_) | Reach::Parameter | Reach::Local => false,
     };
     let mut declared = asked.declared.iter();
     can_be && asked.fixture.is_none() && declared.all(|spot| is_made(spot) == Some(true))
@@ -261,6 +263,7 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         let mut declared = self.asked.declared.iter();
         match origin {
             Origin::Unclear => Verdict::Unclear,
+            Origin::Module(there) if self.asked.is_file(there) => Verdict::Use,
             // Only ty can tell whether the standard module exports the name.
             Origin::Foreign(whole)
                 if whole.rsplit_once('.').is_some_and(|(module, name)| {
@@ -431,10 +434,19 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
             return Some(Verdict::Other);
         }
         let above = parts.get(..count).filter(|_| count < parts.len())?;
-        if above.is_empty() {
-            return None;
-        }
         let ways = match &self.asked.scope {
+            // A path can begin with a file. More names can tell that it is none of ours: `redis.client` beside our
+            // `redis.py`.
+            Reach::File(_) => {
+                let whole = parts.join(".");
+                let is_foreign =
+                    |(origin, _): &(Origin, usize)| *origin == Origin::Foreign(whole.clone());
+                if ways(parts).is_some_and(|ways| ways.iter().all(is_foreign)) {
+                    return Some(Verdict::Other);
+                }
+                ways(&parts[..=count])?
+            }
+            _ if above.is_empty() => return None,
             Reach::Module => ways(&parts[..=count])?,
             _ => ways(above)?,
         };
@@ -452,8 +464,10 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         let known = self.on_path(parts, count, |parts| self.origins.in_path(from, parts));
         let can_be_end =
             || self.asked.scope == Reach::Module && self.can_be_end(&parts[..count], parts[count]);
+        let is_file = matches!(self.asked.scope, Reach::File(_));
         match known {
             Some(Verdict::Other) if !can_be_end() => Verdict::Other,
+            _ if is_file && !self.goes_on(known, parts, count) => Verdict::Other,
             _ => Verdict::Text,
         }
     }
@@ -517,6 +531,105 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
         })
     }
 
+    /// What a place is when the question is about a whole file.
+    pub fn of_file(&self, read: &Read, mention: &Mention) -> Verdict {
+        let (tokens, token) = (&read.tokens, mention.token);
+        let content = || &tokens.source().as_str()[tokens.content(token)];
+        let origin = match mention.look {
+            Look::Name => match self.origins.at(read, token) {
+                Origin::Unclear if self.origins.folder(read, token).is_some() => {
+                    return Verdict::Other;
+                }
+                // A package has the name of a module of its own as soon as somebody has loaded that.
+                Origin::Foreign(_)
+                    if tokens.role_of(token) == Role::Name
+                        && self.is_part(read, tokens.text(token)) =>
+                {
+                    Origin::Unclear
+                }
+                Origin::Unclear if tokens.role_of(token) == Role::Attribute => {
+                    match self.values.before(read, token - 1) {
+                        Some(Value::Module(there)) => {
+                            let taken = self
+                                .origins
+                                .member(&Origin::Module(there), tokens.text(token));
+                            taken.unwrap_or(Origin::Unclear)
+                        }
+                        // `self.cart` is what the class says, also when that holds the module.
+                        Some(_) => return Verdict::Other,
+                        None => Origin::Unclear,
+                    }
+                }
+                origin => origin,
+            },
+            Look::Dots => {
+                let import = tokens.import_at(token);
+                import.map_or(Origin::Unclear, |import| self.origins.package(read, import))
+            }
+            // A package has its modules without an import, too.
+            Look::Listed => match self.origins.own(&read.path, content()) {
+                Some(own) => own,
+                None if self.is_part(read, content()) => return Verdict::Use,
+                None => return Verdict::Other,
+            },
+            // `getattr(shop, "cart")`
+            Look::Member => {
+                let commas = tokens.beside(token).filter(|at| tokens.is(*at, ","));
+                let called = tokens.bracket(token).map(|bracket| tokens.before(bracket));
+                // In `setattr(settings, "BACKEND", "cart")` it is a value.
+                if commas.count() > 1 && called != Some("attrgetter") {
+                    return Verdict::Other;
+                }
+                let value = tokens.subject(token);
+                value.map_or(Origin::Unclear, |value| {
+                    self.origins.taken(read, value, content())
+                })
+            }
+            _ => match self.origins.is_type(read, token) {
+                Some(true) => self.origins.in_type(read, token, mention.spot.offset),
+                Some(false) => return self.of_file_in_path(read, mention),
+                None if mention.look == Look::Text => return self.of_file_in_path(read, mention),
+                None => Origin::Unclear,
+            },
+        };
+        match self.of(&origin) {
+            Verdict::Unclear if mention.look == Look::Member => Verdict::Text,
+            verdict => verdict,
+        }
+    }
+
+    /// Does the package that this file makes have one of the asked files under this name?
+    fn is_part(&self, read: &Read, name: &str) -> bool {
+        let package = Origin::Module(module_path(&read.path).to_owned());
+        read.path.name().starts_with("__init__.")
+            && self.of(&self.origins.behind(package, &[name])) == Verdict::Use
+    }
+
+    /// The same for a text that is a whole path, like `cart` in `"shop.cart.total"`. In one of another form `named` looks
+    /// for the file, unless a call gets it to load a module.
+    fn of_file_in_path(&self, read: &Read, mention: &Mention) -> Verdict {
+        match names_around(read, mention) {
+            Some(_) => self.elsewhere(read, mention),
+            None if read.tokens.names_module(mention.token) => Verdict::Text,
+            None => Verdict::Other,
+        }
+    }
+
+    /// Can one of the asked files be meant by a name in a path, with what comes behind it? One name alone can be that of
+    /// many things: `config.yaml` is nothing in `config.py`. `shop.config` is the file, whatever somebody wants from it.
+    fn goes_on(&self, known: Option<Verdict>, parts: &[&str], count: usize) -> bool {
+        let is_whole = count > 0 && known == Some(Verdict::Use);
+        let mut files = self.asked.modules().iter();
+        is_whole
+            || parts.get(count + 1).is_none_or(|next| {
+                let is_in = |there| {
+                    let is_there = self.origins.member(&there, next).is_some();
+                    is_there || self.origins.is_given(&there, next)
+                };
+                is_usual(next) || files.any(|module| is_in(Origin::Module(module.clone())))
+            })
+    }
+
     fn verdict(&self, read: &Read, mention: &Mention) -> Verdict {
         if mention.look == Look::Text
             && let Some(known) = self.in_path(read, mention)
@@ -568,9 +681,12 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
                     other => other,
                 }
             }
-            Look::Key | Look::Module | Look::Decorator | Look::Request | Look::Value => {
-                Verdict::Unclear
-            }
+            Look::Dots
+            | Look::Key
+            | Look::Module
+            | Look::Decorator
+            | Look::Request
+            | Look::Value => Verdict::Unclear,
         }
     }
 }

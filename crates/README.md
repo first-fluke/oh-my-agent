@@ -296,6 +296,11 @@ pattern, `{ title }` in TypeScript and `:final title` in Dart take a property an
 in TypeScript can be a property of each class that `item` can be. The answer then has the uses of all of them, up
 to 8. In the text the note stands in the first line.
 
+A `path` alone asks `references` for the uses of the file itself: every import that names it, and every name that
+stands for it then, like `cart` in `cart.total` behind `from shop import cart`. A name that means a file asks for the same.
+Each part of `shop.cart` has its own: `shop` is `shop/__init__.py`, and a folder without one has no file to ask about. So
+far this is for Python only.
+
 An incomplete reply has no `result`, so it cannot be taken for the whole by mistake. An unknown field in a
 question is an error.
 
@@ -404,7 +409,8 @@ on where somebody starts pytest.
 A call with the name of a module, like `importlib.import_module("shop.cart")` or `pytest.importorskip("shop.cart")`, counts
 like an import of it, also when the same file calls the function by another name. The text can stand there or in a value of
 the same file, and in pieces like `f"{SHOP}.cart"` or `SHOP + ".cart"`. When it can be one of several, as with
-`"shop.cart" if is_new else "shop.basket"`, each of them counts.
+`"shop.cart" if is_new else "shop.basket"`, each of them counts. A name with a dot in front lies in the package that the
+call gets: `import_module(".cart", "shop")`, or that of the file for `__package__` and `__name__`.
 
 Only `references` reads the whole project. Without that an answer looks into fewer files for this: the asked one, each
 `conftest.py`, and what a test or a program imports from the folders around it.
@@ -493,6 +499,14 @@ of them would cost more than the rest of the answer:
   name when the project has one. The same goes for a call that gets the name of a module in another way, like a constant of
   another file in `import_module(names.CART)` or one of a tuple in `import_module(NAMES[0])`, and for `load("shop.cart")`
   when `from tools import load` gives `import_module` this name.
+- `references` of a whole file in Python: places outside of Python files, like `python -m shop.cart` in a script or
+  `gunicorn shop.cart:app` in a container. Only the settings of packages and those of pytest and tox are read:
+  `shop = "shop.cart:main"` in `pyproject.toml` counts. The other texts there and in Python files are open when they have the
+  whole name of the file, also among other words (`"python -m shop.cart"`, a program with `from shop import cart`), or its
+  path with the ending (`"scripts/cart.py"`). Not named are a text with only the last name (`"cart"`, `"/shop/cart"`,
+  `"cart.json"`), comments, docstrings but for their examples, and what loads the file without its name:
+  `import_module(f"shop.{name}")`, `python -m shop` for `shop/__main__.py`, or pytest, which finds `conftest.py` and
+  `test_cart.py` by itself.
 - `references` in Dart: a use on a value of type `dynamic`, when only a program of somebody else can have both files.
   What the programs of the project can have is said by its `pubspec.yaml` files and its imports. Those of others count
   when both packages can be published, and not when one of them says `publish_to: none` or has no version.

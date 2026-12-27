@@ -15,7 +15,7 @@ use oma_code_core::ProjectPath;
 use crate::around::{Around, Lead, can_hide_standard, is_standard};
 use crate::files::{Files, Module, inside};
 use crate::scopes::{Blocks, Owners, Scope};
-use crate::tokens::{Import, Kind, Role, Tokens};
+use crate::tokens::{Import, Kind, Load, Role, Tokens};
 
 /// What a name stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,6 +174,54 @@ impl<'f> Origins<'f> {
     /// What `getattr(shop.cart, "total")` takes. The token is that of `cart`.
     pub fn taken(&self, read: &Read, token: usize, name: &str) -> Origin {
         self.behind(self.at(read, token), &[name])
+    }
+
+    /// The folder without an `__init__.py` that a name stands for. No file is meant by it, and nobody can lead to one.
+    pub fn folder(&self, read: &Read, token: usize) -> Option<String> {
+        let folders = &self.files.folders;
+        match self.at(read, token) {
+            Origin::Module(there) => return folders.is_plain(&there).then_some(there),
+            Origin::Unclear => {}
+            _ => return None,
+        }
+        let tokens = &read.tokens;
+        let within = |above: String, name: usize| {
+            let there = inside(&above, tokens.text(name));
+            folders.is_plain(&there).then_some(there)
+        };
+        match tokens.role_of(token) {
+            Role::Import => {
+                let import = tokens.import_at(token)?;
+                let plain = |names: &[usize]| {
+                    let names: Vec<_> = names.iter().map(|name| tokens.text(*name)).collect();
+                    self.around.plain_folder(&read.path, import.dots, &names)
+                };
+                let place = |names: &[usize]| names.iter().position(|name| *name == token);
+                if let Some(at) = place(&import.module) {
+                    return plain(&import.module[..=at]);
+                }
+                let mut names = import.names.iter();
+                let (parts, _) =
+                    names.find(|(parts, alias)| parts.contains(&token) || *alias == Some(token))?;
+                if import.is_from() {
+                    return within(plain(&import.module)?, parts[0]);
+                }
+                plain(&parts[..=place(parts).unwrap_or(parts.len() - 1)])
+            }
+            Role::Attribute => within(self.folder(read, token.checked_sub(2)?)?, token),
+            Role::Name => {
+                let owners = read.owners(tokens.text(token))?;
+                let made = owners.made_by(owners.at(token)?.by);
+                let mut made = made.map(|at| {
+                    let import = tokens.import_at(at);
+                    import.and_then(|_| self.folder(read, at))
+                });
+                let first = made.next()??;
+                made.all(|other| other.as_ref() == Some(&first))
+                    .then_some(first)
+            }
+            _ => None,
+        }
     }
 
     /// What this one means with a name in a file.
@@ -381,6 +429,29 @@ impl<'f> Origins<'f> {
             (Some(one), Some(other)) if one == other => one,
             _ => Origin::Unclear,
         }
+    }
+
+    /// The package that the dots alone stand for in `from . import cart`.
+    pub fn package(&self, read: &Read, import: &Import) -> Origin {
+        let leads = self.around.leads(&read.path, &read.tokens, import);
+        let lead = leads.iter().find(|lead| lead.is(&[]));
+        lead.map_or(Origin::Unclear, |lead| {
+            self.led(read, import.all.start, lead)
+        })
+    }
+
+    /// The modules that a call like `import_module("shop.cart")` names, for each one that it can load: that one, and those
+    /// above it. Nothing when nobody can tell which one it is.
+    pub fn loaded(&self, read: &Read, load: &Load) -> Vec<Option<Vec<String>>> {
+        let leads = self.around.loaded(&read.path, &read.tokens, load);
+        let modules = leads
+            .iter()
+            .map(|lead| match self.led(read, load.argument, lead) {
+                Origin::Module(_) => Some(lead.named()),
+                Origin::Foreign(_) => Some(vec![]),
+                _ => self.around.is_installed_one(lead).then(Vec::new),
+            });
+        modules.collect()
     }
 
     /// The module that is meant by an import.
