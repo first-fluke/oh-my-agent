@@ -1,20 +1,155 @@
-//! What Python declares.
+//! What Python declares, as the parser of ruff reads it. `ty` has the same one.
+//!
+//! That parser never gives up: it notes a mistake where it notices it, and goes on with the next statement. What stands in
+//! front of the statement with a mistake was read as what it is.
 
 use std::collections::HashSet;
+use std::ops::Range;
 
 use oma_code_core::{Flag, SymbolKind};
-use tree_sitter::Node;
+use ruff_python_ast::{
+    Decorator, ExceptHandler, Expr, PySourceType, Stmt, StmtClassDef, StmtFunctionDef, StmtGlobal,
+    StmtNonlocal,
+};
+use ruff_python_parser::{LexicalErrorType, ParseError, ParseErrorType, parse_unchecked_source};
+use ruff_text_size::Ranged;
 
-use crate::collect::{Collector, Flags, Owner, with};
-use crate::parse::{named, walk};
+use crate::collect::{Collector, Flags, Gap, Owner, with};
 
-pub(crate) fn module(root: Node, out: &mut Collector) {
+/// Hands in what the text declares, and where the parser met a mistake.
+pub(crate) fn read(out: &mut Collector) {
+    let kind = match out.path().extension() {
+        Some("pyi") => PySourceType::Stub,
+        _ => PySourceType::Python,
+    };
+    let parsed = parse_unchecked_source(out.whole_text(), kind);
+    // First the mistakes: what a class declares behind one is not as sure.
+    mistakes(parsed.suite(), parsed.errors(), out);
     let scope = Scope {
         owner: None,
         of: Of::Module,
         flags: Flags::new(),
     };
-    block(root, &scope, &mut Names::default(), out);
+    block(parsed.suite(), &scope, &mut Names::default(), out);
+}
+
+/// Hands in where the parser met a mistake.
+fn mistakes(body: &[Stmt], mistakes: &[ParseError], out: &mut Collector) {
+    let mut gaps = Vec::new();
+    for mistake in mistakes {
+        let Range { start, end } = range(mistake);
+        let around = around(body, start, out);
+        let before = out.text(around.start..start).trim_end();
+        if is_older(&mistake.error, before) {
+            continue;
+        }
+        // It can be the end of the line that comes too early.
+        let end = start + out.text(start..end).trim_end().len();
+        let gap = Gap {
+            range: start..end,
+            begin: around.start,
+            end: around.end.max(end),
+        };
+        gap.add_to(&mut gaps);
+    }
+    let is_open = |mistake| is_open_string(mistake, out.whole_text());
+    out.miss(gaps, !mistakes.iter().any(is_open));
+}
+
+/// Python 2 has statements that are mistakes now: `print a`, `exec a` and `raise a, b`. They declare nothing.
+fn is_older(mistake: &ParseErrorType, before: &str) -> bool {
+    match mistake {
+        ParseErrorType::SimpleStatementsOnSameLine => matches!(before, "print" | "exec"),
+        ParseErrorType::UnparenthesizedTupleExpression => before == "raise",
+        _ => false,
+    }
+}
+
+/// A string that goes to the end of the text can come of a quote that is missing far in front of it. From there on code was
+/// read as strings, and what stands in strings as code.
+fn is_open_string(mistake: &ParseError, text: &str) -> bool {
+    use LexicalErrorType::{FStringError, TStringError, UnclosedStringError};
+    let ParseErrorType::Lexical(kind) = &mistake.error else {
+        return false;
+    };
+    let is_string = matches!(
+        kind,
+        UnclosedStringError | FStringError(_) | TStringError(_)
+    );
+    is_string && range(mistake).end == text.len()
+}
+
+fn range(node: &impl Ranged) -> Range<usize> {
+    let range = node.range();
+    range.start().to_usize()..range.end().to_usize()
+}
+
+/// The lines of a declaration with a body. The comments behind its last statement belong to it when they stand as far to the
+/// right as the body does.
+fn whole(node: &impl Ranged, body: &[Stmt], out: &Collector) -> Range<usize> {
+    let (text, mut whole) = (out.source(), range(node));
+    let line_at = |at| text.line_range(text.position(at).line());
+    let first = body.first().map(|first| range(first).start);
+    let before = first.and_then(|first| Some(&text.as_str()[line_at(first)?.start..first]));
+    // A body in the line of its `def` has no lines of its own.
+    let Some(before) = before.filter(|before| before.trim().is_empty()) else {
+        return whole;
+    };
+    let behind = text.position(whole.end).line() + 1..;
+    for line in behind.map_while(|line| text.line_range(line)) {
+        let said = &text.as_str()[line.clone()];
+        match said.trim_start() {
+            "" => {}
+            code if code.starts_with('#') && width(said) >= width(before) => whole.end = line.end,
+            _ => break,
+        }
+    }
+    whole
+}
+
+/// How far to the right a line begins.
+fn width(line: &str) -> usize {
+    let blanks = line.bytes().take_while(u8::is_ascii_whitespace);
+    blanks.map(|sign| if sign == b'\t' { 8 } else { 1 }).sum()
+}
+
+/// The statement that stands around a mistake, or in front of it. Behind the mistake the parser goes on as if another one
+/// began there: in the same line that is a part of it as well.
+fn around(body: &[Stmt], at: usize, out: &Collector) -> Range<usize> {
+    let (mut begin, mut body) = (0, body);
+    let is_rest = |next: &&Stmt| {
+        let between = out.text(at..range(*next).start);
+        inner(next).is_empty() && between.trim_matches([' ', '\t']).is_empty()
+    };
+    loop {
+        // There can be thousands of them, and as many mistakes.
+        let before = body.partition_point(|one| range(one).start < at);
+        let rest = body.get(before).filter(is_rest);
+        let end = rest.map_or(at, |rest| range(rest).end);
+        let Some(last) = before.checked_sub(1).map(|last| &body[last]) else {
+            return begin..end;
+        };
+        let place = range(last);
+        begin = place.start;
+        let bodies = inner(last);
+        if place.end < at || bodies.is_empty() {
+            return begin..end.max(place.end);
+        }
+        let is_before = |body: &&[Stmt]| body.first().is_some_and(|one| range(one).start < at);
+        let Some(inner) = bodies.into_iter().rfind(is_before) else {
+            return begin..end;
+        };
+        body = inner;
+    }
+}
+
+/// The statements in a statement.
+fn inner(node: &Stmt) -> Vec<&[Stmt]> {
+    match node {
+        Stmt::FunctionDef(node) => vec![&node.body],
+        Stmt::ClassDef(node) => vec![&node.body],
+        _ => bodies(node),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -39,154 +174,134 @@ struct Names<'a> {
     attributes: HashSet<&'a str>,
 }
 
-fn block<'a>(node: Node, scope: &Scope, names: &mut Names<'a>, out: &mut Collector<'a>) {
-    out.enter(node, |out| {
-        for child in named(node) {
-            statement(child, child, scope, names, out);
+fn block<'a>(body: &[Stmt], scope: &Scope, names: &mut Names<'a>, out: &mut Collector<'a>) {
+    let (Some(first), Some(last)) = (body.first(), body.last()) else {
+        return;
+    };
+    out.enter(range(first).start..range(last).end, |out| {
+        for one in body {
+            statement(one, scope, names, out);
         }
     });
 }
 
-/// `whole` is the statement with its decorators.
-fn statement<'a>(
-    node: Node,
-    whole: Node,
-    scope: &Scope,
-    names: &mut Names<'a>,
-    out: &mut Collector<'a>,
-) {
-    match node.kind() {
-        "decorated_definition" => {
-            if let Some(inner) = node.child_by_field_name("definition") {
-                statement(inner, node, scope, names, out);
-            }
+fn statement<'a>(node: &Stmt, scope: &Scope, names: &mut Names<'a>, out: &mut Collector<'a>) {
+    match node {
+        Stmt::ClassDef(node) => class(node, scope, out),
+        Stmt::FunctionDef(node) => function(node, scope, names, out),
+        Stmt::TypeAlias(node) => {
+            let (owner, flags) = (scope.owner, scope.flags.clone());
+            out.add(
+                range(&*node.name),
+                SymbolKind::Type,
+                owner,
+                range(node),
+                flags,
+            );
         }
-        "class_definition" => class(node, whole, scope, out),
-        "function_definition" => function(node, whole, scope, names, out),
-        "type_alias_statement" => {
-            // type Pairs[T] = list[tuple[T, T]]: the name lies in the type on the left
-            let mut name = node.named_child(0);
-            while let Some(inner) = name.filter(|inner| inner.kind() != "identifier") {
-                name = inner.named_child(0);
-            }
-            if let Some(name) = name {
-                let (owner, flags) = (scope.owner, scope.flags.clone());
-                out.add(name, SymbolKind::Type, owner, whole.byte_range(), flags);
-            }
-        }
-        "expression_statement" => {
+        Stmt::Assign(_) | Stmt::AnnAssign(_) => {
             let kind = match scope.of {
                 Of::Class => SymbolKind::Field,
                 Of::Module | Of::Function => SymbolKind::Variable,
             };
             for name in assigned(node) {
-                if names.assigned.insert(out.text(name)) {
+                if names.assigned.insert(out.text(name.clone())) {
                     let (owner, flags) = (scope.owner, scope.flags.clone());
-                    out.add(name, kind, owner, node.byte_range(), flags);
+                    out.add(name, kind, owner, range(node), flags);
                 }
             }
         }
         // These names belong to another scope, whatever is assigned to them here.
-        "global_statement" | "nonlocal_statement" => {
-            let others = named(node).into_iter().map(|name| out.text(name));
+        Stmt::Global(StmtGlobal { names: others, .. })
+        | Stmt::Nonlocal(StmtNonlocal { names: others, .. }) => {
+            let others = others.iter().map(|name| out.text(range(name)));
             names.assigned.extend(others);
         }
-        kind if is_compound(kind) => {
-            let conditional = matches!(kind, "if_statement" | "try_statement" | "match_statement");
+        _ => {
+            let is_conditional = matches!(node, Stmt::If(_) | Stmt::Try(_) | Stmt::Match(_));
             let scope = Scope {
-                flags: with(&scope.flags, conditional.then_some(Flag::Conditional)),
+                flags: with(&scope.flags, is_conditional.then_some(Flag::Conditional)),
                 ..*scope
             };
-            for child in named(node) {
-                if child.kind() == "block" {
-                    block(child, &scope, names, out);
-                } else if is_compound(child.kind()) {
-                    statement(child, child, &scope, names, out);
-                }
+            for body in bodies(node) {
+                block(body, &scope, names, out);
             }
         }
+    }
+}
+
+/// The statements in a statement that has no scope of its own.
+fn bodies(node: &Stmt) -> Vec<&[Stmt]> {
+    match node {
+        Stmt::If(node) => {
+            let others = node.elif_else_clauses.iter().map(|clause| &clause.body);
+            [&node.body]
+                .into_iter()
+                .chain(others)
+                .map(|body| &body[..])
+                .collect()
+        }
+        Stmt::Try(node) => {
+            let handlers = node
+                .handlers
+                .iter()
+                .map(|ExceptHandler::ExceptHandler(one)| &one.body);
+            let bodies = [&node.body].into_iter().chain(handlers);
+            let bodies = bodies.chain([&node.orelse, &node.finalbody]);
+            bodies.map(|body| &body[..]).collect()
+        }
+        Stmt::With(node) => vec![&node.body],
+        Stmt::For(node) => vec![&node.body, &node.orelse],
+        Stmt::While(node) => vec![&node.body, &node.orelse],
+        Stmt::Match(node) => node.cases.iter().map(|case| &case.body[..]).collect(),
+        _ => vec![],
+    }
+}
+
+/// The names that an assignment binds: `a = b, (c, *d) = …` binds four.
+fn assigned(node: &Stmt) -> Vec<Range<usize>> {
+    let mut parts = Vec::new();
+    match node {
+        Stmt::Assign(node) => node.targets.iter().for_each(|one| targets(one, &mut parts)),
+        Stmt::AnnAssign(node) => targets(&node.target, &mut parts),
         _ => {}
     }
-}
-
-/// Statements that hold other statements without a scope of their own, and their parts.
-fn is_compound(kind: &str) -> bool {
-    matches!(
-        kind,
-        "if_statement"
-            | "elif_clause"
-            | "else_clause"
-            | "try_statement"
-            | "except_clause"
-            | "except_group_clause"
-            | "finally_clause"
-            | "with_statement"
-            | "for_statement"
-            | "while_statement"
-            | "match_statement"
-            | "case_clause"
-    )
-}
-
-/// The names that an assignment statement binds: `a = b, (c, *d) = …` binds four.
-fn assigned<'t>(statement: Node<'t>) -> Vec<Node<'t>> {
-    let mut names = Vec::new();
-    for item in named(statement) {
-        let mut item = Some(item);
-        while let Some(assignment) = item.filter(|item| item.kind() == "assignment") {
-            if let Some(left) = assignment.child_by_field_name("left") {
-                targets(left, &mut names);
-            }
-            item = assignment.child_by_field_name("right");
-        }
-    }
-    names.retain(|name| name.kind() == "identifier");
-    names
+    let names = parts.into_iter().filter(|part| part.is_name_expr());
+    names.map(range).collect()
 }
 
 /// What stands on the left, each part of a pattern alone.
-fn targets<'t>(node: Node<'t>, into: &mut Vec<Node<'t>>) {
+fn targets<'t>(node: &'t Expr, into: &mut Vec<&'t Expr>) {
     let mut left = vec![node];
     while let Some(node) = left.pop() {
-        match node.kind() {
-            "pattern_list" | "tuple_pattern" | "list_pattern" | "list_splat_pattern" | "tuple"
-            | "as_pattern_target" => left.extend(named(node).into_iter().rev()),
+        match node {
+            Expr::Tuple(many) => left.extend(many.elts.iter().rev()),
+            Expr::List(many) => left.extend(many.elts.iter().rev()),
+            Expr::Starred(one) => left.push(&one.value),
             _ => into.push(node),
         }
     }
 }
 
-/// What the decorators are called, without module and arguments: `cached_property`, `setter`.
-fn decorators<'a>(whole: Node, out: &Collector<'a>) -> Vec<&'a str> {
-    let name = |decorator: Node| {
-        let mut name = decorator.named_child(0)?;
-        if name.kind() == "call" {
-            name = name.child_by_field_name("function")?;
-        }
-        if name.kind() == "attribute" {
-            name = name.child_by_field_name("attribute")?;
-        }
-        Some(out.text(name))
+/// What a decorator is called, without module and arguments: `cached_property`, `setter`.
+fn called<'a>(decorator: &Decorator, out: &Collector<'a>) -> &'a str {
+    let name = match &decorator.expression {
+        Expr::Call(call) => &*call.func,
+        name => name,
     };
-    let all = named(whole).into_iter();
-    all.filter(|child| child.kind() == "decorator")
-        .filter_map(name)
-        .collect()
+    out.text(match name {
+        Expr::Attribute(name) => range(&name.attr),
+        name => range(name),
+    })
 }
 
-fn class<'a>(node: Node, whole: Node, scope: &Scope, out: &mut Collector<'a>) {
-    let (Some(name), Some(body)) = (
-        node.child_by_field_name("name"),
-        node.child_by_field_name("body"),
-    ) else {
-        return;
-    };
-    let decorated = whole != node;
-    let flags = with(&scope.flags, decorated.then_some(Flag::Decorated));
-    let (kind, range) = (SymbolKind::Class, whole.byte_range());
-    let class = out.add(name, kind, scope.owner, range, flags);
-    let bases = node.child_by_field_name("superclasses");
-    let has_bases = bases.is_some_and(|bases| bases.named_child_count() > 0);
+fn class<'a>(node: &StmtClassDef, scope: &Scope, out: &mut Collector<'a>) {
+    let is_decorated = !node.decorator_list.is_empty();
+    let flags = with(&scope.flags, is_decorated.then_some(Flag::Decorated));
+    let (kind, whole) = (SymbolKind::Class, whole(node, &node.body, out));
+    let class = out.add(range(&node.name), kind, scope.owner, whole, flags);
+    let bases = node.arguments.as_ref();
+    let has_bases = bases.is_some_and(|bases| !bases.is_empty());
     // Whether the class around it has bases says nothing about this one.
     let mut flags = scope.flags.clone();
     flags.remove(&Flag::Heritage);
@@ -196,44 +311,41 @@ fn class<'a>(node: Node, whole: Node, scope: &Scope, out: &mut Collector<'a>) {
         flags: with(&flags, has_bases.then_some(Flag::Heritage)),
     };
     let mut names = Names::default();
-    own_names(body, &mut names.attributes, out);
-    block(body, &scope, &mut names, out);
+    own_names(&node.body, &mut names.attributes, out);
+    block(&node.body, &scope, &mut names, out);
 }
 
 /// The names that the body of a class declares, wherever in it they stand.
-fn own_names<'a>(node: Node, into: &mut HashSet<&'a str>, out: &Collector<'a>) {
-    for child in named(node) {
-        match child.kind() {
-            "class_definition" | "function_definition" => {
-                into.extend(child.child_by_field_name("name").map(|name| out.text(name)));
+fn own_names<'a>(body: &[Stmt], into: &mut HashSet<&'a str>, out: &Collector<'a>) {
+    for node in body {
+        // Without its `def` a method is a part of that body, and its variables look like fields.
+        if out.is_behind_gap(range(node).start) {
+            return;
+        }
+        match node {
+            Stmt::ClassDef(node) => into.extend([out.text(range(&node.name))]),
+            Stmt::FunctionDef(node) => into.extend([out.text(range(&node.name))]),
+            Stmt::Assign(_) | Stmt::AnnAssign(_) => {
+                into.extend(assigned(node).into_iter().map(|name| out.text(name)));
             }
-            "expression_statement" => {
-                into.extend(assigned(child).into_iter().map(|name| out.text(name)));
-            }
-            "decorated_definition" | "block" => own_names(child, into, out),
-            kind if is_compound(kind) => own_names(child, into, out),
-            _ => {}
+            _ => bodies(node)
+                .into_iter()
+                .for_each(|body| own_names(body, into, out)),
         }
     }
 }
 
 fn function<'a>(
-    node: Node,
-    whole: Node,
+    node: &StmtFunctionDef,
     scope: &Scope,
     names: &mut Names<'a>,
     out: &mut Collector<'a>,
 ) {
-    let (Some(name), Some(body)) = (
-        node.child_by_field_name("name"),
-        node.child_by_field_name("body"),
-    ) else {
-        return;
-    };
-    let decorators = decorators(whole, out);
+    let decorators = node.decorator_list.iter().map(|one| called(one, out));
+    let decorators: Vec<_> = decorators.collect();
     let is = |any: &[&str]| decorators.iter().any(|name| any.contains(name));
     let mut flags = scope.flags.clone();
-    flags.extend((whole != node).then_some(Flag::Decorated));
+    flags.extend((!decorators.is_empty()).then_some(Flag::Decorated));
     flags.extend(is(&["overload"]).then_some(Flag::Signature));
     flags.extend(is(&["staticmethod"]).then_some(Flag::Static));
     flags.extend(is(&["abstractmethod"]).then_some(Flag::Abstract));
@@ -244,82 +356,87 @@ fn function<'a>(
         Of::Class => SymbolKind::Method,
         Of::Module | Of::Function => SymbolKind::Function,
     };
-    let function = out.add(name, kind, scope.owner, whole.byte_range(), flags);
+    let whole = whole(node, &node.body, out);
+    let function = out.add(range(&node.name), kind, scope.owner, whole, flags);
+    // The first parameter is the object itself in a method.
+    let mut parameters = node
+        .parameters
+        .posonlyargs
+        .iter()
+        .chain(&node.parameters.args);
     if scope.of == Of::Class
         && !is(&["staticmethod"])
-        && let Some(this) = first_parameter(node)
+        && let Some(this) = parameters.next()
     {
-        attributes(body, out.text(this), scope, names, out);
+        let this = out.text(range(&this.parameter.name));
+        attributes(&node.body, this, scope, names, out);
     }
     let inner = Scope {
         owner: Some(function),
         of: Of::Function,
         flags: Flags::from([Flag::Local]),
     };
-    block(body, &inner, &mut Names::default(), out);
-}
-
-/// The name of the first parameter, which is the object itself in a method.
-fn first_parameter(function: Node) -> Option<Node> {
-    let parameters = named(function.child_by_field_name("parameters")?);
-    let first = parameters
-        .into_iter()
-        .find(|parameter| parameter.kind() != "comment")?;
-    let name = match first.kind() {
-        "identifier" => first,
-        _ => first.named_child(0)?, // self: Self
-    };
-    (name.kind() == "identifier").then_some(name)
+    block(&node.body, &inner, &mut Names::default(), out);
 }
 
 /// `self.name = …` in a method declares `name` when nothing did before.
 fn attributes<'a>(
-    body: Node,
+    body: &[Stmt],
     this: &str,
     scope: &Scope,
     names: &mut Names<'a>,
     out: &mut Collector<'a>,
 ) {
-    walk(body, |node| {
-        let bound = match node.kind() {
-            "assignment" | "for_statement" => node.child_by_field_name("left"),
-            "as_pattern" => node.child_by_field_name("alias"),
-            "expression_statement" | "block" | "function_definition" | "decorated_definition" => {
-                None
+    for node in body {
+        // Each target with the lines that the declaration has.
+        let bound: Vec<(&Expr, Range<usize>)> = match node {
+            Stmt::Assign(node) => {
+                let targets = node.targets.iter();
+                targets.map(|target| (target, range(node))).collect()
             }
-            // `with (open(a) as self.a, open(b) as self.b):`
-            "with_clause" | "with_item" | "tuple" | "parenthesized_expression" | "ERROR" => None,
-            kind if is_compound(kind) => None,
-            // A class has a `self` of its own. In all others, and that is most of a method, nothing is declared.
-            _ => return false,
+            Stmt::AnnAssign(node) => vec![(&*node.target, range(node))],
+            Stmt::For(node) => vec![(&*node.target, range(node))],
+            Stmt::With(node) => {
+                let items = node.items.iter();
+                let bound =
+                    items.filter_map(|item| Some((item.optional_vars.as_deref()?, range(item))));
+                bound.collect()
+            }
+            _ => vec![],
         };
-        let mut parts = Vec::new();
-        if let Some(bound) = bound {
-            targets(bound, &mut parts);
-        }
-        for part in parts {
-            let (Some(object), Some(name)) = (
-                part.child_by_field_name("object"),
-                part.child_by_field_name("attribute"),
-            ) else {
-                continue;
-            };
-            if object.kind() == "identifier"
-                && out.text(object) == this
-                && names.attributes.insert(out.text(name))
-            {
-                let flags = with(&scope.flags, [Flag::SelfAttribute]);
-                let whole = node.byte_range();
-                out.add(name, SymbolKind::Field, scope.owner, whole, flags);
+        for (target, whole) in bound {
+            let mut parts = Vec::new();
+            targets(target, &mut parts);
+            for part in parts {
+                if let Expr::Attribute(part) = part
+                    && let Expr::Name(object) = &*part.value
+                    && out.text(range(object)) == this
+                    && names.attributes.insert(out.text(range(&part.attr)))
+                {
+                    let flags = with(&scope.flags, [Flag::SelfAttribute]);
+                    let (name, kind) = (range(&part.attr), SymbolKind::Field);
+                    out.add(name, kind, scope.owner, whole.clone(), flags);
+                }
             }
         }
-        true
-    });
+        match node {
+            // A class has a `self` of its own.
+            Stmt::ClassDef(_) => {}
+            Stmt::FunctionDef(node) => attributes(&node.body, this, scope, names, out),
+            _ => {
+                for body in bodies(node) {
+                    attributes(body, this, scope, names, out);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::check;
+    use oma_code_core::Symbol;
+
+    use crate::testing::{check, outline};
 
     #[test]
     fn statements() {
@@ -459,5 +576,119 @@ def h(a: int = ...) -> None: ...  #: Function h
 VERSION: str  #: Variable VERSION
 "#;
         check("a.pyi", text);
+    }
+
+    /// Forms that not every parser knows.
+    #[test]
+    fn newer_forms() {
+        let text = r#"
+lazy import json
+if True:
+    lazy from . import (one,
+        two as three)
+class Box[T: str = int, U: (int, str) = str, *Ts = *tuple[int, ...]]: ...  #: Class Box
+def make[  #: Function make
+    T: list[dict[str, int]] = list[int],
+](a: T, b: int = 3) -> T: ...
+type Call[T = int, **P = [int, str]] = Callable[P, T]  #: Type Call
+type(one).two = 1
+type = type(one)  #: Variable type
+def take(*rest: *Ts): ...  #: Function take
+taken = one[*two, 1:2], [*part for part in parts], {**part for part in parts}  #: Variable taken
+said = t"{one!r:>{two}} and {f'{three}'}"  #: Variable said
+try: pass
+except ValueError, TypeError: failed = 1  #: Variable failed Conditional
+"#;
+        check("a.py", text);
+    }
+
+    /// Each of its names has the lines of the whole statement.
+    #[test]
+    fn a_statement_with_several_lines() {
+        let text = "class A:\n  def b(self):\n    c = \\\n      self.d = (\n        1\n      )\ntype \\\n  E = int\n";
+        let lines = |symbol: &Symbol| {
+            let (from, to) = (symbol.start_line, symbol.end_line);
+            format!("{} {from}-{to}", symbol.name)
+        };
+        let outline = outline("a.py", text);
+        let found: Vec<_> = outline.all().iter().map(lines).collect();
+        assert_eq!(found, ["A 1-6", "A/b 2-6", "A/b/c 3-6", "A/d 3-6", "E 7-8"]);
+    }
+
+    /// The comments behind the last statement of a body belong to it as long as they are indented like it.
+    #[test]
+    fn where_a_body_ends() {
+        let last = |text: &str| -> Vec<String> {
+            let last = |symbol: &Symbol| format!("{} {}", symbol.name, symbol.end_line);
+            outline("a.py", text).all().iter().map(last).collect()
+        };
+        let text = "class A:\n  def b(self):\n    c\n\n    # 5\n  # 6\n    # 7\n\n# 9\n  # 10\n";
+        assert_eq!(last(text), ["A 7", "A/b 5"]);
+        for (text, line) in [
+            ("def a():\n\tb\n        # as wide as a tab\n", 3),
+            ("def a():\n\tb\n    # 3\n", 2),
+            ("def a():\r\n    b  # 2\r\n\r\n    # 4\r\n", 4),
+            ("def a():\n    b\n    # 3", 3),
+            ("def a():\n    b\nc\n    # 4\n", 2),
+            // Such a body has no lines of its own.
+            ("def a(): b\n    # 2\n", 1),
+            ("def a(\n    b): c\n    # 3\n", 2),
+        ] {
+            assert_eq!(last(text), [format!("a {line}")], "{text:?}");
+        }
+    }
+
+    /// What Python 2 knows and Python 3 does not.
+    #[test]
+    fn older_forms() {
+        let text = r#"
+class Shop:  #: Class Shop
+    size = 1  #: Field Shop/size
+    def total(self):  #: Method Shop/total
+        print "total", self.size
+        print >>out, "%s" % self.size,
+        exec "size = 1" in {}
+        if self.size: print 'a'; tax = 1  #: Variable Shop/total/tax Local Conditional
+        try: raise KeyError, "size"
+        except KeyError, error: last = 1  #: Variable Shop/total/last Local Conditional
+last = 1  #: Variable last
+"#;
+        check("a.py", text);
+    }
+
+    /// The parser notes a mistake and goes on with the next statement.
+    #[test]
+    fn what_is_not_understood() {
+        for (text, lines, names) in [
+            // What a line lacks at its end belongs to it.
+            (
+                "class A\n    b = 1\nc = 1\n",
+                "line 1",
+                &["A", "A/b", "c"][..],
+            ),
+            ("def a(b c): d = 1\ne = 1\n", "line 1", &["a", "a/d", "e"]),
+            ("a = {\n    1: 2\n    3: 4,\n}\n", "line 3", &["a"]),
+            ("a = 'b\nc = 1\n", "line 1", &["a", "c"]),
+            ("a = b(\ndef c(): pass\n", "line 1", &["a", "c"]),
+            ("print 'a' b\nc = 1\n", "line 1", &["c"]),
+            // Without its `def` a method is a part of the class, and its variables do not hide those of others.
+            (
+                "class A:\n    def b(self): self.c = 1\n    d(self):\n        c = 2\n",
+                "lines 3 to 4",
+                &["A", "A/b", "A/c", "A/c"],
+            ),
+        ] {
+            let outline = outline("a.py", text);
+            let found: Vec<_> = outline.all().iter().map(|symbol| &*symbol.name).collect();
+            assert_eq!(found, names, "{text}");
+            let open = outline.open();
+            assert_eq!(open.len(), 1, "{text}");
+            let message = format!("not understood: {lines}. ");
+            assert!(
+                open[0].message.starts_with(&message),
+                "{text}{}",
+                open[0].message
+            );
+        }
     }
 }

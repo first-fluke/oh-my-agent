@@ -1,7 +1,7 @@
 //! `ty` as a part of `oma-code`: what the names in Python files mean, and what is wrong in them.
 //!
 //! `ty` is written in Rust, and its parts are crates of Ruff. They are made for that project alone and change with
-//! every release, so nobody but this crate names them.
+//! every release, so nobody but this crate names them. Only their parser also serves `oma-code-syntax`.
 //!
 //! It works in the process of the question. A mistake of `ty` is an error for the place that somebody asked about. A
 //! text that takes all of the stack ends the process, and with it this one question.

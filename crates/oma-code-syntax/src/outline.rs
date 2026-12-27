@@ -11,7 +11,7 @@ use oma_code_core::{
 };
 
 use crate::collect::{Collected, Collector};
-use crate::parse::Grammar;
+use crate::stack::with_stack;
 use crate::{dart, python, typescript};
 
 /// What was read already, with the texts it was read from. Several steps of a question need the same outline, and
@@ -34,8 +34,9 @@ pub struct Outline {
 #[derive(Debug, Clone)]
 struct Unread {
     span: Span,
-    /// The line in which the statement around it begins.
+    /// The line in which the statement around it begins, and the one in which that ends.
     begin: u32,
+    end: u32,
 }
 
 impl Outline {
@@ -69,9 +70,9 @@ impl Outline {
         })?;
         let mut out = Collector::new(path, text);
         match language {
-            Language::TypeScript => typescript::read(&mut out),
-            Language::Python => Grammar::Python.read(python::module, &mut out),
-            Language::Dart => Grammar::Dart.read(dart::unit, &mut out),
+            Language::TypeScript => with_stack(&mut out, typescript::read),
+            Language::Python => with_stack(&mut out, python::read),
+            Language::Dart => dart::read(&mut out),
         }
         let Collected {
             symbols,
@@ -82,13 +83,15 @@ impl Outline {
         let mut lines: Vec<Unread> = Vec::new();
         for gap in gaps {
             let span = text.span(gap.range.start, gap.range.end);
-            let begin = text.position(gap.begin).line();
+            let (begin, end) = (text.position(gap.begin), text.position(gap.end));
+            let (begin, end) = (begin.line(), end.line());
             match lines.last_mut() {
                 Some(last) if span.from.line() <= last.span.to.line() => {
                     last.span.to = last.span.to.max(span.to);
                     last.begin = last.begin.min(begin);
+                    last.end = last.end.max(end);
                 }
-                _ => lines.push(Unread { span, begin }),
+                _ => lines.push(Unread { span, begin, end }),
             }
         }
         Ok(Self {
@@ -122,9 +125,11 @@ impl Outline {
     /// Then a place that was not understood is open only when it can hide something about them. Another declaration writes
     /// its name, and as long as every bracket has its partner, what stands in front of the statement with such a place was
     /// understood as what it is. So the name has to stand in that statement or behind it, and not as that of one of these.
-    /// For `Cart/total` the place can also hide the end of `Cart`, when it lies between the two.
+    /// For `Cart/total` the place can also hide the end of `Cart`, when it lies between the two. And behind the place that of
+    /// a function can be lost: then what lies in it looks as if it came before those that lie in others.
     pub(crate) fn placed(&self, text: &SourceText, name: &str) -> Found<Vec<Symbol>> {
         let mut found: Vec<_> = self.with_name(name).cloned().collect();
+        let count = found.len();
         prefer_others_to_locals(&[name], &mut found);
         let own = name.rsplit('/').next().unwrap_or(name);
         // `operator ==` can be written with more blanks in it.
@@ -143,9 +148,11 @@ impl Outline {
         let ways = found.iter().map(|symbol| self.way_to(symbol, name));
         let ways: Vec<_> = ways.collect();
         let hides = |gap: &&Unread| {
+            let is_behind = |at: Position| gap.begin <= at.line();
             let mut ways = ways.iter();
-            last.is_some_and(|last| gap.begin <= last.line())
+            last.is_some_and(is_behind)
                 || ways.any(|(from, to)| gap.span.from <= *to && gap.span.to >= *from)
+                || found.len() < count && found.iter().all(|symbol| is_behind(symbol.place.at))
         };
         let gaps = self.gaps.iter().filter(hides);
         let open = gaps.map(|gap| self.unread(gap)).collect();
@@ -236,7 +243,7 @@ impl Outline {
         // decorators stand. What stands elsewhere does not change them, unless a bracket is missing: then the parser can notice
         // that anywhere behind it.
         let gaps = self.gaps.iter().filter(|gap| {
-            let (begin, last) = (gap.begin, gap.span.to.line());
+            let (begin, last) = (gap.begin, gap.end);
             let reaches = |symbol: &&Symbol| {
                 symbol.start_line <= last + 1 && (begin <= symbol.end_line || !self.is_balanced)
             };
@@ -282,7 +289,7 @@ impl Outline {
             self.path,
             names.join("` and no `")
         );
-        if let Some(Unread { span, begin }) = self.gaps.iter().min_by_key(|gap| gap.begin) {
+        if let Some(Unread { span, begin, .. }) = self.gaps.iter().min_by_key(|gap| gap.begin) {
             let line = span.from.line();
             let there = match *begin < line {
                 true => format!("in line {begin}"),
@@ -302,7 +309,7 @@ impl Outline {
         self.gaps.iter().map(|gap| self.unread(gap)).collect()
     }
 
-    fn unread(&self, Unread { span, begin }: &Unread) -> Open {
+    fn unread(&self, Unread { span, begin, .. }: &Unread) -> Open {
         let lines = match (span.from.line(), span.to.line()) {
             (from, to) if from == to => format!("line {from}"),
             (from, to) => format!("lines {from} to {to}"),
@@ -649,7 +656,7 @@ function checkout() {
 
     #[test]
     fn a_body_whose_lines_are_not_sure() {
-        for (text, name, line, is_open) in [
+        let ts = [
             // It has no bracket at its beginning, and the parser notices that at its end.
             ("function pay()\n  tax();\n}\n", "pay", None, true),
             (
@@ -665,8 +672,28 @@ function checkout() {
             // The one in the line that the question names can be hidden.
             ("function pay() {}\nconst = pay;\n", "pay", Some(2), true),
             ("function pay() {}\nconst = pay;\n", "pay", Some(1), false),
-        ] {
-            let found = outline("a.ts", text).bodies(&SourceText::new(text), &[name], line);
+        ];
+        let py = [
+            // The decorator is a part of what stands in front of it, because a bracket is missing there.
+            (
+                "size = [(]\n\n@log(\n    1,\n)\ndef pay(): pass\n",
+                "pay",
+                None,
+                true,
+            ),
+            // The first one belongs to it no more.
+            (
+                "@log\n cached(\n    1,\n)\n@late\ndef pay(): pass\n",
+                "pay",
+                None,
+                true,
+            ),
+            ("size 1\n\ndef pay(): pass\n", "pay", None, false),
+            ("def pay(): pass\nsize 1\n", "pay", None, false),
+        ];
+        let texts = ts.map(|one| ("a.ts", one)).into_iter();
+        for (path, (text, name, line, is_open)) in texts.chain(py.map(|one| ("a.py", one))) {
+            let found = outline(path, text).bodies(&SourceText::new(text), &[name], line);
             let found = matches!(found, Ok(Found::Incomplete(_)));
             assert_eq!(found, is_open, "{name} in {text}");
         }
@@ -770,7 +797,7 @@ function checkout() {
             ),
             (
                 "a.py",
-                format!("{}a{} = b", "(".repeat(2000), ",)".repeat(2000)),
+                format!("{}a{} = b", "(".repeat(5000), ",)".repeat(5000)),
             ),
         ] {
             assert!(matches!(outline(path, &text).symbols(), Found::Complete(_)));

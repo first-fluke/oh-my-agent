@@ -18,6 +18,7 @@ mod neutral;
 mod outline;
 mod parse;
 mod python;
+mod stack;
 #[cfg(test)]
 mod testing;
 mod typescript;
@@ -311,6 +312,16 @@ mod tests {
                 "j.ts",
                 &lines(&["class Cart {", "  +a: number;", "  total() {}", "}"]),
             ),
+            (
+                "k.py",
+                &lines(&[
+                    "def run():",
+                    "    def total(): pass",
+                    "tax():",
+                    "    def total(): pass",
+                    "def pay(): pass",
+                ]),
+            ),
         ]);
         let context = project.context();
         for (file, name, lines) in [
@@ -325,7 +336,8 @@ mod tests {
             ("c.ts", "Cart", &[]),
             ("d.ts", "Cart/total", &[2]),
             ("d.ts", "Shop/total", &[]),
-            ("e.ts", "sum", &[]),
+            // The end of a function can be lost there, and then both lie in one.
+            ("e.ts", "sum", &[2]),
             ("e.ts", "run/sum", &[2]),
             // These can be written in other ways.
             ("f.ts", "c-d", &[2]),
@@ -339,6 +351,10 @@ mod tests {
             // A statement can begin with the sign in line 2, so the class ends there.
             ("j.ts", "Cart", &[2, 3]),
             ("j.ts", "Cart/total", &[2, 3]),
+            // Without its `def` a function looks like a call, and what lies in it like something outside.
+            ("k.py", "total", &[3]),
+            ("k.py", "run/total", &[3]),
+            ("k.py", "pay", &[]),
             // Nobody has found it, so it can be anywhere.
             ("a.ts", "gone", &[3]),
         ] {

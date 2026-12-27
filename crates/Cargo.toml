@@ -32,6 +32,11 @@ ignore = "0.4.35"
 libc = "0.2.192"
 memchr = "2.8.4"
 regex = "1.13.2"
+# The parser of Python. It comes from the same commit as `ty` in oma-code-ty, so both change together.
+ruff_python_ast = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
+# With `stacker` it gets more stack for a deep text in place of ending the program.
+ruff_python_parser = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1", features = ["stacker"] }
+ruff_text_size = { git = "https://github.com/astral-sh/ruff", rev = "650cd513d4cb3f50c2694b68a895e2a5e86854f1" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 # The compiler of TypeScript. Its numbers are in oma-code-typescript/src/pinned, so both change together.

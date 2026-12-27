@@ -12,9 +12,11 @@ publish.workspace = true
 oma-code-core.workspace = true
 oma-code-memory.workspace = true
 regex = { version = "1.13.2", default-features = false, features = ["std", "perf"] }
+ruff_python_ast.workspace = true
+ruff_python_parser.workspace = true
+ruff_text_size.workspace = true
 tree-sitter = "0.27.3"
 tree-sitter-dart = "0.3.0"
-tree-sitter-python = "0.25.0"
 tsrs_ast.workspace = true
 tsrs_core.workspace = true
 tsrs_parser.workspace = true

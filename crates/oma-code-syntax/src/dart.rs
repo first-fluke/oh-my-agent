@@ -1,4 +1,4 @@
-//! What Dart declares.
+//! What Dart declares, in a tree of tree-sitter.
 
 use std::ops::Range;
 
@@ -6,9 +6,14 @@ use oma_code_core::{Flag, SymbolKind};
 use tree_sitter::Node;
 
 use crate::collect::{Collector, Flags, Owner, with};
-use crate::parse::{children, has, named, walk};
+use crate::parse::{self, children, has, named, walk};
 
-pub(crate) fn unit(root: Node, out: &mut Collector) {
+/// Hands in what the text declares, and what the parser did not understand.
+pub(crate) fn read(out: &mut Collector) {
+    parse::read(unit, out);
+}
+
+fn unit(root: Node, out: &mut Collector) {
     for node in named(root) {
         match node.kind() {
             "class_declaration" => class(node, SymbolKind::Class, out),

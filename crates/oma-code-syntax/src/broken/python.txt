@@ -1,0 +1,82 @@
+"""Sells carts."""
+
+import json as reader
+from typing import TYPE_CHECKING, overload
+
+total, sizes = 1, {"small": 1, "large": [1, 2]}
+size: int = sizes["small"]
+type Size = int | str
+
+
+@overload
+def add(one: int) -> int: ...
+@overload
+def add(one: str, *, two: str = "") -> str: ...
+def add(one, two=None):
+    """Adds `one` and
+    `two`.
+    """
+    global size
+
+    def total(three):
+        return f"{one!r:>{size}} and {three}"
+
+    size = lambda other: {"add": other, 'total': (one, two)}
+    with open(one) as file, open(two) as other:
+        text = file.read()
+    return total(text) if one else None
+
+
+class Cart(dict[str, int], metaclass=type):
+    '''A cart.'''
+
+    name: str = "cart"
+    first = last = None
+
+    def __init__(self, size: int = 1, **others: "Cart") -> None:
+        self.size, self.others = size, others
+        for self.one in others:
+            self.total = 1
+        else:
+            self.two: int = 2
+
+    @property
+    def total(self):
+        """
+        The sum.
+        """
+        try:
+            return sum(one.size for one in self if one)
+        except (ValueError, TypeError) as error:
+            raise KeyError("total") from error
+        finally:
+            done = True
+
+    @total.setter
+    def total(self, value): self.last = value
+
+    class Meta:
+        name = "meta"
+
+
+if TYPE_CHECKING:
+    class Shop(Cart): ...
+elif total > 1:
+    Shop = Cart
+else:
+    def Shop(): return Cart
+
+match sizes:
+    case {"small": first, **rest} if first: found = 1
+    case [1, (2 | 3) as second]:
+        found = 2
+    case _: pass
+
+while (size := total): more = '''one
+two'''; less = 1
+
+
+async def load(path, /, one, *many):
+    """Loads."""
+    async with path as self: kept = 1
+    return [one async for one in path]

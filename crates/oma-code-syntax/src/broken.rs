@@ -19,30 +19,40 @@ use crate::outline::Outline;
 
 const SIGNS: &str = "{}()[];,:=<>\"'`";
 
-const WORDS: [&str; 18] = [
+const WORDS: [&str; 27] = [
+    "as",
     "async",
     "case",
     "class",
     "const",
+    "def",
+    "else",
     "export",
     "extends",
     "final",
+    "for",
     "from",
     "function",
     "if",
     "import",
+    "in",
     "interface",
+    "lambda",
     "let",
+    "match",
     "new",
     "return",
     "static",
+    "try",
     "type",
     "void",
+    "with",
 ];
 
 /// Where one of the signs and words stands.
 fn spots(text: &str) -> Vec<Range<usize>> {
-    let is_part = |sign: Option<char>| sign.is_some_and(|sign| sign.is_alphanumeric());
+    let is_part =
+        |sign: Option<char>| sign.is_some_and(|sign| sign.is_alphanumeric() || sign == '_');
     let mut spots = Vec::new();
     for (at, sign) in text.char_indices() {
         let (before, here) = text.split_at(at);
@@ -105,6 +115,7 @@ fn a_declaration_behind_a_sign_that_is_missing() {
         ("a.ts", include_str!("broken/typescript.txt")),
         ("a.js", include_str!("broken/flow.txt")),
         ("a.dart", include_str!("broken/dart.txt")),
+        ("a.py", include_str!("broken/python.txt")),
     ] {
         let path = ProjectPath::new(path).unwrap();
         let all = spots(text).into_iter();
