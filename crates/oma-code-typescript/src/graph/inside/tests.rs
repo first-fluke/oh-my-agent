@@ -8,7 +8,7 @@ use super::*;
 use crate::complete::Complete;
 use crate::config::Configs;
 use crate::disk::Disk;
-use crate::graph::scan;
+use crate::graph::{Edge, scan};
 use crate::own::Own;
 use crate::program::{Checker, Compiler, Level, Project};
 use crate::random::Random;
@@ -458,10 +458,14 @@ import { total } from "../a/subject";
         let mut compiler = Compiler::start(graph.context, disk).unwrap();
         let config: Rc<str> = disk.full(&path("tsconfig.json")).into();
         let all = graph.read_by(Some(&config)).unwrap();
-        let importers = || graph.near(&middle, true).cloned().collect::<Vec<_>>();
+        let importers = || graph.near(&middle);
         let ambient = graph.around(&other).unwrap();
         let before = importers();
-        assert!(before.contains(&last));
+        let edge = Edge {
+            sure: Some(true),
+            ..Edge::default()
+        };
+        assert!(before.contains(&(graph.files.binary_search(&last).unwrap(), edge)));
         graph.release_traversals();
         assert!(graph.orders.borrow().is_empty());
         assert!(graph.near.borrow().is_empty());

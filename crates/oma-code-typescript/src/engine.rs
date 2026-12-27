@@ -202,6 +202,15 @@ pub struct Parsed {
 impl Parsed {
     /// Parses a text by itself, whatever project it belongs to. The path begins at the root in any case.
     pub fn of(path: &str, text: &str) -> Arc<Self> {
+        Self::alone(path, text, true)
+    }
+
+    /// The same without a word about what the names in it mean. That is enough to see what stands at a place.
+    pub fn read(path: &str, text: &str) -> Arc<Self> {
+        Self::alone(path, text, false)
+    }
+
+    fn alone(path: &str, text: &str, is_bound: bool) -> Arc<Self> {
         let path = format!("/{}", path.trim_start_matches('/'));
         let kind = ensure_script_kind_from_file_name(&path);
         let options = SourceFileParseOptions {
@@ -210,15 +219,22 @@ impl Parsed {
             external_module_indicator_options: ExternalModuleIndicatorOptions::default(),
         };
         let parse = || Some(parse_source_file_owned(options, text.to_owned(), kind));
-        Arc::new(Self::new(text.len(), parse).unwrap())
+        Arc::new(Self::new(text.len(), is_bound, parse).unwrap())
     }
 
     /// It has room for what follows from a text of this length. The compiler counts on ten times as much, too.
-    fn new(length: usize, parse: impl FnOnce() -> Option<P<SourceFile>>) -> Option<Self> {
+    /// `is_bound`: does it have to say what the names mean?
+    fn new(
+        length: usize,
+        is_bound: bool,
+        parse: impl FnOnce() -> Option<P<SourceFile>>,
+    ) -> Option<Self> {
         let region = Region::new((10 * length + 4096).min(64 << 20));
         let scope = region.enter();
         let file = parse()?;
-        tsrs_binder::bind_source_file(file);
+        if is_bound {
+            tsrs_binder::bind_source_file(file);
+        }
         drop(scope);
         region.trim();
         Some(Self {
@@ -406,12 +422,12 @@ impl Sources {
     fn parse(&self, options: SourceFileParseOptions) -> Option<Parsed> {
         let kind = ensure_script_kind_from_file_name(&options.file_name);
         if let Some(text) = bundled::embedded_file(&options.file_name) {
-            return Parsed::new(text.len(), || {
+            return Parsed::new(text.len(), true, || {
                 Some(parse_source_file_embedded(options, text, kind))
             });
         }
         let text = self.files.read_file(&options.file_name)?;
-        Parsed::new(text.len(), || {
+        Parsed::new(text.len(), true, || {
             Some(parse_source_file_owned(options, text, kind))
         })
     }
