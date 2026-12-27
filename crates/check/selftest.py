@@ -204,6 +204,7 @@ def needs():
         "a text for people, and something outside": ([python, "crates/README.md", "cli/cli.ts"], ["py"]),
         "what all of them share": ([python, "crates/Cargo.lock"], ["ts", "py", "dart"]),
         "the questions": (["crates/check/expected.json"], ["ts", "py", "dart"]),
+        "one crate, and the measure of what breaks elsewhere": ([python, "crates/check/elsewhere.json", "crates/check/elsewhere_test.py"], ["py"]),
         "the workflow": ([dart, changed.WORKFLOW], ["ts", "py", "dart"]),
         "nobody knows": ([], ["ts", "py", "dart"]),
     }

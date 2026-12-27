@@ -10,10 +10,12 @@ on:
     branches: [main]
     paths:
       - crates/**
+      - "!crates/check/elsewhere*"
       - .github/workflows/code-tool-known.yml
   pull_request:
     paths:
       - crates/**
+      - "!crates/check/elsewhere*"
       - .github/workflows/code-tool-known.yml
   workflow_dispatch:
   # code-tool-release.yml asks the programs that it has built.

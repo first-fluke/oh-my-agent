@@ -691,6 +691,10 @@ that asks the program for them. The workflow `code-tool-known.yml` runs it on Li
 `check/expected.json` says what is not right yet. For a change of only one language's crate it leaves the others out,
 and the name of its last job says which. The program as it is released is asked before a release.
 
+In the same folder, `elsewhere.py` measures [what a change breaks in other files](check/README.md#what-breaks-in-other-files),
+with real commits of public projects and what their own compilers say. It is started by hand, on a computer
+that has the projects. `code-tool.yml` only tries whether it measures right.
+
 The workflow `code-tool-compare.yml` asks who uses random declarations in TypeScript, and compares each answer
 with the complete compiler. It also asks where random names are declared and what is wrong in random files, and
 compares that with TypeScript's language server. For Python it compares each answer with one for which every place

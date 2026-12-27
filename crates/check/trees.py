@@ -110,12 +110,12 @@ def prepare(name, base, folder):
 if os.name == "nt":
     import msvcrt
 
-    def _lock(file):
+    def lock(file):
         msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
 else:
     import fcntl
 
-    def _lock(file):
+    def lock(file):
         fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
@@ -138,7 +138,7 @@ class Tree:
         self.journal.mkdir(parents=True, exist_ok=True)
         self._lock = open(self.journal / "lock", "a")
         try:
-            _lock(self._lock)
+            lock(self._lock)
         except OSError:
             raise SystemExit(f"{self.name} is in use by another run") from None
         if (self.journal / "index.json").is_file():
