@@ -439,10 +439,10 @@ impl Search<'_> {
             }
         }
         let known = (self.asked, &*self.modules);
-        alone::resolve_texts(self.files, known, group, &mut texts, &mut self.uses);
+        alone::resolve(self.files, known, group, &mut texts, &mut self.uses);
         rest.open.extend(texts);
         if is_last {
-            alone::resolve_texts(self.files, known, group, &mut left, &mut self.uses);
+            alone::resolve(self.files, known, group, &mut left, &mut self.uses);
             let missing = group.missing();
             for left in &mut left {
                 if left.why == Why::Untyped

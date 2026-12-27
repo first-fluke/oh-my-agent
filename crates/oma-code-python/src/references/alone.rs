@@ -182,26 +182,40 @@ pub fn told<'f>(
 }
 
 /// An unrelated import or quoted type can require a full search. `ty` can
-/// still leave a qualified name or a lookup on a known module open.
-pub fn resolve_texts<'f>(
+/// still leave a qualified name, a lookup on a known module or a keyword
+/// passed on through another function open.
+pub fn resolve<'f>(
     files: &'f Files<'f>,
     (asked, modules): (&Asked, &[ProjectPath]),
     group: &Group<'f>,
-    texts: &mut Vec<Left>,
+    left: &mut Vec<Left>,
     uses: &mut BTreeSet<Spot>,
 ) {
-    let candidate = |left: &Left| {
-        left.why == super::Why::Text && matches!(left.mention.look, Look::Text | Look::Member)
+    let is_told = LazyCell::new(|| can_be_told(files, asked));
+    let candidate = |left: &Left| match left.mention.look {
+        Look::Text | Look::Member => left.why == super::Why::Text && *is_told,
+        Look::Name
+            if left.why == super::Why::Untyped
+                && (asked.scope == Reach::Parameter || asked.is_member() && *is_told) =>
+        {
+            let tokens = files.tokens(&left.mention.spot.path);
+            tokens.is_ok_and(|tokens| tokens.role_of(left.mention.token) == Role::Argument)
+        }
+        _ => false,
     };
-    if !texts.iter().any(candidate) || !can_be_told(files, asked) {
+    if !left.iter().any(candidate) {
         return;
     }
     let origins = Origins::new(files, Rc::clone(&group.around));
     let judge = Judge::new(asked, modules, &origins);
-    texts.retain(|left| {
+    left.retain(|left| {
+        if !candidate(left) {
+            return true;
+        }
         let one = &left.mention;
-        let read = origins.read(&one.spot.path).filter(|_| candidate(left));
+        let read = origins.read(&one.spot.path);
         let known = read.and_then(|read| match one.look {
+            Look::Name => Some(judge.member(&read, one)),
             Look::Member => Some(judge.verdict(&read, one)),
             _ => judge.in_path(&read, one),
         });
@@ -316,10 +330,22 @@ impl<'q, 'o, 'f> Judge<'q, 'o, 'f> {
                 is_of(value)
             }
             (Look::Name, Role::Argument) if !tokens.in_pattern(token) => {
-                let called = tokens.called(token);
-                called.and_then(|called| {
+                let parameters = match self.asked.scope {
+                    Reach::Parameter => self.asked.declared.as_slice(),
+                    _ => &[],
+                };
+                // At a second call, the class that the function names counts.
+                // The name of the original function need not say which one.
+                let owner = |class: &Spot, forwarded: bool| {
+                    if forwarded {
+                        self.asked.owns(class)
+                    } else {
+                        is_owner(class)
+                    }
+                };
+                tokens.called(token).and_then(|called| {
                     self.values
-                        .is_set_by(read, called, &self.asked.name, is_owner)
+                        .is_given(read, called, &self.asked.name, owner, parameters)
                 })
             }
             // `getattr(cart, "total")`

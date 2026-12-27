@@ -222,7 +222,7 @@ fn parameter(
     let inspected = values.inspected(read, called);
     if let Some(Value::Class(class)) = &inspected
         && asked.is_member()
-        && values.is_set_by(read, called, name, |at| asked.owns(at))? == found
+        && values.is_given(read, called, name, |at, _| asked.owns(at), &[])? == found
     {
         let there = origins.read(&class.path)?;
         let at = there.tokens.source().position(class.offset);
