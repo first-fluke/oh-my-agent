@@ -194,25 +194,56 @@ impl Values<'_, '_> {
             Value::Class(class) => class,
             _ => return None,
         };
-        for class in self.line(&class)?.iter() {
-            let Base::Own(class) = class else {
+        let line = self.line(&class)?;
+        for one in line.iter() {
+            let Base::Own(one) = one else {
                 return None;
             };
             for constructor in ["__init__", "__new__"] {
-                match self.own(class, constructor)?.declared[..] {
-                    [] => {}
-                    [function] => return takes(&*self.origins.read(&class.path)?, function),
-                    _ => return None,
+                let own = self.own(one, constructor)?;
+                if !own.declared.is_empty() {
+                    // More than one when it has several signatures
+                    let read = self.origins.read(&one.path)?;
+                    return own.declared.iter().find_map(|at| takes(&read, *at));
                 }
             }
-            if is_owner(class) {
-                return Some(true);
+            if is_owner(one) {
+                return Some(self.hands_on(&class, name) != Some(true));
             }
-            if !self.own(class, name)?.declared.is_empty() {
+            if !self.own(one, name)?.declared.is_empty() {
                 return Some(false);
             }
         }
         None
+    }
+
+    /// Does a keyword in a call of this class lead to a parameter of its constructor, which can be that of a class above it?
+    /// Nothing when one of these classes can make another constructor.
+    fn hands_on(&self, class: &Spot, name: &str) -> Option<bool> {
+        if !self.makes_itself(class) {
+            return None;
+        }
+        let mut is_taken = None;
+        for class in self.line(class)?.iter() {
+            match class {
+                Base::Own(class) if is_taken.is_none() => {
+                    let own = self.own(class, "__init__")?;
+                    if !own.declared.is_empty() {
+                        // More than one when it has several signatures
+                        let read = self.origins.read(&class.path)?;
+                        let mut own = own.declared.iter();
+                        is_taken = Some(own.any(|at| read.tokens.taking(*at, name).is_some()));
+                    } else if self.has_fields(class)? {
+                        return None;
+                    }
+                }
+                Base::Own(_) => {}
+                // `Exception` makes none for the classes in front of it.
+                Base::Foreign(whole) if is_taken.is_some() && whole.starts_with("builtins.") => {}
+                Base::Foreign(_) => return None,
+            }
+        }
+        is_taken
     }
 
     /// Where a keyword leads: `total` in `Cart(total=1)` to a parameter, or to a field when the constructor is generated.
