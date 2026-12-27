@@ -508,7 +508,8 @@ impl<'a> Need<'a> {
 pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
     let context = world.context;
     let near;
-    let pubspecs: Vec<_> = if world.near.is_empty() {
+    let for_uses = world.near.is_empty();
+    let pubspecs: Vec<_> = if for_uses {
         world
             .files()
             .iter()
@@ -524,6 +525,10 @@ pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
         let says = read(path);
         let value = |key| says.as_ref()?.value(key);
         let name = value("name")?.to_owned();
+        // Only a search for uses needs to know which packages can import which.
+        if !for_uses {
+            return Some((name, None));
+        }
         let overrides = path.folder().join("pubspec_overrides.yaml").ok();
         let overrides = overrides.and_then(|path| read(&path));
         let listed = |says, key| -> Vec<(String, bool)> {
@@ -539,17 +544,20 @@ pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
             listed(&overrides, "dependency_overrides"),
         ];
         let needs = [needs.concat(), listed(&says, "dev_dependencies")];
-        Some((name, needs, says.as_ref().is_some_and(is_published)))
+        Some((name, Some((needs, says.as_ref().is_some_and(is_published)))))
     });
     let mut packages = OwnPackages::default();
     for (path, read) in pubspecs.into_iter().zip(read) {
-        let Some((name, needs, is_published)) = read else {
+        let Some((name, details)) = read else {
             continue;
         };
         let name = world.arena.text(&name);
         let folder = paths::folder(world.own_file(path).path);
         let lib = world.arena.text(&paths::join(folder, "lib"));
         packages.folders.entry(name).or_insert(lib);
+        let Some((needs, is_published)) = details else {
+            continue;
+        };
         let [needs, needs_too] = needs.map(|needs| {
             let needs = needs.into_iter().map(|(name, is_hosted)| Need {
                 name: world.arena.text(&name),

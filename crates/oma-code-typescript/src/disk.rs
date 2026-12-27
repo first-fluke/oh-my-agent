@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use memchr::memrchr;
-use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
+use oma_code_core::{Context, ProjectPath, Refusal, SourceText, parallel};
 use rustc_hash::FxHashMap as HashMap;
 
 use crate::folders::{Folders, Kind};
@@ -168,7 +168,14 @@ impl<'c> Disk<'c> {
     /// The package settings for a question that need not visit every folder.
     pub fn manifests(&self, near: &[ProjectPath]) -> Vec<ProjectPath> {
         let files = self.context.named(&["package.json"], near);
-        files.map(|found| parts(found).0).unwrap_or_default()
+        let files = files.map(|found| parts(found).0).unwrap_or_default();
+        // Looking up a name reads the manifests one after the other. On a new
+        // checkout the wait for the disk can cost more than all the rest.
+        let context = self.context;
+        let _ = parallel(&files, |_, file| {
+            let _ = context.read(file);
+        });
+        files
     }
 
     /// The folder of the project.
