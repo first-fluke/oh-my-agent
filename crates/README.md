@@ -56,6 +56,7 @@ A language fills the trait `Engine` with `references`, `definition`, `diagnostic
 | `unignored_files()` | The same without these. Nobody has to look into folders that Git ignores, and what was built can be most of a project |
 | `named(names, near)` | The files with one of these names, like every `pyproject.toml`, for a question about the files `near`. Nobody looks into every folder for them: Git's index has what somebody has added, and the others are looked for where they can matter |
 | `files_in(folder)`, `lists(path)` | The files in one folder, and whether a single file belongs to the project. Nobody looks into the other folders for that |
+| `project_files_in(folder)` | Like `files_in(folder)` with the declaration files and configs that Git ignores |
 | `index(near)` | The paths in Git's index, for a small part of what a list of all files costs. Some of them can be gone from the disk |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
 | `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |
@@ -573,12 +574,17 @@ of them would cost more than the rest of the answer:
   argument, because a package is not there. The compiler takes the first one that fits. `make(one).total` and
   `make(one).cart.total` are open then. Where the value goes on through a function or a second variable, as in
   `make(one).map((cart) => cart.total)`, the answer says what belongs to the first signature.
+- `diagnostics` in TypeScript can miss an error that only another file introduces. For example, a module can add a
+  required field to an interface with `declare module`. In a large repository the first check takes the imports and the
+  declaration files of the project. It looks for other declarations only if they could explain an error. A new
+  `.d.ts` outside the folders above the file can also be absent from that first check until somebody adds it to Git.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
 - `definition` in Python: the member of the lower class when a value can belong to a class or to one made from it.
   `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` leads to that of `Cart`.
-- `definition` and `diagnostics` in Python: a new `pyproject.toml`, `setup.cfg` or `setup.py` that nobody has added to Git,
+- A new package file that nobody has added to Git can be missing from Python `definition` and `diagnostics`
+  (`pyproject.toml`, `setup.cfg` or `setup.py`) and TypeScript `diagnostics` (`package.json`)
   when it lies in a folder that Git knows already and that is neither above a file of the question nor above or beside
   another package. These questions do not list all files, so nobody comes by it. Then an import from another package does
   not find the modules of this one, until somebody adds the file.

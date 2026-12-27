@@ -68,6 +68,9 @@ pub struct Source {
 
 pub struct Own<'d> {
     disk: &'d Disk<'d>,
+    /// For a question about a few files, look for new packages around them. A search for uses needs the whole list.
+    near: Vec<ProjectPath>,
+    manifests: OnceCell<Vec<ProjectPath>>,
     names: OnceCell<HashMap<String, Vec<String>>>,
     /// The folders of those that have `imports`, for paths like `#inner`.
     importing: OnceCell<Vec<Rc<str>>>,
@@ -161,6 +164,8 @@ impl<'d> Own<'d> {
     pub fn new(disk: &'d Disk<'d>) -> Self {
         Self {
             disk,
+            near: Vec::new(),
+            manifests: OnceCell::new(),
             names: OnceCell::new(),
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
@@ -224,9 +229,21 @@ impl<'d> Own<'d> {
         (!is_installed(to.as_str())).then(|| self.disk.full(&to))
     }
 
+    /// Look for package settings around these files without a list of the whole repository.
+    pub fn near(mut self, files: Vec<ProjectPath>) -> Self {
+        self.near = files;
+        self
+    }
+
     /// Every folder of the repository with a `package.json`.
     fn packages(&self) -> impl Iterator<Item = ProjectPath> {
-        let files = self.disk.files().iter();
+        let files = if self.near.is_empty() {
+            self.disk.files()
+        } else {
+            self.manifests
+                .get_or_init(|| self.disk.manifests(&self.near))
+        };
+        let files = files.iter();
         let packages = files.filter(|path| path.name() == "package.json");
         packages.map(ProjectPath::folder)
     }

@@ -2,7 +2,9 @@
 //!
 //! The compiler gets a config that extends the real one and names only the files of the question. It reads what
 //! they import by itself. What holds in the project without an import comes with them, see `reach.rs`. Nothing
-//! else in the project can change what is wrong in a file, so nobody has to load all of it.
+//! else in the project can change what is wrong in a file. In a large repository the first look takes only
+//! declaration files alongside the imports. When a missing declaration can explain an error, a pass over the
+//! other texts looks for scripts, declarations and imports of packages that make names available to everyone.
 //!
 //! There is one exception: about a file that should not be in the project the compiler complains only once, at the
 //! first import of it. Which one that is depends on all files, so then the whole project is loaded, too.
@@ -55,6 +57,9 @@ const OUT_OF_PLACE: [u32; 2] = [NOT_UNDER_ROOT, NOT_LISTED];
 /// first two are about names that differ in upper and lower case.
 const EXPLAINED: [u32; 4] = [1149, 1261, NOT_UNDER_ROOT, NOT_LISTED];
 
+/// With fewer files it costs less to read the project once than to risk asking the compiler twice.
+const LARGE: usize = 1_000;
+
 /// When no config above a file has it, so many others are asked at most.
 const MOST: usize = 4;
 
@@ -63,7 +68,7 @@ const MOST: usize = 4;
 pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
     let disk = Disk::new(context);
     let mut compiler = Compiler::start(context, &disk)?;
-    let own = Own::new(&disk);
+    let own = Own::new(&disk).near(first.files.clone());
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let statements = Texts::new(context);
     let ways = Ways::new(&disk, &own, &configs, &statements);
@@ -334,10 +339,7 @@ impl<'q> Check<'q> {
         let paths = numbers.iter().map(|number| &self.files[*number]);
         let paths: Vec<_> = paths.collect();
         let key = config.clone().map(|config| (config, is_part));
-        let mut reach = match key.as_ref().and_then(|key| self.reaches.remove(key)) {
-            Some(known) => known,
-            None => self.reach(config.as_deref(), is_part)?,
-        };
+        let known = key.as_ref().and_then(|key| self.reaches.remove(key));
         let near = self.texts.iter().filter(|(_, text)| text.is_some());
         let near = near.map(|(file, _)| file);
         let near = near.filter(|file| self.configs.has(config.as_deref(), file));
@@ -352,6 +354,7 @@ impl<'q> Check<'q> {
             ..Project::default()
         };
         let mut is_one_out = false;
+        let mut parts = Vec::new();
         for (number, path) in numbers.iter().zip(&paths) {
             let full = self.disk.full(path);
             let part = Part::new(path.as_str(), self.sources[number].as_str());
@@ -363,18 +366,7 @@ impl<'q> Check<'q> {
             project
                 .others
                 .extend(self.ways.misspelled(&full, &part.leads));
-            reach.remember(&full, &part);
-        }
-        self.add(&mut project, &reach.added_to()?);
-        self.add(&mut project, reach.speaking());
-        let mut said = ask(compiler, &project, &paths, is_declared)?;
-        let more = explaining(self.context, compiler, &said, &mut reach)?;
-        if !more.is_empty() {
-            self.add(&mut project, &more);
-            said = ask(compiler, &project, &paths, is_declared)?;
-        }
-        if let Some(key) = key {
-            self.reaches.insert(key, reach);
+            parts.push((full, part));
         }
         let configs = self.configs;
         // Nobody says where a file has to lie that no project has.
@@ -382,6 +374,59 @@ impl<'q> Check<'q> {
             NOT_UNDER_ROOT => is_part && !has_no_root,
             NOT_LISTED => is_part && !is_listed(configs, config.as_deref(), one),
             _ => true,
+        };
+        // A script can conflict with another script even when either alone has no errors.
+        // isolatedModules does not make a file a module, and even moduleDetection force
+        // allows explicit additions to another module and declarations for everyone.
+        let ordinary = parts.iter().all(|(_, part)| !part.for_everyone);
+        let first = config
+            .as_deref()
+            .filter(|_| known.is_none() && is_part && ordinary && self.texts.is_empty())
+            .and_then(|config| self.declarations(config, &paths));
+        let mut answer = None;
+        if let Some(files) = first {
+            let mut reach = Reach::new(self.context, self.disk, self.ways, about.clone(), files)?;
+            self.add(&mut project, &reach.added_to()?);
+            self.add(&mut project, reach.speaking());
+            let said = ask(compiler, &project, &paths, is_declared)?;
+            answer = Some(said);
+        }
+        let needs_more =
+            |one: &Finding| one.severity() == Severity::Error && holds(one) && can_change(one);
+        let done = answer.as_ref().is_some_and(|said| {
+            said.iter().all(|one| {
+                one.as_ref()
+                    .is_ok_and(|found| !found.iter().any(needs_more))
+            })
+        });
+        let mut said = match answer {
+            Some(said) if done => said,
+            first => {
+                let mut reach = match known {
+                    Some(known) => known,
+                    None => self.reach(config.as_deref(), is_part, first.is_some())?,
+                };
+                for (full, part) in parts {
+                    reach.remember(&full, &part);
+                }
+                let count = |project: &Project| project.others.len() + project.outside.len();
+                let before = count(&project);
+                self.add(&mut project, &reach.added_to()?);
+                self.add(&mut project, reach.speaking());
+                let mut said = match first.filter(|_| before == count(&project)) {
+                    Some(said) => said,
+                    None => ask(compiler, &project, &paths, is_declared)?,
+                };
+                let more = explaining(self.context, compiler, &said, &mut reach)?;
+                if !more.is_empty() {
+                    self.add(&mut project, &more);
+                    said = ask(compiler, &project, &paths, is_declared)?;
+                }
+                if let Some(key) = key {
+                    self.reaches.insert(key, reach);
+                }
+                said
+            }
         };
         let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
         if is_one_out || said.iter().flatten().flatten().any(is_out) {
@@ -485,20 +530,91 @@ impl<'q> Check<'q> {
         format!("no config has this file, and with the settings of {whose} this is an error")
     }
 
+    /// The declarations in Git, plus new and generated declarations along the way to the files.
+    /// For small projects reading everything costs less than checking twice.
+    fn declarations(&self, config: &str, paths: &[&ProjectPath]) -> Option<Vec<String>> {
+        if let Some(files) = self.disk.listing(self.disk.root()) {
+            let declarations = files
+                .iter()
+                .filter(|path| has_only_declarations(path.as_str()));
+            let files_in_project = declarations
+                .map(|path| self.disk.full(path))
+                .filter(|path| self.configs.contains(config, path));
+            return (files.len() >= LARGE).then(|| files_in_project.collect());
+        }
+        if self.context.is_listed() {
+            return None;
+        }
+        let paths: Vec<_> = paths.iter().copied().cloned().collect();
+        let index = self.context.index(&paths)?;
+        index.paths().nth(LARGE - 1)?;
+        let tracked = index.paths().filter(|path| has_only_declarations(path));
+        let mut files: BTreeSet<_> = tracked.flat_map(ProjectPath::new).collect();
+        let root = self.context.root();
+        let mut seen = BTreeSet::new();
+        for file in paths {
+            let mut folder = file.folder();
+            while seen.insert(folder.clone()) {
+                for entry in std::fs::read_dir(root.absolute(&folder)).ok()? {
+                    let entry = entry.ok()?;
+                    let name = entry.file_name();
+                    if let Some(name) = name.to_str()
+                        && has_only_declarations(name)
+                        && entry.file_type().ok()?.is_file()
+                    {
+                        files.insert(folder.join(name).ok()?);
+                    }
+                }
+                if folder.is_root() {
+                    break;
+                }
+                folder = folder.folder();
+            }
+        }
+        let files = files.iter().map(|file| self.disk.full(file));
+        let belongs =
+            |file: &String| self.configs.contains(config, file) && self.disk.is_file(file);
+        Some(files.filter(belongs).collect())
+    }
+
     /// What holds for everyone in the project with this config. For a file that is no part of it, others that are
     /// none either count, too, when the same config is the nearest: a test knows what the setup of the tests
     /// brings. Without a config nobody knows what belongs together.
-    fn reach(&self, config: Option<&str>, is_part: bool) -> Result<Reach<'q>, Refusal> {
-        let belongs = |file: &&ProjectPath| match config {
+    fn reach(
+        &self,
+        config: Option<&str>,
+        is_part: bool,
+        retry: bool,
+    ) -> Result<Reach<'q>, Refusal> {
+        let belongs = |file: &ProjectPath| match config {
             Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
             Some(config) if is_part => self.configs.contains(config, &self.disk.full(file)),
             Some(_) => self.configs.has(config, file),
             None => false,
         };
-        let files = self.disk.files().iter().filter(belongs);
-        let files = files.map(|file| self.disk.full(file)).collect();
-        let config = config.map(|config| self.configs.read(config));
-        Reach::new(self.context, self.disk, self.ways, config, files)
+        let about = config.map(|config| self.configs.read(config));
+        // The second look needs the other texts in this project, even when they have
+        // not been added to Git yet. Often the project is only one package.
+        let home = about
+            .as_ref()
+            .filter(|about| retry && !self.context.is_listed() && about.lists_only_below_home())
+            .and_then(|about| self.disk.inside(about.home()))
+            .filter(|home| !home.is_root());
+        let files = match home {
+            Some(home) => {
+                let (mut files, _) = crate::parts(self.context.project_files_in(&home)?);
+                files.retain(belongs);
+                files
+            }
+            None => self
+                .disk
+                .files()
+                .iter()
+                .filter(|file| belongs(file))
+                .cloned()
+                .collect(),
+        };
+        Reach::scan(self.context, self.disk, self.ways, about, files)
     }
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {
@@ -549,6 +665,11 @@ impl<'q> Check<'q> {
             ..project.clone()
         }
     }
+}
+
+/// Syntax and project layout do not change when another file adds a name or a type.
+fn can_change(finding: &Finding) -> bool {
+    !matches!(finding.code, 1000..=1199 | NOT_UNDER_ROOT | NOT_LISTED)
 }
 
 /// Does this say that a file is not one of the project, only because the compiler was not told of it?

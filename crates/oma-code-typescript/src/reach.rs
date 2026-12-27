@@ -15,12 +15,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::rc::Rc;
 
-use oma_code_core::{Context, Refusal, parallel_while};
+use oma_code_core::{Context, ProjectPath, Refusal, parallel_while};
 use rustc_hash::FxHashSet as HashSet;
 
 use crate::config::Config;
 use crate::disk::{Disk, bare, folder, join};
 use crate::graph::Part;
+use crate::parts;
 use crate::ways::Ways;
 
 pub struct Reach<'q> {
@@ -52,7 +53,21 @@ impl<'q> Reach<'q> {
         config: Option<Rc<Config>>,
         files: Vec<String>,
     ) -> Result<Self, Refusal> {
-        let mut reach = Self {
+        let mut reach = Self::empty(context, disk, ways, config);
+        for file in &files {
+            reach.is_new(file);
+        }
+        reach.follow_files(files, Vec::new())?;
+        Ok(reach)
+    }
+
+    fn empty(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        ways: &'q Ways<'q>,
+        config: Option<Rc<Config>>,
+    ) -> Self {
+        Self {
             context,
             ways,
             finder: Finder::new(disk, ways, config),
@@ -61,23 +76,69 @@ impl<'q> Reach<'q> {
             edge: Vec::new(),
             speaking: Vec::new(),
             adding: Vec::new(),
-        };
-        for file in &files {
-            reach.is_new(file);
         }
-        let (mut queue, mut packed) = (files, Vec::new());
+    }
+
+    /// As in `new`, but look for declarations and imports in one pass. Only keep texts that
+    /// declare something for everyone. A large project can contain more text than the memory limit.
+    pub fn scan(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        ways: &'q Ways<'q>,
+        config: Option<Rc<Config>>,
+        files: Vec<ProjectPath>,
+    ) -> Result<Self, Refusal> {
+        let mut reach = Self::empty(context, disk, ways, config);
+        for file in &files {
+            reach.is_new(&disk.full(file));
+        }
+        let found = context.scan_files(
+            files,
+            |path, text| Some(Part::new(path.as_str(), text.as_str())),
+            |part| part.for_everyone,
+        )?;
+        let (mut own, mut packed) = (Vec::new(), Vec::new());
+        for (path, part) in parts(found).0 {
+            let file = disk.full(&path);
+            if part.for_everyone {
+                reach.speaking.push(file.clone());
+                reach.remember(&file, &part);
+            }
+            reach.collect(&file, &part, &mut own, &mut packed);
+        }
+        reach.follow_files(own, packed)?;
+        Ok(reach)
+    }
+
+    fn collect(
+        &mut self,
+        file: &str,
+        part: &Part,
+        own: &mut Vec<String>,
+        packed: &mut Vec<String>,
+    ) {
+        for file in self.follow(file, part) {
+            if self.ways.is_own(&file) {
+                own.push(file);
+            } else {
+                packed.push(file);
+            }
+        }
+    }
+
+    fn follow_files(
+        &mut self,
+        mut queue: Vec<String>,
+        mut packed: Vec<String>,
+    ) -> Result<(), Refusal> {
         while !queue.is_empty() {
             let mut own = Vec::new();
-            reach.read(&queue, |reach, file, part| {
-                let found = reach.follow(file, &part).into_iter();
-                let (inside, outside): (Vec<_>, Vec<_>) = found.partition(|file| ways.is_own(file));
-                own.extend(inside);
-                packed.extend(outside);
+            self.read(&queue, |reach, file, part| {
+                reach.collect(file, &part, &mut own, &mut packed);
             })?;
             queue = own;
         }
-        reach.step(&packed)?;
-        Ok(reach)
+        self.step(&packed)
     }
 
     /// The files that declare something for everyone, as far as somebody has looked.
