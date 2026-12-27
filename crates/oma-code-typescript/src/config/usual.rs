@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 
 use super::settings::{self, Object, Settings, Unclear};
 use crate::disk::{self, Disk, folder, join};
+use crate::pinned::Kind;
 
 /// The short path of SvelteKit.
 const LIB: &str = "$lib";
@@ -95,9 +96,7 @@ fn kit(disk: &Disk, app: &str) -> Result<Paths, Unclear> {
 /// Those of Nuxt and WXT, which read their settings with the same loader.
 fn source_and_app(disk: &Disk, app: &str, tool: &str) -> Result<Paths, Unclear> {
     let is_nuxt = tool == "nuxt";
-    // Whatever lies in there has settings of its own, and they count for the app, too.
-    let has_layers = is_nuxt && disk.is_folder(&join(app, "layers"));
-    if has_layers || has_lines(disk, app, tool) {
+    if has_lines(disk, app, tool) {
         return Err(Unclear);
     }
     let names = [
@@ -106,18 +105,22 @@ fn source_and_app(disk: &Disk, app: &str, tool: &str) -> Result<Paths, Unclear> 
         format!(".config/{tool}.config"),
     ];
     let settings = Settings::find(disk, app, &names.each_ref().map(String::as_str))?;
+    let layers = join(app, "layers");
+    let has_layers = is_nuxt && disk.is_folder(&layers);
     let (mut source, mut can_be_new) = (None, false);
     if let Some(settings) = &settings {
         let own = settings.exported(tool)?;
-        let is_other = own.has(leads_on)?
-            || own.inner("dir")?.has(|name| name == "shared")?
-            || renames(own)?
-            || renames(own.inner("nitro")?)?;
-        if is_other {
+        // A local layer can leave all the usual paths alone, but every layer must say so.
+        if has_layers {
+            check_layers(disk, &layers, own, &names.each_ref().map(String::as_str))?;
+        }
+        if changes_paths(own, has_layers)? {
             return Err(Unclear);
         }
         source = own.text("srcDir")?.map(Cow::into_owned);
         can_be_new = own.has(|name| name == "future")?;
+    } else if has_layers {
+        return Err(Unclear);
     }
     let sources = match source {
         Some(folder) => vec![folder],
@@ -130,6 +133,76 @@ fn source_and_app(disk: &Disk, app: &str, tool: &str) -> Result<Paths, Unclear> 
         paths.push((SHARED, vec!["shared".to_owned()]));
     }
     Ok(paths)
+}
+
+fn changes_paths(own: Object, checked_layers: bool) -> Result<bool, Unclear> {
+    Ok(
+        own.has(|name| leads_on(name) && !(checked_layers && name == "extends"))?
+            || own.inner("dir")?.has(|name| name == "shared")?
+            || renames(own)?
+            || renames(own.inner("nitro")?)?,
+    )
+}
+
+/// Only literal children of the local layers folder count. Nuxt can also take a layer that nobody listed.
+fn check_layers(disk: &Disk, layers: &str, own: Object, names: &[&str]) -> Result<(), Unclear> {
+    if std::fs::symlink_metadata(layers)
+        .map_err(|_| Unclear)?
+        .is_symlink()
+    {
+        return Err(Unclear);
+    }
+    let mut children = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(layers).map_err(|_| Unclear)? {
+        let entry = entry.map_err(|_| Unclear)?;
+        let kind = entry.file_type().map_err(|_| Unclear)?;
+        if kind.is_symlink() {
+            return Err(Unclear);
+        }
+        if kind.is_dir() {
+            children.insert(entry.file_name().into_string().map_err(|_| Unclear)?);
+        }
+    }
+    let entries = own.entries()?;
+    let mut lists = entries.iter().filter(|(key, _)| key == "extends");
+    let (_, list) = lists.next().ok_or(Unclear)?;
+    if lists.next().is_some() || list.kind() != Kind::ARRAY_LITERAL_EXPRESSION {
+        return Err(Unclear);
+    }
+    for path in list.children() {
+        if !path.is_quoted() {
+            return Err(Unclear);
+        }
+        let path = path.text();
+        let child = path.strip_prefix("./layers/").ok_or(Unclear)?;
+        if !children.remove(child) {
+            return Err(Unclear);
+        }
+        let folder = join(layers, child);
+        // Nuxt can make a short path inside a layer local to that layer, instead of local to the app.
+        let inside = disk.inside(&folder).ok_or(Unclear)?;
+        for file in disk.files().iter().filter(|file| file.is_within(&inside)) {
+            if matches!(
+                file.extension(),
+                Some("ts" | "js" | "vue" | "tsx" | "jsx" | "mts" | "mjs")
+            ) {
+                let text = disk.text(&disk.full(file)).map_err(|_| Unclear)?;
+                if text.as_str().contains("~/") || text.as_str().contains("@/") {
+                    return Err(Unclear);
+                }
+            }
+        }
+        let config = Settings::find(disk, &folder, names)?.ok_or(Unclear)?;
+        let layer = config.exported("nuxt")?;
+        if has_lines(disk, &folder, "nuxt")
+            || disk.is_folder(&join(&folder, "layers"))
+            || layer.has(|key| matches!(key, "srcDir" | "future"))?
+            || changes_paths(layer, false)?
+        {
+            return Err(Unclear);
+        }
+    }
+    children.is_empty().then_some(()).ok_or(Unclear)
 }
 
 /// Does this entry lead to more settings, or does it move the whole app? `$development` and others like it hold settings
@@ -408,6 +481,53 @@ mod tests {
                 leads(".nuxt", &[("../.nuxtrc", lines)]),
                 expected,
                 "{lines}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_local_layer_can_leave_the_paths_alone() {
+        let main = (
+            "nuxt.config.ts",
+            "export default defineNuxtConfig({ extends: ['./layers/shop'] });",
+        );
+        let file = "layers/shop/nuxt.config.ts";
+        let shop = (
+            file,
+            "import { defineNuxtConfig } from 'nuxt/config'; export default defineNuxtConfig({ css: ['shop.css'] });",
+        );
+        assert_eq!(leads(".nuxt", &[main, shop]), all("nuxt", ""));
+        let extra = ("layers/more/nuxt.config.ts", "export default {};");
+        assert!(leads(".nuxt", &[main, shop, extra]).is_empty());
+        let local = (
+            "layers/shop/app/Item.vue",
+            "<script>import row from '~/cart'</script>",
+        );
+        assert!(leads(".nuxt", &[main, shop, local]).is_empty());
+        for entry in [
+            "srcDir: 'src'",
+            "extends: ['./other']",
+            "alias: { '~': '/other' }",
+            "nitro: { alias: { '@': 'elsewhere' } }",
+            "typescript: { tsConfig: { compilerOptions: { paths: {} } } }",
+            "...more",
+        ] {
+            let config = format!("export default {{ {entry} }}");
+            assert!(
+                leads(".nuxt", &[main, (file, &config)]).is_empty(),
+                "{entry}"
+            );
+        }
+        for path in [
+            "other",
+            "'./layers/missing'",
+            "'./layers/../shop'",
+            "'./layers/shop', 'external'",
+        ] {
+            let config = format!("export default {{ extends: [{path}] }}");
+            assert!(
+                leads(".nuxt", &[("nuxt.config.ts", &config), shop]).is_empty(),
+                "{path}"
             );
         }
     }
