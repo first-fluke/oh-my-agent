@@ -85,3 +85,9 @@ python analysis/asked_again.py --cli old/node_modules/oh-my-agent/bin/cli.js --c
   --work <a new folder outside of any Git checkout> --out <directory>
 python analysis/asked_again.py --table evidence/asked-again          # the tables of the stored answers
 ```
+
+## Once more, with release 29.15.1
+
+Round two ([DESIGN-2.md](DESIGN-2.md)) tests release 29.15.1. The same states go to this release too, by the same rule, so that one newer release stands for both. Two changes since 29.12.1 concern the protocol: the checks decide now before a changed delivered file does (#1729), and a check that failed inside the session of an agent runs once more outside of it (#1735).
+
+**The prediction,** written on 27 December 2026 before this release had been asked about a recorded state: at each of the 344 states, the same decision as from 29.12.1. One thing is new, at S6 on R2. The changed file is an input there, and a delivered file as well. 29.12.1 refused without a check. 29.15.1 runs the two checks first, and `suite` fails. So in the 16 tasks it runs 49 checks for R2 and not 43. For R1, it stays at 45. The second change shows nothing here, because the new receipts are made outside of any agent.
