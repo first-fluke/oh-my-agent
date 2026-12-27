@@ -5,13 +5,14 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-17 · 1 unstarred
+## 2026-12-27 · 1 unstarred
 
-- **@junglua** · Unknown Variable · 1 repos · 0 followers
+- **@einsoft** · Einsoft Microsistemas Integrados · Brazil · 0 repos · 1 followers
+  - Sistemas integrados, automação de processos e aplicações web para empresas. Criadores do Einflow, atendimento com IA no WhatsApp.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1549)
+## Current (1550)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -133,6 +134,7 @@ summaries to spot which persona is churning.
 - @askmetoo — 2026-09-17
 - @asphaltsanai — 2026-06-21
 - @astheboy — 2026-03-16
+- @astronautfa — 2026-12-26
 - @asweeper1 — 2026-11-06
 - @asyncFlow-dad — 2026-04-24
 - @atais — 2026-11-22
@@ -319,6 +321,7 @@ summaries to spot which persona is churning.
 - @dev2l0per — 2026-04-20
 - @devbear0217 — 2026-02-08
 - @devc313 — 2026-02-12
+- @devdevaneios — 2026-02-12
 - @develoger — 2026-07-02
 - @developerkhm — 2026-09-06
 - @devhb — 2026-06-01
@@ -378,7 +381,6 @@ summaries to spot which persona is churning.
 - @egaoneko — 2026-02-13
 - @EhtishamAziz01 — 2026-02-03
 - @eightreal — 2026-07-19
-- @einsoft — 2026-02-12
 - @ejeonghun — 2026-11-12
 - @Eksakarya — 2026-03-18
 - @elaranjo — 2026-02-12
