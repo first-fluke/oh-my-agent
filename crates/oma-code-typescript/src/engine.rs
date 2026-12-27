@@ -26,12 +26,15 @@ use tsrs_compiler::{
 use tsrs_contentmapper::{self as contentmapper, Mapper};
 use tsrs_core::arena::Region;
 use tsrs_core::tspath::Path;
-use tsrs_core::{CheckerLifetime, P, ensure_script_kind_from_file_name, get_checker_lifetime};
+use tsrs_core::{
+    CheckerLifetime, CompilerOptions, P, ensure_script_kind_from_file_name, get_checker_lifetime,
+};
 use tsrs_diagnostics::Message;
 use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
 use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled};
 
+use crate::disk::folder;
 use crate::given::Files;
 
 /// Why a step has no result.
@@ -275,9 +278,7 @@ impl Loaded {
     fn new(sources: &Arc<Sources>, config: &str) -> Result<Self, &'static str> {
         let region = Region::new(64 << 10);
         let scope = region.enter();
-        let (line, _) =
-            get_parsed_command_line_of_config_file(config, None, None, &**sources, None);
-        let line = line.ok_or("the config is not there")?;
+        let line = sources.line(config).ok_or("the config is not there")?;
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
         options.use_source_of_project_reference = true;
@@ -368,7 +369,7 @@ type Ways = Vec<(ExternalModuleIndicatorOptions, Arc<Parsed>)>;
 struct Sources {
     root: String,
     files: Arc<Files>,
-    /// The compiler reads the library, and the configs of other projects, by itself.
+    /// The compiler reads the library by itself.
     theirs: Arc<dyn CompilerHost>,
     parsed: Mutex<HashMap<Path, Ways>>,
     /// Those that the program which is made now has got.
@@ -417,6 +418,16 @@ impl Sources {
             ways.push((wanted, parsed.clone()));
             parsed
         }))
+    }
+
+    /// What a config says, with the paths that count more.
+    fn line(&self, config: &str) -> Option<ParsedCommandLine> {
+        let told = self.files.paths(config).map(|paths| CompilerOptions {
+            paths: Some(paths),
+            paths_base_path: folder(config).unwrap_or_default().to_owned(),
+            ..CompilerOptions::default()
+        });
+        get_parsed_command_line_of_config_file(config, told.as_ref(), None, self, None).0
     }
 
     fn parse(&self, options: SourceFileParseOptions) -> Option<Parsed> {
@@ -482,9 +493,9 @@ impl CompilerHost for Sources {
     fn get_resolved_project_reference(
         &self,
         config: &str,
-        path: Path,
+        _: Path,
     ) -> Option<P<ParsedCommandLine>> {
-        self.theirs.get_resolved_project_reference(config, path)
+        self.line(config).map(P::new)
     }
 }
 

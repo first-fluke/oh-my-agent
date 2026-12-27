@@ -18,11 +18,10 @@ use oma_code_core::{
     Word,
 };
 use rustc_hash::FxHashSet as HashSet;
-use serde_json::{Map, Value};
 
 use crate::alone::{MISTAKE, Past};
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
-use crate::config::{Configs, Paths};
+use crate::config::{Configs, Options, Told};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
@@ -144,7 +143,7 @@ pub(crate) struct Repository<'q> {
     configs: OnceCell<Configs<'q>>,
     graph: OnceCell<Graph<'q>>,
     ways: OnceCell<Ways<'q>>,
-    paths: OnceCell<Paths>,
+    told: OnceCell<Told>,
 }
 
 /// The same, once it is read.
@@ -1008,12 +1007,13 @@ impl<'q> Search<'q> {
     }
 
     /// The options that count more than those that the compiler reads in the config.
-    fn options(&self, around: Around<'q>, config: Option<&str>) -> Map<String, Value> {
+    fn options(&self, around: Around<'q>, config: Option<&str>) -> Options {
         // Where the packages of the repository are. Also the first step needs it: an import leads to a file
         // that is loaded because it has the name.
-        let paths = || around.own.paths(&around.graph.own_paths());
-        let paths = self.known.paths.get_or_init(paths).clone();
-        around.configs.told(config, paths)
+        let told = || Told::new(around.own.paths(&around.graph.own_paths()));
+        around
+            .configs
+            .told(config, self.known.told.get_or_init(told))
     }
 
     /// Finds `new Cart()` and `super()`, also those of classes that take over the constructor.
@@ -1749,5 +1749,42 @@ mod tests {
             ),
         ];
         assert_eq!(follow(&files, &["Cart"]), [(2, true, Level::Files)]);
+    }
+
+    /// The same when a file of another project imports it, where the paths of its own config count.
+    #[test]
+    fn an_own_package_behind_a_file_of_another_project() {
+        let files = [
+            (
+                "packages/cart/src/index.ts",
+                "export interface Cart { total: number }",
+            ),
+            (
+                "packages/cart/package.json",
+                r#"{"name": "@acme/cart", "exports": "./dist/index.js"}"#,
+            ),
+            (
+                "packages/shelf/tsconfig.json",
+                r#"{"compilerOptions": {"paths": {"~/*": ["./src/*"]}}}"#,
+            ),
+            (
+                "packages/shelf/src/index.ts",
+                "import type { Cart } from \"@acme/cart\"; import type { Box } from \"~/box\"; \
+                 export declare const shelf: Box<Cart>;",
+            ),
+            (
+                "packages/shelf/src/box.ts",
+                "export interface Box<T> { inner: T }",
+            ),
+            (
+                "apps/shop/tsconfig.json",
+                r#"{"references": [{"path": "../../packages/shelf"}]}"#,
+            ),
+            (
+                "apps/shop/a.ts",
+                "import { shelf } from \"../../packages/shelf/src\"; shelf.inner.total;",
+            ),
+        ];
+        assert_eq!(follow(&files, &["total"]), [(1, true, Level::Files)]);
     }
 }

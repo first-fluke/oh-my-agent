@@ -370,6 +370,28 @@ fn files_that_no_config_contains() {
     assert_eq!(said, ["2 2322", "2 2339", ""]);
 }
 
+/// The compiler looks at such a file twice, and has to be told both times where the import paths lead.
+#[test]
+fn a_file_that_no_config_contains_with_an_older_compiler() {
+    let project = Folder::new(&[
+        (
+            "node_modules/typescript/package.json",
+            r#"{"version": "5.9.3"}"#,
+        ),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions": {"baseUrl": "src"}, "include": ["src"]}"#,
+        ),
+        ("src/cart.ts", "export const total = 1;\n"),
+        (
+            "test/a.ts",
+            "import { total } from 'cart';\nexport const size: string = total;\n",
+        ),
+    ]);
+    let (said, open) = say(&project, &[("test/a.ts", None)]);
+    assert_eq!((said.join("; "), open.len()), ("2 2322".to_owned(), 0));
+}
+
 /// A project with `flow.ts` does not have a `flow.tsx` beside it: nobody there knows its names. What is wrong
 /// in it depends on the options of that project all the same.
 #[test]

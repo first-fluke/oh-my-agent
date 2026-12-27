@@ -8,7 +8,7 @@ use std::time::Duration;
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
 
 use crate::class::is_made;
-use crate::config::Configs;
+use crate::config::{Configs, Told};
 use crate::disk::Disk;
 use crate::graph::{Graph, is_mixed};
 use crate::kin::home;
@@ -67,8 +67,8 @@ impl<'q> Complete<'q> {
         configs: &Configs,
         graph: &Graph,
     ) -> Self {
-        let paths = own.paths(&graph.own_paths());
-        let options = |config: &str| configs.told(Some(config), paths.clone());
+        let told = Told::new(own.paths(&graph.own_paths()));
+        let options = |config: &str| configs.told(Some(config), &told);
         let projects = configs.projects().into_iter().map(|config| {
             let mut guests: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
             for file in graph.files().iter().filter(|file| !is_mixed(file)) {

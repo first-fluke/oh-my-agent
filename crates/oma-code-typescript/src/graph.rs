@@ -1735,13 +1735,18 @@ impl<'q> Graph<'q> {
         &self.open
     }
 
-    /// The import paths that begin with a package of the repository, without endings, and their files.
+    /// The import paths that begin with a package of the repository, without endings, and the folders with files that have
+    /// them.
     pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
         let own = self.paths.free();
         let own = own.filter(|(spec, _)| self.own.folder(package(spec)).is_some());
         own.map(|(spec, files)| {
-            let files = files.iter().map(|(file, _)| self.files[*file].clone());
-            (spec.to_owned(), files.collect())
+            let files = files.iter().map(|(file, _)| &self.files[*file]);
+            let mut files: Vec<_> = files.collect();
+            // Those of a folder come one after the other.
+            files.dedup_by_key(|file| folder(file.as_str()));
+            let folders = files.into_iter().map(ProjectPath::folder);
+            (spec.to_owned(), folders.collect())
         })
         .collect()
     }
