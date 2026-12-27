@@ -1,0 +1,166 @@
+=== tsconfig.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "allowJs": true,
+    "checkJs": true, "noEmit": true, "jsx": "preserve"
+  },
+  "include": ["src"]
+}
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total use:Row/total use:Low/total use:Line/total
+  add(count: number): void; // is:Cart/add
+}
+export interface Named { label: string } // is:Named/label
+export declare const cart: Cart;
+export const first = cart.total; // use:Cart/total use:Row/total use:Low/total use:Line/total
+=== src/row.ts
+import type { Cart, Named } from "./cart";
+export class Row implements Cart {
+  total = 1; // is:Row/total use:Cart/total use:Low/total other:Line/total
+  add(count: number) { // use:Cart/add for:others
+    this.total += count; // use:Row/total use:Cart/total use:Low/total other:Line/total
+  }
+}
+export class Low extends Row {
+  override total = 2; // is:Low/total use:Row/total use:Cart/total other:Line/total
+}
+export class Labelled implements Named {
+  constructor(public label: string) { // use:Named/label for:others
+    label.trim(); // use:Named/label
+  }
+}
+=== src/line.ts
+import type { Cart } from "./cart";
+export interface Line extends Cart {
+  readonly total: 5; // is:Line/total use:Cart/total other:Row/total other:Low/total
+}
+export const line: Line = {
+  total: 5, // use:Line/total use:Cart/total other:Row/total
+  add() {}, // use:Cart/add
+};
+export type Total = Line["total"]; // use:Line/total use:Cart/total other:Row/total
+=== src/uses.ts
+import { Labelled, Low, Row } from "./row";
+import type { Line } from "./line";
+export const a = new Row().total; // use:Row/total use:Cart/total use:Low/total other:Line/total
+export const b = new Low().total; // use:Low/total use:Row/total use:Cart/total other:Line/total
+export const { total } = new Low(); // use:Low/total use:Row/total use:Cart/total other:Line/total
+export const c = (one: Low | Line) => one.total; // use:Low/total use:Row/total use:Cart/total use:Line/total
+export const d = new Labelled("").label; // use:Named/label
+new Row().add(1); // use:Cart/add
+export const e = new Row()["total"]; // use:Row/total use:Cart/total use:Low/total other:Line/total
+=== src/same.ts
+import type { Cart } from "./cart";
+export class Same {
+  total = 1; // other:Cart/total other:Row/total for:others
+}
+export const same = (one: Same, two: Cart) => one.total; // other:Cart/total other:Row/total
+export class Still { static total = 1; } // other:Cart/total
+=== src/index.ts
+export * from "./cart"; // for:others
+export type { Named as Titled } from "./cart"; // for:others
+=== src/passed.ts
+import type * as shop from "./cart";
+import type { Cart as Shop, Titled } from "./index";
+export class Far implements Shop {
+  get total() { return 1; } // use:Cart/total other:Row/total for:others
+  set total(value: number) {} // use:Cart/total other:Row/total
+  add(count: number): void; // use:Cart/add
+  add(...all: number[]) {} // use:Cart/add
+}
+export const Near = class implements shop.Cart {
+  "total" = 1; // use:Cart/total other:Row/total for:others
+  add = (count: number) => {}; // use:Cart/add
+};
+export const far = new Far().total + new Near().total; // use:Cart/total other:Row/total
+export function inner() {
+  class Inner implements Titled {
+    label = ""; // use:Named/label for:others
+  }
+  return new Inner().label; // use:Named/label
+}
+=== src/above.ts
+export class Base {
+  size = 1; // is:Base/size use:Upper/size
+  run() { return this.size; } // is:Base/run use:Upper/run use:Base/size use:Upper/size
+}
+export abstract class Bare { abstract size: number; } // other:Base/size other:Upper/size
+=== src/upper.ts
+import { Base } from "./above";
+export class Upper extends Base {
+  size = 2; // is:Upper/size use:Base/size
+  run() { // is:Upper/run use:Base/run
+    return super.run(); // use:Base/run other:Upper/run
+  }
+}
+=== src/chain.ts
+export interface Filter {
+  where(one: string): this; // is:Filter/where use:Select/where
+}
+export class Select implements Filter {
+  where(one: string) { return this; } // is:Select/where use:Filter/where
+  left(one: string) { return this; }
+  all() { return [1]; }
+}
+export const found = new Select()
+  // where a call of it follows
+  .where("a") // use:Filter/where use:Select/where
+  // where another one follows
+  .left("b")
+  /* where */ .all();
+=== src/reads.ts
+import type { Base } from "./above";
+export const read = (one: Base) => one.size; // use:Base/size use:Upper/size
+export const ran = (one: Base) => one.run(); // use:Base/run use:Upper/run
+=== src/script.js
+import { Base } from "./above";
+export class Script extends Base {
+  constructor() {
+    super();
+    this.size = 3; // use:Base/size other:Upper/size
+  }
+  run() { return this.size; } // use:Base/run other:Upper/run use:Base/size
+}
+=== src/named.ts
+import type { Cart } from "./cart";
+import { Base } from "./above";
+type Priced = Cart & { note: string };
+export interface Noted extends Priced {
+  total: 1; // more:Cart/total other:Row/total for:others
+}
+export interface Picked extends Pick<Cart, "total"> { // quoted:Cart/total quoted:Row/total quoted:Low/total quoted:Line/total for:others
+  total: 2; // use:Cart/total other:Row/total for:others
+}
+export interface Left extends Omit<Cart, "total"> { // quoted:Cart/total quoted:Row/total quoted:Low/total quoted:Line/total for:others
+  total: string; // other:Cart/total other:Row/total for:others
+}
+export const noted = (one: Noted, two: Picked, three: Left) => [
+  one.total, // more:Cart/total other:Row/total
+  two.total, // use:Cart/total other:Row/total
+  three.total, // other:Cart/total other:Row/total
+];
+const mixed = <T extends new (...all: any[]) => object>(one: T) => class extends one { note = 1; };
+export class Mixed extends mixed(Base) {
+  size = 4; // more:Base/size other:Upper/size
+}
+=== src/plain.ts
+export class Plain {
+  total = 1; // more:Cart/total other:Row/total for:others
+  add(count: number) {} // more:Cart/add
+}
+=== src/adds.ts
+import type { Cart } from "./cart"; // for:others
+declare module "./plain" { // for:others
+  interface Plain extends Cart {} // for:others
+} // for:others
+=== src/plains.ts
+import { Plain } from "./plain";
+export const plain = new Plain().total; // more:Cart/total other:Row/total
+=== src/taken.ts
+import type { Cart, Named } from "./cart";
+import type { Line } from "./line";
+export function take<T extends Line>(one: T) { return one; }
+take({ total: 5, add() {} }); // more:Line/total more:Cart/total more:Cart/add other:Row/total
+export function name<T extends Named>(one: T) { return one; }
+name({ label: "" }); // more:Named/label

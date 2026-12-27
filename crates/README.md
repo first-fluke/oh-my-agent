@@ -264,6 +264,13 @@ files for it. The syntax alone tells it, so it costs next to nothing:
 | `mock` | `mock` | A key of what a test puts in the place of its module |
 | `other` | `use` | None of these, like `</Cart>` or a name in a comment |
 
+In Dart and TypeScript a member belongs to those that it overrides or implements, and to those that override or implement
+it, at any depth, because a call of one can end in the other. All their declarations have the kind `declaration`, and
+their uses count like any other. Two that only override the same third one have nothing to do with each other, although
+TypeScript's own search names them, too, and `super.total()` is no use of the one that calls it. In TypeScript that goes
+by what the compiler takes for a base behind `extends` and `implements`, also by another name or as in
+`Pick<Cart, "total">`, and never by what two types only have in common.
+
 In Python a member belongs to those that it overrides and to those that override it, at any depth, because a call of one
 can end in the other:
 
@@ -530,6 +537,11 @@ of them would cost more than the rest of the answer:
 - `references` in TypeScript: who else describes a module. When a package has a `declare module "*.png"`, too, as Vite and
   Next.js do, or another file has the same `declare module "cart"` without a star, the compiler can take that for an
   import. The answer counts the import as a use all the same.
+- `references` in TypeScript: members that have to do with each other only through a class or an interface of a package or
+  of the standard library. When `Row` and `Line` extend the same class of a package, a call that this package makes of
+  their `run` is not named, and neither is one through a value of its type. The same goes for a class of which nobody
+  knows the base, because the package is not there. Static members belong to nobody else, and without a `total` of its
+  own `class Row extends Basket implements Cart {}` does not bring `Basket.total` and `Cart.total` together.
 - `references` in TypeScript: most names that stand in a text. Those in `Pick<Cart, "total">`, `Omit<Cart, "total">`,
   `"total" in cart` and `vi.spyOn(cart, "total")` count when the type of the cart says so, with `"kind": "text"`, and the
   keys of a mock like `vi.mock("./cart", () => ({ total: … }))` with `"kind": "mock"`. When no type says so, such a text

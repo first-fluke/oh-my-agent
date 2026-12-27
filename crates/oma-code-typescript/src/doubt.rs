@@ -206,7 +206,7 @@ impl Judge<'_> {
                 if let Verdict::Undeclared(names) | Verdict::Unsaid(names) = &*verdict {
                     handles.extend(names.iter().cloned());
                 }
-                let Some(name) = member(&file, at) else {
+                let Some(name) = member(&file, at, self.names.kin.as_ref().map(|_| graph)) else {
                     continue;
                 };
                 // What no module passes on by this name is no property of one, whatever its type is.
@@ -216,7 +216,7 @@ impl Judge<'_> {
             }
         }
         handles.extend(asked.iter().map(|(handle, ..)| handle.clone()));
-        let mut walk = Walk::new(ways);
+        let mut walk = Walk::new(ways).with_kin(self.names.kin.clone());
         walk.go(self.checker, &handles)?;
         for (handle, is_moved, verdict) in asked {
             let behind = walk.behind(&handle);

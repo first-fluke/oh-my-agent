@@ -526,7 +526,7 @@ pub fn given_by<'t>(tree: &'t Tree, subject: &Subject) -> Vec<Node<'t>> {
     export.map_or(Vec::new(), |export| vec![value_in(export)])
 }
 
-fn has_modifier(declared: Node, kind: Kind) -> bool {
+pub fn has_modifier(declared: Node, kind: Kind) -> bool {
     let words = declared.child(Part::Modifiers);
     words.children().any(|word| word.kind() == kind)
 }

@@ -27,12 +27,13 @@ use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
 use crate::graph::{self, Graph, Rivals, Scanned, is_mixed};
-use crate::judge::{Judge, Places, UNSEEN, Verdict, member};
+use crate::judge::{Judge, MADE, Places, UNSEEN, Verdict, member};
+use crate::kin::{can_be_overridden, can_override, declared_by};
 use crate::kind::kind;
 use crate::names::{Finder, Names, Reach, Texts};
 use crate::narrow::Narrowed;
 use crate::own::Own;
-use crate::program::{Checker, Compiler, File, Level, Project};
+use crate::program::{Checker, Compiler, File, Handle, Level, Project};
 use crate::statements::DEFAULT;
 use crate::subject::{Source, Subject, passed_module};
 use crate::tree::Node;
@@ -186,6 +187,8 @@ pub(crate) struct Known {
     open: Vec<Open>,
     /// See [`Judge::unsettled`].
     pub(crate) unsettled: BTreeSet<ProjectPath>,
+    /// The declarations of a member and those that it overrides.
+    above: HashSet<Handle>,
 }
 
 impl Known {
@@ -202,6 +205,7 @@ impl Known {
         self.doubts.extend(other.doubts);
         self.open.extend(other.open);
         self.unsettled.extend(other.unsettled);
+        self.above.extend(other.above);
     }
 
     /// All places of which it is certain that they have to do with it.
@@ -216,7 +220,7 @@ impl Known {
             places.map(move |place| (file.clone(), place))
         });
         for ((file, place), verdict) in places.zip(verdicts) {
-            let is_final = matches!(verdict, Verdict::Undecided(_));
+            let is_final = matches!(verdict, Verdict::Undecided(_) | Verdict::Itself(_));
             let (why, message) = match verdict {
                 Verdict::Use => {
                     self.uses.entry(file).or_default().push(place);
@@ -227,6 +231,13 @@ impl Known {
                     continue;
                 }
                 Verdict::Other | Verdict::Undeclared(_) => continue,
+                Verdict::Itself(itself) => {
+                    self.above.extend(itself.above);
+                    if !itself.is_built {
+                        continue;
+                    }
+                    (Why::Undecided, MADE.into())
+                }
                 Verdict::Unsaid(_) => (Why::Missing, UNSEEN.into()),
                 Verdict::Open(why, message) => (why, message.into()),
                 Verdict::Undecided(message) => (Why::Undecided, message.into()),
@@ -342,11 +353,14 @@ impl<'q> Search<'q> {
         (own, self.known.configs.get_or_init(new))
     }
 
+    /// `itself`: what [`itself`](Self::itself) says.
     fn names(
         &self,
+        compiler: &Compiler,
         around: Around,
         subject: &Subject,
         past: &BTreeSet<ProjectPath>,
+        itself: Option<&Known>,
     ) -> Result<Names, Refusal> {
         if subject.reach == Reach::File {
             return Ok(Names::alone(&subject.file, &subject.name));
@@ -356,7 +370,57 @@ impl<'q> Search<'q> {
             configs: around.configs,
             texts: self.texts,
         };
-        finder.follow(&subject.file, &subject.name, subject.reach, past)
+        let above = itself.map(|itself| &itself.above);
+        let files = above.into_iter().flatten();
+        let files = files.filter_map(|one| compiler.path(one.file()));
+        // Nobody uses what a build makes, see `Judge::is_built`.
+        let files = files.filter(|file| !around.graph.is_made(file)).cloned();
+        let files = files.collect();
+        let names = finder.follow(&subject.file, &subject.name, subject.reach, past, &files)?;
+        Ok(match above {
+            Some(above) => names.with_kin(above.clone(), around.graph),
+            None => names,
+        })
+    }
+
+    /// Looks what a member overrides. Whoever uses one of these can use it, too, so this comes before all other places.
+    /// Nothing when it has nothing to do with any other member.
+    fn itself(
+        &self,
+        compiler: &mut Compiler,
+        around: Around<'q>,
+        subject: &Subject,
+    ) -> Result<Option<Known>, Failure> {
+        if !subject.is_member || subject.reach != Reach::Holders {
+            return Ok(None);
+        }
+        let file = compiler.tree_of(&subject.file)?;
+        let name = file.tree.name_at(subject.end);
+        if !can_be_overridden(name) {
+            return Ok(None);
+        }
+        let mut known = Known::default();
+        if !can_override(declared_by(name), around.graph) {
+            return Ok(Some(known));
+        }
+        let mut names = Names::alone(&subject.file, &subject.name);
+        names.hiding = around.graph.hiding().cloned().collect();
+        if !names.hiding.is_empty() {
+            names.behind_hidden.insert(subject.file.clone());
+        }
+        let names = names.with_kin(HashSet::default(), around.graph);
+        let own = std::iter::once(subject.begin..subject.end).collect();
+        let own = Places::from([(subject.file.clone(), own)]);
+        let narrowed = self.narrowly(compiler, around, subject, &names, &own)?;
+        let left = narrowed.settle(&mut known);
+        let question = Question {
+            around,
+            subject,
+            names: &names,
+            turn: None,
+        };
+        self.decide(compiler, question, Level::Everything, left, &mut known)?;
+        Ok(Some(known))
     }
 
     /// What the file with a declaration says by itself about the places in it.
@@ -509,7 +573,8 @@ impl<'q> Search<'q> {
         }
 
         let around = self.around(compiler)?;
-        let mut names = self.names(around, subject, &past)?;
+        let itself = self.itself(compiler, around, subject)?;
+        let mut names = self.names(compiler, around, subject, &past, itself.as_ref())?;
         let mut wanted = self.places(subject, &names);
         let pages = self.pages(compiler, around, &names, subject)?;
         let mut mixed = pages.open;
@@ -556,6 +621,7 @@ impl<'q> Search<'q> {
             }
             self.decide(compiler, question, first, asked, &mut known)?;
         }
+        known.join(itself.unwrap_or_default());
         known.open.extend(names.open);
         // A place that is open itself can be so because of the config, and then it says why.
         let mut unsettled = std::mem::take(&mut known.unsettled);
@@ -777,7 +843,10 @@ impl<'q> Search<'q> {
         }
         for (path, places) in &open {
             let file = compiler.tree_of(path)?;
-            if places.iter().any(|place| member(&file, place).is_none()) {
+            if places
+                .iter()
+                .any(|place| member(&file, place, None).is_none())
+            {
                 return Ok(None);
             }
         }

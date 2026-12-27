@@ -619,6 +619,11 @@ impl<'q> Compiler<'q> {
         self.disk.full(self.pages.get(path).unwrap_or(path))
     }
 
+    /// The file of the repository with this key.
+    pub fn path(&self, key: &str) -> Option<&ProjectPath> {
+        self.paths.get(key)
+    }
+
     fn key_of(&self, path: &str) -> String {
         key_of(path, self.exact)
     }
@@ -1503,7 +1508,7 @@ impl<'c> Checker<'c> {
 
     /// The file of the repository with this key.
     pub fn path(&self, key: &str) -> Option<&'c ProjectPath> {
-        self.compiler.paths.get(key)
+        self.compiler.path(key)
     }
 
     /// Is this a file of the repository that a program has made? Git ignores it then. Only those with nothing but

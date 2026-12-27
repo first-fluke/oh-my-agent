@@ -14,7 +14,7 @@ export interface Open extends Base { [name: string]: unknown; }
 /** What the first one has hides what the second one has. */
 export interface Both extends Base, Bill {}
 export class Bag extends Basket { [name: string]: unknown; }
-export interface Own extends Base { total: Sum; } // is:Own/total other:Cart/total
+export interface Own extends Base { total: Sum; } // is:Own/total use:Cart/total
 export type Ready = Readonly<Both>;
 export type Copied = { [K in keyof Open]: Open[K] };
 === src/base.ts
@@ -26,7 +26,7 @@ export class Basket { total: Sum = { amount: 1 }; } // is:Basket/total use:Sum/a
 === src/shop.ts
 import type { Bag, Bill, Both, Copied, Open, Own, Ready } from "./cart";
 export interface Shop { loose: Open; both: Both; bag: Bag; own: Own; bill: Bill; inner: { loose: Open }; }
-export interface Made { ready: Ready; copied: Copied; part: Partial<Both>; picked: Pick<Both, "total">; } // quoted:Cart/total for:others
+export interface Made { ready: Ready; copied: Copied; part: Partial<Both>; picked: Pick<Both, "total">; } // quoted:Cart/total quoted:Own/total for:others
 export interface Store { get<K extends keyof Shop>(name: K): Shop[K]; }
 export type At<K extends keyof Shop> = Shop[K];
 export declare const shop: Shop;
@@ -77,7 +77,7 @@ export const fourth = sum(get("bill")).amount; // use:Tax/amount
 === src/others.ts
 import { get, listen, shop } from "./shop";
 export const first = get("bag").total; // use:Basket/total
-export const second = get("own").total; // use:Own/total other:Cart/total
+export const second = get("own").total; // use:Own/total use:Cart/total
 export const third = get("bill").total; // use:Bill/total
 export const fourth = Object.values({ one: shop.both })[0].total; // use:Cart/total
 listen("bag", (one) => one.total); // use:Basket/total

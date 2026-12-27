@@ -13,12 +13,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel};
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::Configs;
 use crate::filled::Filled;
 use crate::graph::{Graph, Modules, given_in, is_mixed};
+use crate::kin::Kin;
 use crate::mixed::other_names;
+use crate::program::Handle;
 use crate::statements::{ALL, DEFAULT, Loaded, Passed, Statements, defaults_in, goes_on};
 
 mod registered;
@@ -149,7 +151,7 @@ pub struct Names {
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
     /// The files that use its module as an object, and all that have one of them somewhere in their chain of imports.
-    holders: BTreeSet<ProjectPath>,
+    holders: Rc<BTreeSet<ProjectPath>>,
     /// The same only in these files. They see something from a file that is not there, and that can use the module
     /// as an object.
     pub behind_lost: BTreeSet<ProjectPath>,
@@ -177,6 +179,8 @@ pub struct Names {
     /// Those of [`files`](Self::files) that see one of them somewhere behind their own imports. Nowhere else a type can
     /// be made of what such an import brings.
     pub behind_hidden: BTreeSet<ProjectPath>,
+    /// What belongs to a member besides itself. Nothing for everything that nobody can override.
+    pub kin: Option<Rc<Kin>>,
 }
 
 impl Names {
@@ -191,7 +195,7 @@ impl Names {
             unimported: BTreeSet::new(),
             pages: HashMap::default(),
             as_property: false,
-            holders: BTreeSet::new(),
+            holders: Rc::default(),
             behind_lost: BTreeSet::new(),
             loads: HashMap::default(),
             foreign: HashMap::default(),
@@ -202,6 +206,7 @@ impl Names {
             gaps: Gaps::new(),
             hiding: BTreeSet::new(),
             behind_hidden: BTreeSet::new(),
+            kin: None,
         }
     }
 
@@ -225,6 +230,25 @@ impl Names {
             self.for_everyone || self.holders.contains(file) || self.supplied.contains(file)
         };
         self.as_property && self.is_public(name) && file.is_none_or(is_near)
+    }
+
+    /// Says what belongs to a member. `above`: its declarations and those that it overrides, if somebody has looked.
+    pub fn with_kin(self, above: HashSet<Handle>, graph: &Graph) -> Self {
+        let name = self.public.iter().next().cloned().unwrap_or_default();
+        let is_known = !self.through.files().is_empty() && !self.for_everyone;
+        let reach = is_known.then(|| self.holders.clone());
+        let added = reach.as_ref().map(|reach| graph.based_by(reach));
+        let kin = Kin {
+            name,
+            above,
+            reach,
+            added: added.unwrap_or_default(),
+            hiding: self.hiding.clone(),
+        };
+        Self {
+            kin: Some(Rc::new(kin)),
+            ..self
+        }
     }
 
     /// Can this module have at hand a module with the symbol, as an object?
@@ -268,7 +292,8 @@ pub struct Finder<'q> {
 }
 
 impl Finder<'_> {
-    /// Follows a symbol that is declared in `file`. `past`: the files that get past `private`.
+    /// Follows a symbol that is declared in `file`. `past`: the files that get past `private`. `above`: those with the
+    /// members that this one overrides. Whoever has one of these can have this one, too.
     ///
     /// # Errors
     /// The question is over.
@@ -278,6 +303,7 @@ impl Finder<'_> {
         name: &str,
         who: Reach,
         past: &BTreeSet<ProjectPath>,
+        above: &BTreeSet<ProjectPath>,
     ) -> Result<Names, Refusal> {
         let mut names = Names::alone(file, name);
         names.as_property = matches!(who, Reach::Holders | Reach::Private);
@@ -288,6 +314,10 @@ impl Finder<'_> {
                 .insert(file.clone(), BTreeSet::from([name.to_owned()]));
         }
         self.graph.add(file, &mut names.through);
+        for file in above {
+            self.graph.add(file, &mut names.through);
+            names.files.insert(file.clone());
+        }
         match who {
             Reach::File => {}
             Reach::Importers | Reach::Renamed => self.pass_on(&mut names, file, name)?,
@@ -381,7 +411,7 @@ impl Finder<'_> {
         names.files.extend(sight.with_name(names, None)?);
         self.supply_values(names, &sight.reach);
         self.register(names, &sight.reach);
-        names.holders = sight.reach;
+        names.holders = Rc::new(sight.reach);
         Ok(())
     }
 
@@ -501,8 +531,9 @@ impl Finder<'_> {
                 }
             }
         }
-        names.holders = sight.reach;
-        names.holders.extend(takers);
+        let mut holders = sight.reach;
+        holders.extend(takers);
+        names.holders = Rc::new(holders);
         Ok(())
     }
 
@@ -956,7 +987,9 @@ mod tests {
         let file = ProjectPath::new(files[0].0).unwrap();
         let past = crate::alone::past(&context, name).unwrap();
         let past = parts(past).0.into_iter().map(|(file, _)| file).collect();
-        let names = finder.follow(&file, name, who, &past).unwrap();
+        let names = finder
+            .follow(&file, name, who, &past, &BTreeSet::new())
+            .unwrap();
         let show = |file: &ProjectPath| {
             let names = names.of(file).into_iter().collect::<Vec<_>>();
             format!("{file}: {}", names.join(" "))

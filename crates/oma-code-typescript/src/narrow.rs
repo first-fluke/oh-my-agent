@@ -183,7 +183,9 @@ impl<'q> Narrow<'_, 'q> {
         let new = |part| {
             (
                 part,
-                Walk::new(self.around.ways).at_most(MOST_STEPS, MOST_OUTSIDE),
+                Walk::new(self.around.ways)
+                    .with_kin(self.names.kin.clone())
+                    .at_most(MOST_STEPS, MOST_OUTSIDE),
             )
         };
         let mut loaded: Vec<_> = parts.into_iter().map(new).collect();
@@ -230,6 +232,12 @@ impl<'q> Narrow<'_, 'q> {
         Ok(left)
     }
 
+    /// Where the walk has to begin for each of these places.
+    fn members(&self, checker: Checker, places: &Places) -> Result<Vec<Option<Handle>>, Refusal> {
+        let kin = self.names.kin.as_ref();
+        members(checker, places, kin.map(|_| self.around.graph))
+    }
+
     /// Finds out what is on the way to the places of a part, and adds what can be loaded of it.
     fn walked(
         &self,
@@ -239,7 +247,8 @@ impl<'q> Narrow<'_, 'q> {
         walk: &mut Walk,
         all: &mut Narrowed,
     ) -> Result<Next, Refusal> {
-        let members = members(checker, &part.places)?.into_iter().flatten();
+        let members = self.members(checker, &part.places)?;
+        let members = members.into_iter().flatten();
         let members: Vec<_> = members.chain(part.keys.iter().cloned()).collect();
         walk.go(checker, &members)?;
         if let Some(parts) = self.grown(part, walk, all)? {
@@ -415,7 +424,7 @@ impl<'q> Narrow<'_, 'q> {
             return Ok(());
         };
         let mut verdicts = judge.verdicts(&part.places)?;
-        let members = members(checker, &part.places)?;
+        let members = self.members(checker, &part.places)?;
         let keys: Vec<_> = verdicts.iter().map(Verdict::keys).collect();
         let keys: Vec<Vec<_>> = keys.into_iter().map(<[_]>::to_vec).collect();
         // Most of them are places themselves.
@@ -590,7 +599,9 @@ fn is_long(walk: &Walk, added: usize) -> bool {
 /// Leaves a verdict only when nothing is missing that can change it.
 fn settle(verdict: &mut Verdict, behind: &Behind, walk: &Walk) {
     let is_certain = match verdict {
-        Verdict::Use | Verdict::Named(_) | Verdict::Undecided(_) => behind.is_certain(),
+        Verdict::Use | Verdict::Named(_) | Verdict::Undecided(_) | Verdict::Itself(_) => {
+            behind.is_certain()
+        }
         Verdict::Other | Verdict::Undeclared(_) => {
             let mut keys = verdict.keys().iter();
             behind.is_certain() && keys.all(|key| walk.behind(key).is_undeclared())

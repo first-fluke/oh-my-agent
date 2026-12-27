@@ -6,6 +6,7 @@ mod calls;
 mod forms;
 mod found;
 mod joined;
+mod kin;
 mod picked;
 
 use calculated::is_calculated;
@@ -125,6 +126,7 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
         }
         Step::Calculated(_) => look.calculated(node)?,
         Step::Constant(_) => look.constant(node)?,
+        Step::Kin(_) => look.kin(node)?,
         // These are for `Walk::branch`.
         Step::Branch(_) => {}
     }
@@ -264,16 +266,21 @@ impl<'l> Look<'l, '_> {
                 if is_by_index(symbol.as_ref()) {
                     self.choose(Choice::Here);
                 }
+                self.belong(&symbol)?;
                 self.meant(symbol.as_ref())?;
             }
             Role::Indexed(type_) => {
                 self.names(type_);
-                self.typed(self.checker.type_at(self.file, type_)?.as_ref())?;
+                let of = self.checker.type_at(self.file, type_)?;
+                self.typed(of.as_ref())?;
+                self.belong_in(of, &name.text())?;
             }
             Role::Told(of) => {
                 self.names(of);
-                self.typed(self.checker.type_at(self.file, of)?.as_ref())?;
+                let type_ = self.checker.type_at(self.file, of)?;
+                self.typed(type_.as_ref())?;
                 self.narrowed(of, None)?;
+                self.belong_in(type_, &name.text())?;
             }
             Role::Attribute(attributes) => {
                 self.tag(attributes.parent())?;
@@ -286,6 +293,7 @@ impl<'l> Look<'l, '_> {
                 self.typed(type_.as_ref())?;
                 let found = self.checker.declared_in(type_, &name.text())?;
                 self.narrowed(taken_apart(pattern), Some((&name.text(), &found)))?;
+                self.belong(&found)?;
                 self.meant_all(&found)?;
             }
             Role::Key(object) => {
@@ -305,6 +313,7 @@ impl<'l> Look<'l, '_> {
             }
             Role::Name => {
                 let symbol = self.checker.symbol_at(self.file, name.end() - 1)?;
+                self.belong(&symbol)?;
                 if self.target(symbol, name)?.is_some()
                     && name.parent().child(Part::TagName) == name
                     && is_element(name)
@@ -411,6 +420,7 @@ impl<'l> Look<'l, '_> {
         self.typed(type_.as_ref())?;
         let found = self.checker.declared_in(type_.clone(), name)?;
         self.parted(object, type_.as_ref(), name, &found)?;
+        self.belong_by_key(object, name, &found, type_.as_ref())?;
         Ok(found)
     }
 
@@ -472,8 +482,7 @@ impl<'l> Look<'l, '_> {
         Ok(is_known(types[0].as_ref()) && types.iter().all(|one| *one == types[0]))
     }
 
-    /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
-    /// itself. What it should be is what the compiler proposes there.
+    /// Goes on at what the compiler proposes for a key, see [`suggested`](Self::suggested).
     fn proposed(
         &mut self,
         object: Node<'l>,
@@ -481,33 +490,48 @@ impl<'l> Look<'l, '_> {
         found: &[Symbol],
         expected: Option<&Type>,
     ) -> Reply<()> {
+        let Some(suggested) = self.suggested(object, name, found, expected)? else {
+            self.seen.lacks.push(Lack::Unknown);
+            return Ok(());
+        };
+        for one in &suggested {
+            self.declarations(one, false)?;
+        }
+        Ok(())
+    }
+
+    /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
+    /// itself. What it should be is what the compiler proposes there. Nothing when it does not know that.
+    fn suggested(
+        &self,
+        object: Node<'l>,
+        name: &str,
+        found: &[Symbol],
+        expected: Option<&Type>,
+    ) -> Reply<Option<Vec<Symbol>>> {
         let mut entries = object.children();
         let Some(entry) = entries.find(|entry| bare_key(*entry).text() == name) else {
-            return Ok(());
+            return Ok(Some(Vec::new()));
         };
         let itself = self.at(entry);
         let mut found = found.iter().flat_map(|one| &one.declarations);
         if !found.all(|one| *one == itself) {
-            return Ok(());
+            return Ok(Some(Vec::new()));
         }
         let Some(fits) = self.checker.fits(self.file, entry, expected, None)? else {
-            return Ok(());
+            return Ok(Some(Vec::new()));
         };
-        for fit in &fits {
-            self.declarations(&fit.property, false)?;
-        }
         if !fits.is_empty() || expected.is_none() {
-            return Ok(());
+            return Ok(Some(fits.into_iter().map(|fit| fit.property).collect()));
         }
-        match self.checker.proposed(self.file, bare_key(entry))? {
+        Ok(match self.checker.proposed(self.file, bare_key(entry))? {
             Proposed::By(mut proposed) => {
                 proposed.declarations.retain(|one| *one != itself);
-                self.declarations(&proposed, false)?;
+                Some(vec![proposed])
             }
-            Proposed::Unknown => self.seen.lacks.push(Lack::Unknown),
-            Proposed::No => {}
-        }
-        Ok(())
+            Proposed::Unknown => None,
+            Proposed::No => Some(Vec::new()),
+        })
     }
 
     /// A property can be declared by a key. That means something else in turn.

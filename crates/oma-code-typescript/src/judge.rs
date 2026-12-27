@@ -5,20 +5,22 @@
 //! says these types, too. Nothing here repeats a rule of its type system, and when it does not know a type,
 //! the place stays open. Then more has to be loaded, or the answer names the place.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::ops::Range;
+use std::rc::Rc;
 
 use oma_code_core::{ProjectPath, Refusal, UseKind, Why};
-use rustc_hash::FxHashSet as HashSet;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_function, is_of_element, unknown};
 use crate::filled::Filled;
-use crate::graph::is_script;
+use crate::graph::{Graph, is_script};
 use crate::inferred::is_beside;
+use crate::kin::{Kin, can_override, declared_by, home};
 use crate::names::{Names, Reach};
 use crate::own::is_output;
 use crate::pinned::{Kind, Part, symbols, types};
@@ -76,6 +78,17 @@ pub enum Verdict {
     Undecided(&'static str),
     /// The compiler fails at this place, and says why.
     Failed(String),
+    /// It is the declaration that somebody asks about.
+    Itself(Itself),
+}
+
+/// A member and what it overrides.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Itself {
+    /// Its declarations, and those in the repository that it overrides or implements.
+    pub above: Vec<Handle>,
+    /// One of these stands in a built file, and nothing says from what that was made.
+    pub is_built: bool,
 }
 
 impl Verdict {
@@ -159,28 +172,41 @@ pub struct Judge<'q> {
     is_import: bool,
     found: OnceCell<HashSet<Handle>>,
     unseens: Unseens,
+    /// What the members with its name override, once somebody has asked for it.
+    overridden: RefCell<HashMap<Handle, Rc<[Handle]>>>,
 }
 
-/// The names of members at these places; nothing for a name that means the same whatever types there are.
+/// The names of members at these places; nothing for a name that means the same whatever types there are. `graph`: see
+/// [`member`].
 ///
 /// # Errors
 /// The question is over.
-pub fn members(checker: Checker, places: &Places) -> Result<Vec<Option<Handle>>, Refusal> {
+pub fn members(
+    checker: Checker,
+    places: &Places,
+    graph: Option<&Graph>,
+) -> Result<Vec<Option<Handle>>, Refusal> {
     let mut members = Vec::new();
     for (file, places) in places {
         let file = checker.find(|| checker.file(file))?;
         members.extend(places.iter().map(|place| {
             let file = file.as_ref().ok()?;
-            Some(Handle::new(file, member(file, place)?))
+            Some(Handle::new(file, member(file, place, graph)?))
         }));
     }
     Ok(members)
 }
 
-/// The same for one place.
-pub fn member<'f>(file: &'f File, place: &Range<u32>) -> Option<Node<'f>> {
+/// The same for one place. `graph`: it counts what overrides the symbol. For `total` in
+/// `class Row implements Cart { total = 1 }` the type behind `implements` says that.
+pub fn member<'f>(file: &'f File, place: &Range<u32>, graph: Option<&Graph>) -> Option<Node<'f>> {
     let name = file.tree.name_at(place.end);
-    let is_member = !name.is_missing() && !matches!(Role::of(name), Role::Name | Role::Value);
+    let is_member = match Role::of(name) {
+        _ if name.is_missing() => false,
+        Role::Name => graph.is_some_and(|graph| can_override(declared_by(name), graph)),
+        Role::Value => false,
+        _ => true,
+    };
     is_member.then_some(name)
 }
 
@@ -233,6 +259,7 @@ impl<'q> Judge<'q> {
             is_import,
             found: OnceCell::new(),
             unseens: Unseens::default(),
+            overridden: RefCell::default(),
         }))
     }
 
@@ -316,7 +343,11 @@ impl<'q> Judge<'q> {
             let is_near = self.names.behind_hidden.contains(file);
             let can_count = is_near || self.names.gaps.contains_key(file);
             for (place, verdict) in places.iter().zip(all.by_ref()) {
-                if can_count && matches!(verdict, Verdict::Other | Verdict::Undeclared(_)) {
+                let is_no_use = matches!(
+                    verdict,
+                    Verdict::Other | Verdict::Undeclared(_) | Verdict::Itself(_)
+                );
+                if can_count && is_no_use {
                     asked.push((file, place.end, verdict));
                 }
             }
@@ -353,7 +384,7 @@ impl<'q> Judge<'q> {
         let walk = match walk {
             Some(walk) => walk,
             None => {
-                let mut walk = Walk::new(ways);
+                let mut walk = Walk::new(ways).with_kin(self.names.kin.clone());
                 let keys = keys.iter().map(|(_, key)| key.clone());
                 let all: Vec<_> = members.iter().cloned().chain(keys).collect();
                 walk.go(self.checker, &all)?;
@@ -403,6 +434,11 @@ impl<'q> Judge<'q> {
             return Ok(Settled::No);
         }
         if role == Role::Name {
+            let graph = self.around.map(|around| around.graph);
+            let graph = graph.filter(|_| self.names.kin.is_some());
+            if graph.is_some_and(|graph| can_override(declared_by(name), graph)) {
+                return Ok(Settled::Behind(Handle::new(&file, name)));
+            }
             let symbol = || self.checker.symbol_at(&file, end - 1);
             let is_certain = !has_gap || self.is_certain(&file, name, symbol()?)?;
             return Ok(if is_certain {
@@ -527,6 +563,9 @@ impl<'q> Judge<'q> {
     }
 
     fn look(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
+        if self.names.kin.is_some() && *file == self.subject.file && end == self.subject.end {
+            return Ok(Verdict::Itself(self.asked()?));
+        }
         let mut loads = self.names.loads.get(file).into_iter().flatten();
         if let Some(load) = loads.find(|load| load.path.end == end) {
             return self.loaded(&*self.checker.file(file)?, load);
@@ -544,15 +583,25 @@ impl<'q> Judge<'q> {
     }
 
     fn decided(&self, file: &ProjectPath, end: u32, symbol: Option<&Symbol>) -> Reply<Verdict> {
+        let own = self.checker.file(file)?;
+        let name = own.tree.name_at(end);
+        if name.is_missing() {
+            // A comment, a text, or a word of the language. For one in a comment the compiler says what the code around it
+            // means: in front of `.total` that is the total.
+            return Ok(Verdict::Other);
+        }
         let symbol = symbol.filter(|symbol| !symbol.is_made_up());
         if (symbol.is_none() || !self.is_complete) && self.can_be_element(file, end)? {
             let message = "it is not known which elements a tag can name here";
             return Ok(Verdict::Open(Why::Missing, message));
         }
         if let Some(symbol) = symbol
-            && self.is_it(symbol)
+            && self.is_it(symbol)?
         {
-            return Ok(self.unless_shared(symbol));
+            return match self.is_only_above(file, end, symbol)? {
+                true => Ok(Verdict::Other),
+                false => self.unless_shared(symbol),
+            };
         }
         if self.is_lost && self.can_be_joined(file, end, symbol)? {
             let message = "several files add something to a package here, and that is not loaded";
@@ -563,12 +612,11 @@ impl<'q> Judge<'q> {
                 if let Some(target) = self.behind(symbol)? {
                     return self.meant(&target, &mut Vec::new());
                 }
-            } else if self.is_built(symbol) {
+            } else if self.is_built(symbol)? {
                 return Ok(BUILT);
             } else if let Some(verdict) = self.by_type(symbol, &mut Vec::new())? {
-                let own = self.checker.file(file)?;
                 // Where it is declared it only gets the name.
-                let declared = Handle::new(&own, own.tree.name_at(end).parent());
+                let declared = Handle::new(&own, name.parent());
                 return Ok(match symbol.declarations.contains(&declared) {
                     true => Verdict::Other,
                     false => verdict,
@@ -580,15 +628,9 @@ impl<'q> Judge<'q> {
                 return Ok(Verdict::Other);
             }
         }
-        let file = self.checker.file(file)?;
-        let name = file.tree.name_at(end);
-        if name.is_missing() {
-            // A comment, a text, or a word of the language.
-            return Ok(Verdict::Other);
-        }
-        let verdict = self.follow(&file, name, symbol)?;
+        let verdict = self.follow(&own, name, symbol)?;
         Ok(
-            match verdict != Verdict::Use && self.is_mocked(&file, name) {
+            match verdict != Verdict::Use && self.is_mocked(&own, name) {
                 true => Verdict::Named(UseKind::Mock),
                 false => verdict,
             },
@@ -625,20 +667,103 @@ impl<'q> Judge<'q> {
         Ok(!declarations.is_empty())
     }
 
-    /// Has this symbol a declaration of ours?
-    pub(crate) fn is_it(&self, symbol: &Symbol) -> bool {
-        let mut declarations = symbol.declarations.iter();
-        declarations.any(|one| self.declarations.contains(one))
+    /// Has this symbol a declaration of ours, or one that belongs to it?
+    pub(crate) fn is_it(&self, symbol: &Symbol) -> Reply<bool> {
+        for one in &symbol.declarations {
+            if self.belongs(one)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Is this declaration ours, or one that it overrides, or one that overrides it?
+    fn belongs(&self, declaration: &Handle) -> Reply<bool> {
+        if self.declarations.contains(declaration) {
+            return Ok(true);
+        }
+        let Some(kin) = &self.names.kin else {
+            return Ok(false);
+        };
+        if kin.above.contains(declaration) {
+            return Ok(true);
+        }
+        let upper = self.overridden(declaration)?;
+        Ok(upper.iter().any(|one| self.declarations.contains(one)))
+    }
+
+    /// The members that this one overrides. Nothing where none of them can be ours.
+    fn overridden(&self, declaration: &Handle) -> Reply<Rc<[Handle]>> {
+        if let Some(known) = self.overridden.borrow().get(declaration) {
+            return Ok(known.clone());
+        }
+        let file = self.checker.file_by(declaration.file())?;
+        let type_ = home(file.node(declaration));
+        let can_be_made = |kin: &Rc<Kin>| self.checker.can_be_made(&file, type_, kin);
+        let found = match !type_.is_missing() && self.names.kin.as_ref().is_some_and(can_be_made) {
+            true => self.checker.overridden(declaration, &self.subject.name)?,
+            false => Vec::new(),
+        };
+        let found: Rc<[_]> = found.into();
+        let mut known = self.overridden.borrow_mut();
+        known.insert(declaration.clone(), found.clone());
+        Ok(found)
+    }
+
+    /// What is there to say about the declaration itself?
+    fn asked(&self) -> Reply<Itself> {
+        let mut above: Vec<_> = self.declarations.iter().cloned().collect();
+        let mut is_built = false;
+        let graph = self.around.map(|around| around.graph);
+        for one in &self.declarations {
+            for upper in &*self.overridden(one)? {
+                let file = upper.file();
+                let is_made = self.checker.is_made(file);
+                is_built |= is_made && graph.is_some_and(|graph| graph.is_product_of(file, None));
+                let is_ours = is_made || self.checker.path(file).is_some();
+                if is_ours && !above.contains(upper) {
+                    above.push(upper.clone());
+                }
+            }
+        }
+        Ok(Itself { above, is_built })
+    }
+
+    /// `super.total()` means just what it says: the one above, and never one that overrides that.
+    fn is_only_above(&self, file: &ProjectPath, end: u32, symbol: &Symbol) -> Reply<bool> {
+        let above = self.names.kin.as_ref().map(|kin| &kin.above);
+        let is_above = |one: &Handle| {
+            let is_known = above.is_some_and(|above| above.contains(one));
+            is_known && !self.declarations.contains(one)
+        };
+        if !symbol.declarations.iter().all(is_above) {
+            return Ok(false);
+        }
+        let file = self.checker.file(file)?;
+        Ok(match Role::of(file.tree.name_at(end)) {
+            Role::Property(of) => of.kind() == Kind::SUPER_KEYWORD,
+            _ => false,
+        })
     }
 
     /// Does it stand in a built file? The symbol can be what that was made from. A build makes scripts and declarations.
     /// All other files that Git ignores are source, too: a program has written them, but not from ours.
-    fn is_built(&self, symbol: &Symbol) -> bool {
+    fn is_built(&self, symbol: &Symbol) -> Reply<bool> {
         let is_product = |file: &str| is_script(file) || is_declaration(file);
         let is_built = |file: &str| {
             is_product(file) && self.checker.is_made(file) && self.can_be_made_from_it(file)
         };
-        symbol.declarations.iter().any(|one| is_built(one.file()))
+        for one in &symbol.declarations {
+            if is_built(one.file()) {
+                return Ok(true);
+            }
+            // It can override what was made from the symbol.
+            let has_kin = self.names.kin.is_some() && !self.declarations.is_empty();
+            if has_kin && self.overridden(one)?.iter().any(|one| is_built(one.file())) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Can a build have put a copy of the symbol into this file? Bundlers copy what they take from other packages, too.
@@ -658,29 +783,34 @@ impl<'q> Judge<'q> {
             }
             false => graph.homes(self.names.through.files()),
         });
-        is_output(file, built) || graph.is_product_of(file, copying)
+        is_output(file, built) || graph.is_product_of(file, Some(copying))
     }
 
-    fn is_shared(&self, symbol: &Symbol) -> bool {
-        let mut declarations = symbol.declarations.iter();
-        declarations.any(|one| !self.declarations.contains(one))
+    fn is_shared(&self, symbol: &Symbol) -> Reply<bool> {
+        for one in &symbol.declarations {
+            if !self.belongs(one)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// `pet.name` with a `Cat | Dog` in front is the member of both. As long as something is missing, one of
     /// them can be there by mistake.
-    fn unless_shared(&self, symbol: &Symbol) -> Verdict {
-        if self.subject.is_member && !self.is_complete && self.is_shared(symbol) {
-            return SHARED;
-        }
-        Verdict::Use
+    fn unless_shared(&self, symbol: &Symbol) -> Reply<Verdict> {
+        let can_be_other = self.subject.is_member && !self.is_complete;
+        Ok(match can_be_other && self.is_shared(symbol)? {
+            true => SHARED,
+            false => Verdict::Use,
+        })
     }
 
     /// What the symbol of a name means. An import means what it leads to, and a key of `module.exports = { close }` means
     /// its value, in this module and in all others behind it: `const { close } = require("./shop")` and
     /// `module.exports = { close }` once more. `way`: the declarations from which it has already gone on.
     fn meant(&self, symbol: &Symbol, way: &mut Vec<Handle>) -> Reply<Verdict> {
-        if self.is_it(symbol) {
-            return Ok(self.unless_shared(symbol));
+        if self.is_it(symbol)? {
+            return self.unless_shared(symbol);
         }
         if symbol.flags.has(symbols::ALIAS) {
             if symbol.declarations.iter().any(|one| way.contains(one)) {
@@ -708,7 +838,7 @@ impl<'q> Judge<'q> {
                 return Ok(Verdict::Use);
             }
         }
-        Ok(if self.is_built(symbol) {
+        Ok(if self.is_built(symbol)? {
             BUILT
         } else {
             Verdict::Other
@@ -959,19 +1089,19 @@ impl<'q> Judge<'q> {
             let Some(found) = self.checker.property(part, &text)? else {
                 return Ok(None);
             };
-            let unseen = match self.is_it(&found) || !found.is_combined() {
+            let unseen = match !found.is_combined() || self.is_it(&found)? {
                 true => None,
                 false => self.unseens.why(self.checker, &text, part)?,
             };
             Ok(Some((found, unseen)))
         };
         for (found, unseen) in self.checker.each(of, property)? {
-            if self.is_it(&found) {
+            if self.is_it(&found)? {
                 ours = true;
-                others |= of.flags.has(types::UNION) && self.is_shared(&found);
+                others |= of.flags.has(types::UNION) && self.is_shared(&found)?;
             } else {
                 others = true;
-                if self.is_built(&found) {
+                if self.is_built(&found)? {
                     open = Some(BUILT);
                 } else if let Some(verdict) = self.unresolved(&found)? {
                     open = Some(verdict);
@@ -1228,14 +1358,16 @@ impl<'q> Judge<'q> {
         let Some(fits) = self.checker.fits(file, entry, of, Some(&self.unseens))? else {
             return Ok(Verdict::Other);
         };
-        let ours: Vec<_> = fits
-            .iter()
-            .filter(|fit| self.is_it(&fit.property))
-            .collect();
-        if ours.iter().any(|fit| fit.is_certain) {
-            return Ok(Verdict::Use);
+        let mut is_ours = false;
+        for fit in &fits {
+            if self.is_it(&fit.property)? {
+                if fit.is_certain {
+                    return Ok(Verdict::Use);
+                }
+                is_ours = true;
+            }
         }
-        if !ours.is_empty() {
+        if is_ours {
             return Ok(LOOSE);
         }
         let unseen = fits.iter().filter_map(|fit| fit.unseen).max();
@@ -1248,7 +1380,7 @@ impl<'q> Judge<'q> {
             return Ok(Verdict::Other.unsaid(is_unsaid));
         }
         let verdict = match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed) => match self.is_next(file, object)? {
+            Proposed::By(proposed) if self.is_it(&proposed)? => match self.is_next(file, object)? {
                 true => Verdict::Other,
                 false => LOOSE,
             },
@@ -1376,7 +1508,9 @@ impl<'q> Judge<'q> {
             }
         };
         let found = self.checker.property(&bound, name)?;
-        if found.is_some_and(|found| self.is_it(&found)) {
+        if let Some(found) = found
+            && self.is_it(&found)?
+        {
             return Ok(Verdict::Use);
         }
         let message = "the type that this function expects is not known";
@@ -1587,6 +1721,10 @@ const FILLED: Verdict = Verdict::Open(
     Why::Undecided,
     "the module that this name comes from makes its exports while the program runs",
 );
+
+/// See [`Itself::is_built`].
+pub const MADE: &str =
+    "what it overrides stands in a built file, and nothing says from what that was made";
 
 const BUILT: Verdict = Verdict::Open(
     Why::Undecided,
