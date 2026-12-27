@@ -926,3 +926,97 @@ fn words(text: &str) -> Vec<Range<usize>> {
     }
     words
 }
+
+/// A repository large enough that the first look takes only declarations.
+fn repository(files: &[(&str, &str)]) -> Folder {
+    let project = Folder::new(files);
+    for number in 0..LARGE {
+        project.write(&format!("other/{number}.txt"), "");
+    }
+    oma_code_core::testing::git(&project, "", "init -q");
+    oma_code_core::testing::git(&project, "", "add .");
+    project
+}
+
+#[test]
+fn declarations_along_the_way_to_a_module() {
+    let project = repository(&[
+        ("tsconfig.json", r#"{"compilerOptions":{"strict":true}}"#),
+        (".gitignore", "generated.d.ts\n"),
+        ("types/cart.d.ts", "declare const count: number;"),
+        (
+            "types/kit.d.ts",
+            "declare module 'kit' { export const n: number; }",
+        ),
+        ("types/gone.d.ts", "declare const count: string;"),
+        (
+            "app/src/user.ts",
+            "import { n } from 'kit'; import { m } from './model'; export const a: number = n + m + count + local + generated;",
+        ),
+        ("app/src/model.ts", "export const m = 1;"),
+        ("app/other.ts", "export {};"),
+    ]);
+    std::fs::remove_file(project.root().path().join("types/gone.d.ts")).unwrap();
+    project.write(
+        "app/tsconfig.json",
+        r#"{"include":["src","*.d.ts","../types"]}"#,
+    );
+    project.write("app/local.d.ts", "declare const local: number;");
+    project.write("app/generated.d.ts", "declare const generated: number;");
+    let context = project.context();
+    let texts = [("app/src/user.ts", None)];
+    let found = answer(&context, &texts);
+    assert!(!context.is_listed());
+    assert_eq!(found, (vec![Checked::Analysed(vec![])], vec![]));
+    let full = project.context();
+    let _ = full.files().unwrap();
+    assert_eq!(found, answer(&full, &texts));
+}
+
+#[test]
+fn declarations_in_scripts_and_in_other_modules() {
+    let project = repository(&[
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"strict":true,"isolatedModules":true,"moduleDetection":"legacy"}}"#,
+        ),
+        ("src/user.ts", "export const a: number = count + local;"),
+        (
+            "src/other.ts",
+            "export {}; declare global { const count: number; }",
+        ),
+        ("src/script.ts", "const local = 1;"),
+        ("src/broken.ts", "const local = 2;"),
+        (
+            "lib/tsconfig.json",
+            r#"{"compilerOptions":{"moduleDetection":"force","isolatedModules":true}}"#,
+        ),
+        ("lib/model.ts", "export interface Model { n: number }"),
+        (
+            "lib/more.ts",
+            "export {}; declare module './model' { interface Model { size: string } }",
+        ),
+        (
+            "lib/user.ts",
+            "import { Model } from './model'; export const key: keyof Model = 'size';",
+        ),
+        ("lib/script.ts", "const local = 1;"),
+        ("lib/other.ts", "export const a = local;"),
+    ]);
+    for (path, errors) in [
+        ("src/user.ts", ""),
+        ("src/broken.ts", "1 2451"),
+        ("lib/user.ts", ""),
+        ("lib/other.ts", "1 2304"),
+    ] {
+        let texts = [(path, None)];
+        let full = project.context();
+        let _ = full.files().unwrap();
+        assert_eq!(
+            answer(&project.context(), &texts),
+            answer(&full, &texts),
+            "{path}"
+        );
+        assert_eq!(say(&project, &texts).0, [errors], "{path}");
+    }
+}

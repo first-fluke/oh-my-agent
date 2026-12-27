@@ -165,6 +165,12 @@ impl<'c> Disk<'c> {
         })
     }
 
+    /// The package settings for a question that need not visit every folder.
+    pub fn manifests(&self, near: &[ProjectPath]) -> Vec<ProjectPath> {
+        let files = self.context.named(&["package.json"], near);
+        files.map(|found| parts(found).0).unwrap_or_default()
+    }
+
     /// The folder of the project.
     pub fn root(&self) -> &str {
         self.folders.root()

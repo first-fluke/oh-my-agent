@@ -573,12 +573,17 @@ of them would cost more than the rest of the answer:
   argument, because a package is not there. The compiler takes the first one that fits. `make(one).total` and
   `make(one).cart.total` are open then. Where the value goes on through a function or a second variable, as in
   `make(one).map((cart) => cart.total)`, the answer says what belongs to the first signature.
+- `diagnostics` in TypeScript can miss an error that only another file introduces. For example, a module can add a
+  required field to an interface with `declare module`. In a large repository the first check takes the imports and the
+  declaration files of the project. It looks for other declarations only if they could explain an error. A new
+  `.d.ts` outside the folders above the file can also be absent from that first check until somebody adds it to Git.
 - `diagnostics` in TypeScript: packages that change a type for the whole project, when only other packages import
   them. `@types/node` does that with `setTimeout`. What the files of the project import themselves is loaded, and the
   packages behind it are searched only when a name is missing.
 - `definition` in Python: the member of the lower class when a value can belong to a class or to one made from it.
   `cart = Order() if new else Cart()` is only a `Cart` for `ty`, so `cart.total` leads to that of `Cart`.
-- `definition` and `diagnostics` in Python: a new `pyproject.toml`, `setup.cfg` or `setup.py` that nobody has added to Git,
+- A new package file that nobody has added to Git can be missing from Python `definition` and `diagnostics`
+  (`pyproject.toml`, `setup.cfg` or `setup.py`) and TypeScript `diagnostics` (`package.json`)
   when it lies in a folder that Git knows already and that is neither above a file of the question nor above or beside
   another package. These questions do not list all files, so nobody comes by it. Then an import from another package does
   not find the modules of this one, until somebody adds the file.
