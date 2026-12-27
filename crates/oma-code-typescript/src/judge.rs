@@ -1016,7 +1016,7 @@ impl<'q> Judge<'q> {
             || file.path.as_ref().is_some_and(is_behind);
         match role {
             Role::Value if is_component(name) && self.can_be_supplied(file.path.as_ref(), None) => {
-                Ok(BROUGHT)
+                self.missed(file, name, BROUGHT)
             }
             Role::Value if self.subject.is_member && name.is_quoted() => {
                 self.by_key_argument(file, name)
@@ -1754,8 +1754,8 @@ impl<'q> Judge<'q> {
                 Some(false) if self.is_filled(file, name) => FILLED,
                 Some(false) => Verdict::Other,
                 None if is_element(name) || is_label(name) => Verdict::Other,
-                None if self.is_known_to_all() => UNKNOWN,
-                None if can_be_supplied(None) => BROUGHT,
+                None if self.is_known_to_all() => self.missed(file, name, UNKNOWN)?,
+                None if can_be_supplied(None) => self.missed(file, name, BROUGHT)?,
                 None => Verdict::Other,
             });
         };
@@ -1764,6 +1764,13 @@ impl<'q> Judge<'q> {
             return self.meant(symbol, &mut Vec::new());
         }
         Ok(self.unresolved(symbol)?.unwrap_or(Verdict::Other))
+    }
+
+    /// What there is to say about a name that nothing here declares. The compiler says that it is missing only when somebody
+    /// asks for its type. Then somebody looks for a package that declares it, see [`crate::demand`].
+    fn missed(&self, file: &File, name: Node, verdict: Verdict) -> Reply<Verdict> {
+        self.checker.type_at(file, name)?;
+        Ok(verdict)
     }
 
     /// Does the import or export around this name take from its module what the text of that does not say, and can it be

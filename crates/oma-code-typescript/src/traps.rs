@@ -1003,6 +1003,8 @@ fn references_to_members_of_types_that_are_alike() {
     each_alone(include_str!("../traps/alike.txt"));
     check(include_str!("../traps/order.txt"), false);
     each_alone(include_str!("../traps/order.txt"));
+    check(include_str!("../traps/circle.txt"), false);
+    each_alone(include_str!("../traps/circle.txt"));
 }
 
 #[test]

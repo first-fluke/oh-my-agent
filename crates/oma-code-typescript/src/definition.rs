@@ -3,8 +3,8 @@
 //! A place says a lot about itself: a name that is declared in its file needs nothing else, and an import only
 //! the files that hand it on. What a member or a key means depends on types, and the walk knows which files
 //! decide these, see `walk.rs`. So each place gets a small project of its own, first with the small library, then
-//! with the real one and with the packages on the way, then also with what browsers have. Only for what is open
-//! after that the whole project is loaded.
+//! with the real one and with the packages on the way, then also with what browsers have. Only what is open after
+//! that needs the whole project, and most files of that come only when the compiler asks for them, see `late.rs`.
 //!
 //! What a small project says counts when nothing that is missing can change it. One thing it does not show: another
 //! file can add to a type, with `declare module "./cart"` for example. To find these files all are read, and that costs
@@ -32,6 +32,7 @@ use oma_code_core::{
 
 use crate::built_in;
 use crate::config::Configs;
+use crate::demand::{Demand, Met};
 use crate::disk::{Disk, folder, join};
 use crate::doubt::{MOVED, can_change_places};
 use crate::engine::Failure;
@@ -40,7 +41,7 @@ use crate::names::Texts;
 use crate::own::Own;
 use crate::packages;
 use crate::pinned::{self, Kind, Part};
-use crate::program::{Checker, Compiler, File, Handle, Level, Project, Reply};
+use crate::program::{Came, Checker, Compiler, File, Handle, Level, Project, Reply};
 use crate::reach::Tour;
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
@@ -118,7 +119,8 @@ fn declared(context: &Context, places: &[Place], for_uses: bool) -> Answer<Vec<V
 struct Said {
     declared: Vec<Declaration>,
     open: Option<Doubt>,
-    /// Which of two files the compiler reads first decides this, and one of them is in the repository.
+    /// Which of two files the compiler reads first decides this, and nobody knows that here. One of them is in the
+    /// repository.
     needs_order: bool,
     /// The import paths on the way of which a file of the repository says what they mean, with `declare module "cart"`
     /// for example. A package can say the same. With everything loaded also those of which nobody says it.
@@ -537,8 +539,13 @@ impl<'q> Search<'q> {
             let has_declared = |member: &Shared| member.both.iter().any(is_declared);
             let ordered = behind.ordered().filter(|one| one.counts(has_declared));
             let ordered: Vec<_> = ordered.collect();
-            let mut files = ordered.iter().flat_map(|one| &one.both).map(Handle::file);
-            said.needs_order |= files.any(|file| lead.checker.path(file).is_some());
+            let is_arranged = !lead.checker.project().order.is_empty();
+            for pair in ordered.iter().map(|one| &one.both) {
+                let mut files = pair.iter().map(Handle::file);
+                let has_own = files.any(|file| lead.checker.path(file).is_some());
+                let can_change = !is_arranged || can_change_places(lead.checker, pair)?;
+                said.needs_order |= has_own && can_change;
+            }
             let doubt = doubt.or(add_others(lead, &mut meaning, &ordered)?);
             said.open = said.open.or(doubt);
             let declared = match self.for_uses {
@@ -733,21 +740,25 @@ impl<'q> Search<'q> {
         })
     }
 
-    /// The files with which those of packages come into a project that say what one of these import paths means.
-    fn describing<'g>(
+    /// The files of packages that say what one of these import paths means, each with the one that brings it into the project.
+    fn describing(
         &self,
-        graph: &'g Graph,
-        config: Option<&str>,
-        files: &BTreeSet<ProjectPath>,
+        graph: &Graph,
+        checker: Checker,
         modules: &BTreeSet<String>,
-    ) -> Result<BTreeSet<&'g ProjectPath>, Refusal> {
+    ) -> Result<Vec<Came>, Refusal> {
         if modules.is_empty() {
-            return Ok(BTreeSet::new());
+            return Ok(Vec::new());
         }
+        let Project { files, config, .. } = checker.project();
+        let config = config.as_deref();
         let config = config.map(|config| self.configs.read(config));
         let counts = |path: &String| modules.iter().any(|module| can_count(path, module));
-        let is_wanted = |part: &graph::Part| part.describes.iter().any(counts);
-        Tour::new(self.context, self.disk, self.ways, config).first(graph, files, is_wanted)
+        let is_wanted = |part: &graph::Part, _: &str, _: &str| part.describes.iter().any(counts);
+        let tour = Tour::new(self.context, self.disk, self.ways, config);
+        let found = tour.first(graph, &graph.foreign_in(files)?, |_| false, is_wanted)?;
+        let found = found.into_iter();
+        Ok(found.map(|(file, by)| checker.led(file, by)).collect())
     }
 
     /// Answers places with everything that their project has, and what holds for everyone there.
@@ -779,38 +790,60 @@ impl<'q> Search<'q> {
                 config,
                 ..Project::default()
             };
-            let mut known = BTreeSet::new();
-            loop {
-                let Project { files, others, .. } = &project;
-                let followed = graph.guests(None, files)?;
-                project.order = graph.arrange(None, files, others, true)?;
-                project.guests = self.ways.guests(&project, followed);
-                compiler.load(Level::Everything, vec![project.clone()])?;
-                let checker = Checker::new(compiler, &compiler.programs()[0]);
-                let mut modules = BTreeSet::new();
-                for one in &mut open {
-                    said[one.number] = self.look_wholly(checker, one)?;
-                    modules.append(&mut said[one.number].modules);
-                }
-                modules.retain(|module| known.insert(module.clone()));
-                let config = project.config.as_deref();
-                let mut new = Vec::new();
-                for file in self.describing(graph, config, &project.files, &modules)? {
-                    if checker.find(|| checker.has_own(file))? != Ok(true) {
-                        new.push(file.clone());
-                    }
-                }
-                if new.is_empty() {
+            let followed = graph.guests(None, &project.files)?;
+            project.guests = self.ways.guests(&project, followed);
+            for level in [Level::Small, Level::Late, Level::Everything] {
+                let has_all =
+                    self.look_wholly(compiler, project.clone(), level, &mut open, said)?;
+                let is_on_demand = level == Level::Late;
+                open.retain(|one| !has_all || is_on_demand && said[one.number].needs_order);
+                if open.is_empty() {
                     break;
                 }
-                // With it the package comes at its turn.
-                project.others.extend(new);
             }
         }
         Ok(())
     }
 
-    fn look_wholly(&self, checker: Checker, one: &mut Asked<'q>) -> Result<Said, Refusal> {
+    /// Looks at places in one project until it has all that they need. False when the project is too large for this level, or
+    /// when only the next one can answer.
+    fn look_wholly(
+        &self,
+        compiler: &mut Compiler<'_>,
+        mut project: Project,
+        level: Level,
+        open: &mut [Asked<'q>],
+        said: &mut [Said],
+    ) -> Result<bool, Failure> {
+        let graph = self.graph()?;
+        if level == Level::Small && graph.length_behind(&project)? > compiler.at_once {
+            return Ok(false);
+        }
+        let follows = level != Level::Late;
+        project.order = graph.arrange(None, &project.files, &project.others, follows)?;
+        let mut demand = Demand::new(self.context, self.disk, self.configs, self.ways, graph);
+        loop {
+            if !compiler.load(level, vec![project.clone()])? {
+                return Ok(false);
+            }
+            let checker = Checker::new(compiler, &compiler.programs()[0]);
+            let mut modules = BTreeSet::new();
+            for one in &mut *open {
+                said[one.number] = self.look_last(checker, one)?;
+                modules.append(&mut said[one.number].modules);
+            }
+            let more = self.describing(graph, checker, &modules)?;
+            let is_open = open.iter().any(|one| said[one.number].open.is_some());
+            match demand.meet(&mut project, checker, more, is_open)? {
+                Met::All => return Ok(true),
+                Met::More => {}
+                Met::Never => return Ok(false),
+            }
+        }
+    }
+
+    /// Looks at a place where nothing else can come.
+    fn look_last(&self, checker: Checker, one: &mut Asked<'q>) -> Result<Said, Refusal> {
         let file = match checker.find(|| checker.file(&one.file))? {
             Ok(file) => file,
             Err(why) => return Ok(Said::unknown(Why::Undecided, why)),

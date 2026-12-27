@@ -106,7 +106,10 @@ pub fn can_change_places(checker: Checker, pair: &[Handle; 2]) -> Reply<bool> {
     if checker.is_built_in(package.file()) {
         return Ok(false);
     }
-    let is_first = checker.files_before(package.file())? < checker.files_before(own.file())?;
+    let before = |one: &Handle| checker.files_before(one.file());
+    let is_first = before(package)
+        .zip(before(own))
+        .is_some_and(|(package, own)| package < own);
     Ok(!is_first || checker.project().order.is_empty())
 }
 
@@ -149,7 +152,10 @@ impl Judge<'_> {
             let files = pairs.iter().flat_map(|pair| pair.iter().map(Handle::file));
             for file in files.chain(behind.files()) {
                 if let Some(path) = checker.path(file) {
-                    found.insert((checker.files_before(file)?, path));
+                    let Some(place) = checker.files_before(file) else {
+                        return Ok(None);
+                    };
+                    found.insert((place, path));
                 }
             }
             Ok(Some(found))

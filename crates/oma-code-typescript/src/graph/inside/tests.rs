@@ -10,7 +10,7 @@ use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::{Edge, scan};
 use crate::own::Own;
-use crate::program::{Checker, Compiler, Level, Project};
+use crate::program::{Came, Checker, Compiler, Importer, Level, Project};
 use crate::random::Random;
 use crate::traps::write;
 
@@ -133,6 +133,117 @@ fn the_order_of_a_part() {
             }
         });
     }
+}
+
+/// A file of a package comes in front of the first one that imports it, whether that one is loaded or not.
+#[test]
+fn the_order_of_files_that_come_later() {
+    let text = "
+=== tsconfig.json
+{ \"files\": [\"a.ts\"] }
+=== a.ts
+import \"./b\";
+import \"./c\";
+import \"./d\";
+=== b.ts
+import \"kit\";
+=== c.ts
+import \"./data.json\";
+import \"tool\";
+=== d.ts
+import \"kit\";
+=== data.json
+{}
+=== other/tsconfig.json
+{}
+=== other/e.ts
+export {};
+";
+    let path = |file: &str| {
+        let is_own = !file.contains('/') || file.starts_with("other/");
+        is_own.then(|| ProjectPath::new(file).unwrap())
+    };
+    let [kit, tool, deep] = ["kit/index.d.ts", "tool/index.d.ts", "tool/deep.d.ts"];
+    let data = "data.json";
+    with_graph(text, |_, graph| {
+        for (came, expected) in [
+            (vec![("c.ts", vec!["a.ts"])], "c.ts a.ts"),
+            // Those of the repository have a place of their own, whoever has asked for them.
+            (
+                vec![("d.ts", vec!["a.ts"]), ("b.ts", vec!["d.ts"])],
+                "b.ts d.ts a.ts",
+            ),
+            // One of them imports the package, but is not here.
+            (vec![(kit, vec!["d.ts"])], "(kit/index.d.ts) a.ts"),
+            (
+                vec![("c.ts", vec!["a.ts"]), (kit, vec!["d.ts"])],
+                "c.ts (kit/index.d.ts) a.ts",
+            ),
+            (
+                vec![("c.ts", vec!["a.ts"]), (kit, vec!["d.ts", "b.ts"])],
+                "(kit/index.d.ts) c.ts a.ts",
+            ),
+            // The compiler comes to the second one by way of the first one, so that is there sooner.
+            (
+                vec![(tool, vec!["c.ts"]), (deep, vec![tool])],
+                "(tool/deep.d.ts tool/index.d.ts) a.ts",
+            ),
+            (
+                vec![
+                    (tool, vec!["c.ts"]),
+                    (deep, vec!["b.ts", tool]),
+                    ("c.ts", vec!["a.ts"]),
+                    ("b.ts", vec!["a.ts"]),
+                ],
+                "(tool/deep.d.ts) b.ts (tool/index.d.ts) c.ts a.ts",
+            ),
+            // The graph knows no file of this kind.
+            (
+                vec![("c.ts", vec!["a.ts"]), (data, vec!["c.ts"])],
+                "(data.json) c.ts a.ts",
+            ),
+            // This one only belongs to another project.
+            (vec![("other/e.ts", vec!["a.ts"])], "(other/e.ts) a.ts"),
+            // Nobody knows who brings it in, or that one is in another project.
+            (vec![(kit, vec![])], "a.ts (kit/index.d.ts)"),
+            (vec![(kit, vec!["other/e.ts"])], "a.ts (kit/index.d.ts)"),
+        ] {
+            let mut project = Project {
+                files: path("a.ts").into_iter().collect(),
+                ..Project::default()
+            };
+            let came = came.iter().map(|(file, by)| Came {
+                full: (*file).to_owned(),
+                key: (*file).to_owned(),
+                path: path(file),
+                by: by
+                    .iter()
+                    .map(|by| Importer {
+                        key: (*by).to_owned(),
+                        path: path(by),
+                    })
+                    .collect(),
+            });
+            let came: Vec<_> = came.collect();
+            // It stays the same when somebody does it again.
+            for _ in 0..2 {
+                graph.bring(&mut project, &came, false).unwrap();
+                let brought = |at| {
+                    project
+                        .brought
+                        .get(&at)
+                        .map(|files| format!("({})", files.join(" ")))
+                };
+                let files = project.order.iter().flat_map(|file| {
+                    brought(Some(file.clone()))
+                        .into_iter()
+                        .chain([file.to_string()])
+                });
+                let files: Vec<_> = files.chain(brought(None)).collect();
+                assert_eq!(files.join(" "), expected, "{came:?}");
+            }
+        }
+    });
 }
 
 /// Projects at random, in which the same import leads to different files: by the `paths` of their configs, by what a

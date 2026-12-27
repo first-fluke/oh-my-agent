@@ -19,6 +19,7 @@ use super::{Graph, Sort, Written, can_have_tags, is_mixed, is_script};
 use crate::config::Config;
 use crate::disk::join;
 use crate::own::without_file_ending;
+use crate::program::{Came, Project};
 use crate::statements::{Reader, Token};
 use crate::ways::Followed;
 
@@ -186,13 +187,8 @@ impl Order {
         self.taken += 1;
     }
 
-    /// Where the compiler has to begin to read these files, and all that they import, in the same order as in the
-    /// whole project.
-    ///
-    /// To some of them it comes there from a file that is not needed here. So it has to begin with each of these, at
-    /// its turn. From there on it goes the same way, because whatever it leaves out here is imported by nothing that is
-    /// needed.
-    fn starts(&self, files: &[usize]) -> Vec<usize> {
+    /// Does the compiler come to a file when it begins with these?
+    fn behind(&self, files: &[usize]) -> Vec<bool> {
         let mut is_needed = vec![false; self.stops.len()];
         let mut queue = files.to_vec();
         while let Some(file) = queue.pop() {
@@ -200,6 +196,17 @@ impl Order {
                 queue.extend(&self.stops[file].next);
             }
         }
+        is_needed
+    }
+
+    /// Where the compiler has to begin to read these files, and all that they import, in the same order as in the
+    /// whole project.
+    ///
+    /// To some of them it comes there from a file that is not needed here. So it has to begin with each of these, at
+    /// its turn. From there on it goes the same way, because whatever it leaves out here is imported by nothing that is
+    /// needed.
+    fn starts(&self, files: &[usize]) -> Vec<usize> {
+        let is_needed = self.behind(files);
         let comes_from = |file: &usize| self.stops[*file].from.is_some_and(|from| is_needed[from]);
         let all = (0..is_needed.len()).filter(|file| is_needed[*file]);
         let mut starts: Vec<_> = all.filter(|file| !comes_from(file)).collect();
@@ -424,6 +431,70 @@ impl Graph<'_> {
         arranged.into_iter().cloned().collect()
     }
 
+    /// Gives a project more files. Those of which the graph does not know where they come get a place, too: files of
+    /// packages, and what it does not follow, like JSON. In the whole project such a file comes before the first one that
+    /// imports it. Perhaps it comes even sooner there, by way of a file that is not here, but never later. `follows`: see
+    /// [`arrange`](Self::arrange).
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn bring(
+        &self,
+        project: &mut Project,
+        came: &[Came],
+        follows: bool,
+    ) -> Result<(), Refusal> {
+        let elsewhere = project.elsewhere().cloned();
+        let orders = self.orders_of(elsewhere.as_ref(), &project.files)?;
+        // The place of a file in the first project that has it.
+        let place = |file: &ProjectPath| {
+            let file = self.files.binary_search(file).ok()?;
+            let mut orders = orders.iter().enumerate();
+            orders.find_map(|(number, order)| Some((number, order.stops[file].taken?)))
+        };
+        let known: Vec<_> = came.iter().map(|one| place(one.path.as_ref()?)).collect();
+        let own = came.iter().zip(&known).filter(|(_, at)| at.is_some());
+        let own = own.filter_map(|(one, _)| one.path.clone());
+        project.others.extend(own);
+        project.order = self.arranged(&orders, &project.files, &project.others, follows);
+
+        let numbers = came.iter().map(|one| one.key.as_str()).zip(0..);
+        let numbers: HashMap<&str, usize> = numbers.collect();
+        let mut places = known.clone();
+        loop {
+            let mut is_done = true;
+            for (number, one) in came.iter().enumerate() {
+                if known[number].is_some() {
+                    continue;
+                }
+                let by = one.by.iter().filter_map(|by| {
+                    let at = numbers.get(by.key.as_str());
+                    at.map_or_else(|| place(by.path.as_ref()?), |at| places[*at])
+                });
+                let first = by.chain(places[number]).min();
+                is_done &= first == places[number];
+                places[number] = first;
+            }
+            if is_done {
+                break;
+            }
+        }
+        let order = project.order.iter();
+        let order = order.filter_map(|file| Some((place(file)?, file)));
+        let order: BTreeMap<_, _> = order.collect();
+        project.brought.clear();
+        // Whoever imports a file was there before that one.
+        for (number, one) in came.iter().enumerate().rev() {
+            if known[number].is_none() {
+                let behind = places[number].and_then(|at| order.range(at..).next());
+                let behind = behind.map(|(_, file)| (*file).clone());
+                let brought = project.brought.entry(behind).or_default();
+                brought.push(one.full.clone());
+            }
+        }
+        Ok(())
+    }
+
     /// Roots of a whole project, in groups small enough for a fresh compiler. Keep those that lead to the
     /// same large external package together. Every group also gets the declaration and the ambient files.
     ///
@@ -527,42 +598,83 @@ impl Graph<'_> {
     pub fn foreign_in(&self, files: &BTreeSet<ProjectPath>) -> Result<Vec<Foreign<'_>>, Refusal> {
         let mut all = Vec::new();
         for order in self.orders_of(None, files)? {
-            let is_read = |file: usize| order.surely_has(file) && !is_mixed(&self.files[file]);
-            let mut found = Vec::new();
-            for (path, users) in self.foreign() {
-                for (number, sort) in users.filter(|(file, _)| is_read(*file)) {
-                    let file = &self.files[number];
-                    let is_added = order.runtime.as_deref() == Some(path) && can_have_tags(file);
-                    let foreign = Foreign {
-                        file,
-                        path,
-                        is_types: false,
-                        is_unsure: sort < Sort::Import && !is_added,
-                    };
-                    found.push((order.stops[number].met, foreign));
-                }
-            }
-            for (number, imports) in self.imports.iter().enumerate() {
-                let names = imports
-                    .iter()
-                    .filter_map(|(at, _)| match &**self.paths.at(*at) {
-                        Written::Types(name) => Some(name),
-                        _ => None,
-                    });
-                for path in names.filter(|_| is_read(number)) {
-                    let foreign = Foreign {
-                        file: &self.files[number],
-                        path,
-                        is_types: true,
-                        is_unsure: false,
-                    };
-                    found.push((order.stops[number].met, foreign));
-                }
-            }
-            found.sort_by_key(|(met, _)| *met);
-            all.extend(found.into_iter().map(|(_, foreign)| foreign));
+            all.extend(self.foreign_of(&order, |file| order.surely_has(file)));
         }
         Ok(all)
+    }
+
+    /// The same for those files only to which the compiler comes when it begins with what this project gives it.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn foreign_behind(&self, project: &Project) -> Result<Vec<Foreign<'_>>, Refusal> {
+        let mut all = Vec::new();
+        for order in self.orders_of(project.elsewhere(), &project.files)? {
+            let is_needed = self.needed(&order, project);
+            all.extend(self.foreign_of(&order, |file| is_needed[file]));
+        }
+        Ok(all)
+    }
+
+    /// How much text the files of the repository have that the compiler reads for this project.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn length_behind(&self, project: &Project) -> Result<usize, Refusal> {
+        let mut length = 0;
+        for order in self.orders_of(project.elsewhere(), &project.files)? {
+            let is_needed = self.needed(&order, project);
+            let files = self.lengths.iter().zip(is_needed);
+            length += files
+                .filter_map(|(length, is_needed)| is_needed.then_some(length))
+                .sum::<usize>();
+        }
+        Ok(length)
+    }
+
+    /// To which files does the compiler come when it begins with what a project gives it?
+    fn needed(&self, order: &Order, project: &Project) -> Vec<bool> {
+        let files = project.files.iter().chain(&project.others);
+        let files = files.filter_map(|file| self.files.binary_search(file).ok());
+        let files: Vec<_> = files.filter(|file| order.has(*file)).collect();
+        order.behind(&files)
+    }
+
+    fn foreign_of(&self, order: &Order, is_read: impl Fn(usize) -> bool) -> Vec<Foreign<'_>> {
+        let is_read = |file: usize| is_read(file) && !is_mixed(&self.files[file]);
+        let mut found = Vec::new();
+        for (path, users) in self.foreign() {
+            for (number, sort) in users.filter(|(file, _)| is_read(*file)) {
+                let file = &self.files[number];
+                let is_added = order.runtime.as_deref() == Some(path) && can_have_tags(file);
+                let foreign = Foreign {
+                    file,
+                    path,
+                    is_types: false,
+                    is_unsure: sort < Sort::Import && !is_added,
+                };
+                found.push((order.stops[number].met, foreign));
+            }
+        }
+        for (number, imports) in self.imports.iter().enumerate() {
+            let names = imports
+                .iter()
+                .filter_map(|(at, _)| match &**self.paths.at(*at) {
+                    Written::Types(name) => Some(name),
+                    _ => None,
+                });
+            for path in names.filter(|_| is_read(number)) {
+                let foreign = Foreign {
+                    file: &self.files[number],
+                    path,
+                    is_types: true,
+                    is_unsure: false,
+                };
+                found.push((order.stops[number].met, foreign));
+            }
+        }
+        found.sort_by_key(|(met, _)| *met);
+        found.into_iter().map(|(_, foreign)| foreign).collect()
     }
 
     /// Does the compiler find this import in its file, too?

@@ -1,0 +1,15 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== src/a-coat.ts
+// The compiler begins here and goes to the next file, which refers back to this one. So that one comes first.
+import "./b-cloak";
+export const coat = { size: 1 }; // is:Coat/size
+=== src/b-cloak.ts
+/// <reference path="./a-coat.ts" />
+export const cloak = { size: 1 }; // is:Cloak/size
+=== src/uses.ts
+import { coat } from "./a-coat";
+import { cloak } from "./b-cloak";
+declare const ok: boolean;
+// Two objects are the same for the compiler when they have the same members. Then it keeps the first one.
+export const first = (ok ? coat : cloak).size; // use:Cloak/size

@@ -11,22 +11,33 @@ use std::fmt::Write;
 use super::case::NO_LIMITS;
 use super::*;
 
+/// It has all that the project says. In a small one every file is there from the beginning, and in a large one they come on
+/// demand.
+const PROJECT: &str = "loads the project";
+/// Files on demand do not say enough.
+const EVERYTHING: &str = "loads everything";
+
 #[test]
 fn small_cases() {
     let cases = include_str!("../../../traps/definitions.txt");
     let cases: Vec<_> = cases.split("##### ").skip(1).collect();
     let wrong: String = std::thread::scope(|scope| {
         let parts = cases.chunks(cases.len().div_ceil(4));
-        let parts = parts
-            .map(|part| scope.spawn(|| part.iter().map(|case| compare(case)).collect::<String>()));
+        let both = |case: &&str| {
+            [true, false]
+                .map(|is_large| compare(case, is_large))
+                .concat()
+        };
+        let parts =
+            parts.map(|part| scope.spawn(move || part.iter().map(both).collect::<String>()));
         let parts: Vec<_> = parts.collect();
         parts.into_iter().map(|part| part.join().unwrap()).collect()
     });
     assert!(wrong.is_empty(), "{wrong}");
 }
 
-/// What is wrong in the answer to one case.
-fn compare(case: &str) -> String {
+/// What is wrong in the answer to one case. `is_large`: no project is too small for files on demand.
+fn compare(case: &str, is_large: bool) -> String {
     let (title, case) = case.split_once('\n').unwrap();
     // What else there is to say about the answer, each in a line of its own.
     let says = |line: &&str| {
@@ -39,10 +50,14 @@ fn compare(case: &str) -> String {
         ];
         begins.iter().any(|begin| line.starts_with(begin))
     };
-    let wanted: Vec<_> = case.lines().take_while(says).collect();
+    let mut wanted: Vec<_> = case.lines().take_while(says).collect();
     let rest = wanted
         .iter()
         .fold(case, |rest, line| &rest[line.len() + 1..]);
+    if !is_large && let Some(line) = wanted.iter_mut().find(|line| **line == EVERYTHING) {
+        // The whole project is there at once.
+        *line = PROJECT;
+    }
     let text = match rest.starts_with("=== ") {
         true => format!("\n{rest}"),
         false => format!("\n=== a.ts\n{rest}"),
@@ -80,6 +95,9 @@ fn compare(case: &str) -> String {
     context.set_limits(NO_LIMITS);
     let (disk, texts) = (Disk::new(&context), Texts::new(&context));
     let mut compiler = Compiler::start(&context, &disk).unwrap();
+    if is_large {
+        compiler.at_once = 0;
+    }
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
@@ -96,7 +114,8 @@ fn compare(case: &str) -> String {
         Level::Files => None,
         Level::Library => Some("loads the library"),
         Level::Browser => Some("loads the browser"),
-        _ => Some("loads everything"),
+        Level::Small | Level::Late => Some(PROJECT),
+        _ => Some(EVERYTHING),
     };
     let is_listed = disk.listing(disk.root()).is_some();
     let is_searched = search.speaking.get().is_some();
