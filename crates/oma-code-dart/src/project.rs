@@ -572,8 +572,8 @@ impl<'w, 'a> Project<'w, 'a> {
             .and_then(|path| path.split('/').next());
         let can_know_ours = match package {
             Some(name) => {
-                let ours = &self.world.own_packages().folders;
-                self.outside().can_need_it(name) || ours.contains_key(name)
+                let ours = self.world.own_packages();
+                self.outside().can_need_it(name) || ours.folder(name).is_some()
             }
             None => !uri.starts_with("dart:"),
         };
