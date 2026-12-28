@@ -14,7 +14,10 @@ import {
   ensureParent,
   type OmaEvent,
 } from "../../.agents/hooks/core/state-core.ts";
-import type { MemoryDeliveryTarget } from "../types/memory.js";
+import type {
+  MemoryDeliveryTarget,
+  MemoryObserveReceipt,
+} from "../types/memory.js";
 import {
   isMemoryDeliveryTarget,
   memoryDeliveryTargetKey,
@@ -101,6 +104,7 @@ function appendDurable(path: string, line: string): void {
 export interface MemoryRetryLine {
   line: string;
   delivered?: MemoryRetryDimension[];
+  receipt?: MemoryObserveReceipt;
   target?: MemoryDeliveryTarget;
   deliveryId?: string;
 }
@@ -109,24 +113,31 @@ function deliveryId(event: OmaEvent, target: MemoryDeliveryTarget): string {
   return `${memoryDeliveryTargetKey(target)}:${event.sid}:${event.eventId}`;
 }
 
-function readAcknowledgements(
-  path: string,
-): Map<string, Set<MemoryRetryDimension>> {
-  const acknowledged = new Map<string, Set<MemoryRetryDimension>>();
+interface DeliveryProgress {
+  delivered: Set<MemoryRetryDimension>;
+  receipt?: MemoryObserveReceipt;
+}
+
+function readAcknowledgements(path: string): Map<string, DeliveryProgress> {
+  const acknowledged = new Map<string, DeliveryProgress>();
   if (!existsSync(path)) return acknowledged;
   for (const line of readFileSync(path, "utf-8").split("\n")) {
     try {
       const entry = JSON.parse(line);
-      if (
-        !entry ||
-        typeof entry.deliveryId !== "string" ||
-        (entry.dimension !== "observe" && entry.dimension !== "remember")
-      )
-        continue;
-      const delivered =
-        acknowledged.get(entry.deliveryId) ?? new Set<MemoryRetryDimension>();
-      delivered.add(entry.dimension);
-      acknowledged.set(entry.deliveryId, delivered);
+      if (typeof entry?.deliveryId !== "string") continue;
+      const progress: DeliveryProgress = acknowledged.get(entry.deliveryId) ?? {
+        delivered: new Set(),
+      };
+      if (entry.dimension === "observe" || entry.dimension === "remember") {
+        progress.delivered.add(entry.dimension);
+      } else if (
+        typeof entry.receipt?.bootId === "string" &&
+        Number.isSafeInteger(entry.receipt.durableAt) &&
+        entry.receipt.durableAt > 0
+      ) {
+        progress.receipt = entry.receipt;
+      } else continue;
+      acknowledged.set(entry.deliveryId, progress);
     } catch {
       /* Interrupted checkpoints leave work retryable. */
     }
@@ -170,8 +181,9 @@ export function readMemoryRetryEntries(projectDir: string): MemoryRetryLine[] {
     if (record) {
       entry.target = record.target;
       entry.deliveryId = deliveryId(record.event, record.target);
-      const dimensions = [...(acknowledged.get(entry.deliveryId) ?? [])];
-      if (dimensions.length) entry.delivered = dimensions;
+      const progress = acknowledged.get(entry.deliveryId);
+      if (progress?.delivered.size) entry.delivered = [...progress.delivered];
+      if (progress?.receipt) entry.receipt = progress.receipt;
     }
     entries.push(entry);
   }
@@ -215,6 +227,19 @@ export function hasMemoryRetryEvent(
       sameMemoryDeliveryTarget(queuedTarget, target)
     );
   });
+}
+
+/** Receipts share the ACK log but do not complete the observe dimension. */
+export function recordMemoryRetryReceipt(
+  projectDir: string,
+  entry: MemoryRetryLine,
+  receipt: MemoryObserveReceipt,
+): void {
+  if (!entry.deliveryId) throw new Error("Cannot record an invalid delivery");
+  appendDurable(
+    `${retryObservePath(projectDir)}.ack.jsonl`,
+    JSON.stringify({ deliveryId: entry.deliveryId, receipt }),
+  );
 }
 
 export function acknowledgeMemoryRetryLine(

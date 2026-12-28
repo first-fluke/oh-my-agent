@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isEventRecord } from "../../.agents/hooks/core/event-contract.ts";
 import { http } from "../io/http.js";
 import type {
   AgentMemoryProviderOptions,
+  MemoryObservePayload,
   MemoryProvider,
   MemoryProviderStatus,
   MemoryRecallResult,
@@ -13,10 +16,73 @@ import { agentMemoryAuthHeaders } from "./agentmemory-auth.js";
 import {
   type AgentMemoryScope,
   createAgentMemoryScope,
+  handoffAgentMemoryScope,
   scopedAgentMemorySessionId,
 } from "./agentmemory-scope.js";
 import { searchScopedAgentMemory } from "./agentmemory-search.js";
 import { memoryEndpointIdentity } from "./memory-delivery-target.js";
+
+function captureId(payload: MemoryObservePayload): string {
+  if (payload.eventId && /^[a-zA-Z0-9_.:-]{8,128}$/.test(payload.eventId))
+    return payload.eventId;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        payload.source,
+        payload.sessionId,
+        payload.eventId ?? payload.content,
+      ]),
+    )
+    .digest("hex");
+}
+
+/** A 202 or even a 200 duplicate can still refer to a queued or dead event. */
+async function completedCapture(
+  status: number,
+  body: unknown,
+  eventId: string,
+  payload: MemoryObservePayload,
+): Promise<boolean> {
+  if (status !== 200 && status !== 201) return false;
+  // Pre-capture servers returned plain "ok" or a success flag for legacy writes.
+  if (!payload.handoff && body === "ok") return true;
+  if (!isEventRecord(body) || body.success === false || body.error)
+    return false;
+  if (
+    !payload.handoff &&
+    body.status === undefined &&
+    body.state === undefined &&
+    body.eventId === undefined &&
+    body.durableAfterMs === undefined &&
+    body.bootId === undefined
+  )
+    return body.success === true;
+  if (
+    body.eventId !== eventId ||
+    body.state !== "completed" ||
+    body.status !== (status === 200 ? "duplicate" : "accepted")
+  )
+    return false;
+  const { bootId, durableAfterMs } = body;
+  if (bootId === undefined && durableAfterMs === undefined) return true;
+  if (
+    typeof bootId !== "string" ||
+    !/^[a-zA-Z0-9]{8,64}$/.test(bootId) ||
+    typeof durableAfterMs !== "number" ||
+    !Number.isSafeInteger(durableAfterMs) ||
+    durableAfterMs < 0
+  )
+    return false;
+  if (durableAfterMs === 0) return true;
+  // One-shot imports report completed observations and have no retry journal.
+  if (!payload.handoff && !payload.eventId && !payload.onReceipt) return true;
+  // Each duplicate gets a fresh acceptedAt. Only the first completed receipt
+  // on this boot starts the window. A restarted daemon must prove it again.
+  if (status === 200 && payload.receipt?.bootId === bootId)
+    return Date.now() >= payload.receipt.durableAt;
+  await payload.onReceipt?.({ bootId, durableAt: Date.now() + durableAfterMs });
+  return false;
+}
 
 function headerValue(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
@@ -157,14 +223,20 @@ export function createAgentMemoryProvider(
   let boundScope: AgentMemoryScope | undefined;
   const scope = () =>
     (boundScope ??= createAgentMemoryScope(options.projectDir, scopeEnv));
-  function writeScope(projectDir?: string, profile?: string) {
+  function writeScope({
+    projectDir,
+    profile,
+    handoff,
+  }: MemoryObservePayload | MemoryRememberPayload) {
     const requested = projectDir
       ? createAgentMemoryScope(projectDir, scopeEnv)
       : scope();
     if (profile !== undefined && profile !== requested.profile) return null;
     if (options.projectDir && requested.project !== scope().project)
       return null;
-    return requested;
+    return handoff === undefined
+      ? requested
+      : handoffAgentMemoryScope(requested, handoff);
   }
   let cachedStatus: MemoryProviderStatus | null = null;
   const authOptions = { env, homeDir: options.homeDir };
@@ -252,16 +324,19 @@ export function createAgentMemoryProvider(
       try {
         // AgentMemory's /observe expects a hook-event envelope
         // (hookType, sessionId, project, cwd, timestamp) carrying the content.
-        const owner = writeScope(payload.projectDir, payload.profile);
+        const owner = writeScope(payload);
         if (!owner) return false;
+        const eventId = captureId(payload);
         const response = await http.post(
           `${current.endpoint}/agentmemory/observe`,
           {
             hookType: payload.source,
+            eventId,
             sessionId: scopedAgentMemorySessionId(owner, payload.sessionId),
             project: owner.project,
-            cwd: owner.projectDir,
-            timestamp: new Date().toISOString(),
+            // The observe endpoint requires a nonempty cwd even for shared work.
+            cwd: payload.handoff ? owner.project : owner.projectDir,
+            timestamp: payload.timestamp ?? new Date().toISOString(),
             data: { content: payload.content },
           },
           {
@@ -270,7 +345,12 @@ export function createAgentMemoryProvider(
             validateStatus: () => true,
           },
         );
-        return response.status >= 200 && response.status < 300;
+        return await completedCapture(
+          response.status,
+          response.data,
+          eventId,
+          payload,
+        );
       } catch {
         return false;
       }
@@ -279,17 +359,22 @@ export function createAgentMemoryProvider(
       const current = await status();
       if (!current.reachable || !current.endpoint) return false;
       try {
-        const owner = writeScope(payload.projectDir, payload.profile);
+        const owner = writeScope(payload);
         if (!owner) return false;
-        // `/remember` stores a durable, enrichable fact (type `decision`/`fact`)
-        // that `/search` can recall with a meaningful relevance score — unlike
-        // `/observe`, which keeps raw event envelopes that never enrich.
+        // v0.9.39 drops sessionId and importance and maps "decision" to "fact".
         const response = await http.post(
           `${current.endpoint}/agentmemory/remember`,
           {
-            sessionId: scopedAgentMemorySessionId(owner, payload.sessionId),
             content: payload.content,
-            importance: payload.importance ?? 5,
+            ...(payload.handoff
+              ? { type: "fact" }
+              : {
+                  sessionId: scopedAgentMemorySessionId(
+                    owner,
+                    payload.sessionId,
+                  ),
+                  importance: payload.importance ?? 5,
+                }),
             project: owner.project,
             concepts: [owner.concept],
           },
@@ -299,7 +384,11 @@ export function createAgentMemoryProvider(
             validateStatus: () => true,
           },
         );
-        return response.status >= 200 && response.status < 300;
+        return (
+          (response.status === 200 || response.status === 201) &&
+          isEventRecord(response.data) &&
+          response.data.success === true
+        );
       } catch {
         return false;
       }

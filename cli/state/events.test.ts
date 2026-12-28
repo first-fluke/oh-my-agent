@@ -292,6 +292,10 @@ describe("L1 state events", () => {
     expect(observed).toEqual([
       {
         sessionId: "oma-memory",
+        eventId: event.eventId,
+        timestamp: event.ts,
+        handoff: event.handoff,
+        onReceipt: expect.any(Function),
         content: `${JSON.stringify(event)}\n`,
         source: "oma-workflow",
         projectDir: projectIdentity(projectDir).projectDir,
@@ -308,7 +312,8 @@ describe("L1 state events", () => {
       {
         eventId: "retry-event",
         ts: "2026-05-25T00:00:00.000Z",
-        kind: "gate.passed",
+        kind: "blocker.raised",
+        payload: { summary: "missing input" },
       },
       {
         name: "agentmemory",
@@ -372,6 +377,7 @@ describe("L1 state events", () => {
     expect(remembered).toEqual([
       {
         sessionId: "oma-decide",
+        handoff: expect.objectContaining({ version: 1 }),
         projectDir: projectIdentity(projectDir).projectDir,
         profile: projectIdentity(projectDir).profile,
         content:

@@ -1,4 +1,17 @@
+import type { HandoffScope } from "../../.agents/hooks/core/event-contract.ts";
+
+/** A completed capture awaiting the daemon's advertised persistence window. */
+export interface MemoryObserveReceipt {
+  bootId: string;
+  durableAt: number;
+}
+
 export interface MemoryObservePayload {
+  eventId?: string;
+  timestamp?: string;
+  handoff?: HandoffScope;
+  receipt?: MemoryObserveReceipt;
+  onReceipt?(receipt: MemoryObserveReceipt): void | Promise<void>;
   sessionId: string;
   content: string;
   source: string;
@@ -27,6 +40,7 @@ export interface MemoryDeliveryTarget {
 }
 
 export interface MemoryRememberPayload {
+  handoff?: HandoffScope;
   sessionId: string;
   /** Original project context, preserved during delivery retries. */
   projectDir?: string;

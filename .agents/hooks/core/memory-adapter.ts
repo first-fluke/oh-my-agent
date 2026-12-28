@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { OmaEvent } from "./state-core.ts";
 
 /** The CLI injects its memory provider around every handler chain. */
 export interface HookMemoryAdapter {
+  /** CLI-owned intent, append and scheduling transaction. */
+  emit?(
+    sid: string,
+    event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
+  ): Promise<OmaEvent>;
   recall(
     query: string,
     limit: number,

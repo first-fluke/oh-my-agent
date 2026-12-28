@@ -5,6 +5,9 @@ export interface CodeFingerprint {
   head: string | null;
   dirty: boolean;
   treeHash: string | null;
+  staged?: number;
+  unstaged?: number;
+  untracked?: number;
 }
 
 /** Snapshot tracked changes and untracked names; never read untracked contents. */
@@ -65,9 +68,22 @@ export async function captureCodeFingerprint(
   if (!head || head === "(initial)") return unavailable;
   if (diff === null) return unavailable;
   const untracked = entries.filter((entry) => entry.startsWith("? "));
+  // Porcelain v2 uses XY for the index and worktree. Count conflicts as
+  // unresolved worktree changes. Names never leave this function.
+  let staged = 0;
+  let unstaged = 0;
+  for (const entry of entries) {
+    if (entry.startsWith("u ")) unstaged++;
+    if (!entry.startsWith("1 ") && !entry.startsWith("2 ")) continue;
+    if (entry[2] !== ".") staged++;
+    if (entry[3] !== ".") unstaged++;
+  }
   return {
     head,
     dirty: entries.some((entry) => !entry.startsWith("# ")),
+    staged,
+    unstaged,
+    untracked: untracked.length,
     treeHash: createHash("sha256")
       .update(diff)
       .update("\0")

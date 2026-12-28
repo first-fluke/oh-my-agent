@@ -1,3 +1,7 @@
+import {
+  type HandoffScope,
+  isHandoffScope,
+} from "../../.agents/hooks/core/event-contract.ts";
 import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
 import { resolveProjectRoot } from "../utils/fs-utils.js";
 
@@ -29,6 +33,18 @@ export function createAgentMemoryScope(
   };
 }
 
+/** Use the scope frozen at L1 commit, even after a checkout or worktree removal.
+ * AgentMemory compares similar memories within a project, ignoring concepts. */
+export function handoffAgentMemoryScope(
+  owner: AgentMemoryScope,
+  handoff: HandoffScope,
+): AgentMemoryScope {
+  if (!isHandoffScope(handoff) || handoff.profile !== owner.profile)
+    throw new Error("Invalid handoff ownership");
+  const key = `v1:${handoff.profile}:${handoff.repo}:${handoff.work}:${handoff.branch}`;
+  return { ...owner, project: `oma:${key}`, concept: `oma-project:${key}` };
+}
+
 export function scopedAgentMemorySessionId(
   scope: AgentMemoryScope,
   sessionId: string,
@@ -55,30 +71,29 @@ export function filterAgentMemoryResults(
       const entry = record(value);
       const observation = record(entry?.observation);
       if (!entry || !observation) return false;
-      const concepts = Array.isArray(observation.concepts)
-        ? observation.concepts.filter(
-            (concept): concept is string => typeof concept === "string",
+      let owned = false;
+      for (const marker of [entry, observation]) {
+        const { concepts, sessionId, project } = marker;
+        if (project != null && project !== scope.project) return false;
+        if (sessionId != null && sessionId !== "memory") {
+          if (
+            typeof sessionId !== "string" ||
+            !sessionId.startsWith(prefix) ||
+            !sessionId.slice(prefix.length).trim()
           )
-        : [];
-      const owners = concepts.filter((concept) =>
-        concept.startsWith("oma-project:"),
-      );
-      if (owners.some((owner) => owner !== scope.concept)) return false;
-      const sessions = [entry.sessionId, observation.sessionId].filter(
-        (session): session is string =>
-          typeof session === "string" && session.length > 0,
-      );
-      const ownSession = (session: string) =>
-        session.startsWith(prefix) && session.length > prefix.length;
-      if (
-        sessions.some((session) => session !== "memory" && !ownSession(session))
-      )
-        return false;
-      const projects = [entry.project, observation.project].filter(
-        (project) => project !== undefined && project !== null,
-      );
-      if (projects.some((project) => project !== scope.project)) return false;
-      return owners.includes(scope.concept) || sessions.some(ownSession);
+            return false;
+          owned = true;
+        }
+        if (concepts == null) continue;
+        if (!Array.isArray(concepts)) return false;
+        for (const concept of concepts) {
+          if (typeof concept !== "string") return false;
+          if (!concept.startsWith("oma-project:")) continue;
+          if (concept !== scope.concept) return false;
+          if (marker === observation) owned = true;
+        }
+      }
+      return owned;
     }),
   };
 }

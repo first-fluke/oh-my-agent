@@ -248,9 +248,18 @@ export function runConfiguredHookChain(
       return config().config;
     },
   };
+  const run = () => runChain(chain, input, handlerCtx);
   return withSelectedHookMemory(
     ctx.cwd,
-    () => runChain(chain, input, handlerCtx),
+    async () => {
+      if (input.kind !== "stop" || !chain.length) return run();
+      // A block short-circuits the chain. Capture surrounds it so even an
+      // early gate verdict gets recorded without modifying the host response.
+      const { withStopCapture } = await import(
+        "../../state/handoff-capture.js"
+      );
+      return withStopCapture(ctx, run);
+    },
     () => config().memory(),
   );
 }

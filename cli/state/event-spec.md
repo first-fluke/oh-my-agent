@@ -43,6 +43,7 @@ Optional fields:
 - `vendorSid`: runtime/vendor session id.
 - `parentEventId`: prior event id for causal interpretation.
 - `causalityKey`: stable grouping key for related events.
+- `handoff`: optional v1 sharing scope, frozen when the event is written.
 - `payload`: event-specific JSON object.
 
 Readers MUST derive state by sorting valid events by `(ts, eventId)`. Raw file order is an implementation detail only.
@@ -67,6 +68,19 @@ Readers MUST derive state by sorting valid events by `(ts, eventId)`. Raw file o
     "vendorSid": { "type": "string" },
     "parentEventId": { "type": "string" },
     "causalityKey": { "type": "string" },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "profile", "repo", "work", "branch", "writer"],
+      "properties": {
+        "version": { "const": 1 },
+        "profile": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,9})$" },
+        "repo": { "$ref": "#/$defs/scopeKey" },
+        "work": { "$ref": "#/$defs/scopeKey" },
+        "branch": { "$ref": "#/$defs/scopeKey" },
+        "writer": { "$ref": "#/$defs/scopeKey" }
+      }
+    },
     "payload": {
       "type": "object",
       "properties": {
@@ -74,7 +88,48 @@ Readers MUST derive state by sorting valid events by `(ts, eventId)`. Raw file o
       }
     }
   },
+  "$defs": {
+    "scopeKey": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+    "text": { "type": "string", "pattern": "\\S" },
+    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+  },
   "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "work.checkpoint" } } },
+      "then": {
+        "required": ["payload"],
+        "properties": {
+          "payload": {
+            "required": ["fingerprint", "base", "verification", "next", "staged", "unstaged", "untracked"],
+            "properties": {
+              "fingerprint": { "$ref": "#/$defs/text" },
+              "base": { "$ref": "#/$defs/text" },
+              "verification": { "$ref": "#/$defs/text" },
+              "next": { "$ref": "#/$defs/text" },
+              "staged": { "$ref": "#/$defs/count" },
+              "unstaged": { "$ref": "#/$defs/count" },
+              "untracked": { "$ref": "#/$defs/count" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "attempt.failed" } } },
+      "then": {
+        "required": ["payload"],
+        "properties": {
+          "payload": {
+            "required": ["cause", "evidence", "resolution"],
+            "properties": {
+              "cause": { "$ref": "#/$defs/text" },
+              "evidence": { "$ref": "#/$defs/text" },
+              "resolution": { "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      }
+    },
     {
       "if": { "properties": { "kind": { "const": "decision.made" } } },
       "then": {
@@ -140,7 +195,51 @@ Readers MUST derive state by sorting valid events by `(ts, eventId)`. Raw file o
 }
 ```
 
+## Cross-vendor handoff
+
+Local project identity still owns storage, locks, active sessions and retries.
+The profile's separate `handoff/v1/<repo>/<work>/` index contains session
+references. Readers check the HOME session context and writer against L1.
+`rebuildHandoffIndex()` can recreate references even after a worktree is
+deleted. Old events without a scope remain local to their original project.
+
+The repository key includes the profile UUID and a credential-free SSH or
+HTTPS origin (host and full owner/repository path). The profile pins the
+first Git common directory for each origin in `handoff/trust/<hash>.json`.
+To trust another clone, add its absolute Git common directory to that JSON
+array outside the checkout. Untrusted clones and local repositories use
+their common directory. Outside Git the canonical project path applies.
+
+Set `OMA_HANDOFF_WORK=issue:123` or `OMA_HANDOFF_WORK=pr:123` explicitly
+to group related branches. Otherwise the exact branch identifies work.
+Detached HEAD and ambiguous inputs stay isolated to one writer. The writer
+identifies a worktree and OMA session. Exact matches rank first, then
+the same explicit work on another branch, then decisions explicitly marked
+with `payload.promoted: true` for the repository.
+
+Only checkpoints, failed attempts, explicit decisions and blockers enter
+the handoff view. A pending AgentMemory delivery contains allowlisted,
+redacted fields and a digest of the source event. Recovery requires the
+matching committed L1 event. A queued observation remains retryable until
+the daemon confirms completion and durability. The existing
+`oma memory retry drain` can resume interrupted background delivery.
+
 ## Event Kinds
+
+### `work.checkpoint`
+
+Supported Stop hooks, gates and workflow termination coalesce changes per
+writer. The checkpoint records the tree fingerprint, base commit, staged,
+unstaged and untracked counts, verification and next step. Unverified or
+unspecified values remain `unknown`. Diff bodies and transcripts are excluded.
+Outside workflows a dedicated session leaves the active index unchanged.
+
+### `attempt.failed`
+
+Capture records the failing gate's event ID as evidence, its cause
+(`gate_failed`, `gate_timeout` or `code_changed_during_gate`) and resolution
+(`unknown` until established). A changed tree cannot inherit a verification
+result from an earlier fingerprint.
 
 ### `boundary`
 

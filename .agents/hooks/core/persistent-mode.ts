@@ -845,10 +845,8 @@ export async function run(
         }
         gateRanThisStop = true;
         const gate = await runGateCommand(argv, projectDir, budgetMs);
-        const codeChanged = !sameCodeFingerprint(
-          fingerprint,
-          await captureCodeFingerprint(projectDir),
-        );
+        const after = await captureCodeFingerprint(projectDir);
+        const codeChanged = !sameCodeFingerprint(fingerprint, after);
         if (gate.passed && !codeChanged) {
           const question = await askForDecisions(
             projectDir,
@@ -864,7 +862,7 @@ export async function run(
           // The gate is the mechanical proof of completion: allow the stop.
           deactivate(projectDir, workflow, sessionId);
           await emitGateEvent(projectDir, state, "gate.passed", {
-            ...fingerprint,
+            ...after,
             gate: gateKeyword,
             summary: `stop gate '${gateKeyword}' passed for /${workflow}`,
           });
@@ -882,6 +880,7 @@ export async function run(
         const budget = formatSeconds(gateBudgetMs);
         await emitGateEvent(projectDir, state, "gate.failed", {
           ...fingerprint,
+          ...(codeChanged ? { after } : {}),
           gate: gateKeyword,
           timedOut: gate.timedOut,
           ...(gate.timedOut ? { budgetMs } : {}),

@@ -127,6 +127,7 @@ describe("independent event memory delivery", () => {
       expect(retry.observe).not.toHaveBeenCalled();
       expect(retry.remember).toHaveBeenCalledWith({
         sessionId: "original-session",
+        handoff: event.handoff,
         projectDir: realpathSync(root),
         profile: process.env.OMA_PROFILE ?? "0",
         content:
@@ -150,6 +151,10 @@ describe("independent event memory delivery", () => {
     expect(retry.remember).not.toHaveBeenCalled();
     expect(retry.observe).toHaveBeenCalledWith({
       sessionId: "s1",
+      eventId: event.eventId,
+      timestamp: event.ts,
+      handoff: event.handoff,
+      onReceipt: expect.any(Function),
       content: `${JSON.stringify(event)}\n`,
       source: "oma-workflow",
       projectDir: realpathSync(root),
@@ -252,7 +257,7 @@ describe("independent event memory delivery", () => {
     },
   );
 
-  it("queues before delivery and serializes a simultaneous drain", async () => {
+  it("queues before delivery and skips in-flight work in a simultaneous drain", async () => {
     let finishObserve!: () => void;
     const pending = new Promise<void>((resolve) => {
       finishObserve = resolve;
@@ -267,10 +272,15 @@ describe("independent event memory delivery", () => {
     await vi.waitFor(() => expect(initial.observe).toHaveBeenCalledOnce());
     expect(readMemoryRetryQueue(root)).toHaveLength(1);
     const retry = memory();
-    const drain = drainMemoryRetryQueue({ projectDir: root, provider: retry });
-    finishObserve();
-    await emission;
-    expect(await drain).toMatchObject({ total: 0, drained: 0 });
+    try {
+      expect(
+        await drainMemoryRetryQueue({ projectDir: root, provider: retry }),
+      ).toMatchObject({ total: 1, drained: 0, retained: 1 });
+    } finally {
+      finishObserve();
+      await emission;
+    }
+    expect(readMemoryRetryQueue(root)).toHaveLength(0);
     expect(initial.remember).toHaveBeenCalledOnce();
     expect(retry.observe).not.toHaveBeenCalled();
     expect(retry.remember).not.toHaveBeenCalled();

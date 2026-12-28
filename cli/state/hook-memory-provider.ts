@@ -17,7 +17,7 @@ export function openHookMemory(
   selected: SemanticMemoryProviderName = loadProviders(
     projectDir,
   ).semantic_memory,
-): HookMemoryAdapter {
+): Required<HookMemoryAdapter> {
   let provider: MemoryProvider | undefined;
   try {
     provider =
@@ -28,6 +28,12 @@ export function openHookMemory(
     console.warn(`[hook] Memory provider unavailable: ${String(error)}`);
   }
   return {
+    async emit(sid, event) {
+      const { emitEventWithMemory } = await import("./events.js");
+      return emitEventWithMemory(projectDir, sid, event, provider, {
+        defer: true,
+      });
+    },
     recall: (query, limit) =>
       selected === "agentmemory"
         ? recallAgentMemoryForHook(query, limit, projectDir)
