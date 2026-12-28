@@ -37,6 +37,25 @@ pub struct Meaning {
     pub doubt: Option<Doubt>,
 }
 
+impl Meaning {
+    /// The name can mean this or the other one.
+    fn or(mut self, other: Self) -> Self {
+        self.is_mixed |= other.is_mixed || !self.declared.is_empty();
+        let is_new = |one: &Handle| !self.declared.contains(one);
+        let new: Vec<_> = other.declared.into_iter().filter(is_new).collect();
+        self.declared.extend(new);
+        self.unseen = self.unseen.max(other.unseen);
+        self.doubt = self.doubt.or(other.doubt);
+        self
+    }
+
+    /// Can something that is missing say more about the type from which the name is taken?
+    pub fn is_unseen(&self, checker: Checker, behind: &Behind, is_last: bool) -> bool {
+        let counts = |unseen: Unseen| !unseen.is_mild() || behind.has_more(checker, is_last);
+        self.unseen.is_some_and(counts)
+    }
+}
+
 /// What there is to show when no declaration is known.
 #[derive(Debug, Default)]
 pub enum Instead {
@@ -91,7 +110,7 @@ impl<'l> Lead<'l> {
             Role::Key(object) => {
                 let mut all = vec![match is_pattern(object) {
                     true => self.assigned(object)?,
-                    false => self.expected(object)?,
+                    false => self.expected(object, &mut Vec::new())?,
                 }];
                 let entry = self.entry(object);
                 if entry.kind() == Kind::SHORTHAND_PROPERTY_ASSIGNMENT {
@@ -101,7 +120,7 @@ impl<'l> Lead<'l> {
                 }
                 all
             }
-            Role::Attribute(attributes) => vec![self.expected(attributes)?],
+            Role::Attribute(attributes) => vec![self.expected(attributes, &mut Vec::new())?],
             Role::Taken(pattern) => {
                 let type_ = self.checker.type_at(self.file, pattern)?;
                 vec![Meaning {
@@ -190,35 +209,38 @@ impl<'l> Lead<'l> {
         }
     }
 
-    /// A key or an attribute means the property of the type that is expected there.
-    fn expected(self, object: Node<'l>) -> Reply<Meaning> {
-        let mut seen = vec![Handle::new(self.file, self.entry(object))];
-        let (mut meaning, mut beside) = self.expected_in(object)?;
-        // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only there
-        // the compiler says what was expected of both.
-        while meaning.declared.is_empty()
-            && let Some(one) = beside.iter().find(|one| !seen.contains(one))
-        {
-            let entry = self.file.node(one);
-            seen.push(one.clone());
-            let name = key(entry);
-            (meaning, beside) = Self { name, ..self }.expected_in(entry.parent())?;
-        }
-        Ok(meaning)
-    }
-
-    /// The same for this object alone, and the keys of other objects from which the type is made.
-    fn expected_in(self, object: Node<'l>) -> Reply<(Meaning, Vec<Handle>)> {
+    /// A key or an attribute means the property of the type that is expected there. `way`: the keys that led to this one.
+    fn expected(self, object: Node<'l>, way: &mut Vec<Handle>) -> Reply<Meaning> {
         let entry = self.entry(object);
+        let itself = Handle::new(self.file, entry);
         let is_beside = |one: &Handle| is_beside(self.file, entry, one);
         let expected = self.checker.expected_at(self.file, object)?;
-        let is_expected = expected.is_some();
-        let (mut found, unseen) = self.properties(expected)?;
+        let (mut found, mut unseen) = self.properties(expected.clone())?;
         let mut beside = Vec::new();
         for declared in &mut found {
             beside.extend(declared.extract_if(.., |one| is_beside(one)));
         }
         found.retain(|declared| !declared.is_empty());
+        let is_made = found.is_empty() || !beside.is_empty();
+        let mut is_settled = expected.is_none() || !is_made && found.len() == 1;
+        if is_made {
+            // `freeze({ total: 1 })`: the type can be made from the object itself. Then what the object has to fit says what
+            // the key means.
+            let unseens = Some(self.unseens);
+            let fits = self
+                .checker
+                .fits(self.file, entry, expected.as_ref(), unseens)?;
+            is_settled |= fits.all.is_none();
+            for mut fit in fits.all.into_iter().flatten() {
+                unseen = unseen.max(fit.unseen);
+                let declared = &mut fit.property.declarations;
+                declared.retain(|one| !is_beside(one));
+                if !declared.is_empty() && !found.contains(declared) {
+                    found.push(declared.clone());
+                }
+            }
+        }
+        let beyond = unseen.take_if(|unseen| *unseen == Unseen::Beyond);
         let mut meaning = Meaning {
             is_mixed: found.len() > 1,
             declared: found.concat(),
@@ -226,14 +248,33 @@ impl<'l> Lead<'l> {
             instead: Instead::Itself,
             ..Meaning::default()
         };
-        if found.len() == 1 || !is_expected {
-            return Ok((meaning, beside));
+        if beyond.is_some() {
+            meaning.doubt = Some(Doubt {
+                is_final: true,
+                ..Doubt::new(Why::Undecided, UNSAID)
+            });
+        }
+        if is_settled {
+            return Ok(meaning);
+        }
+        if !beside.contains(&itself) {
+            // `make(() => is_full ? { total: 1 } : { total: 2 })`: nothing is left of the second object in the type. Then its
+            // key can mean what the one means that stands there.
+            way.push(itself);
+            for one in beside {
+                if !way.contains(&one) {
+                    let entry = self.file.node(&one);
+                    let name = key(entry);
+                    let other = Self { name, ..self }.expected(entry.parent(), way)?;
+                    meaning = meaning.or(other);
+                }
+            }
         }
         let is_partial = !found.is_empty() && !self.checker.has_everything();
         if is_partial && self.checker.said_at(self.file, object)?.is_none() {
             // In a list that is spread only the whole project says which part of a union takes the object.
             meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
-            return Ok((meaning, beside));
+            return Ok(meaning);
         }
         // What else stands in the object says which part of a union it is. And where the type is made from the
         // object, as for `register({ total: 1 })`, the property is the key itself.
@@ -241,13 +282,19 @@ impl<'l> Lead<'l> {
             Proposed::By(proposed) => {
                 let is_combined = proposed.is_combined();
                 let mut proposed = proposed.declarations;
-                beside.extend(proposed.extract_if(.., |one| is_beside(one)));
-                if !proposed.is_empty() {
+                proposed.retain(|one| !is_beside(one));
+                if is_made {
+                    proposed.retain(|one| !meaning.declared.contains(one));
+                    if !proposed.is_empty() && !self.checker.is_next(self.file, object)? {
+                        meaning.is_mixed |= !meaning.declared.is_empty();
+                        meaning.declared.extend(proposed);
+                    }
+                } else if !proposed.is_empty() {
                     meaning.declared = proposed;
                     meaning.unseen = meaning.unseen.filter(|_| is_combined);
                 }
             }
-            Proposed::Unknown if found.is_empty() => {
+            Proposed::Unknown if is_made && (found.is_empty() || meaning.unseen.is_some()) => {
                 meaning.doubt = Some(Doubt {
                     is_final: true,
                     ..Doubt::new(Why::Undecided, UNSAID)
@@ -255,7 +302,7 @@ impl<'l> Lead<'l> {
             }
             Proposed::Unknown | Proposed::No => {}
         }
-        Ok((meaning, beside))
+        Ok(meaning)
     }
 
     /// `({ total } = cart)`: the compiler has no symbol for this key, so the type that is taken apart says what it means.

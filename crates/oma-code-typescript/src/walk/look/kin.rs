@@ -72,9 +72,6 @@ impl<'l> Look<'l, '_> {
         found: &[Symbol],
         expected: Option<&Type>,
     ) -> Reply<()> {
-        if self.walk.kin.is_none() {
-            return Ok(());
-        }
         self.belong(found)?;
         let suggested = self.suggested(object, name, found, expected)?;
         self.belong(&suggested.unwrap_or_default())

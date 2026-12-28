@@ -65,11 +65,23 @@ fn unlike(cases: &[Case], marks: &BTreeMap<String, Marks>) -> String {
         };
         let there = |line: &Line| {
             let cases = lines.get(line).into_iter().flatten();
-            cases.filter(|case| case.word == name).collect::<Vec<_>>()
+            // The mark itself has the name, too.
+            let cases = cases.filter(|case| case.word == name && !case.is_comment());
+            cases.collect::<Vec<_>>()
         };
         for word in ["use", "more"] {
             for cases in marks.lines(word).map(there) {
-                let leads = |case: &&&Case| case.mine.contains(&declared) || case.open.is_some();
+                let leads = |case: &&&Case| {
+                    let itself = Declaration {
+                        path: Location::Project(case.place.path.clone()),
+                        at: case.place.at,
+                    };
+                    // `cart.total` can lead to the key of an object, and only that one to the declaration.
+                    let is_between = word == "use" || !case.mine.contains(&itself);
+                    case.mine.contains(&declared)
+                        || case.open.is_some()
+                        || is_between && case.mine == case.theirs
+                };
                 if !cases.is_empty() && !cases.iter().any(leads) {
                     write!(out, "{word}:{key} {}", cases[0]).unwrap();
                 }
@@ -84,15 +96,21 @@ fn unlike(cases: &[Case], marks: &BTreeMap<String, Marks>) -> String {
     out
 }
 
-fn check(text: &str) {
+/// Asks about every word: what is wrong for the language server, and what for the marks?
+fn judged(text: &str) -> [String; 2] {
     let (folder, marks) = write(text);
     let context = folder.context();
     let files = sources(&context);
     let places = files.iter().flat_map(|file| words(&context, file));
     let cases = cases(&folder, folder.root(), places.collect(), false);
-    let wrong = wrong(&context, &cases) + &unlike(&cases, &marks);
-    assert!(wrong.is_empty(), "{wrong}");
+    let found = [wrong(&context, &cases), unlike(&cases, &marks)];
     context.finish();
+    found
+}
+
+fn check(text: &str) {
+    let wrong = judged(text).concat();
+    assert!(wrong.is_empty(), "{wrong}");
 }
 
 #[test]
@@ -190,6 +208,16 @@ fn everywhere_in_a_list_that_is_spread() {
 #[test]
 fn everywhere_together_with_values_of_other_types() {
     check(include_str!("../../traps/together.txt"));
+}
+
+/// In most of these lines the server finds nothing but the key itself. There the marks alone say what is right.
+#[test]
+fn everywhere_beside_a_function() {
+    let beside = include_str!("../../traps/beside.txt");
+    for text in [beside, include_str!("../../traps/objects.txt")] {
+        let [_, wrong] = judged(text);
+        assert!(wrong.is_empty(), "{wrong}");
+    }
 }
 
 #[test]

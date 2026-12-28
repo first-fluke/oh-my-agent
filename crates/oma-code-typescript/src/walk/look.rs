@@ -171,7 +171,7 @@ pub const TYPES: [Kind; 6] = [
 const CLASSES: [Kind; 2] = [Kind::CLASS_DECLARATION, Kind::CLASS_EXPRESSION];
 
 /// What several files can declare together.
-const GROWING: [Kind; 5] = [
+pub const GROWING: [Kind; 5] = [
     Kind::CLASS_DECLARATION,
     Kind::INTERFACE_DECLARATION,
     Kind::ENUM_DECLARATION,

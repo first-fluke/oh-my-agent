@@ -476,6 +476,9 @@ open when the compiler can take the object all the same:
 An object that has its type before it comes to such a call is not named: in `const cart = { total: 1 }; show(cart);` the
 key declares a property of its own, and TypeScript's own search leaves it out, too.
 
+`definition` at such a key goes by the same: it names every property that the key can mean, and says so when nobody can
+tell all of them.
+
 ## Names in a page
 
 Only the compiler of a framework knows what every name in a page like `cart.vue` means. Still, `references` reads what

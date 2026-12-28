@@ -1629,6 +1629,36 @@ mod tests {
         assert_eq!(follow(&files, &["total"]), [(1, true, Level::Files)]);
     }
 
+    /// A key can also mean what a module or a namespace exports. What its object has to fit leads through other files, too.
+    #[test]
+    fn a_key_for_what_a_module_exports() {
+        let held = "export declare function held<T>(of: T): { of: T };";
+        let boxes = "import type { Shop } from \"./shops\"; export interface Box { of: Shop }";
+        let uses = "import { held } from \"./held\"; import type { Box } from \"./box\";
+            export const box: Box = held({ total: () => 1 });";
+        for (shop, shops) in [
+            (
+                "export function total() { return 1; }",
+                "export type Shop = typeof import(\"./shop\");",
+            ),
+            (
+                "export namespace Own { export function total() { return 1; } }",
+                "import type { Own } from \"./shop\"; export type Shop = typeof Own;",
+            ),
+        ] {
+            let files = [
+                ("shop.ts", shop),
+                ("shops.ts", shops),
+                ("box.ts", boxes),
+                ("held.ts", held),
+                ("uses.ts", uses),
+                ("tsconfig.json", r#"{"compilerOptions": {"types": []}}"#),
+            ];
+            let found = follow(&files, &["total"]);
+            assert_eq!(found, [(1, true, Level::Files)], "{shop}");
+        }
+    }
+
     /// All files of a small project are there from the beginning. It does not count who has the text of a large one, the
     /// repository or a package, but only what the asked files import counts.
     #[test]

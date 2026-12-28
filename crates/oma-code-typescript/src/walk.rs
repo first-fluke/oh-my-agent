@@ -50,7 +50,7 @@ mod look;
 
 pub use behind::Behind;
 pub use look::{
-    WITHOUT_DECLARATION, called, given, holds_for_everyone, is_const, parameters, plain,
+    GROWING, WITHOUT_DECLARATION, called, given, holds_for_everyone, is_const, parameters, plain,
 };
 
 use std::cell::RefCell;
