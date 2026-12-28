@@ -146,7 +146,7 @@ Os arquivos de definição versionados cobrem os papéis de tempo de execução,
 O oh-my-agent usa uma arquitetura de skills em duas camadas para evitar o esgotamento da janela de contexto:
 
 **Camada 1: SKILL.md (carregada quando a skill é roteada)**
-Contém a identidade do agente, condições de roteamento, regras principais e orientações de “quando usar / quando NÃO usar”. Isso é tudo que é carregado quando o agente não está trabalhando ativamente.
+Contém a descrição de roteamento, as etapas com seus comandos, as regras principais e as skills que assumem outros trabalhos. Isso é tudo que é carregado quando o agente não está trabalhando ativamente.
 
 **Camada 2: resources/ (carregados sob demanda)**
 Contém protocolos de execução, referências de stack, snippets de código, playbooks de erros, checklists e exemplos. Esses recursos são carregados somente quando o agente é invocado para uma tarefa e, mesmo então, apenas os recursos relevantes ao tipo específico da tarefa são carregados (o `context-loading.md` diz quando cada um é lido).

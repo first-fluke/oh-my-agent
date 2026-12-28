@@ -1,9 +1,9 @@
 # Selected prose-style skills
 
-Use this resource when the canonical workflow in the translation skill selects
-an external style pass: long prose, or a user who asks for one. Select from the
-**target** BCP 47 primary language subtag, case-insensitively. Source language
-and English code snippets do not select this route.
+Use this resource when the steps in the translation skill select an external
+style pass: long prose, or a user who asks for one. Select from the **target**
+BCP 47 primary language subtag, case-insensitively. Source language and English
+code snippets do not select this route.
 
 | Target | Skill | Upstream |
 |---|---|---|

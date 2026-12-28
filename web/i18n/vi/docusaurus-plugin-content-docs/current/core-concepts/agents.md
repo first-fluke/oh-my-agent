@@ -147,7 +147,7 @@ flowchart TD
 
 ## Tham chiếu chi tiết agent {#detailed-agent-reference}
 
-Các bản tóm tắt này giải thích lĩnh vực và quy tắc chính của từng skill. SKILL.md của chính skill là nguồn sự thật: phần `## References` của nó liệt kê các file tài nguyên và điều kiện để đọc từng file, nên trang này không sao chép các danh sách đó.
+Các bản tóm tắt này giải thích lĩnh vực và quy tắc chính của từng skill. SKILL.md của chính skill là nguồn sự thật: nó nêu các file tài nguyên và điều kiện để đọc từng file, nên trang này không sao chép các danh sách đó.
 
 ### oma-brainstorm
 

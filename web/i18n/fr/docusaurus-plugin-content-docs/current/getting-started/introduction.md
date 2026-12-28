@@ -147,7 +147,7 @@ Les fichiers de définition versionnés couvrent les rôles du runtime, un fichi
 oh-my-agent utilise une architecture de compétences en deux couches pour éviter l'épuisement de la fenêtre de contexte :
 
 **Couche 1 : SKILL.md (chargée lorsque la compétence est routée)**
-Contient l'identité de l'agent, les conditions de routage, les règles fondamentales et les indications « quand utiliser / quand NE PAS utiliser ». C'est tout ce qui est chargé lorsque l'agent n'est pas activement sollicité.
+Contient la description de routage, les étapes avec leurs commandes, les règles fondamentales et les compétences qui prennent en charge les autres tâches. C'est tout ce qui est chargé lorsque l'agent n'est pas activement sollicité.
 
 **Couche 2 : resources/ (chargées à la demande)**
 Contient les protocoles d'exécution, les références de stack technique, les extraits de code, les guides de résolution d'erreurs, les checklists et les exemples. Ces ressources ne sont chargées que lorsque l'agent est invoqué pour une tâche, et même dans ce cas uniquement celles qui correspondent au type de tâche (`context-loading.md` indique quand lire chacune).

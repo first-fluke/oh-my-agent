@@ -5,74 +5,85 @@ description: Generate or transcribe speech with Voicebox or VoiceStudio, or
   and loudness conversion; video editing uses oma-video.
 ---
 
-# Voice Skill - Speech and Local Audio Processing
+# Voice
 
-## Scheduling
+Turn text into speech and speech into text on this machine with `oma voice` and a local backend (the Voicebox app or VoiceStudio), and process existing audio with the local FFmpeg.
 
-### Goal
-Turn text into speech and speech into text with a local backend (the Voicebox app, or VoiceStudio per `voice.backend`) through `oma voice`, and process existing audio with local FFmpeg.
+## Modes
 
-### Intent signature
-- User asks to generate speech, narrate text, produce a voiceover, create an mp3 or wav from text.
-- User wants an audio file transcribed into text, meeting notes, or a transcript.
-- User asks for a voice notification when a long task completes or a workflow step is blocked.
-- Another skill needs local audio generation infrastructure.
-- User needs existing speech fitted to a time window, resampled, converted, or loudness-normalized.
+| Request | Mode | Result |
+|---|---|---|
+| "Generate a voiceover", "make an mp3", "narrate this text", text longer than a sentence | file | `wav` (mp3 through a local ffmpeg transcode) and `manifest.json` under `.agents/results/voice/{timestamp}-{id}/` |
+| An audio file (mp3, wav, m4a, webm, flac) plus "transcribe", "회의록", "받아 적어" | transcript | `transcript.md` and `manifest.json` under `.agents/results/voice/transcripts/{timestamp}-{id}/` |
+| A short message after a long task, "tell me when done", "음성으로 알려줘" | notification | Played on the speakers; no file is written, Voicebox keeps it in Captures |
+| Existing audio to convert, resample, normalize, or fit to a time window, also for a dubbing job of `oma-video` | processing | A separate file and `manifest.json` with source and output paths, operations, and measured properties; the source stays intact |
 
-### When to use
-- Generating short notification audio for agent task completion or blockers.
-- Producing voiceover, narration, or audio assets (mp3 or wav) for apps and content.
-- Transcribing local audio files (mp3, wav, m4a, webm, flac) to Markdown.
-- Comparing voice profiles by re-running the same text against different profile ids.
-- Processing an existing audio asset, including speech used in an `oma-video` dubbing job.
+Called as `/oma-voice "<message>"`, `/oma-voice transcribe <audio>`, or `/oma-voice --profile <name> "<text>"`. Other skills may also run `oma voice say` and `oma voice transcribe` themselves.
 
-### When NOT to use
-- Cloud TTS or high-fidelity multilingual cloud voices -> out of scope; future multi-vendor extension.
-- Real-time microphone dictation loop in the terminal -> use Voicebox app's built-in hotkey dictation.
-- Cloning a voice without its owner's permission -> refuse. With it, use `voicebox_clone_voice`; for a new voice from a description, `voicebox_design_voice` (both Voicebox 0.7.0 and later, else the app UI).
-- Video editing and audio/video placement -> `oma-video`; music and sound design are out of scope.
-- Stories Editor multi-voice timeline composition -> use the Voicebox app UI.
+## Steps
 
-### Expected inputs
-- TTS: text, optional voice profile, engine, language, and output path.
-- STT: audio file path (absolute or relative to `$CWD`), optional language.
-- Notification: a message of at most 240 characters; cut a longer one with an ellipsis and say so.
-- Processing: existing audio path, requested operations, and any stated duration, sample rate, channel layout, loudness, or format constraints. Derive targets from the brief, not a universal mastering preset.
+1. Settle the mode, and ask when it is unclear. Ask once for what is missing: a file needs the text and a voice profile or a description of the tone (language and format help too; wav is the default), a transcript needs an audio file that exists. A notification needs no question.
+   Processing follows `resources/audio-processing.md`: `ffmpeg` and `ffprobe`, without a backend, profile, or model. Take the targets for duration, sample rate, channels, loudness, and format from the brief, not from a universal mastering preset.
+2. Choose voice and language (below).
+3. Run it. `say` and `transcribe` pick the backend (`voice.backend`) and write the manifest:
+   ```bash
+   # A file: plays nothing
+   oma voice say "<text>" --profile <name> [--output-file <file.wav>] [--language <code>] [--engine <engine>]
+   oma voice transcribe <audio> [--output-file <file.md>] [--language <code>] [--model <whisper size>]
+   ```
+   A notification goes through MCP instead: `voicebox_speak { text, profile, language?, engine?, personality? }`, with at most 240 characters; cut a longer one with an ellipsis and say so. With VoiceStudio, read `resources/voicestudio.md` first.
+4. When `auto` picked the backend, or you chose an engine or profile by use case, record it with subject `voice.route-selection` per `../_shared/runtime/route-selection.md` (backend, engine or profile, and the health or language fact that decided it).
+5. Check that the output exists and that its duration or transcript is plausible. Report the mode, path, duration, warnings, and one state:
+   - `completed`: the file or transcript exists with its manifest, or the notification played.
+   - `partial`: the output exists, with a warning (text cut, model fallback, disk).
+   - `blocked`: no backend, no profile, a missing audio file, or a download that waits for approval.
+   - `failed`: invalid input, a required MCP tool missing, a call error, or a timeout.
 
-### Expected outputs
-- TTS: a `wav` file (mp3 through a local ffmpeg transcode) and `manifest.json` under `.agents/results/voice/{timestamp}-{id}/`.
-- STT: `transcript.md` and `manifest.json` under `.agents/results/voice/transcripts/{timestamp}-{id}/`.
-- Notification: played on the speakers; nothing is written, Voicebox keeps it in Captures.
-- Processing: a separate processed file and `manifest.json` with source and output paths, operations, and measured audio properties. The source stays intact. A generation id is recorded only when Voicebox returned one.
+`127.0.0.1` is the machine or container of the process. Run `oma voice` on the host of the app and move the file into the task container; from inside a container it does not reach the app.
 
-### Dependencies
-- Processing only: installed `ffmpeg` and `ffprobe`; no backend and no voice.
-- Files and transcripts: the `oma` CLI, and a running Voicebox app or VoiceStudio backend.
-- Notifications and new voices: the Voicebox MCP server in the host's MCP config (Streamable HTTP at `http://127.0.0.1:17493/mcp`).
-- TTS only: at least one voice profile (made in the app, or designed or cloned through MCP).
+For timed narration, keep the raw generation, choose an available profile that speaks the language, measure the raw duration, and fit it by `resources/audio-processing.md`. A neural engine or correct loudness does not prove natural pronunciation or prosody.
 
-## Structural Flow
+## Voice and language
 
-### Transitions
-- Loopback addresses refer to the process's own host or container. Run `oma voice` on the host of the app, then move the file into the task container; a container's `127.0.0.1` does not probe the host app.
-- For timed narration, keep the raw generation. Select a language-capable available profile, measure the raw duration, and use `resources/audio-processing.md` for fitting. A neural engine or correct loudness does not establish natural pronunciation or prosody.
+- The user's profile wins. Without one, a file takes `voice.asset_profile` and a notification `voice.notification_profile`. When that is unset, ask, or skip a notification that you would send on your own. `say` without a usable Voicebox profile fails and lists the saved ones.
+- While `voice.backend` is `auto`, a configured profile is a Voicebox profile: with VoiceStudio, ask instead of guessing.
+- Without `--language`, `say` speaks the language of the profile: pass it when the text is in another one. For a notification, take the language from the message.
+- To choose a new voice or engine, read `resources/voice-matrix.md`. Read `resources/prompt-tips.md` before you send text: with `say` on Voicebox, remove Markdown and emojis yourself.
 
-### Failure and recovery
-| Failure | Recovery |
-|---------|----------|
-| No backend answers | Give the install hint below (and VoiceStudio under `auto`), stop, report `blocked`. Do not retry, relaunch, install, or update an app; existing-file processing goes on without one |
-| TTS with no usable profile | Offer to design or clone one, or point at the Voicebox app, stop, report `blocked`. A transcription never needs a profile |
+## MCP tools
+
+Only notifications and new voices use the Voicebox MCP server of the host (Streamable HTTP at `http://127.0.0.1:17493/mcp`). Call `tools/list` once per session and use the names and parameters it returns; the set grows with Voicebox releases.
+
+- `voicebox_speak`: `text` is required, and `profile` too unless the Voicebox settings have a default. It returns a generation id, plays on the speakers, and saves to Captures. Never use it to make a file.
+- `voicebox_list_profiles`: the saved voices.
+- `voicebox_design_voice`, `voicebox_clone_voice`: a new voice from a description or a recording, from Voicebox 0.7.0 on; before that, in the app.
+
+## Guardrails
+
+1. **Consent**: design a voice only on an explicit request. Clone one, in Voicebox or VoiceStudio, only with the permission of its owner; refuse without it. Both create a profile that stays: confirm before creating it.
+2. **Notifications**: send one on your own only when the task ran longer than `voice.auto_notify_after_sec` (default 60; no hook measures it, so judge), announce it in one short line first, and send none once the user asked you to stop.
+3. **Records**: a saved file or transcript keeps its manifest (`skill`, `mode`, text or transcript preview, profile, engine, language, duration, paths). After an mp3 transcode, keep the wav and set `format` and `output_path` in the manifest. Record a generation id only when Voicebox returned one, and never invent a Voicebox field.
+4. **Local**: no cloud service is called. VoiceStudio's cloud features and remote backends run only when the user chooses them; a protected backend takes the user's `OMNIVOICE_API_KEY`, which is never printed. Voicebox is free and needs no cost guard.
+5. The user manages the app. Never launch, install, or update one.
+
+## When it fails
+
+| Failure | What to do |
+|---|---|
+| No backend answers | Give the install hint below (and VoiceStudio under `auto`), stop, and report `blocked`. Do not retry. Processing of existing files goes on without one |
+| No usable profile for speech | Offer to design or clone one, or point at the Voicebox app, stop, and report `blocked`. A transcription never needs a profile |
 | Engine or Whisper model not downloaded | Ask before anything downloads it; after a yes, download it in the app. On Voicebox `say` and `transcribe` never download one (they fail and name it), but `voicebox_speak` does: read `GET http://127.0.0.1:17493/models/status` before a notification. VoiceStudio: `resources/voicestudio.md` |
-| Long text | Send it as it is; Voicebox splits it. Ask the user to split only above 50,000 characters, or above `voice.max_tts_chars` if set. VoiceStudio takes 4,096 a call |
-| STT input over 30 minutes | Ask whether to proceed. Do not auto-split |
-| Output file exists | Choose another name; pass `--force` only when the user means to replace it |
-| Output path outside `$PWD` | Use an explicitly requested path; ask only if the destination is ambiguous or overwrites unrelated data |
-| MCP tool name drift or missing tool | Re-run `tools/list`; if the tool is gone, stop, report `failed`, and name it |
+| Long text | Send it as it is; Voicebox splits it. Ask the user to split only above 50,000 characters, or above `voice.max_tts_chars` when that is set. VoiceStudio takes 4,096 a call |
+| Recording over 30 minutes | Ask whether to go on; do not split it on your own |
+| Output file exists | Choose another name. `--force` only when the user means to replace it |
+| Output path outside `$PWD` | Use a path that was requested explicitly; ask only when the target is ambiguous or overwrites other data |
+| MCP tool missing or renamed | Run `tools/list` again. If it is gone, stop, report `failed`, and name it |
 | Call interrupted | Write no partial output; report the request as not completed |
-| Local media executable missing | Report the missing tool for the requested operation; do not start Voicebox or replace audio with a placeholder |
-| Speech cannot fit naturally | Retain the raw audio; adjust generation pacing when synthesis is available and authorized, or report the unresolved timing constraint instead of clipping words |
+| `ffmpeg` or `ffprobe` missing | Name the tool that the operation needs. Do not start Voicebox or deliver a placeholder |
+| Speech does not fit its window naturally | Keep the raw audio. Change the pacing when synthesis is available and authorized, or report the open timing problem instead of cutting words |
 
 Install hint:
+
 ```text
 Open the Voicebox app, or install it from https://github.com/jamiepine/voicebox/releases
 (it is not in Homebrew): Voicebox_<ver>_aarch64.dmg (Apple Silicon), _x64.dmg (Intel Mac),
@@ -80,77 +91,14 @@ _x64-setup.exe (Windows), _amd64.AppImage or .deb (Linux, 0.7.0 and later).
 For notifications, register its MCP server (Streamable HTTP): http://127.0.0.1:17493/mcp
 ```
 
-### Exit
-- `completed`: the file or transcript exists with its manifest (a notification: it played), and the report gives mode, path, duration, and warnings.
-- `partial`: output exists with a warning (text truncated, model fallback, disk).
-- `blocked`: no backend, no profile, a missing audio file, or a download awaiting approval.
-- `failed`: invalid input, a required MCP tool missing, a call error, or a timeout.
+## Configuration
 
-## Logical Operations
+Section `voice:`, with the defaults in `config/voice-config.yaml`, read as `../_shared/core/skill-config.md` says. `voice.backend` (`auto`, `voicebox`, or `voicestudio`; default `auto`) lives only in oma-config. Both profiles ship as `null` and are set per machine. Output goes to `voice.output_dir` (`.agents/results/voice/`) or a requested path.
 
-### Canonical command path
+## Hand over
 
-1. Detect the mode. Existing audio with conversion, loudness, or duration fitting is processing: follow `resources/audio-processing.md`, with no backend, profile, or model check. Otherwise:
+- Editing a video, or placing audio in it: `oma-video`.
+- Dictation from the microphone: the hotkey of the Voicebox app. Stories with several voices: its Stories Editor.
+- Out of scope: cloud TTS vendors, the captures archive, music, and sound design.
 
-   | Signal | Mode |
-   |---|---|
-   | Short message after a long task, "tell me when done", "음성으로 알려줘" | notification |
-   | "Generate a voiceover", "make an mp3", "narrate this text", text longer than a sentence | file |
-   | An audio file plus "transcribe", "회의록", "받아 적어" | transcript |
-
-2. If the mode is unclear, ask. Ask once for what is missing: a file needs the text and a voice profile or tone description (language and format, wav by default, are strongly recommended), a transcript needs an existing audio file. A notification needs no clarification.
-3. Choose the voice and language (below).
-4. Run:
-   ```bash
-   # A file: plays nothing
-   oma voice say "<text>" --profile <name> [--output-file <file.wav>] [--language <code>] [--engine <engine>]
-   oma voice transcribe <audio> [--output-file <file.md>] [--language <code>] [--model <whisper size>]
-   ```
-   A notification plays on the speakers instead: MCP `voicebox_speak { text, profile, language?, engine?, personality? }`. On VoiceStudio, see `resources/voicestudio.md`.
-5. Check that the output exists and its duration (or the transcript) is plausible, then report.
-
-`say` and `transcribe` pick the backend (`voice.backend`) and write the manifest. When `auto` picks the backend, or you choose an engine or profile by use case, record it with subject `voice.route-selection` per `../_shared/runtime/route-selection.md` (backend, engine or profile, and the health or language fact that decided it).
-
-### Voice and language
-- The user's profile wins. Without one, a file takes `voice.asset_profile` and a notification `voice.notification_profile`; if that is unset, ask, or skip a notification you would send on your own. `say` without a usable Voicebox profile fails and lists the saved ones.
-- While `voice.backend` is `auto`, a configured profile is a Voicebox profile: with VoiceStudio, ask instead of guessing.
-- Without `--language`, `say` speaks in the profile's own language: pass it when the text is in another one. For a notification, take the language from the message.
-- For a new voice or engine, read `resources/voice-matrix.md`. Read `resources/prompt-tips.md` before sending text: with `say` on Voicebox, remove Markdown and emojis yourself.
-
-### MCP tools
-Only notifications and new voices use MCP. Call `tools/list` once per session and use the names and parameters it returns; the set grows with Voicebox releases.
-
-- `voicebox_speak`: `text` is required; `profile` too unless Voicebox Settings has a default one. It returns a generation id, plays on the speakers, and saves to Captures. Never use it to make a file.
-- `voicebox_list_profiles`, `voicebox_design_voice`, `voicebox_clone_voice`: list and make voices.
-
-### Guardrails
-1. **Consent**: design a voice only on an explicit request; clone one, in Voicebox or VoiceStudio, only with the voice owner's permission. Both create a profile that stays: confirm before creating it.
-2. **Notifications**: send one on your own only when the task ran longer than `voice.auto_notify_after_sec` (default 60; no hook measures it, so judge), announce it in one short line first, and send none once the user asked you to stop.
-3. **Records**: a saved file or transcript keeps its manifest (`skill`, `mode`, text or transcript preview, profile, engine, language, duration, paths). After an mp3 transcode, keep the wav and set `format` and `output_path` in the manifest. Never invent a Voicebox field.
-4. **Out of scope**: the captures archive, the stories editor, the dictation loop, and cloud vendors. Voicebox is free: no cost guard applies.
-
-### Resource scope and effects
-- Files: audio, transcripts, and manifests under `voice.output_dir` (`.agents/results/voice/`), or an explicitly requested path. Processing preserves the input file.
-- Processes: the local app, which the user manages, uses CPU or GPU; processing runs local FFmpeg.
-- Network: loopback HTTP to Voicebox `127.0.0.1:17493`, or the user's VoiceStudio backend (default `127.0.0.1:3900`). No cloud service is called; VoiceStudio cloud features and remote backends run only when the user chooses them.
-- Credentials: none for Voicebox. A protected VoiceStudio backend uses the user's `OMNIVOICE_API_KEY`; never print it.
-
-### Invocation
-
-```text
-/oma-voice "build succeeded, 4 minor warnings"
-/oma-voice transcribe ~/Downloads/standup.m4a
-/oma-voice --profile prof_warm_korean "다음 단계 진행 준비됐어요"
-```
-
-Other skills request audio by invoking `/oma-voice`, or run `oma voice say` and `oma voice transcribe` themselves.
-
-## References
-
-- Voice engine matrix: `resources/voice-matrix.md` (profile and engine selection)
-- Prompt writing rules: `resources/prompt-tips.md` (TTS text)
-- VoiceStudio backend: `resources/voicestudio.md` (what differs, upstream skill, consent)
-- Existing audio and timed narration: `resources/audio-processing.md` (processing, duration fitting, requested loudness conversion)
-- Configuration: section `voice:`, defaults in `config/voice-config.yaml`, read as `../_shared/core/skill-config.md` says. `voice.backend` (`auto` | `voicebox` | `voicestudio`, default `auto`) lives only in oma-config. Both profiles ship as `null` and must be set per machine.
-- Context loading: `../_shared/core/context-loading.md`
-- Design reference: https://github.com/first-fluke/oh-my-agent/blob/main/docs/decisions/012-oma-voice.md
+What to load, and when: `../_shared/core/context-loading.md`. Why it is built this way: [ADR 012](https://github.com/first-fluke/oh-my-agent/blob/main/docs/decisions/012-oma-voice.md).

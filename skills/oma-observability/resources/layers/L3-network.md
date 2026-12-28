@@ -4,7 +4,7 @@
 
 **In scope**: IP routing, cloud VPC flow logs, ICMP (reachability and PMTUD), and Path MTU Discovery.
 
-**Out of scope**: L1 physical (NIC, cable, IPMI) and L2 data-link (MAC, VLAN, STP). Those domains belong to vendor DCIM tooling (Nlyte, Sunbird, Device42); see `../../SKILL.md` (When NOT to use) and the OSI boundary decision in `../standards.md`. BGP/BMP inter-AS routing monitoring is also out of scope: it concerns only operators that announce their own prefixes, has no OTel semconv, and runs on a separate BMP collector pipeline (OpenBMP, pmacct, BGPalerter) rather than OTLP.
+**Out of scope**: L1 physical (NIC, cable, IPMI) and L2 data-link (MAC, VLAN, STP). Those domains belong to vendor DCIM tooling (Nlyte, Sunbird, Device42); see `../../SKILL.md` (Hand over) and the OSI boundary decision in `../standards.md`. BGP/BMP inter-AS routing monitoring is also out of scope: it concerns only operators that announce their own prefixes, has no OTel semconv, and runs on a separate BMP collector pipeline (OpenBMP, pmacct, BGPalerter) rather than OTLP.
 
 **SaaS / cloud-native teams**: the primary artifact is cloud-provider VPC flow logs (Section 3).
 

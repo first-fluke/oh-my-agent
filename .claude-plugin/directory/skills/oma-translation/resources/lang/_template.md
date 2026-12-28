@@ -2,7 +2,7 @@
 
 Copy this file to `<code>.md` (BCP 47 primary subtag, e.g. `de.md`, `pt.md`,
 `vi.md`) to add a profile. Register the code in the routing table in
-`../../SKILL.md` under "Language Profile Loading".
+`../../SKILL.md` under "Language profile loading".
 
 A profile exists to hold what the shared files must not: anything that is true
 of one target language and false of another. If a rule would apply equally to

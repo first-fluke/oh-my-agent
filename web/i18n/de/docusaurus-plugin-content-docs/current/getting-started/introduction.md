@@ -144,7 +144,7 @@ Die eingecheckten Definitionsdateien decken die Laufzeitrollen ab, eine Datei pr
 oh-my-agent verwendet eine Zwei-Schichten-Skill-Architektur, damit das Kontextfenster nicht erschöpft wird:
 
 **Schicht 1: SKILL.md (beim Routing des Skills geladen)**
-Enthält Identität des Agenten, Routing-Bedingungen, Kernregeln und Hinweise zu „wann verwenden / wann NICHT verwenden“. Das ist alles, was geladen wird, wenn der Agent nicht aktiv arbeitet.
+Enthält die Routing-Beschreibung, die Schritte mit ihren Befehlen, die Kernregeln und die Skills, die andere Arbeit übernehmen. Das ist alles, was geladen wird, wenn der Agent nicht aktiv arbeitet.
 
 **Schicht 2: resources/ (bei Bedarf geladen)**
 Enthält Ausführungsprotokolle, Tech-Stack-Referenzen, Code-Snippets, Fehler-Playbooks, Checklisten und Beispiele. Diese Ressourcen werden erst beim Aufruf des Agenten für eine Aufgabe und dann nur für den jeweiligen Aufgabentyp geladen (wann was gelesen wird, steht in `context-loading.md`).

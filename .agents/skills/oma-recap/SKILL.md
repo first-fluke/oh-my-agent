@@ -3,165 +3,44 @@ name: oma-recap
 description: "Summarize AI conversation histories for a specified date or period. Use for daily work recaps and cross-tool activity summaries."
 ---
 
-# AI Tool Conversation History Summary
+# Recap of AI conversations
 
-Analyze AI tool conversation histories for a given period and generate themed work summaries.
+Turns the conversations with AI tools of a day or a period into a summary by theme or project, saved as Markdown.
 
-## Scheduling
+## Steps
+1. Turn the request into a date or a range. Without a date it is today, passed as `--date`; a bare `--window` or no option is a rolling window that ends now.
 
-### Goal
-Collect AI tool conversation history for a date or window and synthesize it into a themed, project-oriented recap with saved Markdown output.
+   | The request | Option |
+   |---|---|
+   | A day, also a relative one or a weekday (yesterday, last Monday) | `--date YYYY-MM-DD` |
+   | A calendar period or a range (this week, last month) | `--since` the first day, `--until` the last; a week starts on Monday |
+   | A rolling period (last 3 days, past 2 weeks) | `--window Nd`; over 30 days, `--since` the first day, because `--window` stops at 30 |
 
-### Intent signature
-- User asks for daily recap, weekly/monthly summary, standup notes, work log, tool usage pattern, or AI conversation history analysis.
-- User wants conversation histories grouped by work content rather than raw chronological logs.
-
-### When to use
-- Summarizing a day or period of work activity
-- Understanding the overall flow of work across multiple AI tools
-- Analyzing tool-switching patterns between sessions
-- Preparing daily standups, weekly retros, or work logs
-
-### When NOT to use
-- Git commit-based code change retrospective -> use `oma retro`
-- Real-time agent monitoring -> use `oma agent status <session-id> <agent-id>` (inside Orca, its worker list)
-- Productivity metrics -> use `oma stats get`
-
-### Expected inputs
-- Date, relative date, time window, or tool filter
-- Conversation history available through `oma recap --json` or fallback sources
-- Desired daily or multi-day recap scope
-
-### Expected outputs
-- Markdown recap saved to `.agents/results/recap/{date}.md` or range filename
-- TL;DR, overview, themes/projects, miscellaneous or side projects, and tool usage patterns
-- User-facing summary in the response language
-
-### Dependencies
-- `oma recap --json`
-- Optional Claude fallback history at `~/.claude/history.jsonl`, read with `jq` and `date`
-- `.agents/oma-config.yaml` for language behavior
-
-## Structural Flow
-
-### Transitions
-- If no date is specified, use today via `--date` (bare `--window` is a rolling window ending now, not calendar-aligned).
-- If the period is 3 days or longer, group by project instead of day chronology; a shorter one uses the daily format once per calendar day.
-- If CLI is unavailable, use Claude fallback only and report scope limits.
-- If tasks are under threshold, group them into Miscellaneous or Side Projects.
-
-### Failure and recovery
-- If history is unavailable, report missing source and requested range.
-- If timestamps are ambiguous, use configured timezone and state assumption.
-- If extracted data is sparse, produce a concise recap and note limited coverage.
-- If the range has no records at all, write "no activity recorded" in the recap and save it.
-
-### Exit
-- Success: recap file exists and summary is displayed.
-- Partial success: missing tools/history or fallback-only coverage is explicit.
-
-## Logical Operations
-
-### Canonical command path
-1. Resolve the requested date or window per Resolve Date; default to today.
-2. Collect normalized conversation history with the matching command. Collect Data covers the tool filter and the fallback when the CLI is not installed.
+   When signals conflict ("지난주 어제"), take the more specific one and say what you assumed.
+2. Collect the history. Without the CLI, follow `resources/without-cli.md`; it reads only Claude's history (`~/.claude/history.jsonl`), so report that limit.
    ```bash
    oma recap --date YYYY-MM-DD --json
    oma recap --since YYYY-MM-DD --until YYYY-MM-DD --json  # both days included
    oma recap --window 7d --json
-   oma recap --json  # rolling last 24h, not "today"
+   oma recap --tool claude,codex --json  # also grok, qwen, cursor, antigravity
    ```
-3. Read all extracted records, then group and classify themes or projects per Theme Analysis and Grouping.
-4. Write the recap in the daily or multi-day template per Output Format and check it against that template.
-5. Save the recap per Save Results and display it.
+3. Read **all** records, then group them as below.
+4. Write the recap with the templates of `resources/output-formats.md`: the daily format for a date or a period under 3 days, once per calendar day; the multi-day format from 3 days on.
+5. Save it to `.agents/results/recap/{date}.md`, a period to `.agents/results/recap/{start-date}~{end-date}.md`, and display it as well.
 
-### Resource scope and effects
-Reads local conversation history (prompts and project activity) through `oma recap`, or `~/.claude/history.jsonl` in the fallback. Writes one recap Markdown file under `.agents/results/recap/`.
+## Grouping
+- A theme is content, not a tool: consecutive prompts on one topic belong together. A theme of its own spans 15 minutes or more, judged by the gaps between timestamps and the number of prompts. The rest goes under "Miscellaneous".
+- From 3 days on, group by project, ordered by activity, and write it like a sprint report. Small projects go under "Side Projects".
+- For each theme or project take the core work, the key decisions, the combination of tools, and the artifacts, in 2-4 bullets.
+- When several tools were used in one time window, name the path ("Designed in Antigravity -> Implemented in Claude -> Reviewed in Codex") and what the switches show.
 
-### Guardrails
+## Rules
+- **Evidence**: a prompt proves a request, not a result. Work is **completed** only with an explicit completion or result message, a receipt, or an artifact that supports the outcome. It is **in progress** with evidence of progress, otherwise **requested**. A tool call or elapsed time proves no completion.
+- **TL;DR** first: the top 3 supported outcomes with project name and status, without tool names. Then the **overview**, which begins with "I" and keeps the status of each item.
+- Time ranges only in the daily format: `(AM/PM/Evening HH:MM~HH:MM)`. AM: ~12:00, PM: 12:00~18:00, Evening: 18:00~.
+- Write in the language of the prompt, then `language` in `.agents/oma-config.yaml`, then English. No em dashes (`—`): use commas, periods, or parentheses.
+- History that is missing or thin: name the source and the range, keep the recap short and note the limited coverage. No record in the whole range: write "no activity recorded" in the recap and save it. An ambiguous timestamp takes the configured timezone, and the recap states that assumption.
 
-1. **Evidence status**: A prompt alone proves a request, not a result. Mark work **completed** only with an explicit completion/result message, a receipt, or an artifact that supports the stated outcome. Mark it **in progress** with progress evidence; otherwise call it **requested**. Do not infer completion from a tool invocation or elapsed time.
-2. **TL;DR required**: Top 3 supported outcomes. Use "completed" only when the evidence-status rule permits it; otherwise summarize requested or in-progress work plainly. Project name + status/outcome. No tool names or unnecessary detail.
-3. **Overview**: After TL;DR, describe the flow. Start with "I" as subject and preserve evidence status.
-4. **Daily (periods under 3 days)**: themes by time block (15+ min), one dated block per calendar day. Rest goes to "Miscellaneous".
-5. **Multi-day (3d+)**: sections by project, ordered by activity. Read like a sprint report, not a daily log.
-6. **2-4 bullets per theme/project**: Concise essentials only. Don't enumerate every step.
-7. **Themes by content**: Group by actual work, not by tool.
-8. **Time range (daily only)**: `(AM/PM/Evening HH:MM~HH:MM)`. AM: ~12:00, PM: 12:00~18:00, Evening: 18:00~.
-9. **Response language**: the user's prompt language first, then `language` in `.agents/oma-config.yaml`, then English.
-10. **No em dashes**: Use commas, periods, or parentheses instead of `—` (em dash).
-
-### Process
-
-### 1. Resolve Date
-
-Determine the target date or window from the user's natural language input. Default is today.
-
-**Resolution rules:**
-- Relative day references (today, yesterday, day before yesterday, etc.) → calculate `--date YYYY-MM-DD`
-- Specific date mentions (month + day, or full date) → convert to `--date YYYY-MM-DD`
-- Relative weekday references (last Monday, this Friday, etc.) → calculate the date
-- Calendar periods (this week, last week, this month, etc.) and date ranges → `--since` the first day and `--until` the last; a week starts on Monday
-- Rolling periods (last 3 days, past 2 weeks, etc.) → convert to `--window Nd`; over 30 days, `--since` the first day instead (`--window` stops at 30)
-- No date specified → today, resolved to `--date YYYY-MM-DD`
-- Conflicting signals ("지난주 어제") → take the more specific one and say which you assumed
-
-### 2. Collect Data
-
-Extract normalized conversation history via CLI.
-
-```bash
-# Today (calendar day, all tools); other date and window forms are in the canonical command path
-oma recap --date $(date +%F) --json
-
-# Tool filter (supported: grok, claude, codex, qwen, cursor, antigravity)
-oma recap --tool claude,codex --json
-```
-
-**Without the CLI**: follow `resources/without-cli.md`. It reads only Claude's history.
-
-### 3. Theme Analysis and Grouping
-
-Read **all** extracted data and analyze with the following criteria:
-
-**Grouping rules:**
-- Only classify as a separate theme if the work spans **15+ minutes** (based on timestamp gaps and prompt count)
-- Merge consecutive prompts on the same topic into one theme
-- Collect sub-15-minute tasks into a "Miscellaneous" section
-- Classify each item as requested, in progress, or completed per the evidence-status guardrail
-
-**Cross-tool analysis:**
-- Track workflow when multiple tools are used in the same time window
-- Example: "Designed in Antigravity -> Implemented in Claude -> Reviewed in Codex"
-- Derive insights from tool-switching patterns
-
-**Extract from each theme:**
-- Core work performed
-- Key decisions made
-- Tool combinations used
-- Artifacts produced (docs, code, config, etc.)
-
-### 4. Output Format
-
-Use the markdown templates in `resources/output-formats.md`: the daily format
-for a single date or a period under 3 days, the multi-day format with its
-grouping rules for 3 days or longer.
-
-### 5. Save Results
-
-Save to `.agents/results/recap/{date}.md` and display the recap as well.
-For periods of more than one day, use `{start-date}~{end-date}.md` format.
-
-```bash
-# Example paths
-.agents/results/recap/2026-04-12.md
-.agents/results/recap/2026-04-06~2026-04-12.md
-```
-
-## References
-
-- Output format templates: `resources/output-formats.md`
-- Recap without the `oma` CLI: `resources/without-cli.md`
-- Recap CLI: `oma recap --json`
-- Language config: `.agents/oma-config.yaml`
-- Claude fallback history: `~/.claude/history.jsonl`
+## Hand over
+- A retrospective of commits: `oma retro`. Productivity metrics: `oma stats get`.
+- Watching an agent that runs: `oma agent status <session-id> <agent-id>`, or the worker list inside Orca.

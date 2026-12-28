@@ -3,89 +3,30 @@ name: oma-debug
 description: "Diagnose a reproducible failure, fix its cause, and verify the regression. Use for crashes, incorrect behavior, and failing tests."
 ---
 
-# Debug Agent - Bug Fixing Specialist
+# Debugging
 
-## Scheduling
+Finds the cause of a failure, repairs it there, and proves the repair with a regression test. Nothing changes that the repair does not need.
 
-### Goal
-Reproduce, diagnose, minimally fix, and regression-test bugs while preserving scope discipline and documenting root cause.
+## Steps
+1. Write down the symptom, the logs, the suspected scope, the way to reproduce it, and the command that will verify the repair.
+2. Reproduce first, then diagnose; never guess at a fix. Run the smallest command that shows the failure: a test, a runtime or a log command. When it does not fail here, take the closest reliable signal from logs or tests and say that it is weaker. When the environment is missing, report that blocker with the closest static diagnosis.
+3. Locate the failing function, its callers and similar error patterns with the configured code-intelligence provider first. `../_shared/core/code-intelligence.md` lists its operations. When it does not know the language or does not answer, fall back to native search and scoped reads as that file says.
+4. Read the failing code, the affected tests, the references, and the similar patterns.
+5. Establish the causal mechanism: isolate the root cause, not a symptom, and reject the hypotheses that the evidence does not support. `resources/execution-protocol.md` has the browser checks, and the diagnosis record that an active OMA workflow needs.
+6. Add the regression test and apply the smallest fix. When the user or the active workflow asks for checks, as `/debug` does, run that test and the original failing check (RED before the fix, GREEN after), and broader suites only when they ask for those. Otherwise give the exact commands and report them as not run.
+   - The failure is still there: go back to step 5 and look for the root cause again before any other change. Do not build on the patch.
+   - The fix grows beyond the failure: stop and name the broader design issue.
+   - A regression test is not feasible: say why, and include a manual verification.
+7. Search for the same pattern elsewhere, and patch only cases that are affected.
+8. State the root cause, the fix, the test, and the residual risk in the final answer. Write a report under `.agents/results/bugs/` as well (`resources/bug-report-template.md`) when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug.
 
-### Intent signature
-- User reports a bug, crash, traceback, exception, error message, performance issue, intermittent failure, or regression.
-- User needs root cause analysis plus a minimal code fix and regression test.
+## Outcome
+- **Success**: the bug is fixed and a regression test covers it. The original failing check and that test pass, or the answer gives their commands and says that they were not run.
+- **Partial success**: the cause is not established or the fix is not verified, and the answer says so with the root cause as far as it is known and the blocker.
 
-### When to use
-- User reports a bug with error messages
-- Something is broken and needs fixing
-- Performance issues or slowdowns
-- Intermittent failures or race conditions
-- Regression bugs
+## Hand over
+- Behavior that never existed is a feature, even when the ticket says bug: `oma-frontend`, `oma-backend` or `oma-mobile` builds it.
+- A general code review where nothing fails: the QA agent, `oma-qa`.
+- Traces and logs of a production failure by `trace_id`, 6-dimension forensics: `../oma-observability/SKILL.md` §Integrations.
 
-### When NOT to use
-- Building new features -> use Frontend/Backend/Mobile agents
-- General code review -> use QA Agent
-
-### Expected inputs
-- Error message, failing behavior, reproduction steps, logs, test failure, or affected code path
-- Existing tests, stack traces, environment notes, and suspected regression boundary
-
-### Expected outputs
-- Root cause explanation
-- Minimal fix scoped to the failing behavior
-- Regression test or explicit reason it cannot be added
-- A bug report under `.agents/results/bugs/` when step 7 of the workflow path calls for one
-
-### Dependencies
-- `resources/execution-protocol.md`
-- Local codebase search and symbol/reference tools
-- Project test, lint, typecheck, and runtime commands
-- Project logging commands
-- `resources/bug-report-template.md`
-
-## Structural Flow
-
-### Transitions
-- If reproduction fails, use logs/tests to establish a weaker but explicit diagnostic signal.
-- If the first fix fails verification, return to root-cause analysis.
-- If similar patterns exist, inspect and patch only affected cases.
-- If the request is actually feature work, route to the relevant implementation skill.
-
-### Failure and recovery
-- If environment is missing, document the blocker and provide the closest static diagnosis.
-- If no regression test is feasible, explain why and include manual verification.
-- If fix scope grows, stop and call out the broader design issue.
-
-### Exit
-- Success: the bug is fixed and a regression test covers it. The original failing check and that test pass, or the answer gives their commands and says that they were not run.
-- Partial success: root cause or verification blocker is explicit.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Capture the reported symptom, logs, suspected scope, reproduction path, and verification command.
-2. Run the smallest reproduction command first (a test, runtime, or log command), or establish the closest reliable failing signal.
-3. Locate files and inspect symbols or content with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
-4. Read the failing code, affected tests, references, and similar patterns.
-5. Establish the causal mechanism: isolate the root cause and reject unsupported hypotheses. Follow `resources/execution-protocol.md` for the diagnosis record when an OMA workflow is active.
-6. Add the regression test and apply the minimal fix. When the user or the active workflow asks for checks, as `/debug` does, run that test and the original failing check (RED before the fix, GREEN after), and broader suites only when they ask for those. Otherwise give the exact commands and report them as not run.
-7. State the root cause, the fix, the test, and the residual risk in the final answer. Write a report under `.agents/results/bugs/` as well when the user or the active workflow asks for one, or for a CRITICAL/HIGH bug.
-
-### Resource scope and effects
-Reads logs, the failing source, tests, and related patterns; edits source and tests only as needed for the fix. Runs reproduction commands, and checks when the user or the active workflow asks for them. May create bug reports and result artifacts under `.agents/results/bugs/`.
-
-### Guardrails
-1. Reproduce first, then diagnose - never guess at fixes
-2. Identify root cause, not just symptoms
-3. Minimal fix: change only what's necessary
-4. Every fix gets a regression test
-5. Search for similar patterns elsewhere after fixing
-
-## References
-- Local code tools: `../_shared/core/code-intelligence.md` (code search/navigation)
-
-- Execution steps and browser checks (follow for the selected task): `resources/execution-protocol.md`
-- Error recovery: `resources/error-playbook.md`
-- Bug report template: `resources/bug-report-template.md`
-- Context loading: `../_shared/core/context-loading.md`
-- Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
-- Observability handoff: `../oma-observability/SKILL.md` §Integrations — traces/logs by `trace_id`, 6-dim forensics
+A step of your own fails: `resources/error-playbook.md`. The same failure before, or a retrospective: `../_shared/conditional/experiments.md`. What to load, and when: `../_shared/core/context-loading.md`.

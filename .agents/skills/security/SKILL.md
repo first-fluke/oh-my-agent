@@ -17,7 +17,7 @@ Load only its applicable resources. A repository scan selects source; runtime te
 
 ## Step 2: Execute and retain evidence
 
-Follow the skill's canonical workflow path once. It owns engine selection, native commands, setup/resume, independent validation and failure recovery.
+Follow the skill's steps once. It owns engine selection, native commands, setup/resume, independent validation and failure recovery.
 Keep native engine outputs and exits distinct from normalized findings and CI acceptance. Never present an unavailable engine, unfinished task or unsuccessful attack as a clean result.
 
 ## L1 decision checkpoints

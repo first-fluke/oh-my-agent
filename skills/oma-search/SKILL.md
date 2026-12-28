@@ -4,123 +4,78 @@ description: Find external documentation, web sources, or remote code with
   citations. Local code navigation uses the configured code tools.
 ---
 
-# Search Router
+# Search
 
-## Scheduling
+Find an external source, read the part that carries the answer, and return it with its evidence and its limits.
+A search result is not a read source, and a provider or a hosting domain does not verify a claim.
 
-### Goal
-Select the search or retrieval channel needed by the request and return sources
-with supporting evidence and retrieval limits.
+## Steps
 
-### Intent signature
-- Find external documentation, web information, or remote implementation examples.
-- Read a known external URL or supply external sources to another skill.
+1. Take the outcome and the constraints from the request: version, recency, host, repository, sources, and the web provider when one is named.
+2. Pick one primary route. A flag decides; use `resources/intent-rules.md` when the choice is unclear.
 
-### When to use
-Library documentation, web research, remote code search, known-URL reading, and
-requests whose external source channel needs selection.
+   | Route | Runs through | For |
+   |---|---|---|
+   | `docs` | `ctx7 library`, then `ctx7 docs`; official-site discovery when needed | Official documentation in the requested version |
+   | `web` | The provider in `providers.web`: runtime tools for `native`, the CLI adapter for `brave` or `exa` | URLs that fit a query |
+   | `code` | `oma search code`, over `gh` or `glab` | Implementations in remote repositories |
+   | `fetch` | The runtime's URL reader or browser, or `oma search fetch <url>` | A URL that was supplied or found |
 
-### When NOT to use
-- Pure local code exploration -> use configured code intelligence directly under
-  `references/_shared/core/code-intelligence.md`; do not dispatch this skill.
-- Git history/blame -> `oma-scm`; architecture analysis -> `oma-architecture`.
+   Record the route and the web provider with subject `search.route-selection` per `references/_shared/runtime/route-selection.md`: the flag, or the outcome that decided it.
+3. Run it as `resources/execution-protocol.md` says for that route. Add a second route only for an evidence gap that is still open, and record it the same way; never fan out by default.
+4. Read the content that the answer needs. Keep the URLs and what was read of each, remove duplicates, and apply the source and version constraints.
+   Use `resources/source-provenance.md` when provenance needs interpretation or a domain diagnostic is requested.
+5. Rank by relevance and by how well the source suits the question. Return the answer or the sources, each with:
+   - URL or file reference, route, actual provider, and source type
+   - whether the content was read, and the passage that supports the answer
+   - publication date, retrieval date, and version when they were observed
+   - failed routes, unread sources, stale or archived content, and version limits
 
-### Expected inputs
-Query or known URL; optional route hint (`docs`, `web`, `code`, `fetch`); version,
-recency, host, repository and source constraints; optional web-provider override.
-Explicit `--docs`, `--code` or `--web` selects the search route. `--gitlab` selects
-the remote code host. `--strict` requires suitable primary or official sources
-with inspected supporting content; `--wide` includes broader results with their
-limitations. These modifiers preserve the request's source constraints.
+Never invent a result, a date, a source, or certainty.
 
-### Expected outputs
-An answer or relevant source list with source URL/file reference, route, actual
-provider, source type, content-read status, supporting evidence and material
-limitations. Include publication, retrieval and version details when observed.
-Do not invent results, dates, sources or certainty.
+## Flags
 
-### Dependencies
-Context7 CLI for documentation; the configured `providers.web` (`native`, `brave` or
-`exa`) for web discovery; `oma search code`/`gh`/`glab` for remote code; runtime
-retrieval tools or `oma search fetch` for known URLs. `oma search providers`
-reports registration, selection and credential metadata; `oma doctor` checks
-credential presence without verifying validity or API reachability.
+- `--docs`, `--code`, `--web`: the route.
+- `--gitlab`: the remote code host.
+- `--strict`: only primary or official sources whose supporting content was read. More results do not satisfy it.
+- `--wide`: broader results too, each with its limits.
 
-## Structural Flow
+They leave the other constraints of the request in force.
 
-### Routes
-| Route | Execution | Scope |
-|---|---|---|
-| `docs` | `ctx7 library` and `ctx7 docs`; official-site discovery when needed | Official documentation within requested version constraints |
-| `web` | Selected web provider: runtime tools for `native`, CLI adapter for `brave` or `exa` | Discover URLs relevant to a query |
-| `code` | `oma search code` through the selected code host | Remote implementation matches within host/repository constraints |
-| `fetch` | Available URL reader/browser or `oma search fetch <url>` | Read a URL already supplied or discovered |
+## Commands
 
-### Failure and recovery
-- Missing/empty documentation lookup: use official-site discovery while retaining
-  the documentation route's version and source limits.
-- Selected web provider unavailable, unauthenticated or rate-limited: report its
-  failure. Do not silently replace an explicit provider choice with native search.
-- Search returns no candidate URLs: refine within the original constraints or
-  report no result. URL retrieval cannot replace missing search results.
-- A known URL cannot be read: use the retrieval-specific recovery reference and
-  preserve access/authentication errors and archive provenance.
-- No source meets `--strict`: report the source or evidence gap. A broader result
-  set does not automatically satisfy the strict request.
-
-### Exit
-Return supported results and disclose failed routes, unread sources, stale or
-archived content, and version limits. A provider name or domain label does not
-verify an individual claim.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Resolve the requested outcome and constraints. Hand pure local-code requests
-   directly to configured code intelligence. For external work, select one primary
-   route; use `resources/intent-rules.md` only when selection is unclear.
-   Record the route and web provider with subject `search.route-selection` per
-   `references/_shared/runtime/route-selection.md` (explicit flag or the outcome that
-   decided it). Record an added route the same way when the evidence gap needs it.
-2. Execute that route using `resources/execution-protocol.md`. Resolve the web
-   provider from configuration or the request override. Add another route only
-   when the remaining evidence gap needs it; do not fan out by default.
-3. Read the relevant content needed to support the answer. Retain URLs and
-   inspection status, deduplicate results, and apply source/version constraints.
-   Use `resources/source-provenance.md` when provenance needs interpretation or
-   a domain diagnostic is requested.
-4. Rank by relevance and source suitability for the question. Return the requested
-   answer or sources with evidence, the actual route/provider and material limits.
-
-### CLI entry points
 ```bash
-oma search providers
+oma search providers          # registration, selection, and credential names
 oma search web "<query>" [--provider <id>] [--limit <n>]
 oma search code "<query>" [--host gitlab] [--language <lang>] [--repo <owner/repo>]
 oma search fetch <url>
-oma search trust <domain>
+oma search trust <domain>     # optional domain diagnostic
 ```
-Use `api`, `rss`, `meta`, `media`, `archive` or `doctor` only when the selected
-operation needs that primitive. `trust` is an optional domain diagnostic.
 
-### Guardrails
-- Preserve explicit route, provider, source, host, version and date constraints.
-- Keep query discovery separate from reading an existing URL.
-- Treat search snippets and excerpts as limited evidence; identify unread sources.
-- Do not manufacture trust scores or promote Context7/GitHub results to claim-level
-  verification based on their provider or hosting domain.
-- Do not search local project files via the web, and do not install a provider,
-  browser or dependency automatically.
+Use `api`, `rss`, `meta`, `media`, `archive`, or `doctor` only when the operation needs that primitive.
+`oma doctor` shows whether a credential is present, not whether it is valid or the API answers.
 
-### Resource scope and effects
-Search may contact external services and spawn configured provider or code-host
-processes. Retrieval may launch an available browser. Query constraints and
-provenance are session context; persistent caches belong in generated state, not
-skill definitions. Local source navigation belongs to the configured code tools.
+## Rules
 
-## References
-- Route selection: `resources/intent-rules.md` (unclear external request)
-- Execution: `resources/execution-protocol.md` (selected route only)
-- Provenance and optional domain diagnostics: `resources/source-provenance.md` (source/evidence interpretation)
-- Recovery: `resources/error-playbook.md` (route failure)
-- Local-code handoff: `references/_shared/core/code-intelligence.md` (local requests)
+- Keep the route, provider, source, host, version, and date that the user named.
+- Finding URLs and reading a known URL are two operations; one does not replace the other.
+- A snippet or an excerpt is limited evidence. Say which sources were not read.
+- No made-up trust score, and no claim called verified because Context7 or GitHub served it.
+- Never search local project files through the web, and never install a provider, a browser, or a dependency on your own.
+- A search may contact external services, start provider or code-host processes, and open a browser. Persistent caches belong in generated state, not in a skill folder.
+
+## When it fails
+
+`resources/error-playbook.md` has the details per route.
+
+- Documentation lookup missing or empty: look for the official site, within the same version and source limits.
+- Web provider unavailable, not signed in, or rate-limited: report it. Do not replace an explicit choice with native search in silence.
+- No URLs: refine within the constraints, or report no result. Reading some page does not stand in for a missing result.
+- A known URL cannot be read: keep the access or authentication error, and the provenance of an archive copy.
+- No source meets `--strict`: report the gap.
+
+## Hand over
+
+- Code of this project: the configured code tools, per `references/_shared/core/code-intelligence.md`, without this skill.
+- Git history or blame: `oma-scm`.
+- Architecture analysis: `oma-architecture`.

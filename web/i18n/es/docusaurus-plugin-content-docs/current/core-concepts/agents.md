@@ -147,7 +147,7 @@ flowchart TD
 
 ## Referencia detallada de agentes {#detailed-agent-reference}
 
-Estos resúmenes explican el dominio y las reglas clave de cada habilidad. El propio SKILL.md de la habilidad es la fuente de verdad: su sección `## References` enumera los archivos de recursos y la condición para leer cada uno, por lo que esta página no copia esas listas.
+Estos resúmenes explican el dominio y las reglas clave de cada habilidad. El propio SKILL.md de la habilidad es la fuente de verdad: indica los archivos de recursos y la condición para leer cada uno, por lo que esta página no copia esas listas.
 
 ### oma-brainstorm
 

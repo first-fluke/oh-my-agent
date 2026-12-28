@@ -146,7 +146,7 @@ The checked-in definition files cover the runtime roles, one file per role: `res
 oh-my-agent uses a two-layer skill architecture to prevent context window exhaustion:
 
 **Layer 1: SKILL.md (loaded when the skill is routed)**
-Contains the agent's identity, routing conditions, core rules, and "when to use / when NOT to use" guidance. This is all that is loaded when the agent is not actively working.
+Contains the routing description, the steps with their commands, the core rules, and the skills that take over other work. This is all that is loaded when the agent is not actively working.
 
 **Layer 2: resources/ (loaded on-demand)**
 Contains execution protocols, tech stack references, code snippets, error playbooks, checklists, and examples. These are loaded only when the agent is invoked for a task, and even then, only the resources relevant to the specific task type are loaded (`context-loading.md` says when each is read).

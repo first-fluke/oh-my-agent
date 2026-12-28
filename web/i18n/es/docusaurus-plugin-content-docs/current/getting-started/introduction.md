@@ -146,7 +146,7 @@ Los archivos de definición versionados cubren los roles de runtime, un archivo 
 oh-my-agent usa una arquitectura de habilidades de dos capas para evitar agotar la ventana de contexto:
 
 **Capa 1: SKILL.md (cargada cuando se enruta la habilidad)**
-Contiene la identidad del agente, las condiciones de enrutamiento, las reglas principales y la orientación "when to use / when NOT to use". Esto es todo lo que se carga cuando el agente no está trabajando activamente.
+Contiene la descripción de enrutamiento, los pasos con sus comandos, las reglas principales y las habilidades que se encargan de otros trabajos. Esto es todo lo que se carga cuando el agente no está trabajando activamente.
 
 **Capa 2: resources/ (cargados bajo demanda)**
 Contiene protocolos de ejecución, referencias de stack tecnológico, snippets de código, playbooks de errores, listas de comprobación y ejemplos. Solo se cargan cuando se invoca el agente para una tarea y, aun así, solo los recursos pertinentes al tipo de tarea (`context-loading.md` indica cuándo se lee cada uno).

@@ -9,50 +9,33 @@ description: Implement or modify web UI in React, Next.js, or Angular. Use for
 For web interfaces in React, Next.js or Angular, built the way the project builds them already.
 Backend APIs, database access and the server side of a login belong to `oma-backend`, native apps to `oma-mobile`.
 
-## Structural Flow
-
-### Transitions
-- If a strict shadcn primitive exists, use or wrap it before creating generic markup.
-- If UI text is user-facing and i18n exists, add strings through the i18n source of truth.
-- If interaction or hooks are needed, mark the boundary as Client Component.
-- If backend contracts are missing, coordinate with backend/API planning.
-- For tables where users look up records, put a search field or a relevant filter directly above the table. Use search for names or IDs and filters for criteria such as status or date.
-- For a new or substantially changed admin console, dashboard, SaaS product UI, or internal tool, recommend a post-implementation review by `design-reviewer` using `oma-design` through `../oma-design/resources/product-interface-review.md`. This review is advisory unless the task explicitly requires design approval.
-- For a requested GPU effect, video-scroll scene, or selected GSAP implementation, use the matching conditional extension, and record it with subject `frontend.route-selection` per `references/_shared/runtime/route-selection.md`.
-
-### Failure and recovery
-- If design tokens or i18n sources are missing, state assumptions and follow existing local patterns.
-- If a check that was run fails, fix before handoff or report the blocker.
-- If required shadcn registry access fails, use existing local components or document fallback.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Identify the target route, component, state boundary, design-system constraints, UI requirements, and acceptance criteria. State assumptions where design tokens, i18n sources, or API contracts are unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider. `references/_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
-3. Read the existing components, routes, hooks, styles, tokens, i18n keys, APIs, and shadcn availability before adding components or utilities.
+## Steps
+1. Settle the route, the component, the state boundary, the design-system constraints and the acceptance criteria. Where design tokens, i18n sources or API contracts are missing, state assumptions and follow the local patterns; a missing backend contract is agreed with the API work first.
+2. Find files and symbols with the configured code-intelligence provider. `references/_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
+3. Read the components, routes, hooks, styles, tokens, i18n keys, APIs and shadcn components that are there before you add a component or a utility. Add a dependency or a shadcn component only when the conventions of the project justify it, and call backend APIs or registry tools only when the task requires them.
 4. Decide whether the work belongs in Server Components, Client Components, wrappers, hooks, or styles.
-5. For a specialized visual capability, use `resources/specialized-visual-implementation.md`. For affected motion, touch, component feedback, or interaction performance, use `references/_shared/ui-interaction-quality.md`. Ordinary UI work does not preload these paths.
-6. Implement the UI, state, styles, validation (form and data contracts through zod, form, and API schemas), and integration. For changed product or landing-page copy, apply `references/_shared/core/copy-review.md` to the affected page and states.
-7. Select the project's relevant frontend checks (typically lint, typecheck, tests, and browser/responsive checks of desktop and mobile behavior when the UI changes). Run them only when the user or the active workflow requires it; otherwise report what was not verified.
-8. Check the applicable checklist items and summarize the changed UI behavior, what was verified, and what was not.
+5. For a requested GPU effect, video-scroll scene, or selected GSAP implementation, use `resources/specialized-visual-implementation.md` and record the choice with subject `frontend.route-selection` per `references/_shared/runtime/route-selection.md`. For affected motion, touch, component feedback, interruption, or interaction performance, use `references/_shared/ui-interaction-quality.md`. Ordinary UI work loads neither.
+6. Implement the UI, state, styles, validation (form and data contracts through zod, form, and API schemas), and integration, in the order of `resources/execution-protocol.md`. For changed product or landing-page copy, apply `references/_shared/core/copy-review.md` to the affected page and states.
+7. Choose the checks: lint, typecheck, tests, and browser checks of desktop and mobile behavior when the UI changes. Run them only when the user or the active workflow requires it, and a build only on explicit user request. Repair a check that fails, or report the blocker.
+8. Check the applicable items of `resources/checklist.md` and report the changed UI behavior, what was verified, and what was not.
 
-### Resource scope and effects
-Reads and edits frontend routes, components, styles, hooks, and tests, and possibly i18n keys; reads design tokens, i18n files, and resource references. Adds a dependency or shadcn component only when project conventions justify it. Lint, typecheck, test, and browser commands run only when the user or the active workflow requires them; builds run only on explicit user request. Backend APIs and registry tools are called only when the task requires them.
+After a new or substantially changed admin console, dashboard, SaaS product UI, or internal tool, recommend a review by `design-reviewer` with `oma-design` through `../oma-design/resources/product-interface-review.md`. It is advisory unless the task explicitly requires design approval.
 
-### Guardrails
+## Guardrails
 Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
 
-`references/_shared/rules/frontend.md` is the source for the React/Next.js core rules (component reuse, design fidelity, rendering strategy, accessibility, request proxy convention, prop drilling, auth boundary, animation library, framework version), the FSD-lite architecture, and naming. The guardrails below add what it does not state.
-1. Treat `components/ui/*` as read-only; customize through wrappers or `cva` composition.
-2. Use project sources of truth for design tokens, i18n strings, and shared utilities before adding local alternatives.
-3. Check the applicable checklist items before handoff and report what was verified and what was not.
-4. **Self-describing file names**: every new file follows the File Naming convention in `references/_shared/rules/frontend.md` §Naming Conventions — domain + role readable from the basename alone (`order-summary-card.tsx`, `use-order-polling.ts`, `cart.atoms.ts`). Grab-bag names (`utils.ts`, `helpers.ts`, `misc.ts`) and version suffixes (`*-v2`, `*-final`) are banned.
-5. Use the project's Link prefetch policy; adjust specific routes only when measured behavior or the task requires it.
-6. **Angular projects follow `resources/angular-rules.md`**: standalone components + `OnPush` (the default from Angular 22) + signals-first, `inject()` DI, lazy routes, new control flow. **Any non-trivial RxJS pipeline MUST ship with a marble test (`TestScheduler` from `rxjs/testing`)** — a stream without a marble test fails review. React/Next.js-specific rules (shadcn workflow, Libraries table below) do not apply in Angular projects.
-7. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use composition through `children` or slots; (3) only when composition does not fit, use the project's Jotai atoms or Zustand store for genuine shared client state (add one if the project has neither, and report it). Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `references/_shared/rules/frontend.md` §Core Rules 7.
+`references/_shared/rules/frontend.md` is the source for the React/Next.js core rules (component reuse, design fidelity, rendering strategy, accessibility, request proxy convention, prop drilling, auth boundary, animation library, framework version), the FSD-lite architecture, and naming; read it before you implement or review such code. These add what it does not state:
+<!-- oma-docs:ignore-start -->
+1. `components/ui/*` is read-only. Customize through wrappers (e.g., `components/common/ProductButton.tsx`) or `cva` composition; never edit `components/ui/button.tsx` directly.
+<!-- oma-docs:ignore-end -->
+2. **Sources of truth** come before local alternatives: `DESIGN.md` in the project root for the visual system when present, the project's token source (`packages/design-tokens` or equivalent) for colors, its i18n source (`packages/i18n` or equivalent) for every UI text, `es-toolkit` before a utility of your own. Never hardcode a color or a UI text. Custom logic gets the coverage target of the project or task and tests that fit its risk.
+3. **Self-describing file names**: every new file follows the File Naming convention in `references/_shared/rules/frontend.md` §Naming Conventions — domain + role readable from the basename alone (`order-summary-card.tsx`, `use-order-polling.ts`, `cart.atoms.ts`). Grab-bag names (`utils.ts`, `helpers.ts`, `misc.ts`) and version suffixes (`*-v2`, `*-final`) are banned.
+4. Use the project's Link prefetch policy; adjust specific routes only when measured behavior or the task requires it.
+5. **Angular projects follow `resources/angular-rules.md`**: standalone components + `OnPush` (the default from Angular 22) + signals-first, `inject()` DI, lazy routes, new control flow. **Any non-trivial RxJS pipeline MUST ship with a marble test (`TestScheduler` from `rxjs/testing`)** — a stream without a marble test fails review. React/Next.js-specific rules (shadcn workflow, Libraries table below) do not apply in Angular projects.
+6. **No prop drilling**: before adding or extending a prop, trace the whole value path across files from owner to reader using the configured code-intelligence provider. A chain crossing 3 or more component boundaries through forward-only intermediates is drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use composition through `children` or slots; (3) only when composition does not fit, use the project's Jotai atoms or Zustand store for genuine shared client state (add one if the project has neither, and report it). Do not move server or URL state into a client store, require all three strategies, or deepen the chain. Full rule: `references/_shared/rules/frontend.md` §Core Rules 7.
+7. Where users look up records in a table, put a search field or a relevant filter directly above it: search for names or IDs, filters for criteria such as status or date.
 
-### Libraries
+## Libraries
 
 React/Next.js projects only — Angular projects use the Angular-native equivalents in `resources/angular-rules.md` (signals, typed Reactive Forms, `HttpClient`/`httpResource`, RxJS with mandatory marble tests).
 
@@ -71,50 +54,33 @@ React/Next.js projects only — Angular projects use the Angular-native equivale
 | Auth | `better-auth` (client SDK only in client code) |
 | Animation | New-project default: `motion` with imports from `motion/react` |
 
-### Shadcn Workflow
+## shadcn/ui
 
 - **Engine default: Base UI** (`components.json` → `style: "base-*"`). Radix (`radix-*`) is a
   reasoned fallback for existing Radix codebases only; no big-bang migration. Details in
   `resources/tech-stack.md` §shadcn/ui Primitive Engine.
+- Use or wrap a strict primitive (`Card`, `Sheet`, `Table`) before a `div` or generic classes. Text styles are Tailwind classes; shadcn has no `Typography` component to install.
+- `Drawer` on mobile, `Dialog` on desktop, via `useResponsive`.
 
 1. Search: `npx shadcn@latest search <@registry> -q "<query>"`
 2. Review: `npx shadcn@latest view <item>` (registry source) or `npx shadcn@latest docs <component>` (docs and examples)
 3. Install: `npx shadcn@latest add <item>`; preview with `--dry-run` or `--diff` before overwriting
 
-When a shadcn MCP server is connected, its registry search, example, and add-command tools cover the same three steps; discover the actual tool names before calling them.
+When a shadcn MCP server is connected, its registry search, example, and add-command tools cover the same three steps; discover the actual tool names before calling them. Without access to the registry, use existing local components or document the fallback.
 
-### Server vs Client Components
+## Server vs Client Components
 
 - **Server Components**: Layouts, marketing pages, SEO metadata (`generateMetadata`, `sitemap`)
-- **Client Components**: Interactive features and `useQuery` hooks
+- **Client Components**: Interactive features and `useQuery` hooks; mark that boundary
 - **Mutations**: one owner per write. Server Actions for form-shaped, revalidate-only flows; TanStack Query for cache-coupled or non-form writes (`resources/tech-stack.md` §Mutations)
 
-### UI Implementation (Shadcn/UI)
-
-- **Usage**: Prefer strict shadcn primitives (`Card`, `Sheet`, `Table`) over `div` or generic classes. Text styles are Tailwind classes; shadcn has no `Typography` component to install.
-- **Responsiveness**: Use `Drawer` (mobile) vs `Dialog` (desktop) via `useResponsive`.
-<!-- oma-docs:ignore-start -->
-- **Customization**: Treat `components/ui/*` as read-only. Create wrappers (e.g., `components/common/ProductButton.tsx`) or use `cva` composition. Never edit `components/ui/button.tsx` directly.
-<!-- oma-docs:ignore-end -->
-
-### Sources of Truth
-
-- **DESIGN.md** (project root): visual system source of truth when present
-- **Design Tokens**: the project's token source (`packages/design-tokens` or equivalent); never hardcode colors
-- **i18n strings**: the project's i18n source (`packages/i18n` or equivalent); never hardcode UI text
-- **Custom utilities**: check `es-toolkit` first; if implementing custom logic, use the project or task coverage target and risk-relevant tests
-
-### Stack Detection
+## Stack
 
 <!-- oma-docs:ignore-start -->
 1. **Project files first**: read `package.json`, the lockfile and the existing components.
-2. **Stack reference second**: use `stack/` when `/stack-set` has written it (`stack.yaml`, `tech-stack.md`, `snippets.md`, `component-template.*`); for Angular it may be in `../angular-developer/stack/`. Treat it as supplementary reference — the project's own code wins.
-3. **No `stack/`**: use the files under Stack Reference, or suggest running `/stack-set`.
+2. **Stack reference second**: use `stack/` when `/stack-set` has written it (`stack.yaml`, `tech-stack.md`, `snippets.md`, `component-template.*`); for Angular it may be in `../angular-developer/stack/`. It only adds to the project's own code, which wins.
+3. **No `stack/`**: use these files, or suggest running `/stack-set`.
 <!-- oma-docs:ignore-end -->
-
-### Stack Reference
-
-Project stack conventions live in dedicated files. Load a file when its trigger applies.
 
 | File | Load when |
 |---|---|
@@ -122,21 +88,11 @@ Project stack conventions live in dedicated files. Load a file when its trigger 
 | `resources/tailwind-rules.md` | Writing or reviewing Tailwind classes, design tokens, focus states, or Tailwind v4 `@theme` config |
 | `resources/snippets.md` | A starting pattern is needed: Next.js canonicals, accessible card, React 19 hooks, TanStack Query/Form, i18n |
 | `resources/angular-rules.md` | The target project is Angular (standalone/OnPush/signals conventions, RxJS marble-test policy) |
+| `resources/stack-generation.md` | `/stack-set` generates this skill's `stack/` |
+| `resources/error-playbook.md` | A failure you have seen |
+| `references/_shared/conditional/experiments.md` | The same failure before, or a requested retrospective |
+| `../oma-observability/SKILL.md` §Integrations | Core Web Vitals targets, browser-to-backend trace correlation |
+| `references/_shared/core/clarification-protocol.md` | An unclear request |
+| `references/_shared/core/context-loading.md` | What to load at all |
 
 To extend: add `resources/<name>.md` and append a row above.
-
-## References
-- Stack generation spec: `resources/stack-generation.md` (loaded by `/stack-set` when it generates this skill's `stack/`)
-- `../oma-design/resources/product-interface-review.md`: recommended design review after substantial product-interface implementation.
-- Specialized visual implementation: `resources/specialized-visual-implementation.md` (requested CanvasUI GPU effect, Scroll World scene, or selected GSAP implementation)
-- Interaction quality: `references/_shared/ui-interaction-quality.md` (motion, feedback, touch, interruption, or performance changes)
-- Local code tools: `references/_shared/core/code-intelligence.md` (code search/navigation)
-
-- Project frontend rules: `references/_shared/rules/frontend.md` (implementing or reviewing React/Next.js code: core rules, FSD-lite architecture, naming)
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Checklist (applicable items before handoff): `resources/checklist.md`
-- Error recovery: `resources/error-playbook.md`
-- Context loading: `references/_shared/core/context-loading.md`
-- Clarification: `references/_shared/core/clarification-protocol.md`
-- Lessons learned: `references/_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
-- Observability handoff: `../oma-observability/SKILL.md` §Integrations — Core Web Vitals targets and browser-to-backend trace correlation

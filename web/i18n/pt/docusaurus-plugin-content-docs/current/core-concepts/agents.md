@@ -147,7 +147,7 @@ flowchart TD
 
 ## Referência detalhada dos agentes {#detailed-agent-reference}
 
-Estes resumos explicam o domínio e as regras principais de cada skill. O SKILL.md da própria skill é a fonte de verdade: a seção `## References` lista os arquivos de recursos e a condição para ler cada um, por isso esta página não copia essas listas.
+Estes resumos explicam o domínio e as regras principais de cada skill. O SKILL.md da própria skill é a fonte de verdade: ele indica os arquivos de recursos e a condição para ler cada um, por isso esta página não copia essas listas.
 
 ### oma-brainstorm
 

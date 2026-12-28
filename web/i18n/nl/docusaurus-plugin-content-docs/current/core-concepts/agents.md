@@ -147,7 +147,7 @@ flowchart TD
 
 ## Gedetailleerde agentreferentie {#detailed-agent-reference}
 
-Deze samenvattingen beschrijven het domein en de belangrijkste regels van elke skill. De eigen SKILL.md van de skill is de bron van waarheid: de sectie `## References` daarin somt de resourcebestanden op met de voorwaarde waaronder je elk bestand leest, dus deze pagina kopieert die lijsten niet.
+Deze samenvattingen beschrijven het domein en de belangrijkste regels van elke skill. De eigen SKILL.md van de skill is de bron van waarheid: die noemt de resourcebestanden met de voorwaarde waaronder je elk bestand leest, dus deze pagina kopieert die lijsten niet.
 
 ### oma-brainstorm
 

@@ -147,7 +147,7 @@ flowchart TD
 
 ## Detailed agent reference
 
-These summaries explain each skill's domain and key rules. The skill's own SKILL.md is the source of truth: its `## References` section lists the resource files and the condition for reading each one, so this page does not copy those lists.
+These summaries explain each skill's domain and key rules. The skill's own SKILL.md is the source of truth: it names the resource files and the condition for reading each one, so this page does not copy those lists.
 
 ### oma-brainstorm
 
