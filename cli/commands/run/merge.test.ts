@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, renameSync, rmSync, utimesSync } from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { git } from "../../io/git.js";
 import { PASS_COMMAND } from "../../state/__fixtures__/task-contract.js";
@@ -266,22 +267,46 @@ describe("oma run merge", () => {
     expect(process.exitCode).toBe(0);
     expect(existsSync(folder)).toBe(false);
     expect(app.git("branch", "--list", branchOf("*"))).toBe("");
-    // Nothing came twice, and the old copy not at all.
+    // Nothing came twice, and the old copy has not replaced the newer file.
     expect(app.git("ls-files", "--others", "docs/plans").split("\n")).toEqual([
       "docs/plans/copy.md",
       "docs/plans/login-task-1.md",
       "docs/plans/login.md",
     ]);
+    expect(app.read("docs/plans/copy.md")).toBe("version 2\n");
   });
 });
 
 /** Plain values go in, and only what a case writes down may start. */
 describe("decisions of oma run merge", () => {
-  /** A folder, a line, and what the program says, or null when it refuses. */
-  type Launch = [folder: string, line: string, says?: string | null];
+  /**
+   * A program that may start. Without `says` it succeeds silently, and with
+   * null it fails.
+   */
+  type Launch = [
+    cwd: string,
+    argv: string[],
+    says?: string | null,
+    input?: string,
+  ];
   const SHA = "a".repeat(40);
-  const STATUS =
-    "git status --porcelain -z --no-renames --untracked-files=all --ignored=matching";
+  const STATUS = [
+    "git",
+    "status",
+    "--porcelain",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+    "--ignored=matching",
+  ];
+  const ADD = [
+    "git",
+    "--literal-pathspecs",
+    "add",
+    "-A",
+    "--pathspec-from-file=-",
+    "--pathspec-file-nul",
+  ];
   // Nothing is there, so no file on the disk has a say.
   const TOP = path.resolve("/no such folder/my app");
   const project: Project = {
@@ -293,23 +318,29 @@ describe("decisions of oma run merge", () => {
   };
   const folderOf = (taskId: string) => `${TOP}-${SESSION}-${taskId}`;
 
+  /** The launch as the doubles record a real one. */
+  const callOf = ([cwd, [program, ...args], , input = ""]: Launch) => ({
+    program,
+    args,
+    cwd,
+    input,
+  });
+
   // Production code swallows some errors, so each case also compares the two.
   let script: Launch[] = [];
-  let started: Launch[] = [];
+  let started: ReturnType<typeof callOf>[] = [];
 
   /** Run the next program of the script, and refuse any other. */
   function launch(
-    command: string,
+    program: string,
     args: string[],
-    { cwd, input }: { cwd: string; input?: string },
+    { cwd, input = "" }: { cwd: string; input?: string },
   ) {
-    const line = [command, ...args].join(" ") + (input ? ` < ${input}` : "");
+    const call = { program, args, cwd, input };
     const next = script[started.length];
-    if (next?.[0] !== cwd || next[1] !== line) {
-      started.push([cwd, line]);
-      throw new Error(`Not expected in ${cwd}: ${line}`);
-    }
-    started.push(next);
+    started.push(call);
+    if (!next || !isDeepStrictEqual(call, callOf(next)))
+      throw new Error(`Not expected: ${JSON.stringify(call)}`);
     const [, , says = ""] = next;
     return { status: says === null ? 1 : 0, stdout: says ?? "", stderr: "" };
   }
@@ -361,26 +392,23 @@ describe("decisions of oma run merge", () => {
 
   /** What is asked before the first commit, when nothing is in the way. */
   const asks = (folder: string): Launch[] => [
-    [TOP, "git rev-parse --verify MERGE_HEAD", null],
-    [TOP, "git ls-files --unmerged"],
-    [folder, "git rev-parse --verify MERGE_HEAD", null],
-    [folder, "git ls-files --unmerged"],
+    [TOP, ["git", "rev-parse", "--verify", "MERGE_HEAD"], null],
+    [TOP, ["git", "ls-files", "--unmerged"]],
+    [folder, ["git", "rev-parse", "--verify", "MERGE_HEAD"], null],
+    [folder, ["git", "ls-files", "--unmerged"]],
     [TOP, STATUS],
-    [TOP, "git ls-files -z"],
+    [TOP, ["git", "ls-files", "-z"]],
   ];
   /** The work of a task gets into the branch, and then its folder goes. */
   const joins = (taskId: string, file: string): Launch[] => [
-    [
-      folderOf(taskId),
-      `git --literal-pathspecs add -A --pathspec-from-file=- --pathspec-file-nul < ${file}`,
-    ],
-    [folderOf(taskId), "git diff --cached --quiet", null],
-    [folderOf(taskId), `git commit -m Title of ${taskId}`],
-    [TOP, `git merge --no-edit ${branchOf(taskId)}`],
-    [folderOf(taskId), "git rev-parse HEAD", SHA],
+    [folderOf(taskId), ADD, "", file],
+    [folderOf(taskId), ["git", "diff", "--cached", "--quiet"], null],
+    [folderOf(taskId), ["git", "commit", "-m", `Title of ${taskId}`]],
+    [TOP, ["git", "merge", "--no-edit", branchOf(taskId)]],
+    [folderOf(taskId), ["git", "rev-parse", "HEAD"], SHA],
     [folderOf(taskId), STATUS],
-    [TOP, `git worktree remove ${folderOf(taskId)}`],
-    [TOP, `git branch -d ${branchOf(taskId)}`],
+    [TOP, ["git", "worktree", "remove", folderOf(taskId)]],
+    [TOP, ["git", "branch", "-d", branchOf(taskId)]],
   ];
 
   it("does not commit files with an open conflict", () => {
@@ -390,12 +418,12 @@ describe("decisions of oma run merge", () => {
     const conflict = `100644 ${SHA} 1\tsrc/a.txt`;
     script = [
       ...asks(folder).slice(0, 3),
-      [folder, "git ls-files --unmerged", conflict],
+      [folder, ["git", "ls-files", "--unmerged"], conflict],
     ];
     expect(() => assertClear(project, { steps: [step], left: [] })).toThrow(
       `A merge is open in ${folder}.`,
     );
-    expect(started).toEqual(script);
+    expect(started).toEqual(script.map(callOf));
   });
 
   it("checks directory boundaries on task scope prefixes", () => {
@@ -409,7 +437,7 @@ describe("decisions of oma run merge", () => {
     expect(() => assertClear(project, { steps: [step], left: [] })).toThrow(
       /^task-1 changed files outside its scope: lib\/a\.txt\.bak, src-other\/leak\.txt\. Undo them/,
     );
-    expect(started).toEqual(script);
+    expect(started).toEqual(script.map(callOf));
   });
 
   it("runs the checks on the joined work, where one can fail", async () => {
@@ -422,19 +450,15 @@ describe("decisions of oma run merge", () => {
     script = [
       ...joins("task-1", "src/a.txt"),
       ...joins("task-2", "src/b.txt"),
-      [
-        TOP,
-        `${process.execPath} -e require("node:fs").accessSync("src/b.txt")`,
-        null,
-      ],
-      [TOP, PASS_COMMAND.join(" ")],
+      ...checks.map(({ command }): Launch => [TOP, command, null]),
+      [TOP, PASS_COMMAND],
     ];
     const report = await runMerge(
       project,
       { list: steps.flatMap(({ tasks }) => tasks), markJoined: vi.fn() },
       { steps, left: [] },
     );
-    expect(started).toEqual(script);
+    expect(started).toEqual(script.map(callOf));
     expect(report).toMatchObject({
       ok: false,
       tasks: [
