@@ -3,11 +3,12 @@
  * a delivered file of other tasks changed. Only its next claim can settle that,
  * so it goes on before the tasks that it builds on are accepted again.
  */
-import { rmSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDecisionProject } from "./__fixtures__/decision-project.js";
-import { check, studyTask } from "./__fixtures__/study-project.js";
+import {
+  readable,
+  useDecisionProject,
+} from "./__fixtures__/decision-project.js";
+import { studyTask } from "./__fixtures__/study-project.js";
 import {
   type AgentClaim,
   type AgentRun,
@@ -19,7 +20,7 @@ import type { ResumeProgressReport, ResumeTask } from "./agent-resume.js";
 import { restoreDelivered } from "./delivered-files.js";
 
 describe("resume after an unfinished task", () => {
-  const { app } = useDecisionProject();
+  const { app, remove } = useDecisionProject();
   const log = "CHANGELOG.md";
   const partial: Partial<AgentClaim> = {
     status: "partial",
@@ -31,7 +32,7 @@ describe("resume after an unfinished task", () => {
     app.plan(
       ...tasks.map((task) =>
         studyTask({
-          required_checks: [check("suite", "-e", "0")],
+          required_checks: [readable("suite", "README.md")],
           inputs: undefined,
           ...task,
         }),
@@ -313,19 +314,18 @@ describe("resume after an unfinished task", () => {
     // one, one waits for three, and three waits for two.
     it("when all of them would wait for each other", async () => {
       const usage = "docs/usage.md";
-      const reads = `require("node:fs").readFileSync("${usage}")`;
       plan(
         { id: "one" },
         {
           id: "two",
           dependencies: ["one"],
-          required_checks: [check("docs", "-e", reads)],
+          required_checks: [readable("docs", usage)],
         },
         { id: "three", dependencies: ["two"] },
       );
       work("one");
       const two = work("two");
-      rmSync(join(app.dir, usage));
+      remove(usage);
       work("three", partial);
       const dispatch = agent(({ taskId }) => {
         app.write(usage, "Again\n");

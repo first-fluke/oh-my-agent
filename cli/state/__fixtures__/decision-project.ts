@@ -1,12 +1,31 @@
 import type { ExecFileSyncOptions, SpawnSyncOptions } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve, sep } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
+import * as locks from "../../../.agents/hooks/core/state-index-lock.ts";
 import * as git from "../../io/git.js";
+import * as writes from "../../utils/safe-write.js";
 import * as results from "../agent-results.js";
-import { contentNow } from "../file-claims.js";
-import * as trees from "../tree-snapshot.js";
-import { BUGGY, FIXED, useStudyProject } from "./study-project.js";
+import * as places from "../check-place.js";
+import * as events from "../events.js";
+import * as harness from "../harness-evolution.js";
+import * as runtime from "../project-runtime.js";
+import type { GitProject } from "./git-project.js";
+import {
+  BUGGY,
+  check,
+  FIXED,
+  STUDY_FILES,
+  studyTask,
+  useStudyProject,
+} from "./study-project.js";
 
 // Process ownership and cleanup have their own execution-lifecycle tests.
 vi.mock("../../io/owned-process.js", async () =>
@@ -18,15 +37,125 @@ vi.mock("../../io/subagent-process.js", async () =>
   ).subagentProcessFixture(),
 );
 
-const fixture = vi.hoisted(() => ({ plain: false, passing: false }));
+const fixture = vi.hoisted(() => ({
+  root: "",
+  memory: false,
+  files: new Map<string, { bytes: Buffer; mtimeMs: number }>(),
+  version: 0,
+}));
 
-function noop(command: string, args: string[]) {
-  return (
-    command === process.execPath &&
-    args.length === 2 &&
-    args[0] === "-e" &&
-    args[1] === "0"
-  );
+// The only storage in a decision case is a map of bytes. Directories are
+// implicit. OMA still serializes the plan, runs, snapshots, copies and lease.
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  const children = (path: string) => {
+    // The snapshot walk passes folders with a trailing separator.
+    const dir = resolve(path);
+    const names = new Set<string>();
+    for (const file of fixture.files.keys()) {
+      if (file.startsWith(dir + sep))
+        names.add(file.slice(dir.length + 1).split(sep)[0] as string);
+    }
+    return [...names];
+  };
+  const missing = (file: string) =>
+    Object.assign(new Error(file), { code: "ENOENT" });
+  return {
+    ...fs,
+    existsSync(path: string) {
+      if (!fixture.memory) return fs.existsSync(path);
+      return fixture.files.has(path) || children(path).length > 0;
+    },
+    readFileSync(path: string, encoding?: BufferEncoding) {
+      if (!fixture.memory) return fs.readFileSync(path, encoding);
+      const bytes = fixture.files.get(path)?.bytes;
+      if (!bytes) throw missing(path);
+      return encoding ? bytes.toString(encoding) : bytes;
+    },
+    readdirSync(dir: string, options?: { withFileTypes: true }) {
+      if (!fixture.memory)
+        return options ? fs.readdirSync(dir, options) : fs.readdirSync(dir);
+      return children(dir).map((name) =>
+        options?.withFileTypes
+          ? { name, isDirectory: () => !fixture.files.has(join(dir, name)) }
+          : name,
+      );
+    },
+    lstatSync(path: string, options?: { throwIfNoEntry: false }) {
+      if (!fixture.memory) return fs.lstatSync(path, options);
+      const file = fixture.files.get(path);
+      if (!file && !children(path).length) {
+        if (options?.throwIfNoEntry === false) return;
+        throw missing(path);
+      }
+      return {
+        isFile: () => !!file,
+        isDirectory: () => !file,
+        isSymbolicLink: () => false,
+        mode: file ? 0o100644 : 0o40755,
+        size: file?.bytes.length,
+        mtimeMs: file?.mtimeMs,
+      };
+    },
+    mkdirSync(path: string, options: { recursive: true }) {
+      if (!fixture.memory) return fs.mkdirSync(path, options);
+      if (!options?.recursive || !path.startsWith(fixture.root + sep))
+        throw new Error(path);
+    },
+    unlinkSync(path: string) {
+      if (!fixture.memory) return fs.unlinkSync(path);
+      if (!fixture.files.delete(path)) throw missing(path);
+    },
+  };
+});
+
+// Each in-memory write advances the timestamp even on a coarse host clock.
+function put(path: string, value: string | Buffer) {
+  if (!path.startsWith(fixture.root + sep)) throw new Error(path);
+  fixture.files.set(path, {
+    bytes: Buffer.from(value),
+    mtimeMs: ++fixture.version,
+  });
+}
+
+// These commands exist only in memory. No Node script is given a canned exit.
+export const readable = (id: string, file: string) => ({
+  ...check(id),
+  command: ["fixture-read", file],
+});
+export function decisionTask(extra: Record<string, unknown> = {}) {
+  return studyTask({
+    required_checks: ["repro", "limit"].map((name) => ({
+      ...check(name === "limit" ? "suite" : name),
+      command: [
+        "fixture-match",
+        `tests/${name}.test.mjs`,
+        "lib/limit.mjs",
+        "lib/util.mjs",
+      ],
+    })),
+    ...extra,
+  });
+}
+const fixed = {
+  ...STUDY_FILES,
+  "lib/limit.mjs": STUDY_FILES["lib/limit.mjs"].replace(BUGGY, FIXED),
+};
+function execute(command: string, args: string[], cwd: unknown) {
+  if (cwd !== fixture.root || !args.length)
+    throw new Error(`Unexpected check directory: ${cwd}`);
+  const read = (name: string) =>
+    fixture.files.get(join(fixture.root, name))?.bytes.toString();
+  if (command === "fixture-read" && args.length === 1)
+    return read(args[0] as string) === undefined ? 1 : 0;
+  if (
+    command !== "fixture-match" ||
+    args.some((name) => !Object.hasOwn(fixed, name))
+  )
+    throw new Error(`Unexpected check: ${command} ${args.join(" ")}`);
+  return args.every((name) => read(name) === fixed[name as keyof typeof fixed])
+    ? 0
+    : 1;
 }
 
 vi.mock("node:child_process", async (original) => {
@@ -38,80 +167,108 @@ vi.mock("node:child_process", async (original) => {
       args: string[],
       options: ExecFileSyncOptions,
     ) {
-      // Let workspaceFingerprint walk the folder for tasks without inputs.
-      if (fixture.plain && command === "git" && args[1] === "--show-toplevel")
+      if (fixture.root && command === "git" && args[1] === "--show-toplevel")
         throw new Error("Outside Git");
       return child.execFileSync(command, args, options);
     },
     spawnSync(command: string, args: string[], options: SpawnSyncOptions) {
-      if (noop(command, args)) return { status: 0 };
-      // Only the given, passing run. Edits, failures and rechecks run the
-      // study's actual programs, as do all checks with side effects.
-      if (
-        fixture.passing &&
-        command === process.execPath &&
-        args.length === 1 &&
-        (args[0] === "tests/repro.test.mjs" ||
-          args[0] === "tests/limit.test.mjs")
-      )
-        return { status: 0 };
+      if (fixture.memory)
+        return { status: execute(command, args, options.cwd) };
       return child.spawnSync(command, args, options);
     },
   };
 });
 
-/** Keep the study's files and run records. Git-specific cases opt in. */
-export function useDecisionProject({ repository = false, inner = "" } = {}) {
+function inMemory() {
+  fixture.memory = true;
+  vi.spyOn(runtime, "runtimeStateDir").mockImplementation((root, area) =>
+    join(root, ".agents/state", area),
+  );
+  vi.spyOn(locks, "withStateIndexLock").mockImplementation((_root, action) =>
+    action(),
+  );
+  vi.spyOn(events, "atomicWriteJson").mockImplementation((path, record) =>
+    put(path, JSON.stringify(record)),
+  );
+  vi.spyOn(writes, "atomicWriteFileSync").mockImplementation(put);
+  vi.spyOn(harness, "recordHarnessEvolutionEvidence").mockImplementation(
+    () => {},
+  );
+  vi.stubEnv("MEMORIES_DIR", fixture.root);
+  vi.spyOn(results, "runCheck").mockImplementation(
+    async (_root, { prepared, directory }, execution) => {
+      execution.assertActive();
+      return execute(prepared.command, prepared.args, directory);
+    },
+  );
+}
+
+function useFolder(disk: boolean): GitProject {
+  const noGit = (): never => {
+    throw new Error("This case requires a repository");
+  };
+  const project: GitProject = {
+    dir: "",
+    git: noGit,
+    commit: noGit,
+    read: (name) => readFileSync(join(project.dir, name), "utf8"),
+    write(name, text) {
+      const path = join(project.dir, name);
+      if (!disk) return put(path, text);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    },
+    edit(name, from, to) {
+      const text = project.read(name);
+      if (!text.includes(from)) throw new Error(`${from} is not in ${name}`);
+      project.write(name, text.replace(from, to));
+    },
+  };
   beforeEach(() => {
-    fixture.plain = !repository;
-    if (repository) return;
-    // useGitProject writes its local config immediately after init.
-    vi.spyOn(git, "git").mockImplementation((root, [command]) => {
-      if (command === "init") mkdirSync(join(root, ".git"));
-      else if (command !== "add" && command !== "commit")
-        throw new Error(`Unexpected git ${command}`);
-      return "";
+    project.dir = disk
+      ? mkdtempSync(join(tmpdir(), "oma study "))
+      : resolve(tmpdir(), "oma in memory");
+    fixture.root = project.dir;
+    if (!disk) inMemory();
+    vi.spyOn(places, "placeHere").mockReturnValue(undefined);
+    vi.spyOn(places, "placeOfAgent").mockReturnValue(undefined);
+    vi.spyOn(git, "runGit").mockImplementation((root, args) => {
+      if (
+        root !== project.dir ||
+        !["rev-parse", "ls-files"].includes(args[1] ?? "")
+      )
+        throw new Error(`Unexpected git ${args.join(" ")}`);
+      return { ok: false, stdout: "", message: "Outside Git" };
     });
-    vi.spyOn(git, "runGit").mockReturnValue({
-      ok: false,
-      stdout: "",
-      message: "Outside Git",
-    });
-    // Use OMA's folder walk, but compare bytes as Git would. Restoring the
-    // same content must restore the snapshot even if the mtime changed.
-    const take = trees.takeSnapshot;
-    vi.spyOn(trees, "takeSnapshot").mockImplementation((root) => {
-      const snapshot = take(root);
-      for (const name of Object.keys(snapshot.files))
-        snapshot.files[name] = contentNow(root, name) ?? null;
-      return snapshot;
-    });
-    const run = results.runCheck;
-    vi.spyOn(results, "runCheck").mockImplementation(
-      (root, context, execution) => {
-        const { command, args } = context.prepared;
-        return noop(command, args)
-          ? Promise.resolve(0)
-          : run(root, context, execution);
-      },
-    );
+    for (const [name, text] of Object.entries(STUDY_FILES))
+      project.write(name, text);
   });
-  const app = useStudyProject(inner);
   afterEach(() => {
-    fixture.plain = false;
+    if (disk)
+      rmSync(project.dir, { recursive: true, force: true, maxRetries: 5 });
+    fixture.root = "";
+    fixture.files.clear();
+    fixture.memory = false;
+    fixture.version = 0;
+    vi.unstubAllEnvs();
+  });
+  return project;
+}
+
+export function useDecisionProject({
+  repository = false,
+  inner = "",
+  disk = false,
+} = {}) {
+  const app = useStudyProject(inner, repository ? undefined : useFolder(disk));
+  afterEach(() => {
     vi.restoreAllMocks();
   });
-
   const verified = (taskId?: string) => {
     if (!app.read("lib/limit.mjs").includes(FIXED))
       app.edit("lib/limit.mjs", BUGGY, FIXED);
     const run = app.begin(taskId);
-    fixture.passing = !repository;
-    try {
-      results.verifyRequiredChecks(app.dir, run.runId);
-    } finally {
-      fixture.passing = false;
-    }
+    results.verifyRequiredChecks(app.dir, run.runId);
     return run;
   };
   const accepted = (taskId?: string, artifacts: string[] = []) => {
@@ -120,5 +277,12 @@ export function useDecisionProject({ repository = false, inner = "" } = {}) {
     if (finished.status !== "completed") throw new Error("Not accepted");
     return finished;
   };
-  return { app, verified, accepted };
+  const remove = (name: string) => {
+    const path = resolve(app.dir, name);
+    const files = fixture.files;
+    if (!fixture.memory) throw new Error("Not an in-memory case");
+    for (const key of files.keys())
+      if (key === path || key.startsWith(path + sep)) files.delete(key);
+  };
+  return { app, verified, accepted, remove };
 }

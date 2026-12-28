@@ -30,7 +30,7 @@ import { test } from "node:test";
 import ${module};
 test("${name}", () => assert.equal(${assertion}));
 `;
-const FILES = {
+export const STUDY_FILES = {
   "lib/limit.mjs": `// Admits a request while the count is below the limit.
 import { offset } from "./util.mjs";
 export const allow = (count, limit) => count + offset <= limit;
@@ -107,14 +107,17 @@ export interface StudyProject extends GitProject {
   age(run: AgentRun, change?: Partial<AgentRun>): void;
 }
 
-export function useStudyProject(inner = ""): StudyProject {
+export function useStudyProject(
+  inner = "",
+  files = useGitProject(STUDY_FILES, inner),
+): StudyProject {
   const claimed = {
     status: "completed",
     changedFiles: [],
     unresolved: [],
     artifacts: [],
   };
-  const project: StudyProject = Object.assign(useGitProject(FILES, inner), {
+  const project: StudyProject = Object.assign(files, {
     plan: (...tasks: Record<string, unknown>[]) =>
       project.write(
         ".agents/results/plan-s1.json",

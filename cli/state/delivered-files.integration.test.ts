@@ -2,16 +2,13 @@
  * What `oma agent resume` decides about delivered files that are not as claimed:
  * the checks come first, then a later claim, and then a person.
  */
-import { rmSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDecisionProject } from "./__fixtures__/decision-project.js";
 import {
-  BUGGY,
-  check,
-  FIXED,
-  studyTask,
-} from "./__fixtures__/study-project.js";
+  decisionTask,
+  readable,
+  useDecisionProject,
+} from "./__fixtures__/decision-project.js";
+import { BUGGY, FIXED, studyTask } from "./__fixtures__/study-project.js";
 import {
   type AgentClaim,
   type AgentRun,
@@ -22,63 +19,27 @@ import {
 } from "./agent-results.js";
 import { restoreDelivered } from "./delivered-files.js";
 
+const patch = ".agents/results/t.patch";
+const blocked = (checksRun: number, file = patch) => ({
+  ok: false,
+  checksRun,
+  tasks: [
+    {
+      status: "blocked",
+      reason: expect.stringMatching(
+        `^WORKFLOW_EVIDENCE_FAILURE.*${file} \\(SHA-256 at the claim`,
+      ),
+    },
+  ],
+});
+
 describe("resume", () => {
-  const { app, accepted } = useDecisionProject();
+  const { app, accepted } = useDecisionProject({ disk: true });
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    app.plan(studyTask());
   });
 
   describe("with a delivered file that has changed", () => {
-    const patch = ".agents/results/t.patch";
-    const blocked = (checksRun: number, file = patch) => ({
-      ok: false,
-      checksRun,
-      tasks: [
-        {
-          status: "blocked",
-          reason: expect.stringMatching(
-            `^WORKFLOW_EVIDENCE_FAILURE.*${file} \\(SHA-256 at the claim`,
-          ),
-        },
-      ],
-    });
-
-    it("runs its checks first when anything else has changed (S10, S11)", async () => {
-      app.write(patch, "both hunks\n");
-      const run = accepted("t", [patch]);
-      app.write(patch, "one hunk\n");
-      expect(await app.decide()).toMatchObject(blocked(0));
-      app.write("README.md", "# Edited after the claim\n");
-      expect(app.resume()).toMatchObject({
-        status: "ready",
-        due: "recheck",
-        changed: ["README.md"],
-        reason: `A recheck is due, because README.md changed after repro and suite ran. After that, somebody has to decide about ${patch}: not what was claimed`,
-      });
-      expect(await app.decide()).toMatchObject(blocked(2));
-      // Their receipts count, so nothing but the file is left to decide.
-      expect(await app.decide()).toMatchObject(blocked(0));
-      restoreDelivered(run);
-      expect(await app.decide()).toMatchObject({ ok: true, checksRun: 0 });
-    });
-
-    it("records on which files the claim holds after that", async () => {
-      app.plan(studyTask({ inputs: undefined }));
-      app.write(patch, "both hunks\n");
-      const run = accepted("t", [patch]);
-      app.write(patch, "one hunk\n");
-      app.write("README.md", "# Edited after the claim\n");
-      expect(await app.decide()).toMatchObject(blocked(2));
-      restoreDelivered(run);
-      expect(await app.decide()).toMatchObject({ ok: true, checksRun: 0 });
-      const settled = readAgentRun(app.dir, run.runId);
-      expect(resultEvidenceValid(settled)).toBe(true);
-      expect(app.resume().reason).toBe(
-        `Acceptance evidence and declared inputs remain current. OMA accepted this after a recheck (${settled.recheck?.at}), because its checks had to run again after the claim`,
-      );
-    });
-
     it.each([
       ["safe", {}],
       ["safe, without inputs", { inputs: undefined }],
@@ -117,12 +78,58 @@ describe("resume", () => {
         ],
       });
     });
+  });
+});
+
+describe("resume with several claims", () => {
+  const { app, accepted, remove } = useDecisionProject();
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  describe("with a delivered file that has changed", () => {
+    beforeEach(() => app.plan(decisionTask()));
+
+    it("runs its checks first when anything else has changed (S10, S11)", async () => {
+      app.write(patch, "both hunks\n");
+      const run = accepted("t", [patch]);
+      app.write(patch, "one hunk\n");
+      expect(await app.decide()).toMatchObject(blocked(0));
+      app.write("README.md", "# Edited after the claim\n");
+      expect(app.resume()).toMatchObject({
+        status: "ready",
+        due: "recheck",
+        changed: ["README.md"],
+        reason: `A recheck is due, because README.md changed after repro and suite ran. After that, somebody has to decide about ${patch}: not what was claimed`,
+      });
+      expect(await app.decide()).toMatchObject(blocked(2));
+      // Their receipts count, so nothing but the file is left to decide.
+      expect(await app.decide()).toMatchObject(blocked(0));
+      restoreDelivered(run);
+      expect(await app.decide()).toMatchObject({ ok: true, checksRun: 0 });
+    });
+
+    it("records on which files the claim holds after that", async () => {
+      app.plan(decisionTask({ inputs: undefined }));
+      app.write(patch, "both hunks\n");
+      const run = accepted("t", [patch]);
+      app.write(patch, "one hunk\n");
+      app.write("README.md", "# Edited after the claim\n");
+      expect(await app.decide()).toMatchObject(blocked(2));
+      restoreDelivered(run);
+      expect(await app.decide()).toMatchObject({ ok: true, checksRun: 0 });
+      const settled = readAgentRun(app.dir, run.runId);
+      expect(resultEvidenceValid(settled)).toBe(true);
+      expect(app.resume().reason).toBe(
+        `Acceptance evidence and declared inputs remain current. OMA accepted this after a recheck (${settled.recheck?.at}), because its checks had to run again after the claim`,
+      );
+    });
 
     describe("and a run that repairs the evidence", () => {
       const log = "CHANGELOG.md";
       /** The checks have passed again since somebody has changed the file. */
       const begin = async (change = () => app.write(log, "by a person\n")) => {
-        const required_checks = [check("suite", "-e", "0")];
+        const required_checks = [readable("suite", "README.md")];
         app.plan(studyTask({ inputs: undefined, required_checks }));
         app.write(log, "by an agent\n");
         accepted("t", [log]);
@@ -180,7 +187,7 @@ describe("resume", () => {
       });
 
       it("accepts that it calls a file changed that is gone", async () => {
-        const run = await begin(() => rmSync(join(app.dir, log)));
+        const run = await begin(() => remove(log));
         const { status, changedHashes } = finish(run, { changedFiles: [log] });
         expect({ status, changedHashes }).toEqual({
           status: "completed",
@@ -200,7 +207,7 @@ describe("resume", () => {
         ...names.map((id) =>
           studyTask({
             id,
-            required_checks: [check("suite", "-e", "0")],
+            required_checks: [readable("suite", "README.md")],
             inputs: undefined,
             ...extra,
           }),

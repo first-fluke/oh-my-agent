@@ -2,10 +2,12 @@
  * What `oma agent resume` decides after the claims, with the cases of the study:
  * docs/artifacts/verified-agent-workflows/study/harness/selftest_cases.py.
  */
-import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDecisionProject } from "./__fixtures__/decision-project.js";
+import {
+  decisionTask,
+  useDecisionProject,
+} from "./__fixtures__/decision-project.js";
 import {
   BUGGY,
   check,
@@ -30,16 +32,16 @@ const child = studyTask({
 });
 const comment = ["// Admits a request", "// Admits requests"] as const;
 
-function useResumeProject({ repository = false } = {}) {
-  const project = useDecisionProject({ repository });
+function useResumeProject({ repository = false, disk = false } = {}) {
+  const project = useDecisionProject({ repository, disk });
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    project.app.plan(studyTask());
+    project.app.plan(repository || disk ? studyTask() : decisionTask());
   });
   return project;
 }
 
-describe("resume after a commit", () => {
+describe("resume after a commit or a reverted edit", () => {
   const { app, accepted } = useResumeProject({ repository: true });
 
   it("accepts a claim again after an edit somewhere else (C1)", async () => {
@@ -94,10 +96,6 @@ describe("resume after a commit", () => {
       ],
     });
   });
-});
-
-describe("resume after edits", () => {
-  const { app, accepted } = useResumeProject();
 
   it("finds a change around the declared inputs that breaks the task (S12)", async () => {
     app.plan(studyTask({ inputs: ["lib/limit.mjs", "tests"] }));
@@ -126,34 +124,10 @@ describe("resume after edits", () => {
     app.edit("lib/util.mjs", "offset = 1", "offset = 0");
     expect(await app.decide()).toMatchObject({ ok: true, checksRun: 1 });
   });
+});
 
-  it("decides by the declared inputs alone when no check may run", async () => {
-    app.plan(studyTask({ inputs: ["lib/limit.mjs", "tests"] }));
-    accepted();
-    app.edit("lib/util.mjs", "offset = 0", "offset = 1");
-    expect(await app.decide({ recheck: false })).toMatchObject({
-      ok: true,
-      checksRun: 0,
-      tasks: [
-        {
-          status: "reused",
-          changed: ["lib/util.mjs"],
-          reason:
-            "Acceptance evidence and declared inputs remain current. Nobody has checked this: lib/util.mjs changed after repro and suite ran",
-        },
-      ],
-    });
-  });
-
-  it("looks for an agent when a changed input breaks the task (S6)", async () => {
-    accepted();
-    app.edit("lib/limit.mjs", FIXED, BUGGY);
-    expect(await app.decide()).toMatchObject({
-      ok: false,
-      checksRun: 1,
-      tasks: [{ status: "ready", due: "agent", changed: ["lib/limit.mjs"] }],
-    });
-  });
+describe("resume after edits", () => {
+  const { app, accepted } = useResumeProject({ disk: true });
 
   it("keeps apart what a change breaks and what it does not (C3)", async () => {
     app.plan(
@@ -247,30 +221,6 @@ describe("resume after edits", () => {
         ],
       });
     });
-  });
-
-  it("runs a check once that several tasks have in common", async () => {
-    app.plan(
-      studyTask(),
-      studyTask({ id: "u", inputs: ["lib/util.mjs", "tests"] }),
-    );
-    const first = accepted();
-    const second = accepted("u");
-    app.write("README.md", "# Edited after the claims\n");
-    expect(await app.decide()).toMatchObject({
-      ok: true,
-      checksRun: 2,
-      tasks: [
-        { status: "completed", checksRun: 2 },
-        { status: "completed", checksRun: 2 },
-      ],
-    });
-    // Each run has its own receipts, with the hashes of its own inputs.
-    const receipts = [first, second].map(
-      ({ runId }) => readAgentRun(app.dir, runId).checks[2],
-    );
-    expect(receipts[0]?.startedAt).toBe(receipts[1]?.startedAt);
-    expect(receipts[0]?.after).not.toBe(receipts[1]?.after);
   });
 });
 
@@ -368,7 +318,59 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
 });
 
 describe("resume from recorded claims", () => {
-  const { app, accepted } = useResumeProject();
+  const { app, accepted, remove } = useResumeProject();
+
+  it("decides by the declared inputs alone when no check may run", async () => {
+    app.plan(decisionTask({ inputs: ["lib/limit.mjs", "tests"] }));
+    accepted();
+    app.edit("lib/util.mjs", "offset = 0", "offset = 1");
+    expect(await app.decide({ recheck: false })).toMatchObject({
+      ok: true,
+      checksRun: 0,
+      tasks: [
+        {
+          status: "reused",
+          changed: ["lib/util.mjs"],
+          reason:
+            "Acceptance evidence and declared inputs remain current. Nobody has checked this: lib/util.mjs changed after repro and suite ran",
+        },
+      ],
+    });
+  });
+
+  it("looks for an agent when a changed input breaks the task (S6)", async () => {
+    accepted();
+    app.edit("lib/limit.mjs", FIXED, BUGGY);
+    expect(await app.decide()).toMatchObject({
+      ok: false,
+      checksRun: 1,
+      tasks: [{ status: "ready", due: "agent", changed: ["lib/limit.mjs"] }],
+    });
+  });
+
+  it("runs a check once that several tasks have in common", async () => {
+    app.plan(
+      decisionTask(),
+      decisionTask({ id: "u", inputs: ["lib/util.mjs", "tests"] }),
+    );
+    const first = accepted();
+    const second = accepted("u");
+    app.write("README.md", "# Edited after the claims\n");
+    expect(await app.decide()).toMatchObject({
+      ok: true,
+      checksRun: 2,
+      tasks: [
+        { status: "completed", checksRun: 2 },
+        { status: "completed", checksRun: 2 },
+      ],
+    });
+    // Each run has its own receipts, with the hashes of its own inputs.
+    const receipts = [first, second].map(
+      ({ runId }) => readAgentRun(app.dir, runId).checks[2],
+    );
+    expect(receipts[0]?.startedAt).toBe(receipts[1]?.startedAt);
+    expect(receipts[0]?.after).not.toBe(receipts[1]?.after);
+  });
 
   it("names an open point as the reason, and does not decide about it", async () => {
     app.edit("lib/limit.mjs", BUGGY, FIXED);
@@ -457,7 +459,7 @@ describe("resume from recorded claims", () => {
   it("runs the checks when nobody can tell what changed", async () => {
     accepted();
     const snapshots = join(runtimeStateDir(app.dir, "agent-runs"), "snapshots");
-    rmSync(snapshots, { recursive: true });
+    remove(snapshots);
     expect(app.resume()).toMatchObject({ status: "ready", due: "recheck" });
     expect(await app.decide()).toMatchObject({ ok: true, checksRun: 2 });
     expect(app.resume().status).toBe("reused");
@@ -492,8 +494,8 @@ describe("resume from recorded claims", () => {
   });
 
   describe("with agents", () => {
-    const other = studyTask({ id: "o", inputs: ["tests"] });
-    beforeEach(() => app.plan(studyTask(), other));
+    const other = decisionTask({ id: "o", inputs: ["tests"] });
+    beforeEach(() => app.plan(decisionTask(), other));
 
     it("checks once more what an agent could have broken after it was accepted", async () => {
       accepted();
@@ -520,7 +522,7 @@ describe("resume from recorded claims", () => {
     });
 
     it("blocks what an agent has broken after it was accepted", async () => {
-      app.plan(studyTask({ inputs: ["lib/limit.mjs", "tests"] }), other);
+      app.plan(decisionTask({ inputs: ["lib/limit.mjs", "tests"] }), other);
       accepted();
       const report = await app.decide({
         dispatch: async () => {
@@ -541,7 +543,7 @@ describe("resume from recorded claims", () => {
     });
 
     it("runs the checks that a new agent left out", async () => {
-      app.plan(studyTask());
+      app.plan(decisionTask());
       const report = await app.decide({
         dispatch: async (task) => {
           app.edit("lib/limit.mjs", BUGGY, FIXED);
