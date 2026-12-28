@@ -9,8 +9,10 @@
 mod beside;
 
 use std::borrow::Cow;
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
+
+use rustc_hash::FxHashSet as HashSet;
 
 use self::beside::Ask;
 pub use self::beside::{About, Asks};
@@ -20,7 +22,7 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
 use crate::role::{Role, bare_key};
 use crate::tree::Node;
-use crate::walk::{is_const, parameters};
+use crate::walk::{Step, is_const, parameters};
 
 /// What gives a value a name, so that others can say `typeof cart`.
 const NAMED: [Kind; 5] = [
@@ -63,12 +65,22 @@ pub struct Fit {
     pub unseen: Option<Unseen>,
 }
 
+/// Everything that a key has to fit.
+pub struct Fits {
+    /// None when it is certain that nothing asks for anything, as in `expect(cart).toEqual({ total: 1 });`.
+    pub all: Option<Vec<Fit>>,
+    /// Everything that decides that, see [`Asks::steps`]. Also what in the end asks for nothing.
+    pub steps: HashSet<Step>,
+}
+
 /// The entry with the key whose meaning somebody asks for.
 #[derive(Clone, Copy)]
 struct Own<'o> {
     file: &'o File,
     entry: Node<'o>,
     unseens: Option<&'o Unseens>,
+    /// See [`Fits::steps`].
+    steps: &'o RefCell<HashSet<Step>>,
 }
 
 /// The own key, and behind it others that stand for it: of `[{ total: 1 }, { total: 2 }]` the compiler keeps only the type of
@@ -80,8 +92,11 @@ type Keys = Vec<(Rc<Same>, bool)>;
 pub struct Same {
     keys: Vec<Handle>,
     /// What is asked of them before one call gets all these objects, without and with [`Fit::unseen`].
-    before: [OnceCell<Vec<Fit>>; 2],
+    before: [OnceCell<Before>; 2],
 }
+
+/// The same as in [`Fits`].
+type Before = (Vec<Fit>, HashSet<Step>);
 
 /// Where a value goes that a call gives to its function.
 #[derive(Default)]
@@ -96,8 +111,7 @@ struct Placed<'n> {
 }
 
 impl Checker<'_> {
-    /// Everything that the key of this entry has to fit. None when it is certain that nothing asks for anything, as in
-    /// `expect(cart).toEqual({ total: 1 });`. `expected`: what the compiler expects of the object itself. Without
+    /// Everything that the key of this entry has to fit. `expected`: what the compiler expects of the object itself. Without
     /// `unseens` nobody wants to know [`Fit::unseen`].
     pub fn fits(
         &self,
@@ -105,17 +119,21 @@ impl Checker<'_> {
         entry: Node,
         expected: Option<&Type>,
         unseens: Option<&Unseens>,
-    ) -> Reply<Option<Vec<Fit>>> {
+    ) -> Reply<Fits> {
+        let steps = RefCell::default();
         let own = Own {
             file,
             entry,
             unseens,
+            steps: &steps,
         };
         let found = self.outwards(own, expected, None)?;
-        if !found.is_empty() && found.iter().all(Option::is_none) {
-            return Ok(None);
-        }
-        Ok(Some(found.into_iter().flatten().flatten().collect()))
+        let is_free = !found.is_empty() && found.iter().all(Option::is_none);
+        let found = found.into_iter().flatten().flatten();
+        Ok(Fits {
+            all: (!is_free).then(|| found.collect()),
+            steps: steps.take(),
+        })
     }
 
     /// The same for each step outwards, but for no call around `until`.
@@ -273,6 +291,8 @@ impl Checker<'_> {
     /// What is asked of the key, and of those that stand for it. When it has to fit another object, the key of that one stands
     /// for it from there on.
     fn asked(&self, asks: &Asks, own: Own, keys: &mut Keys, call: Option<Node>) -> Reply<Vec<Fit>> {
+        let note = |steps: &HashSet<Step>| own.steps.borrow_mut().extend(steps.iter().cloned());
+        note(&asks.steps);
         let (mut found, mut at) = (Vec::new(), 0);
         while let Some((all, is_certain)) = keys.get(at).cloned() {
             let mut add = |others: Rc<Same>, is_certain: bool| {
@@ -306,8 +326,9 @@ impl Checker<'_> {
                 .get(&all.keys[0])
                 .is_some_and(|same| Rc::ptr_eq(same, &all));
             if let Some(call) = call.filter(|_| is_here) {
-                let before = self.before(&all, own, call)?.iter().cloned();
-                found.extend(before.map(|fit| Fit {
+                let (before, steps) = self.before(&all, own, call)?;
+                note(steps);
+                found.extend(before.iter().cloned().map(|fit| Fit {
                     is_certain: fit.is_certain && is_certain,
                     ..fit
                 }));
@@ -321,16 +342,21 @@ impl Checker<'_> {
     }
 
     /// What other calls ask of these objects, before this one gets them: `gather({ total: 1 }, checked({ total: 2 }, show))`.
-    fn before<'s>(&self, same: &'s Same, own: Own, call: Node) -> Reply<&'s [Fit]> {
+    fn before<'s>(&self, same: &'s Same, own: Own, call: Node) -> Reply<&'s Before> {
         let known = &same.before[usize::from(own.unseens.is_some())];
         if let Some(known) = known.get() {
             return Ok(known);
         }
-        let mut found: Vec<Fit> = Vec::new();
+        let (mut found, steps) = (Vec::<Fit>::new(), RefCell::default());
         for key in &same.keys {
             let entry = own.file.node(key);
             let expected = self.expected_at(own.file, entry.parent())?;
-            let fits = self.outwards(Own { entry, ..own }, expected.as_ref(), Some(call))?;
+            let own = Own {
+                entry,
+                steps: &steps,
+                ..own
+            };
+            let fits = self.outwards(own, expected.as_ref(), Some(call))?;
             for fit in fits.into_iter().flatten().flatten() {
                 let is_same = |known: &Fit| {
                     known.property.declarations == fit.property.declarations
@@ -341,7 +367,7 @@ impl Checker<'_> {
                 }
             }
         }
-        Ok(known.get_or_init(|| found))
+        Ok(known.get_or_init(|| (found, steps.take())))
     }
 
     /// Nobody can say everything that is asked of the key.

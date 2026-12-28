@@ -13,11 +13,11 @@ use std::slice::from_ref;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::{Same, all, has_parts, is_beside, is_open, name_of};
-use crate::doubt::is_function;
+use crate::doubt::{is_function, is_missing};
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
-use crate::walk::given;
+use crate::walk::{Step, given};
 
 /// So many pairs of types are looked at for one call, or as many as it has nodes.
 const MOST_SIDES: usize = 1000;
@@ -62,6 +62,9 @@ pub struct Asks {
     pub same: HashMap<Handle, Rc<Same>>,
     /// Nobody can say everything.
     pub is_cut: bool,
+    /// Where the types come from that stood side by side. As long as a file with a part of them is not loaded, nothing says what
+    /// is asked there.
+    pub steps: HashSet<Step>,
 }
 
 /// A type as a function was written with it, as a call has it, and what is given for it. Where the first two are the same
@@ -434,19 +437,16 @@ impl<'s> Search<'s> {
             }
             return Ok(());
         }
+        if !self.counts(at)? {
+            return Ok(());
+        }
         if at.is_bound {
-            let mut inside = self.put_into(made)?;
-            let has_nothing = inside.is_empty();
-            inside.push(given.clone());
-            if !self.any_holds(&inside)? {
-                return Ok(());
-            }
             if self.checker.is_undecided(made) {
                 // `T extends string ? Show<T> : never`: nobody but the compiler can tell what this call makes of it.
                 self.asks.is_cut = true;
                 return Ok(());
             }
-            if has_nothing {
+            if self.put_into(made)?.is_empty() {
                 // The call has nothing in this part of the bound, so the object can only be on the other side.
                 let turned = Facing {
                     sides: [None, Some(given.clone()), Some(made.clone())],
@@ -467,9 +467,6 @@ impl<'s> Search<'s> {
             let bound = bound.filter(|bound| !bound.is_left_to_calls());
             let sides = [written.clone(), Some(made.clone()), bound];
             return self.facing(&Facing { sides, ..*at }, around);
-        }
-        if !at.is_bound && !self.any_holds(from_ref(made))? {
-            return Ok(());
         }
         // The compiler goes no deeper either when both types lead to themselves again and again. It counts what has to fit
         // and what takes it apart from each other, and for what a function takes both change places.
@@ -596,12 +593,21 @@ impl<'s> Search<'s> {
                 let taken = each(&last, |one| checker.taken_at(one, place).map(Some))?;
                 all.push((taken, true));
             }
-            found.extend(all.into_iter().map(|(sides, is_turned)| Facing {
-                is_certain: at.is_certain && is_only,
-                is_taken: is_taken != is_turned,
-                is_loose: at.is_loose || is_turned && !is_taken,
-                ..new(sides)
-            }));
+            let declared = last[1..].iter().flatten();
+            let declared = declared.filter_map(|form| form.declaration.clone());
+            let taking: Vec<_> = declared.map(Step::Parameters).collect();
+            for (sides, is_turned) in all {
+                let both = Facing {
+                    is_certain: at.is_certain && is_only,
+                    is_taken: is_taken != is_turned,
+                    is_loose: at.is_loose || is_turned && !is_taken,
+                    ..new(sides)
+                };
+                if is_turned && self.counts(&both)? {
+                    self.asks.steps.extend(taking.iter().cloned());
+                }
+                found.push(both);
+            }
         }
         let [_, Some(made), Some(given)] = sides else {
             return Ok(found);
@@ -648,9 +654,17 @@ impl<'s> Search<'s> {
         for one in checker.properties(value)? {
             let declared = taken.get(&one.name);
             let is_from_base = is_anything && declared == Some(&one.declarations);
-            if (has_indexes || declared.is_some()) && !is_from_base {
-                found.push(new(each(sides, |of| checker.type_in(of, &one.name))?));
+            if !has_indexes && declared.is_none() || is_from_base {
+                continue;
             }
+            let both = new(each(sides, |of| checker.type_in(of, &one.name))?);
+            if self.counts(&both)? {
+                let theirs = declared.into_iter().flatten();
+                let all = one.declarations.iter().chain(theirs);
+                let all = all.filter(|one| !is_beside(self.file, self.entry, one));
+                self.asks.steps.extend(all.cloned().map(Step::Declared));
+            }
+            found.push(both);
         }
         let indexes = each(sides, |one| checker.indexes(one).map(Some))?;
         let [written, made, given] = indexes.map(Option::unwrap_or_default);
@@ -819,6 +833,18 @@ impl<'s> Search<'s> {
         Ok(put)
     }
 
+    /// Can one of the objects stand in what is compared here? Of a bound only what the call puts into it counts.
+    fn counts(&mut self, both: &Facing) -> Reply<bool> {
+        match &both.sides {
+            [_, Some(bound), given] if both.is_bound => {
+                let mut inside = self.put_into(bound)?;
+                inside.extend(given.clone());
+                self.any_holds(&inside)
+            }
+            [_, made, _] => self.any_holds(made.as_slice()),
+        }
+    }
+
     /// Can an object with the property stand somewhere in one of these types? Not in one that somebody has written down
     /// elsewhere, and in which no call has put anything.
     fn any_holds(&mut self, all: &[Type]) -> Reply<bool> {
@@ -831,6 +857,8 @@ impl<'s> Search<'s> {
                     continue;
                 }
                 if !has_parts(&one) || one.is_plain() || !seen.insert(one.clone()) {
+                    // Nobody knows yet what stands in a type whose file is not loaded.
+                    found = is_missing(&one) && !self.checker.has_everything();
                     continue;
                 }
                 // It can stand behind all the others, too. There are more and more of them in `Row<T>`.
