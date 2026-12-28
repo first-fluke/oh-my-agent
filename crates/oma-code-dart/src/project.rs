@@ -404,6 +404,7 @@ impl<'w, 'a> Project<'w, 'a> {
         let found = library
             .files
             .iter()
+            .filter(|file| self.world.needs_declarations(file, name))
             .flat_map(|file| self.world.declared(file, name));
         self.world.arena.list(&found.collect::<Vec<_>>())
     }

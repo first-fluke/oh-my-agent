@@ -13,6 +13,31 @@ fn check(files: &[(&str, &str)]) {
 }
 
 #[test]
+fn only_top_level_names_can_skip_the_program_graph() {
+    let arena = Arena::default();
+    let source = "class Box { int count = 0; void add({int by = 1}) {} }
+                  extension More on Box { void twice() {} }
+                  int total = 0;";
+    let tree = parser::file(&arena, 0, source, Need::All);
+    let declarations = tree.hits.iter().filter_map(|hit| {
+        let node = declared_by(hit)?;
+        Some((hit.word(), super::is_top_level(node)))
+    });
+    assert_eq!(
+        declarations.collect::<Vec<_>>(),
+        [
+            ("Box", true),
+            ("count", false),
+            ("add", false),
+            ("by", false),
+            ("More", true),
+            ("twice", false),
+            ("total", true),
+        ]
+    );
+}
+
+#[test]
 fn declarations_of_a_file() {
     check(&[
         (
