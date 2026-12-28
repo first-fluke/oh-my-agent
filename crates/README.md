@@ -466,9 +466,10 @@ only declaration of `total`. An answer goes by what the calls around the object 
 expected of their result, and by what the other values of such a call ask: in Node's
 `setTimeout(show, 100, { total: 1 })` it is `show` that has to take the object. When one object of a call has to fit
 another one, what is asked of one of them holds for both. The key is a use when the compiler refuses the object as soon
-as nothing but the property gets another name. The same holds in a list that is spread, as in
-`const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, where TypeScript's own search leaves the key out. The key is
-open when the compiler can take the object all the same:
+as nothing but the property gets another name. The same holds where TypeScript says nothing about what it expects, and
+its own search leaves the key out: in a list that is spread, as in
+`const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, and behind a key that is a value, as in
+`{ [name]: { total: 1 } }`. The key is open when the compiler can take the object all the same:
 
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too

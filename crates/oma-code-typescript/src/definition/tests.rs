@@ -206,6 +206,12 @@ fn everywhere_in_a_list_that_is_spread() {
 }
 
 #[test]
+fn everywhere_where_the_compiler_says_nothing() {
+    check(include_str!("../../traps/unsaid.txt"));
+    each_alone(include_str!("../../traps/unsaid.txt"));
+}
+
+#[test]
 fn everywhere_together_with_values_of_other_types() {
     check(include_str!("../../traps/together.txt"));
 }

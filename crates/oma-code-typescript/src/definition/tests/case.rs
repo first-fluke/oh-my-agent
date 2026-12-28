@@ -23,7 +23,25 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 14] = [
+const BETTER: [&str; 31] = [
+    // The server knows only one of two signatures.
+    "export const both: Both = { [name]: { total: 1, tax: 1 } };",
+    "export const byId: Both = { [id]: { total: 1, tax: 1 } };",
+    "export const sides: Both = { [name]: isFull ? { total: 1, tax: 1 } : ({ total: 2, tax: 2 }) };",
+    r#"export const maps: Maps = { [name]: new Map([["one", { total: 1 }]]) };"#,
+    "export const three: Three = { [name]: same({ total: 1, tax: 1 }) };",
+    "export const halves: Halves = { [name]: same({ total: 1 }) };",
+    "export const shown: Shown = { [id]: shows({ total: 1 }) };",
+    r#"export const sorted: Sorted = { [id]: { kind: "cart", of: { total: 1 } } };"#,
+    r#"export const ordered: Ordered = { [id]: { kind: "order", of: { total: 1 } } };"#,
+    "export const part: { [name: string]: Paid; } | { [id: number]: Cart; } = { [name]: { total: 1 } };",
+    "export const gives: { [name: string]: () => Paid; } | { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) };",
+    "export const makers: Makers = { [name]: () => ({ total: 1, tax: 1 }) };",
+    "export const methods: Makers = { [name]() { return { total: 1, tax: 1 }; } };",
+    "export const gets: Both = { get [name]() { return { total: 1, tax: 1 }; } };",
+    "export const yields: Yields = { *[name]() { yield { total: 1, tax: 1 }; } };",
+    "export const already: Both = { [name]: (() => ({ total: 1, tax: 1 }))() };",
+    "export const later: Later = { [name]: (async () => ({ total: 1, tax: 1 }))() };",
     // A name in a type.
     r#"const picked: Cart["price" | "total"] = 1;"#,
     r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,

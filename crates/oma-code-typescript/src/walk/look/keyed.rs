@@ -212,6 +212,9 @@ impl<'l> Look<'l, '_> {
             _ if is_pattern(node.parent()) => (self.apart(node.parent())?, bare_key(node)),
             _ => {
                 let of = self.checker.expected_at(self.file, node.parent())?;
+                if let Some(of) = &of {
+                    self.unknown_key(bare_key(node), of)?;
+                }
                 (Vec::from_iter(of), bare_key(node))
             }
         };
@@ -234,6 +237,37 @@ impl<'l> Look<'l, '_> {
             }
         }
         Ok(())
+    }
+
+    /// `{ [name.trim()]: cart }`: without the library nobody knows if that is a text, a number or a symbol, and which name
+    /// `{ [KEY]: cart }` has only its file says. The compiler takes something of this type all the same.
+    fn unknown_key(&mut self, key: Node<'l>, of: &Type) -> Reply<()> {
+        let type_ = self.checker.type_at(self.file, key)?;
+        let is_unknown = type_.is_some_and(|type_| type_.flags.has(types::ANY));
+        if is_unknown && !self.is_same_for_all(of)? {
+            self.names(key);
+            self.choose(Choice::Here);
+        }
+        Ok(())
+    }
+
+    /// Does each key that fits this type mean the same there? It does when the type has nothing but `[name: string]: Cart`.
+    /// Otherwise it can be the name of a member, or a number for which there is another one, or it does not begin with `cart`.
+    /// And as long as nobody knows the type, the key says nothing.
+    fn is_same_for_all(&self, of: &Type) -> Reply<bool> {
+        let mut kinds = Vec::new();
+        for part in self.checker.with_members(std::slice::from_ref(of))? {
+            if self.checker.has_properties(&part)? {
+                return Ok(false);
+            }
+            let indexes = self.checker.indexes(&part)?.into_iter();
+            kinds.extend(indexes.map(|index| index.key_type));
+        }
+        kinds.dedup();
+        // A text can be a number, too.
+        let mut each = kinds.iter().map(|kind| kind.flags);
+        let is_plain = each.all(|kind| kind.has(types::STRING) || kind.has(types::NUMBER));
+        Ok(is_plain && kinds.len() < 2)
     }
 
     /// Does somebody write out what this member is, as in `{ LEFT: "left" }`? Then nothing else decides about it.
@@ -299,17 +333,27 @@ impl<'l> Look<'l, '_> {
             members.extend(one);
         }
         found.members.extend(members);
+        if is_without {
+            self.names_elsewhere(owner)?;
+        }
         if keys.are_all || keys.are_any || is_without {
-            // `[name: string]: Cart` also stands for a name that something missing can declare.
             let indexes = self.checker.indexes(owner)?;
-            if is_without && !indexes.is_empty() {
-                self.choose(Choice::Here);
-            }
             found
                 .others
                 .extend(indexes.into_iter().map(|index| index.value_type));
         }
         Ok(())
+    }
+
+    /// `[name: string]: Cart` also stands for a name that something missing can declare: what the type extends, or the names in
+    /// `{ [N in Names]: Cart }`. When only a value in the type lacks something, that is not about the name.
+    fn names_elsewhere(&mut self, owner: &Type) -> Reply<()> {
+        let symbol = self.checker.symbol_of(owner)?;
+        let mut declared = symbol.iter().flat_map(|symbol| &symbol.declarations);
+        if declared.any(|one| one.kind() == Kind::MAPPED_TYPE) {
+            self.choose(Choice::Here);
+        }
+        self.based(std::slice::from_ref(owner))
     }
 
     /// Adds what a key of this type can be.

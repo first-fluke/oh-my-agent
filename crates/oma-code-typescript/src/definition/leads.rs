@@ -8,6 +8,7 @@ use rustc_hash::FxHashSet as HashSet;
 
 use super::made::{Made, Unseen, Unseens};
 use crate::doubt::Doubts;
+use crate::expected::is_unsaid;
 use crate::inferred::is_beside;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
@@ -216,6 +217,9 @@ impl<'l> Lead<'l> {
         let is_beside = |one: &Handle| is_beside(self.file, entry, one);
         let expected = self.checker.expected_at(self.file, object)?;
         let (mut found, mut unseen) = self.properties(expected.clone())?;
+        if self.checker.is_partly_missing(self.file, object)? {
+            unseen = unseen.max(Some(Unseen::Unknown(Why::Missing)));
+        }
         let mut beside = Vec::new();
         for declared in &mut found {
             beside.extend(declared.extract_if(.., |one| is_beside(one)));
@@ -254,6 +258,12 @@ impl<'l> Lead<'l> {
                 ..Doubt::new(Why::Undecided, UNSAID)
             });
         }
+        let is_early = meaning.is_mixed && !self.checker.has_everything();
+        if is_early && meaning.doubt.is_none() && object.above().any(is_unsaid) {
+            // Only the whole project says which of several types behind `[name]` the object has to fit anyway.
+            meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
+            return Ok(meaning);
+        }
         if is_settled {
             return Ok(meaning);
         }
@@ -270,10 +280,12 @@ impl<'l> Lead<'l> {
                 }
             }
         }
-        let is_partial = !found.is_empty() && !self.checker.has_everything();
-        if is_partial && self.checker.said_at(self.file, object)?.is_none() {
-            // In a list that is spread only the whole project says which part of a union takes the object.
-            meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
+        if !found.is_empty() && self.checker.told_at(self.file, object)?.is_none() {
+            // Where the compiler does not say all that it expects, it does not propose all either. And only the whole project
+            // says which parts of a union take the object.
+            if !self.checker.has_everything() {
+                meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
+            }
             return Ok(meaning);
         }
         // What else stands in the object says which part of a union it is. And where the type is made from the
