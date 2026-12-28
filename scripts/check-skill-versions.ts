@@ -278,7 +278,20 @@ const REGISTRIES: Record<
   pub: async (name) =>
     JSON.parse(await ask(`https://pub.dev/api/packages/${name}`)).latest
       .version,
-  github: async (name) => (await github(`${name}/releases/latest`)).tag_name,
+  github: async (name) => {
+    if (name !== "bridgecrewio/checkov-action")
+      return (await github(`${name}/releases/latest`)).tag_name;
+
+    // Checkov publishes full vX.Y.Z tags and moves vX. Its GitHub Releases
+    // stopped in 2022. Read all matching public refs without the job token.
+    const url = `https://api.github.com/repos/${name}/git/matching-refs/tags/v`;
+    const refs: { ref: string }[] = JSON.parse(await ask(url));
+    return highestRelease(
+      refs.map(
+        ({ ref }) => ref.match(/^refs\/tags\/v(\d+\.\d+\.\d+)$/)?.[1] ?? "",
+      ),
+    );
+  },
   // The index has a file per crate, with a JSON object per line for each
   // version. Names of less than four letters are in other folders.
   crates: async (name) => {
