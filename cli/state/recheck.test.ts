@@ -3,7 +3,6 @@
  * docs/artifacts/verified-agent-workflows/study/harness/selftest_cases.py.
  */
 import {
-  afterEach,
   beforeEach,
   describe,
   expect,
@@ -12,14 +11,16 @@ import {
   vi,
 } from "vitest";
 import { ExecutionStoppedError } from "../io/session-execution.js";
-import { recordSubagentProcess } from "../io/subagent-process.js";
 import { FixtureSessionExecution } from "../test/agent-execution-fixture.js";
+import {
+  decisionTask,
+  useDecisionProject,
+} from "./__fixtures__/decision-project.js";
 import {
   BUGGY,
   check,
   FIXED,
   studyTask,
-  useStudyProject,
 } from "./__fixtures__/study-project.js";
 import {
   readAgentRun,
@@ -28,15 +29,7 @@ import {
   verifyRequiredChecks,
 } from "./agent-results.js";
 import { readCopy } from "./delivered-files.js";
-
-// These cases are about decisions. How a check runs in a process group of its
-// own, and how that ends, is in execution-lifecycle.integration.test.ts.
-vi.mock("../io/owned-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
-);
-vi.mock("../io/subagent-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
-);
+import * as events from "./events.js";
 
 /** Lets the checks run until `assertActive` was asked this many times. */
 class StoppingExecution extends FixtureSessionExecution {
@@ -48,25 +41,20 @@ class StoppingExecution extends FixtureSessionExecution {
   }
 }
 
-describe("finish", () => {
-  const app = useStudyProject();
+function useFinishProject(disk = false) {
+  const { app, verified, remove } = useDecisionProject({ disk });
   let stderr: MockInstance;
   const said = () => stderr.mock.calls.flat().join("\n");
   const fix = () => app.edit("lib/limit.mjs", BUGGY, FIXED);
-  /** A run that has fixed the bug, and whose checks have passed. */
-  const verified = () => {
-    fix();
-    const run = app.begin();
-    verifyRequiredChecks(app.dir, run.runId);
-    return run;
-  };
   beforeEach(() => {
     stderr = vi.spyOn(console, "error").mockImplementation(() => {});
-    app.plan(studyTask());
+    app.plan(disk ? studyTask() : decisionTask());
   });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  return { app, verified, fix, said, remove };
+}
+
+describe("finish", () => {
+  const { app, verified, fix, said, remove } = useFinishProject();
 
   it("runs the checks that nobody has run, and accepts right work (P1)", async () => {
     fix();
@@ -172,6 +160,106 @@ describe("finish", () => {
     });
   });
 
+  it("runs nothing when the contract has changed (S8)", async () => {
+    const run = verified();
+    app.plan(
+      studyTask({
+        required_checks: [
+          ...decisionTask().required_checks,
+          check("other", "tests/other.test.mjs"),
+        ],
+      }),
+    );
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 0,
+      run: {
+        status: "failed",
+        unresolved: ["Task acceptance contract changed during execution"],
+      },
+    });
+  });
+
+  it("runs nothing for a claim that lacks more than its checks (S9, P4)", async () => {
+    // The missing-decision event normally goes to the session log.
+    const emit = vi
+      .spyOn(events, "emitEvent")
+      .mockImplementation((_root, sid, event) => ({
+        ...event,
+        sid,
+        eventId: "missing",
+        ts: new Date().toISOString(),
+        writerPid: process.pid,
+      }));
+    app.plan(
+      decisionTask(),
+      decisionTask({
+        id: "d",
+        required_decisions: [{ subject: "approach", description: "Why?" }],
+      }),
+    );
+    fix();
+    const open = await app.settle(app.begin(), {
+      unresolved: ["Windows is not tested"],
+    });
+    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+    const partial = await app.settle(app.begin(), { status: "partial" });
+    expect(partial).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+
+    const undecided = await app.settle(app.begin("d"));
+    expect(emit).toHaveBeenCalledWith(
+      app.dir,
+      "s1",
+      expect.objectContaining({ kind: "decision.missing" }),
+    );
+    expect(undecided).toMatchObject({
+      checksRun: 0,
+      run: { status: "partial" },
+    });
+    expect(undecided.run.unresolved).toContain(
+      "Missing required decisions: approach",
+    );
+  });
+
+  it.each(["changed", "missing"])(
+    "refuses a stale receipt when the check itself is %s",
+    async (change) => {
+      const run = verified();
+      const script = "tests/repro.test.mjs";
+      if (change === "missing") remove(script);
+      else app.write(script, "another check");
+      const decision = await app.settle(run);
+      expect(decision).toMatchObject({
+        changed: [script],
+        checksRun: 1,
+        run: { status: "failed" },
+      });
+      expect(decision.run.checks.at(-1)).toMatchObject({
+        checkId: "repro",
+        exitCode: 1,
+        recheck: true,
+      });
+    },
+  );
+
+  it("only names what is open when no check may run", async () => {
+    const run = verified();
+    app.write("README.md", "# Something else\n");
+    expect(await app.settle(run, {}, { recheck: false })).toMatchObject({
+      checksRun: 0,
+      changed: ["README.md"],
+      run: { status: "completed" },
+    });
+    expect(said()).toBe(
+      "Nobody has checked this: README.md changed after repro and suite ran. To run the checks and decide: oma agent resume s1 --no-agents",
+    );
+    const open = await app.settle(app.begin(), {}, { recheck: false });
+    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
+  });
+});
+
+describe("finish with external commands", () => {
+  const { app, verified, fix, said } = useFinishProject(true);
+
   it("accepts a change that breaks nothing, and says that it was one", async () => {
     const run = verified();
     app.edit("lib/limit.mjs", "// Admits a request", "// Admits requests");
@@ -188,51 +276,6 @@ describe("finish", () => {
         },
       },
     });
-  });
-
-  it("runs nothing when the contract has changed (S8)", async () => {
-    const run = verified();
-    app.plan(
-      studyTask({
-        required_checks: [
-          ...studyTask().required_checks,
-          check("other", "tests/other.test.mjs"),
-        ],
-      }),
-    );
-    expect(await app.settle(run)).toMatchObject({
-      checksRun: 0,
-      run: {
-        status: "failed",
-        unresolved: ["Task acceptance contract changed during execution"],
-      },
-    });
-  });
-
-  it("runs nothing for a claim that lacks more than its checks (S9, P4)", async () => {
-    app.plan(
-      studyTask(),
-      studyTask({
-        id: "d",
-        required_decisions: [{ subject: "approach", description: "Why?" }],
-      }),
-    );
-    fix();
-    const open = await app.settle(app.begin(), {
-      unresolved: ["Windows is not tested"],
-    });
-    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
-    const partial = await app.settle(app.begin(), { status: "partial" });
-    expect(partial).toMatchObject({ checksRun: 0, run: { status: "partial" } });
-
-    const undecided = await app.settle(app.begin("d"));
-    expect(undecided).toMatchObject({
-      checksRun: 0,
-      run: { status: "partial" },
-    });
-    expect(undecided.run.unresolved).toContain(
-      "Missing required decisions: approach",
-    );
   });
 
   it("runs nothing when nothing changed since the checks passed (C2, C4, P5)", async () => {
@@ -325,20 +368,6 @@ fs.writeFileSync("lib/limit.mjs", old.replace(/^.*/, "// " + line));`;
         ],
       });
       expect(readAgentRun(app.dir, run.runId).artifacts).toEqual(run.artifacts);
-    });
-
-    it("needs no second run when Git ignores what a check writes", async () => {
-      const cache = `const fs = require("node:fs");
-fs.mkdirSync("tests/__pycache__", { recursive: true });
-fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()));`;
-      app.write(".gitignore", "__pycache__/\n");
-      app.plan(studyTask({ required_checks: [check("cache", "-e", cache)] }));
-      const run = app.begin();
-      verifyRequiredChecks(app.dir, run.runId);
-      expect(await app.settle(run)).toMatchObject({
-        checksRun: 0,
-        run: { status: "completed" },
-      });
     });
 
     it("knows what the checks write themselves, such as a report", async () => {
@@ -446,6 +475,7 @@ fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()))
 
   it("keeps the claim when a check cannot be started", async () => {
     fix();
+    const { recordSubagentProcess } = await import("../io/subagent-process.js");
     vi.mocked(recordSubagentProcess).mockImplementationOnce(() => {
       throw new Error("ps: Operation not permitted");
     });
@@ -459,21 +489,6 @@ fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()))
     expect(said()).toContain(
       "The recheck broke off: ps: Operation not permitted. To run the checks",
     );
-  });
-
-  it("only names what is open when no check may run", async () => {
-    const run = verified();
-    app.write("README.md", "# Something else\n");
-    expect(await app.settle(run, {}, { recheck: false })).toMatchObject({
-      checksRun: 0,
-      changed: ["README.md"],
-      run: { status: "completed" },
-    });
-    expect(said()).toBe(
-      "Nobody has checked this: README.md changed after repro and suite ran. To run the checks and decide: oma agent resume s1 --no-agents",
-    );
-    const open = await app.settle(app.begin(), {}, { recheck: false });
-    expect(open).toMatchObject({ checksRun: 0, run: { status: "partial" } });
   });
 
   it("leaves files around the inputs to later while others work in the folder", async () => {
@@ -492,6 +507,24 @@ fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()))
     app.edit("lib/limit.mjs", "// Admits a request", "// Admits requests");
     expect(await app.settle(app.begin())).toMatchObject({
       checksRun: 2,
+      run: { status: "completed" },
+    });
+  });
+});
+
+describe("finish in a Git repository", () => {
+  const { app } = useDecisionProject({ repository: true });
+
+  it("needs no second run when Git ignores what a check writes", async () => {
+    const cache = `const fs = require("node:fs");
+fs.mkdirSync("tests/__pycache__", { recursive: true });
+fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()));`;
+    app.write(".gitignore", "__pycache__/\n");
+    app.plan(studyTask({ required_checks: [check("cache", "-e", cache)] }));
+    const run = app.begin();
+    verifyRequiredChecks(app.dir, run.runId);
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 0,
       run: { status: "completed" },
     });
   });
