@@ -59,6 +59,23 @@ impl Node {
     }
 }
 
+/// When the first entry names the package, no other name can be valid. This is
+/// only a hint. Before taking the package, read the whole document as usual.
+pub fn first_name(text: &str) -> Option<String> {
+    let mut events = Parser::new_from_str(text);
+    let mut next = || Some(events.next_event()?.ok()?.0);
+    if matches!(next()?, Event::StreamStart { .. })
+        && matches!(next()?, Event::DocumentStart { .. })
+        && matches!(next()?, Event::MappingStart { .. })
+        && let Event::Scalar { value: key, .. } = next()?
+        && key == "name"
+        && let Event::Scalar { value, .. } = next()?
+    {
+        return Some(value.into_owned());
+    }
+    None
+}
+
 /// Nothing: this is no YAML. For Dart that is also a text with the same key twice, or with a second document.
 pub fn read(text: &str) -> Option<Node> {
     let mut reader = Reader {

@@ -129,7 +129,7 @@ impl<'a> Packages<'a> {
     pub fn folder(&mut self, world: &World<'a>, name: &str) -> Option<&'a str> {
         let Some((&name, &folder)) = self.folders.get_key_value(name) else {
             // Without `pub get` the packages of the project itself are still known.
-            return world.own_packages().folders.get(name).copied();
+            return world.own_packages().folder(name);
         };
         if !self.looked_up.insert(name) {
             return Some(folder);
@@ -367,7 +367,7 @@ fn entries<'n>(
 fn with_needs(world: &World, mut waiting: Vec<String>) -> FxHashSet<String> {
     let mut needed = FxHashSet::default();
     while let Some(name) = waiting.pop() {
-        if let Some(lib) = world.own_packages().folders.get(name.as_str())
+        if let Some(lib) = world.own_packages().folder(&name)
             && !needed.contains(&name)
         {
             let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
@@ -473,8 +473,32 @@ fn is_published(pubspec: &yaml::Node) -> bool {
 #[derive(Default)]
 pub struct OwnPackages<'a> {
     pub all: Vec<Own<'a>>,
-    /// The `lib` folder of each, by its name.
+    /// For a search across all files, every package must be known up front.
     pub folders: FxHashMap<&'a str, &'a str>,
+    /// For definitions, the possible homes of a name in the walk's order.
+    candidates: FxHashMap<String, Vec<Candidate<'a>>>,
+}
+
+struct Candidate<'a> {
+    lib: &'a str,
+    text: &'a str,
+    valid: OnceCell<bool>,
+}
+
+impl<'a> OwnPackages<'a> {
+    pub fn folder(&self, name: &str) -> Option<&'a str> {
+        if let Some(lib) = self.folders.get(name) {
+            return Some(lib);
+        }
+        // A later duplicate key or malformed value invalidates the entire document.
+        let candidates = self.candidates.get(name)?;
+        let found = candidates.iter().find(|candidate| {
+            *candidate.valid.get_or_init(|| {
+                yaml::read(candidate.text).is_some_and(|doc| doc.value("name") == Some(name))
+            })
+        });
+        found.map(|candidate| candidate.lib)
+    }
 }
 
 /// A package in the project, as its `pubspec.yaml` describes it.
@@ -505,22 +529,51 @@ impl<'a> Need<'a> {
     }
 }
 
-pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
+/// Definitions need only a few package names, but any manifest can supply one.
+fn for_definition<'a>(world: &World<'a>) -> OwnPackages<'a> {
     let context = world.context;
-    let near;
-    let for_uses = world.near.is_empty();
-    let pubspecs: Vec<_> = if for_uses {
-        world
-            .files()
-            .iter()
-            .filter(|path| path.name() == "pubspec.yaml")
-            .collect()
-    } else {
-        let paths: Vec<_> = world.near.iter().map(|place| place.path.clone()).collect();
-        near = crate::world::found(context.named(&["pubspec.yaml"], &paths));
-        near.iter().collect()
-    };
-    let need_links = for_uses && !world.top_level_only;
+    let paths: Vec<_> = world.near.iter().map(|place| place.path.clone()).collect();
+    let files = crate::world::found(context.named(&["pubspec.yaml"], &paths));
+    let read = parallel(&files, |_, path| {
+        let text = context.read(path).ok()?;
+        let (name, valid) = possible_name(text.as_str())?;
+        Some((name, valid, text))
+    });
+    let mut packages = OwnPackages::default();
+    for (path, result) in files.iter().zip(read) {
+        let Some((name, valid, text)) = result else {
+            continue;
+        };
+        let folder = paths::folder(world.own_file(path).path);
+        let candidate = Candidate {
+            lib: world.arena.text(&paths::join(folder, "lib")),
+            text: world.arena.keep(text).as_str(),
+            valid,
+        };
+        packages.candidates.entry(name).or_default().push(candidate);
+    }
+    packages
+}
+
+fn possible_name(text: &str) -> Option<(String, OnceCell<bool>)> {
+    if let Some(name) = yaml::first_name(text) {
+        return Some((name, OnceCell::new()));
+    }
+    let name = yaml::read(text)?.value("name")?.to_owned();
+    Some((name, OnceCell::from(true)))
+}
+
+pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
+    if !world.near.is_empty() {
+        return for_definition(world);
+    }
+    let context = world.context;
+    let pubspecs: Vec<_> = world
+        .files()
+        .iter()
+        .filter(|path| path.name() == "pubspec.yaml")
+        .collect();
+    let need_links = !world.top_level_only;
     let read = parallel(&pubspecs, |_, path| {
         let read = |path: &ProjectPath| yaml::read(context.read(path).ok()?.as_str());
         let says = read(path);
@@ -742,6 +795,48 @@ mod tests {
         ] {
             assert_eq!(named_version(text), version, "{text}");
         }
+    }
+
+    #[test]
+    fn a_name_can_be_first_or_later() {
+        for text in [
+            "name: kit\nversion: 1.0.0",
+            "# intro\nname: \"k\\x69t\"",
+            "description: &a kit\nname: *a",
+            "{version: 1, name: kit}",
+        ] {
+            let (name, _) = possible_name(text).unwrap();
+            assert_eq!(name, "kit");
+            assert_eq!(yaml::read(text).unwrap().value("name"), Some("kit"));
+        }
+    }
+
+    #[test]
+    fn only_a_valid_manifest_can_win_a_duplicate_name() {
+        let mut packages = OwnPackages::default();
+        let examples = [
+            ("bad", "name: kit\nx: ["),
+            ("also_bad", "name: kit\nx: {y: 1, y: 2}"),
+            ("duplicate", "name: kit\nname: box\n"),
+            ("second_doc", "name: kit\n---\nname: box\n"),
+            ("first", "description: &key kit\nname: *key\n"),
+            ("last", "name: kit\n"),
+        ];
+        for (lib, text) in examples {
+            let (name, valid) = possible_name(text).unwrap();
+            let candidate = Candidate { lib, text, valid };
+            packages.candidates.entry(name).or_default().push(candidate);
+        }
+        assert_eq!(packages.folder("unknown"), None);
+        assert_eq!(packages.folder("kit"), Some("first"));
+        assert!(
+            packages.candidates["kit"]
+                .last()
+                .unwrap()
+                .valid
+                .get()
+                .is_none()
+        );
     }
 
     #[test]
