@@ -297,8 +297,7 @@ jobs:
 
       - name: Is this the version that was tried?
         run: |
-          here=$(echo home/tools/oma-code/*)
-          installed=$("$here/oma-code" --version)
+          installed=$("home/tools/oma-code/$VERSION/oma-code" --version)
           echo "$installed"
           if [ "$installed" != "oma-code $VERSION" ]; then
             echo "::error::This has to be oma-code $VERSION."
@@ -308,11 +307,10 @@ jobs:
       # Both compilers are in it, so nothing lies beside it.
       - name: Ask the installed program
         run: |
-          here=$(echo home/tools/oma-code/*)
           mkdir shop
           echo 'total: int = "one"' > shop/cart.py
           echo 'export const total: number = "one";' > shop/cart.ts
-          "$here/oma-code" diagnostics cart.py cart.ts --project shop | tee answer.txt
+          "home/tools/oma-code/$VERSION/oma-code" diagnostics cart.py cart.ts --project shop | tee answer.txt
           grep --quiet invalid-assignment answer.txt
           grep --quiet 2322 answer.txt
 
@@ -320,11 +318,10 @@ jobs:
       - name: Install and ask it on Alpine
         if: runner.os == 'Linux'
         run: |
-          docker run --rm --volume "$PWD:/oma" --workdir /oma --env OMA_HOME=/oma/alpine \
+          docker run --rm --volume "$PWD:/oma" --workdir /oma --env OMA_HOME=/oma/alpine --env VERSION \
             "oven/bun:$(bun --version)-alpine" sh -ec '
               bun cli/cli.ts code install
-              here=$(echo alpine/tools/oma-code/*)
-              "$here/oma-code" diagnostics cart.py cart.ts --project shop
+              "alpine/tools/oma-code/$VERSION/oma-code" diagnostics cart.py cart.ts --project shop
             ' | tee answer.txt
           grep --quiet invalid-assignment answer.txt
           grep --quiet 2322 answer.txt
