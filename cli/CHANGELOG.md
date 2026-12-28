@@ -1,5 +1,17 @@
 # Changelog
 
+## [29.20.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.0...cli-v29.20.1) (2026-12-28)
+
+
+### Performance
+
+* **code:** skip TypeScript source probes below missing directories ([#1898](https://github.com/first-fluke/oh-my-agent/issues/1898)) ([501911d](https://github.com/first-fluke/oh-my-agent/commit/501911d9f64205e08169d6e4178b40ec837dfe15))
+
+
+### Documentation
+
+* **code:** document large public repository Windows measurements ([#1895](https://github.com/first-fluke/oh-my-agent/issues/1895)) ([0982db1](https://github.com/first-fluke/oh-my-agent/commit/0982db1f6ce0ca5126c7337041bba93a5790e54d))
+
 ## [29.20.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.19.0...cli-v29.20.0) (2026-12-28)
 
 
