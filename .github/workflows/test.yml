@@ -40,11 +40,11 @@ concurrency:
 jobs:
   test:
     name: ${{ matrix.os }}
-    # Defense in depth: every recent Windows run has hung the vitest step and
-    # been cancelled by the default 6-hour job timeout (issue tracked
-    # separately). Cap at 20 min so a regression on any OS surfaces fast
-    # instead of burning runner minutes for hours.
-    timeout-minutes: 20
+    # No check may run for longer than ten minutes. The wait for a runner does
+    # not count. macOS is the slowest and needs 4 to 9 of them: when it comes
+    # closer to the limit, make slow tests faster or delete them, and leave the
+    # limit as it is. That of gate-macos-result in release-please.yml includes it.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +55,16 @@ jobs:
       # Source checks must not install a published CLI through the self-updater.
       OMA_SKIP_VERSION_CHECK: "1"
     steps:
+      # By default Git waits without end for a connection that has gone silent,
+      # and the action tries again only after Git has given up. Such a fetch has
+      # taken almost four minutes, which macOS cannot spare. Git now gives up
+      # after 30 seconds below 1000 bytes per second, and the step's limit leaves
+      # room for the action's three attempts.
       - uses: actions/checkout@v7
+        timeout-minutes: 3
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           # Empty on push/PR: checkout falls back to the triggering ref, so
           # standalone runs behave exactly as before.
@@ -70,7 +79,10 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: hk validate
 
+      # Biome reads the same bytes on every OS, because .gitattributes fixes the
+      # line ends. On macOS this took a fifth of the job.
       - name: Lint (cli)
+        if: matrix.os == 'ubuntu-latest'
         run: bun run --cwd cli lint
 
       - name: Boundaries (cli)
@@ -102,6 +114,7 @@ jobs:
         run: bun run test:orca
 
       - name: Lint DSH plugin
+        if: matrix.os == 'ubuntu-latest'
         run: bunx biome check integrations/dsh
 
       - name: Test DSH plugin (no build)

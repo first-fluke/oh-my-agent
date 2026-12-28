@@ -174,8 +174,8 @@ jobs:
   gate-macos-result:
     needs: resolve-cli-target
     runs-on: ubuntu-latest
-    # The wait for a runner (15) plus the macOS job's own limit (20) and slack.
-    timeout-minutes: 40
+    # The wait for a runner (15) plus the macOS job's own limit (10) and slack.
+    timeout-minutes: 30
     permissions:
       actions: read
     steps:
