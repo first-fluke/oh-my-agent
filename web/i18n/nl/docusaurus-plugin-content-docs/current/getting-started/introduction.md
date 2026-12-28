@@ -146,7 +146,7 @@ De ingecheckte definitiebestanden dekken de runtime-rollen, één bestand per ro
 oh-my-agent gebruikt een skillarchitectuur met twee lagen om uitputting van het contextvenster te voorkomen:
 
 **Laag 1: SKILL.md (geladen wanneer de skill wordt gerouteerd)**
-Bevat de identiteit van de agent, routeringsvoorwaarden, kernregels en richtlijnen voor "when to use / when NOT to use". Dit is alles wat wordt geladen wanneer de agent niet actief werkt.
+Bevat de routeringsbeschrijving, de stappen met hun commando's, de kernregels en de skills die ander werk overnemen. Dit is alles wat wordt geladen wanneer de agent niet actief werkt.
 
 **Laag 2: resources/ (on demand geladen)**
 Bevat uitvoeringsprotocollen, techstackreferenties, codefragmenten, foutoplossingshandleidingen, checklists en voorbeelden. Deze worden alleen geladen wanneer de agent wordt aangeroepen, en dan alleen de resources die relevant zijn voor het specifieke taaktype (`context-loading.md` zegt wanneer elk wordt gelezen).

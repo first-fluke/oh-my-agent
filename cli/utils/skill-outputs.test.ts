@@ -6,12 +6,12 @@ import { checkClosure, parseExpectedOutputs } from "./skill-outputs.js";
 
 describe("parseExpectedOutputs", () => {
   it("returns empty when no structured block exists", () => {
-    const body = `### Expected outputs\n- A markdown report\n- A JSON summary\n`;
+    const body = `## Results\n- A markdown report\n- A JSON summary\n`;
     expect(parseExpectedOutputs(body)).toEqual([]);
   });
 
   it("parses outputs: list when present", () => {
-    const body = `### Expected outputs
+    const body = `## Results
 
 Some prose.
 
@@ -66,12 +66,12 @@ describe("checkClosure", () => {
     rmSync(workspace, { recursive: true, force: true });
   });
 
-  function writeSkill(agentType: string, expectedOutputsSection: string) {
+  function writeSkill(agentType: string, results: string) {
     const dir = join(workspace, ".agents", "skills", `oma-${agentType}`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
-      `---\nname: oma-${agentType}\ndescription: test\n---\n\n## Scheduling\n\n${expectedOutputsSection}\n\n## End\n`,
+      `---\nname: oma-${agentType}\ndescription: test\n---\n\n# Test\n\n${results}\n\n## Hand over\n`,
     );
   }
 
@@ -84,7 +84,7 @@ describe("checkClosure", () => {
   it("flags missing required artifacts", () => {
     writeSkill(
       "pm",
-      `### Expected outputs
+      `## Results
 
 \`\`\`yaml
 outputs:
@@ -102,7 +102,7 @@ outputs:
   it("passes when required artifact exists", () => {
     writeSkill(
       "pm",
-      `### Expected outputs
+      `## Results
 
 \`\`\`yaml
 outputs:
@@ -121,7 +121,7 @@ outputs:
   it("does not fail when optional artifact is missing", () => {
     writeSkill(
       "pm",
-      `### Expected outputs
+      `## Results
 
 \`\`\`yaml
 outputs:

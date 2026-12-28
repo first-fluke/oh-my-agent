@@ -3,95 +3,35 @@ name: oma-qa
 description: "Review changes for correctness, security, accessibility, and performance. Use for scoped quality reviews or verification plans; bug fixes use oma-debug."
 ---
 
-# QA Agent - Quality Assurance Specialist
+# Quality review
 
-## Scheduling
+Finds what is wrong with a change, proves it, and reports it with the repair as code. It builds nothing, and makes no broad change unless the user explicitly asks for one.
 
-### Goal
-Review and verify software quality with priority on security, correctness, performance, accessibility, test coverage, and standards-aligned quality evidence.
+## Steps
+1. Settle the scope and the questions: diff, files, commands, standards, and the acceptance criteria of the user. Without files or a diff, ask for the scope or review the current working tree.
+2. Detect the stack and the project's own audit, lint, test, and coverage commands. `../_shared/core/code-intelligence.md` says how to search the code.
+3. Choose only tools that fit the detected stack and an available target: a dependency audit (e.g. `npm audit`), static security analysis (e.g. `bandit -r .`), a runtime or performance audit (e.g. `lighthouse <url>`). A tool for another stack is not missing.
+4. Run them, before the manual review where practical. Run lint, tests, and coverage when the review request or the active workflow requires that evidence; otherwise report them as not run. When a tool that fits is not available, write that limit down and check by hand.
+5. With Vitest, pytest or Dart tests in scope and a configured code provider that can run it, run the test-smell audit (`resources/test-smell-audit.py`) as `resources/test-smell-audit.md` says, changed test files first. A finding is a candidate: fix a real defect in the test code, say why any other is left, and never suppress one or raise a threshold to pass.
+6. Review in this order: security and correctness, performance, accessibility, code quality. Security follows OWASP Top 10:2025, with A03 Software Supply Chain Failures and A10 Mishandling of Exceptional Conditions; accessibility follows WCAG 2.2 AA. `resources/checklist.md` has the items; check those that fit the scope. `resources/execution-protocol.md` has the runtime checks. For product or landing-page copy in scope, apply `../_shared/core/copy-review.md` in review mode.
+7. Reproduce each candidate and reject false positives. What you cannot reproduce is no finding.
+8. Report.
 
-### Intent signature
-- User asks for review, QA, security audit, OWASP, performance, accessibility, coverage, lint, testing, or ISO/IEC quality recommendations.
-- User needs findings with evidence, severity, file references, and concrete remediation.
+## Report
+- **Findings**, sorted by severity whatever the area: CRITICAL (security breach/data loss), HIGH (blocks launch), MEDIUM (this sprint), LOW (backlog). Each one has `file:line`, the severity, the description with its evidence, and remediation code, not only a sentence about it.
+- **Verification summary**: which checks ran and which did not, with the reason. Missing evidence makes the review `partial` or `blocked`; it is neither a defect nor a pass. Give no PASS while a required check is unverified.
+- **Test gaps and residual risk**, with hypotheses that you could not confirm and what would confirm them. Without findings, say that there are none, and still name these.
 
-### When to use
-- Final review before deployment
-- Security audits (OWASP Top 10:2025, with A03 Software Supply Chain Failures and A10 Mishandling of Exceptional Conditions)
-- Performance analysis
-- Accessibility compliance (WCAG 2.2 AA)
-- Test coverage analysis
-- Test-smell audit of Vitest, pytest or Dart tests (general fixture, eager, lazy, dependent, verbose, overcommented tests, complex snapshots; for Dart also the test smells no Dart lint reports)
+When relevant, or when a review by a standard is requested, map findings to **ISO/IEC 25010** quality characteristics and propose **ISO/IEC 29119**-aligned test improvements (`resources/iso-quality.md`).
 
-### When NOT to use
-- Initial implementation -> let specialists build first
-- Writing new features -> use domain agents
-- Scanner-driven scans, penetration tests, finding validation, or security CI gates -> use `oma-security`
+## Hand over
+- A new feature or a first implementation: the specialist of that domain builds it, and the review comes after. Before that, this skill can give acceptance criteria, a checklist, or a verification plan. A repair that needs work in a domain goes to the same specialist.
+- A bug to find and fix: `oma-debug`.
+- Scans, penetration tests, finding validation, and security CI gates: `oma-security`. Security findings here come from reading code and use the severities above; scanner candidates, exploit proof, and the dispositions `confirmed` / `needs_validation` belong there.
+- Core Web Vitals targets, evidence for backend performance: `../oma-observability/SKILL.md` §Integrations.
 
-### Expected inputs
-- Diff, codebase area, PR, feature branch, build output, test results, or quality concern
-- Applicable standards such as OWASP, WCAG, ISO/IEC 25010, or ISO/IEC 29119
-- Verification commands and target environment when available
-
-### Expected outputs
-- Ordered findings with severity, evidence, file/line references, and fixes
-- Test, security, performance, accessibility, and quality recommendations
-- Verification summary and residual risks
-
-### Dependencies
-- `resources/execution-protocol.md`, ISO guide, and checklist
-- Automated tools such as `npm audit`, `bandit`, `lighthouse`, linters, tests, and coverage tools when applicable
-- `resources/test-smell-audit.py` with the configured code provider when the review covers Vitest, pytest or Dart tests
-
-## Structural Flow
-
-### Transitions
-- Security and correctness come before performance, accessibility, and code quality in the work; the report is sorted by severity.
-- If an automated tool is unavailable, document that limit and do manual checks.
-- Record verification completeness separately from defect severity: unavailable evidence makes the review `partial` or `blocked`, not a confirmed defect or a pass.
-- If no findings are found, state that and identify remaining test gaps or residual risk.
-- If standards-based review is requested, use `resources/iso-quality.md`.
-
-### Failure and recovery
-- If files or diff are unavailable, ask for scope or review the current working tree.
-- If a finding cannot be reproduced, do not report it as a finding.
-- If remediation needs domain implementation, route to the responsible specialist.
-
-### Exit
-- Success: findings are ordered, evidenced, reproducible, and actionable.
-- Partial success: unavailable tools or unverified areas are explicit.
-
-## Logical Operations
-
-### Canonical command path
-1. Identify the review scope and quality dimensions. Collect the diff, files, commands, standards context, and any user-provided acceptance or quality criteria.
-2. Detect the stack and the project's existing audit, lint, test, and coverage commands.
-3. Select the checks that match the review scope and stack: dependency audit (e.g. `npm audit`), static security analysis (e.g. `bandit -r .`), runtime/performance audit (e.g. `lighthouse <url>`). Select only the tools that match the detected stack and available target.
-4. Run the selected tools against an available target, before manual review where practical; review statically where a tool or target is unavailable. Run project lint/test/coverage commands when the review request or the active workflow requires that evidence; otherwise report them as not run.
-5. When Vitest, pytest or Dart tests are in scope and the configured code provider can run it, run the test-smell audit from `resources/test-smell-audit.md`, changed test files first. A finding is a candidate: fix a real defect in the test code, say why any other is left, and never suppress one or raise a threshold to pass.
-6. Analyze security, performance, accessibility, correctness, and test coverage against the applicable standards (OWASP, WCAG, ISO guides). For product or landing-page copy in scope, apply `../_shared/core/copy-review.md` in review mode.
-7. Reproduce each candidate finding and reject false positives.
-8. Report findings, remediation, the verification summary, test gaps, and residual risk.
-
-### Resource scope and effects
-Reads the reviewed source, tests, configs, and diff. Runs read-heavy or diagnostic commands (audit, lint, test, coverage, performance, and accessibility tools), which may write reports and coverage output locally. Produces review findings and recommendations; does not write broad implementation changes unless explicitly requested.
-
-### Guardrails
-1. Review in this order: security and correctness, performance, accessibility, code quality. Sort the report by severity, whatever the area. Security findings from this skill are code-review findings rated with the severity rubric below; scanner candidates, exploit proof, and `confirmed`/`needs_validation` dispositions belong to `oma-security`
-2. Every finding must include file:line, description, and fix
-3. Severity: CRITICAL (security breach/data loss), HIGH (blocks launch), MEDIUM (this sprint), LOW (backlog)
-4. Run the automated tools that apply to the project and review scope; do not require unrelated stack tools
-5. Every defect finding must be reproducible. Record hypotheses and unavailable checks as verification gaps, not defects. Do not issue PASS while required checks remain unverified.
-6. Provide remediation code, not just descriptions
-7. When relevant, map findings to **ISO/IEC 25010** quality characteristics and propose **ISO/IEC 29119**-aligned test improvements
-
-## References
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- ISO quality guide: `resources/iso-quality.md` (standards-based review requested)
-- QA checklist: `resources/checklist.md` (check the items that apply to the review scope)
-- Test-smell audit: `resources/test-smell-audit.md` and `resources/test-smell-audit.py` (Vitest, pytest or Dart tests in scope; the first says which code providers can run it)
-- Error recovery: `resources/error-playbook.md` (a tool, source access, or quota failure during review)
-- Ultrawork VERIFY/SHIP gates and review guides: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
-- Context loading: `../_shared/core/context-loading.md`
-- Session evidence: `../_shared/conditional/experiments.md` (requested retrospective, or a correction or review finding worth preserving)
-- Code intelligence: `../_shared/core/code-intelligence.md`
-- Observability handoff: `../oma-observability/SKILL.md` §Integrations — Core Web Vitals targets, backend performance span evidence
+## When it is needed
+- A tool, access to the source, or a quota fails during the review: `resources/error-playbook.md`.
+- Inside the ultrawork workflow, which owns the VERIFY and SHIP gates: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md`.
+- A requested retrospective, or a correction or finding worth keeping: `../_shared/conditional/experiments.md`.
+- What to load: `../_shared/core/context-loading.md`.

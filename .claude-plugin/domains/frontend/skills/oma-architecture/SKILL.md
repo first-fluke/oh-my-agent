@@ -4,49 +4,19 @@ description: Evaluate system boundaries and architectural tradeoffs. Use for
   architecture decisions, design reviews, and ADRs.
 ---
 
-# Architecture Agent - Software Architecture Specialist
+# Architecture
 
-## Scheduling
+Compares structural options and documents the decision with its assumptions, tradeoffs, risks and validation steps. It changes no product code and grants no permission to implement; that is a separate task.
 
-### Goal
-Analyze, compare, and document software architecture decisions with explicit tradeoffs, risks, stakeholder concerns, and validation steps.
-
-### Intent signature
-- User asks for architecture, system design, module/service boundaries, ADRs, or design tradeoffs.
-- User needs a decision method such as diagnostic routing, design-twice comparison, ATAM-style risk analysis, or CBAM-style prioritization.
-- User reports architecture pain such as change amplification, hidden dependencies, unclear ownership, or awkward APIs.
-- User needs an API versioning, deprecation, or published-contract evolution strategy.
-
-### When to use
-- Choosing or reviewing system architecture
-- Defining module, service, or ownership boundaries
-- Comparing architectural options with explicit tradeoffs
-- Investigating architectural pain: change amplification, hidden dependencies, awkward APIs
-- Prioritizing architecture investments or refactors
-- Writing architecture recommendations or ADRs
-- Deciding API versioning, deprecation windows, and published-contract evolution strategy
-
-### When NOT to use
-- Visual design, design systems, branding, or landing pages -> use oma-design
-- Feature planning and task decomposition -> use oma-pm
-- Infrastructure provisioning or Terraform implementation -> use oma-tf-infra
-- Bug diagnosis and code fixes -> use oma-debug
-- Security/performance/accessibility review -> use oma-qa
-
-### Expected inputs
-- Architecture question, pain point, or decision context
-- Existing codebase, diagrams, docs, constraints, or stakeholder concerns
-- Quality attributes such as scalability, reliability, security, operability, cost, and delivery speed
-- Optional target artifact type such as recommendation, option comparison, or ADR
-
-### Expected outputs
-- Architecture diagnosis, recommendation, comparison, prioritization, or ADR
-- Assumptions, tradeoffs, risks, and validation steps
-- A Mermaid context/container diagram when the decision changes structure (boundaries, dependencies, data flow)
-- When the upstream `archify` skill loads, an interactive sibling `<artifact-stem>.archify.json` + `.archify.html` derived from that Mermaid (see `../_shared/conditional/diagram-engine.md`; no CLI, no config key)
-- When the diagram is a vendor-stack topology and the user wants logos or a poster, a `<artifact-stem>.stack.html` sibling from the upstream stack-diagram skill (stack route in `../_shared/conditional/diagram-engine.md`; no CLI, no config key)
-- ADRs and retained recommendations for a selected approach in `docs/decisions/`, linked from `docs/decisions/index.md`
-- Run-specific reviews, diagnoses, CBAM analyses, and unselected comparison drafts in `.agents/results/architecture/`
+## Steps
+1. Name the problem, decision or pain signal before you choose a method, with its scope, quality attributes, constraints, stakeholders and the target artifact. Where evidence is missing, search for it, ask, or state the assumption.
+2. Read prior decisions in `docs/decisions/`; read `.agents/results/architecture/`, `docs/design-docs/`, and `docs/plans/designs/` as legacy fallback until migration. A new decision marks the one it replaces as superseded and never contradicts it silently.
+3. Look at the modules, ownership and integration points in scope, with the file, symbol, reference and pattern tools of the configured code-intelligence provider. Without one, use the fallback in `../_shared/core/code-intelligence.md`.
+4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode with `resources/methodology-selection.md`: the lightest one that is sufficient. Record it with subject `architecture.route-selection` per `../_shared/runtime/route-selection.md`, with the reason why a heavier one was not needed.
+5. Diagnose, compare and analyze in that mode as `resources/execution-protocol.md` says. Read `resources/api-evolution.md` for versioning, deprecation and lifecycle guarantees of a published contract, and `resources/migration-patterns.md` (strangler fig, branch by abstraction, expand-contract) when the choice restructures a live system.
+6. Check assumptions, validation steps, and fit against the constraints with `resources/checklist.md`.
+7. Write the artifact in the shape of `resources/output-templates.md` to the folder named under Rules. When the decision changes structure (boundaries, dependencies, data flow), add a Mermaid context or container diagram and follow `../_shared/conditional/diagram-engine.md`. It picks the route: with the upstream `archify` skill an interactive sibling `<artifact-stem>.archify.json` + `.archify.html`, and for a vendor-stack topology with logos or a poster the `<artifact-stem>.stack.html` of the upstream stack-diagram skill. There is no CLI and no config key for either.
+8. Report the recommendation with its assumptions, tradeoffs, risks, and validation steps.
 
 ```yaml
 outputs:
@@ -76,62 +46,16 @@ outputs:
     required: false
 ```
 
-### Dependencies
-- `resources/execution-protocol.md` for workflow
-- `resources/methodology-selection.md` for method choice
-- `resources/stakeholder-synthesis.md` when cross-cutting stakeholder consultation is justified
-- `resources/output-templates.md` for final artifact shapes
-- `resources/api-evolution.md` for published-contract versioning/deprecation decisions (MAP evolution patterns)
-- `resources/migration-patterns.md` for transition plans when the chosen architecture requires restructuring a live system
-- `../_shared/conditional/diagram-engine.md` when a structural diagram is emitted — picks the route (`archify` vs Mermaid, or the upstream `stack-diagram` poster), loads the upstream skill, and owns the validate/deliver loop
+## Rules
+- ADRs and retained recommendations for a selected approach go to `docs/decisions/`, linked from `docs/decisions/index.md`. Reviews and diagnoses of one run, CBAM analyses and unselected drafts stay in `.agents/results/architecture/`. A document that moves into `docs/` leaves its new place in the source report. Dispatched `result-*.md` reports always go to `.agents/results/` and keep the task, run and session in their names.
+- A material decision compares at least two genuinely different options.
+- Count the implementation, the operation, the complexity for the team, and later changes as cost.
+- Ask stakeholder agents only when the decision crosses enough areas to justify it (`resources/stakeholder-synthesis.md`). Conflicting interests become a tradeoff, not a forced consensus; the recommendation is explicit.
+- In an active OMA workflow, record a finished durable artifact with `architecture.adr-complete` (execution protocol, Step 7): the actual recommendation, its authority status, rationale, revision and evidence. A completed proposal is not the user's approval and authorizes no implementation.
 
-## Structural Flow
+## Hand over
+- Visual design, design systems, landing pages: `oma-design`. Features and tasks: `oma-pm`.
+- Terraform and provisioning: `oma-tf-infra`. A bug: `oma-debug`.
+- Review of security, performance or accessibility: `oma-qa`.
 
-### Failure and recovery
-- If evidence is insufficient, state assumptions and request or search for missing context.
-- If stakeholder interests conflict, synthesize tradeoffs instead of forcing consensus.
-- If the task belongs to another domain, route to the relevant skill.
-
-### Exit
-- Success: recommendation or artifact states assumptions, options, tradeoffs, risks, and validation.
-- Partial success: unresolved assumptions or missing evidence are explicit.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Identify the architecture problem, decision, or pain signal, and clarify scope, quality attributes, constraints, stakeholder context, and the target artifact.
-2. Read prior decisions in `docs/decisions/`; read `.agents/results/architecture/`, `docs/design-docs/`, and `docs/plans/designs/` as legacy fallback until migration.
-3. Use the configured code-intelligence provider for structure, symbols, references, and integration points: discover its file, symbol, reference, and pattern tools, then inspect architecture-relevant modules, ownership, and integration points within the selected scope. If it is unavailable, use the fallback in `../_shared/core/code-intelligence.md`.
-4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode with `resources/methodology-selection.md` before writing the artifact. Record the mode with subject `architecture.route-selection` per `../_shared/runtime/route-selection.md` (the lightest sufficient method and why heavier ones were not needed).
-5. Diagnose, compare options, and analyze tradeoffs and risks in the selected mode, following `resources/execution-protocol.md`.
-6. Check assumptions, validation steps, and fit against constraints with `resources/checklist.md`.
-7. Write the recommendation, ADR, or run report from `resources/output-templates.md` to the location Guardrail 9 assigns. When the decision changes structure, add the diagram per `../_shared/conditional/diagram-engine.md`. Report the recommendation with its assumptions, tradeoffs, risks, and validation steps.
-
-### Resource scope and effects
-Reads architecture-relevant source files and docs. Writes ADRs and retained recommendations to `docs/decisions/` (and its index) and run reports to `.agents/results/architecture/`; diagram siblings are written beside the artifact they illustrate. A recommendation may influence implementation direction, ownership boundaries, and future refactors. This skill does not modify product code unless a separate implementation task is requested.
-
-### Guardrails
-1. Diagnose the architecture problem before selecting a method.
-2. Use the lightest sufficient methodology for the current decision.
-3. Distinguish architectural design from UI/visual design and from Terraform delivery.
-4. Consult stakeholder agents only when the decision is cross-cutting enough to justify the cost.
-5. Recommendation quality matters more than consensus theater: consult broadly, decide explicitly.
-6. Every recommendation must state assumptions, tradeoffs, risks, and validation steps.
-7. Be cost-aware by default: implementation cost, operational cost, team complexity, and future change cost.
-8. When a decision is material, compare at least two genuinely different options before recommending one.
-9. Save ADRs and retained recommendations for a selected approach to `docs/decisions/` and update its index. Keep run reviews, diagnoses, CBAM analyses, and unselected drafts in `.agents/results/architecture/`. Promotion into `docs/` leaves a destination link in the source report.
-10. Read prior decisions in `docs/decisions/` before deciding; read legacy locations until migration. When replacing an old decision, mark it superseded rather than contradicting it. Dispatched `result-*.md` reports always go to `.agents/results/`, preserving their task/run/session filenames.
-11. When a durable artifact is finalized in an active OMA workflow, record its actual recommendation, authority status, rationale, revision, and evidence with `architecture.adr-complete` (execution protocol Step 7). A completed proposal does not supply user approval or authorize implementation.
-
-## References
-- Local code tools: `../_shared/core/code-intelligence.md` (code search/navigation)
-
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Checklist (run before handoff): `resources/checklist.md`
-- Method selection: `resources/methodology-selection.md`
-- Stakeholder protocol: `resources/stakeholder-synthesis.md`
-- Output templates: `resources/output-templates.md`
-- API evolution patterns (versioning, deprecation, lifecycle guarantees): `resources/api-evolution.md`
-- Migration/transition patterns (strangler fig, branch by abstraction, expand-contract): `resources/migration-patterns.md`
-- Context loading: `../_shared/core/context-loading.md`
-- Clarification protocol: `../_shared/core/clarification-protocol.md`
+An unclear request: `../_shared/core/clarification-protocol.md`. What to load, and when: `../_shared/core/context-loading.md`.

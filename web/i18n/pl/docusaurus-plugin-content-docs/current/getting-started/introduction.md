@@ -144,7 +144,7 @@ Pliki definicji znajdujące się w repozytorium obejmują role runtime'u, po jed
 oh-my-agent używa dwuwarstwowej architektury umiejętności, aby nie wyczerpać okna kontekstowego:
 
 **Warstwa 1: SKILL.md (ładowana po routingu umiejętności)**
-Zawiera tożsamość agenta, warunki routingu, główne reguły oraz wskazówki „kiedy używać / kiedy NIE używać”. To wszystko jest ładowane, gdy agent nie pracuje aktywnie.
+Zawiera opis do routingu, kroki z poleceniami, główne reguły oraz umiejętności, które przejmują inną pracę. To wszystko jest ładowane, gdy agent nie pracuje aktywnie.
 
 **Warstwa 2: resources/ (ładowana na żądanie)**
 Zawiera protokoły wykonania, referencje stosu technologicznego, fragmenty kodu, podręczniki błędów, checklisty i przykłady. Zasoby są ładowane tylko po wywołaniu agenta i tylko te potrzebne dla konkretnego typu zadania (`context-loading.md` określa, kiedy który zasób jest czytany).

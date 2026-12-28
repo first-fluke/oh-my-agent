@@ -147,7 +147,7 @@ flowchart TD
 
 ## Szczegółowa referencja agentów {#detailed-agent-reference}
 
-Te podsumowania wyjaśniają domenę i kluczowe reguły każdej umiejętności. Źródłem prawdy jest SKILL.md danej umiejętności: jej sekcja `## References` wymienia pliki zasobów i warunek odczytu każdego z nich, dlatego ta strona nie powiela tych list.
+Te podsumowania wyjaśniają domenę i kluczowe reguły każdej umiejętności. Źródłem prawdy jest SKILL.md danej umiejętności: wymienia on pliki zasobów i warunek odczytu każdego z nich, dlatego ta strona nie powiela tych list.
 
 ### oma-brainstorm
 

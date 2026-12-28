@@ -6,7 +6,7 @@ period, run it once for each day.
 
 ```bash
 # Uses the system timezone; export TZ=<zone> first to override, and state the
-# timezone assumption in the recap (per the Failure and recovery rules).
+# timezone assumption in the recap (see the Rules in SKILL.md).
 TARGET_DATE=$(date +%Y-%m-%d)
 # macOS/BSD date: advance the calendar date, then parse both local midnights.
 next_date=$(date -j -v+1d -f "%Y-%m-%d %H:%M:%S" "${TARGET_DATE} 12:00:00" +%Y-%m-%d)

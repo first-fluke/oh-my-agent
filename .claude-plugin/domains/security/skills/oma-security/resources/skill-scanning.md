@@ -53,7 +53,7 @@ Use the [provider guide](https://cisco-ai-defense.github.io/docs/skill-scanner/l
 Never record key values or pass them through examples/logged argv; a local model still requires available artifacts and resources.
 Do not silently switch from a failed local provider to a paid remote provider.
 
-## Canonical command path
+## Commands
 
 The runner captures cwd, argv, native exit, timestamps, stdout, and stderr independently of policy acceptance.
 Single skill, with the LLM judge. Cisco measured that rules alone catch about 8% of malicious skills, and that with the judge 67% reach review:

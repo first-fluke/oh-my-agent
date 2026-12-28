@@ -6,7 +6,7 @@ This file covers Web Application Firewall (WAF) rule observability: rule hit rat
 
 **In scope:** rule hit and block telemetry, OWASP CRS paranoia level effects, edge-tier latency attribution, false-positive (FP) and false-negative (FN) tracking, WAF rule release markers, cascading 4xx storms caused by FP surges, WAF-to-application trace correlation, bypass-attempt audit, multi-tenant rule attribution.
 
-**Out of scope:** WAF rule authoring strategy (use OWASP CRS docs and vendor playbooks); DDoS mitigation orchestration (use vendor anti-DDoS such as Cloudflare Magic Transit, AWS Shield Advanced); TLS-inspection content analysis (see SKILL.md When NOT to use); bot management product evaluation (vendor-specific).
+**Out of scope:** WAF rule authoring strategy (use OWASP CRS docs and vendor playbooks); DDoS mitigation orchestration (use vendor anti-DDoS such as Cloudflare Magic Transit, AWS Shield Advanced); TLS-inspection content analysis (see SKILL.md, Hand over); bot management product evaluation (vendor-specific).
 
 Cross-references:
 - L3 firewall and security-group rule visibility: `../L3-network.md` §3 Cloud VPC Flow Logs

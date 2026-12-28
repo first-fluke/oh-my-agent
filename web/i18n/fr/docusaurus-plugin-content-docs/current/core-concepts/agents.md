@@ -147,7 +147,7 @@ flowchart TD
 
 ## Référence détaillée des agents {#detailed-agent-reference}
 
-Ces résumés présentent le domaine et les règles clés de chaque compétence. Le SKILL.md de la compétence fait foi : sa section `## References` liste les fichiers de ressources et la condition de lecture de chacun ; cette page ne recopie donc pas ces listes.
+Ces résumés présentent le domaine et les règles clés de chaque compétence. Le SKILL.md de la compétence fait foi : il indique les fichiers de ressources et la condition de lecture de chacun ; cette page ne recopie donc pas ces listes.
 
 ### oma-brainstorm
 

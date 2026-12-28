@@ -10,47 +10,24 @@ description: Design schemas and migrations, tune queries, or plan vector
 For the data model, migrations, queries, vector search, capacity and backup of a database.
 An API without a change of the schema belongs to `oma-backend`, infrastructure to `oma-tf-infra`, a final audit to `oma-qa`.
 
-## Structural Flow
-
-### Transitions
-- If relational workload dominates, enforce 3NF unless denormalization is justified.
-- If distributed/non-relational workload dominates, model around aggregates and access paths.
-- If vector/RAG is involved, include hybrid retrieval, embedding versioning, and re-embedding migration.
-- If auditability or continuity is weakened, propose ISO-friendlier alternatives.
-
-### Failure and recovery
-- If workload or access patterns are missing, state assumptions and ask for representative queries or flows.
-- If integrity or transaction requirements conflict with chosen engine, surface the tradeoff.
-- If implementation risk is high, separate design artifact from migration execution.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Identify the workload, data domain, existing schema state, and target deliverable, and decide whether the task is design, optimization, review, remediation, or implementation. Gather business entities, events, access patterns, consistency needs, volume, latency, retention, and recovery targets; state assumptions where schema or workload evidence is unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
-3. Read the existing schemas, migrations, ERDs, queries, docs, and operational assumptions.
-4. Classify the workload (OLTP, analytics, eventing, cache, search, mixed) and the data model (SQL, NoSQL, vector, mixed). Decide relational vs non-relational with explicit justification, comparing engine, model, and index tradeoffs.
-5. Design: produce external/conceptual/internal schema documentation; model SQL or NoSQL structures (entities or aggregates), keys, indexes, constraints, and lifecycle fields; define integrity, transaction scope, isolation level, and transparency requirements.
-6. Optimize: validate 3NF or deliberate denormalization; tune indexes, partitioning, archival strategy, hot/cold split, capacity, and backup plan. For vector systems, tune ANN, chunking, filtering, reranking, and observability as one pipeline.
-7. For affected triggers, stored procedures, functions, views, DB jobs, or ORM hooks, apply `resources/anti-patterns.md` §5 application ownership review. Existing usage receives the same strong improvement recommendation as new designs; a scoped query change does not require an unrelated database-wide migration.
-8. Run the project's migration, query-plan, or retrieval-quality commands only after identifying the database engine and migration tool.
-9. Run the relevant anti-pattern review (`resources/anti-patterns.md`) and the relevant `resources/checklist.md` sections, covering integrity, consistency, and backup/recovery. Update artifacts whose definitions or capacity assumptions changed.
-10. Deliver the artifacts (see Deliverables by Scope) and note residual risks or validation steps.
-
-### Resource scope and effects
-Reads schema, migration, query, ORM, and retrieval files, along with domain data definitions, retention rules, and sample access patterns. May create or change schema docs, database design artifacts and result documents, migrations, indexes, queries, or retrieval configuration, and runs the project's migration, query, lint, or validation commands. A change may affect data integrity, performance, recovery posture, or compliance evidence. Do not execute a risky migration without explicit user intent and verification.
-
-### Guardrails
-Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
-
 Read `../_shared/rules/database.md` and apply it. It is the source for the data rules: model before engine, 3NF, BASE and ACID, schema views, integrity, concurrency, data standards, affected artifacts, anti-patterns, auditability, vector search, changes on live tables, query tuning, and application ownership of business logic.
 
-For business logic in existing or new DB objects, use the alternatives, retention evidence, and responsibility boundaries in `resources/anti-patterns.md` §5. The recommendation does not authorize the automatic removal of DB objects.
+## Steps
+1. Decide whether the task is design, optimization, review, remediation, or implementation, and what it delivers. Gather business entities, events, access patterns, consistency needs, volume, latency, retention, and recovery targets. Where they are missing, state assumptions and ask for representative queries or flows.
+2. Find files and symbols with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
+3. Read the existing schemas, migrations, ERDs, queries, docs, and operational assumptions.
+4. Classify the workload (OLTP, analytics, eventing, cache, search, mixed) and the data model (SQL, NoSQL, vector, mixed). Justify relational or non-relational explicitly, with the tradeoffs of engine, model, and indexes. A mostly relational workload gets 3NF unless denormalization is justified; a distributed or non-relational one is modeled around aggregates and access paths. When integrity or transaction requirements conflict with the chosen engine, show the tradeoff.
+5. Design: document the external, conceptual, and internal schema; model the SQL or NoSQL structures (entities or aggregates), keys, indexes, constraints, and lifecycle fields; define integrity, transaction scope, isolation level, and transparency requirements.
+6. Optimize: validate 3NF or the deliberate denormalization; tune indexes, partitioning, archival strategy, hot/cold split, capacity, and backup plan (`resources/query-tuning.md` for queries and indexes). For vector and RAG systems, include hybrid retrieval, embedding versions and the re-embedding migration, and tune ANN, chunking, filtering, reranking, and observability as one pipeline (`resources/vector-db.md`).
+7. For affected triggers, stored procedures, functions, views, DB jobs, or ORM hooks, apply the application ownership review of `resources/anti-patterns.md` §5, with its alternatives, retention evidence, and responsibility boundaries. Existing usage gets the same strong improvement recommendation as new designs; a scoped query change does not require an unrelated database-wide migration, and the recommendation does not authorize the automatic removal of DB objects.
+8. Run the project's migration, query-plan, or retrieval-quality commands only after you know the database engine and the migration tool. When the risk is high, deliver the design apart from the execution. Never execute a risky migration without explicit user intent and verification. Live schema or data changes, and moving business logic out of the DB, follow `resources/migration-playbook.md`.
+9. Review schema and queries against `resources/anti-patterns.md` and the relevant sections of `resources/checklist.md`: integrity, consistency, backup and recovery. Where auditability or continuity gets weaker, propose alternatives closer to the ISO controls (`resources/iso-controls.md`). Update artifacts whose definitions or capacity assumptions changed.
+10. Deliver the artifacts (see Deliverables by Scope) and note residual risks or validation steps.
 
-### Deliverables by Scope
-For full modeling/design requests, use the following as applicable. Scoped tuning
-or migration work needs the relevant artifact delta, SQL/plan evidence and
-verification outcome; omit unaffected documents.
+The detail of each phase is in `resources/execution-protocol.md`. Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
+
+## Deliverables by Scope
+A full modeling or design request gets what applies of this list, with the templates of `resources/document-templates.md`. Scoped tuning or migration work needs the changed artifacts, the SQL or plan evidence and the verification outcome; leave out unaffected documents.
 - External schema summary by user/view/consumer
 - Conceptual schema with core entities or aggregates and relationships
 - Internal schema with physical storage, indexes, partitioning, and access paths
@@ -60,18 +37,8 @@ verification outcome; omit unaffected documents.
 - Backup and recovery strategy including full + incremental backup cadence
 - For vector/RAG systems: embedding version policy, chunking policy, hybrid retrieval strategy, and re-index / re-embedding plan
 
-## References
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Self-check (check the sections relevant to the task before handoff): `resources/checklist.md`
-- Examples: `resources/examples.md` (worked outputs for full design, RAG retrieval, live-table remediation, and DB business-logic requests)
-- Deliverable templates: `resources/document-templates.md`
-- Anti-pattern review guide: `resources/anti-patterns.md` (schema/query review or affected business logic in DB objects and ORM hooks)
-- Live migration playbook: `resources/migration-playbook.md` (live schema/data changes or moving existing DB business logic into the application)
-- Query tuning and index design: `resources/query-tuning.md`
-- Vector DB and RAG guide: `resources/vector-db.md`
-- ISO control guide: `resources/iso-controls.md`
-- Error recovery: `resources/error-playbook.md`
-- Context loading: `../_shared/core/context-loading.md`
-- Clarification: `../_shared/core/clarification-protocol.md`
-- Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
-- Observability handoff: `../oma-observability/SKILL.md` §Integrations — DB span conventions (N+1, connection pool), cardinality budgets
+## When it is needed
+- Worked outputs for full design, RAG retrieval, live-table remediation, and DB business logic: `resources/examples.md`.
+- A failure you have seen: `resources/error-playbook.md`. The same failure before, or a retrospective: `../_shared/conditional/experiments.md`.
+- DB span conventions (N+1, connection pool), cardinality budgets: `../oma-observability/SKILL.md` §Integrations.
+- An unclear request: `../_shared/core/clarification-protocol.md`. What to load: `../_shared/core/context-loading.md`.

@@ -146,7 +146,7 @@ Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime,
 oh-my-agent dùng kiến trúc skill hai lớp để tránh làm cạn cửa sổ ngữ cảnh:
 
 **Lớp 1: SKILL.md (tải khi skill được định tuyến)**
-Chứa identity của agent, điều kiện định tuyến, quy tắc cốt lõi và hướng dẫn “when to use / when NOT to use”. Đây là toàn bộ nội dung được tải khi agent chưa làm việc chủ động.
+Chứa mô tả định tuyến, các bước kèm lệnh, quy tắc cốt lõi và các skill đảm nhận công việc khác. Đây là toàn bộ nội dung được tải khi agent chưa làm việc chủ động.
 
 **Lớp 2: resources/ (tải theo nhu cầu)**
 Chứa protocol thực thi, tham chiếu tech stack, code snippet, playbook lỗi, checklist và ví dụ. Chỉ tải khi agent được gọi cho một tác vụ, và khi đó chỉ tải tài nguyên liên quan tới loại tác vụ cụ thể (`context-loading.md` cho biết khi nào đọc từng tài nguyên).

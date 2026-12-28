@@ -4,37 +4,17 @@ description: Turn product requirements into scoped tasks with dependencies and
   acceptance criteria. Use for implementation planning and prioritization.
 ---
 
-# PM Agent - Product Manager
+# Planning
 
-## Scheduling
+Turns a request into tasks that specialist agents can carry out: small enough for one agent, clear about what has to be true at the end, and in an order that lets them run side by side. This skill writes no code and does no code review (`oma-qa`).
 
-### Goal
-Turn ambiguous or complex product requests into actionable, dependency-aware plans with clear tasks, priorities, acceptance criteria, API contracts, and risk/governance notes.
-
-### Intent signature
-- User asks for planning, requirements, specification, scope, prioritization, task breakdown, roadmap, or implementation plan.
-- User needs work decomposed for specialist agents or orchestrator execution.
-
-### When to use
-- Breaking down complex feature requests into tasks
-- Determining technical feasibility and architecture
-- Prioritizing work and planning sprints
-- Defining API contracts and data models
-
-### When NOT to use
-- Implementing actual code -> delegate to specialized agents
-- Performing code reviews -> use QA Agent
-
-### Expected inputs
-- User request, product goal, constraints, target users, and acceptance expectations
-- Existing codebase context, architecture constraints, and integration points
-- Optional standards, risk, governance, or orchestration requirements
-
-### Expected outputs
-- JSON plan with the task breakdown (the orchestrator handoff)
-- Agent assignment, title, priority, dependencies, acceptance criteria, security/testing expectations
-- API contracts or data model sketches when relevant
-- Saved plan artifacts under `.agents/results/`
+## Steps
+1. Settle the goal, the constraints, the users and the deliverables. An ambiguous requirement is clarified before you divide the work (`references/_shared/core/clarification-protocol.md`); an open question of architecture is settled with `oma-architecture` first. Find the technical domains and the contracts they need, with code search as `references/_shared/core/code-intelligence.md` says.
+2. Define the API and data contracts of changed interfaces, or reuse those that are there, before the tasks that depend on them. Template: `references/_shared/core/api-contracts/template.md`. A contract goes to `.agents/results/api-contracts/` for this run, or to `docs/plans/contracts/` when it lasts.
+3. Divide the work as `resources/execution-protocol.md` says. Too large for one plan: split it into phases.
+4. Check that the tasks are atomic and testable, cover security and tests, and have no knot in their dependencies, against `resources/task-template.json`. `resources/examples.md` shows the JSON.
+5. Save `.agents/results/plan-{sessionId}.json` with the injected session ID, the structured claim at the injected claim path, and the run-scoped report as `references/_shared/runtime/memory-protocol.md` and `references/_shared/runtime/result-contract.md` say.
+6. Summarize the plan, the order of execution, and assumptions or dependencies that are still open. For automated execution, `oma-orchestration` takes over; the orchestrator creates and owns the task board.
 
 ```yaml
 outputs:
@@ -44,68 +24,16 @@ outputs:
     required: true
 ```
 
-### Dependencies
-- `resources/execution-protocol.md`, examples, task template, and ISO planning guide
-- Shared API contract references and project context-loading rules
-- Downstream specialist skills for implementation
+## Rules
+1. Every executable task has: agent, title, `{id, description}` acceptance criteria, covering `required_checks` with exact argv/cwd, a replayable `task` prompt, priority tier (1 = independent, lower runs first), dependencies, and scope.
+2. Minimize dependencies for maximum parallel execution, and name the order where one blocks another. Tasks that are tightly coupled need a better contract or another order; they use public APIs, not internal state.
+3. Security and tests are part of every task, never a phase at the end.
+4. One agent can finish a task alone, but it is not cut finer than needed: "Implement user auth API" is one task, not five.
+5. A vague criterion becomes a result that can be tested: "Make it better" -> "Add loading states to all forms".
 
-## Structural Flow
-
-### Transitions
-- If requirements are ambiguous, clarify before decomposition.
-- If tasks are tightly coupled, refine contracts or sequencing.
-- If architecture is uncertain, coordinate with architecture before implementation planning.
-- If the user needs automated execution, hand off to orchestrator after the plan is saved.
-
-### Failure and recovery
-- If scope is too broad, split into phases.
-- If acceptance criteria are vague, rewrite them into testable outcomes.
-- If dependencies block parallel execution, surface sequencing explicitly.
-
-### Exit
-- Success: plan is actionable, testable, prioritized, and compatible with orchestrator execution.
-- Partial success: unresolved assumptions or dependencies are explicit.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Clarify the product goal, constraints, and target deliverables. Identify the technical domains and required contracts, and decide whether ISO/risk/governance framing is relevant.
-2. Define API/data contracts.
-3. Decompose tasks with agent, title, priority, dependencies, and acceptance criteria.
-4. Check task atomicity, acceptance criteria, security/testing coverage, and dependency shape against `resources/task-template.json`.
-5. Save `.agents/results/plan-{sessionId}.json` using the injected session ID. Write the run-scoped report from the shared memory/result contract.
-6. Summarize the plan and its execution path.
-
-### Resource scope and effects
-Writes `.agents/results/plan-{sessionId}.json`, the task/run-scoped report, and the structured claim at the injected claim path. Reads project context and API/data model references when the plan needs them. The plan determines downstream agent assignments and execution order; this skill does not implement code.
-
-### Guardrails
-1. For changed interfaces, reuse or define API/data contracts before dependent implementation tasks
-2. Every executable task has: agent, title, `{id, description}` acceptance criteria, covering `required_checks` with exact argv/cwd, a replayable `task` prompt, priority tier (1 = independent, lower runs first), dependencies, and scope
-3. Minimize dependencies for maximum parallel execution
-4. Security and testing are part of every task (not separate phases)
-5. Tasks should be completable by a single agent
-6. Output the JSON plan as the orchestrator handoff; the orchestrator creates and owns the task board
-7. When relevant, structure plans using ISO 21500 concepts, risk prioritization using ISO 31000 thinking, and responsibility/governance suggestions inspired by ISO 38500
-
-### Common Pitfalls
-- Too Granular: "Implement user auth API" is one task, not five
-- Vague Tasks: "Make it better" -> "Add loading states to all forms"
-- Tight Coupling: tasks should use public APIs, not internal state
-- Deferred Quality: testing is part of every task, not a final phase
-
-## References
-- Local code tools: `references/_shared/core/code-intelligence.md` (code search/navigation)
-
-- Runtime identity and run-scoped reports: `references/_shared/runtime/memory-protocol.md`, `references/_shared/runtime/result-contract.md`
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Plan examples: `resources/examples.md` (drafting or checking a plan's JSON shape)
-- ISO planning guide: `resources/iso-planning.md` (standards-based planning, risk, or governance framing requested)
-- Error recovery: `resources/error-playbook.md` (ambiguous requirements, unknown codebase, dependency cycle, or unclear stack choice)
-- Task schema: `resources/task-template.json`
-- Ultrawork PLAN gate and review guides: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md` (when this skill runs inside the ultrawork workflow, which owns those gates)
-- Tracker of a medium or complex plan, and the tech debt tracker: `resources/tracker-template.md`
-- API contract template (SSOT): `references/_shared/core/api-contracts/template.md`; write generated contracts to `.agents/results/api-contracts/` (run artifact) or `docs/plans/contracts/` (durable spec)
-- Context loading: `references/_shared/core/context-loading.md`
-- Clarification: `references/_shared/core/clarification-protocol.md`
-- Lessons learned: `references/_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
+## When it is needed
+- Planning by a standard, or risk and governance: ISO 21500 for the structure of the plan, ISO 31000 for risks, ISO 38500 for responsibility, as `resources/iso-planning.md` says.
+- Inside the ultrawork workflow, which owns the PLAN gate and its reviews: `.agents/skills/ultrawork/resources/phase-gates.md`, `.agents/skills/ultrawork/resources/multi-review-protocol.md`.
+- Tracker of a medium or complex plan, and the tech debt tracker: `resources/tracker-template.md`.
+- Ambiguous requirements, unknown codebase, dependency cycle, or unclear stack choice: `resources/error-playbook.md`. The same failure before, or a retrospective: `references/_shared/conditional/experiments.md`.
+- What to load: `references/_shared/core/context-loading.md`.

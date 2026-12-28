@@ -147,7 +147,7 @@ flowchart TD
 
 ## Detaillierte Agenten-Referenz {#detailed-agent-reference}
 
-Diese Zusammenfassungen erläutern die Domäne und die wichtigsten Regeln jedes Skills. Maßgeblich ist die SKILL.md des jeweiligen Skills: Ihr Abschnitt `## References` listet die Ressourcendateien und die Bedingung, unter der jede gelesen wird. Diese Seite übernimmt diese Listen daher nicht.
+Diese Zusammenfassungen erläutern die Domäne und die wichtigsten Regeln jedes Skills. Maßgeblich ist die SKILL.md des jeweiligen Skills: Sie nennt die Ressourcendateien und die Bedingung, unter der jede gelesen wird. Diese Seite übernimmt diese Listen daher nicht.
 
 ### oma-brainstorm
 

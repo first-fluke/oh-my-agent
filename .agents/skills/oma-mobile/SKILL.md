@@ -8,35 +8,17 @@ description: "Implement Flutter, React Native, native Swift, or native Kotlin An
 For apps in Flutter, React Native, Swift or Kotlin, built the way the project builds them already.
 Web interfaces belong to `oma-frontend`, backend APIs to `oma-backend`.
 
-## Structural Flow
-
-### Transitions
-- If business logic is complex, keep it in domain/data layers before presentation.
-- If network calls are needed, use the variant transport (Dio / axios / generated Swift `Client` / generated Kotlin `*Api` over Ktor) with interceptors and offline handling.
-- If a critical user flow changes, add or update its E2E coverage (Maestro; XCUITest on Swift native).
-- If backend contracts are missing, coordinate with backend/API work.
-
-### Failure and recovery
-- If platform SDK or emulator is unavailable, report verification limits.
-- If a permission or native capability is missing, add explicit platform configuration or document blocker.
-- If a check that ran fails, fix it before handoff or report the failing check.
-
-## Logical Operations
-
-### Canonical workflow path
-1. Detect the platform and stack (see Stack Detection) and identify the target platform(s), screen or feature, architecture layer, state boundary, platform constraints, and acceptance criteria. State assumptions where a required SDK, permission, or API contract is unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
-3. Read the existing domain, data, and presentation code: widgets or screens, providers or blocs, API clients, tests, and dependencies.
-4. Implement the mobile UI, state, platform integration, offline handling, and tests, following the Guardrails. Check resource disposal, permissions, and offline behavior. For changed screen copy, apply `../_shared/core/copy-review.md` to the affected flow and states.
+## Steps
+1. Detect the platform and the stack (see Stack), and settle the target platforms, the screen or feature, the layer, the state boundary and the acceptance criteria. Say what you assume where an SDK, a permission or an API contract is missing; a missing backend contract is agreed with the API work first.
+2. Find files and symbols with the configured code-intelligence provider. `../_shared/core/code-intelligence.md` lists its operations and says what to do when it does not know a language or does not answer.
+3. Read the domain, data and presentation code that is there: widgets or screens, providers or blocs, API clients, tests, dependencies.
+4. Implement in the order that `resources/execution-protocol.md` gives for the platform, within the guardrails, offline behavior and tests included. Complex business logic goes into the domain and data layers before the presentation. A missing permission or native capability gets explicit platform configuration, or is reported as a blocker. For changed screen copy, apply `../_shared/core/copy-review.md` to the affected flow and states.
 <!-- oma-docs:ignore-start -->
-5. Determine the test level and verification environment, then select the project's mobile verification commands (the `verify:` block of `stack/stack.yaml` when present, otherwise the variant's): typically unit/widget tests and E2E for critical flows. Run them only when the user or the active workflow requires it, never build unless the user asked for a build, and report what was not verified.
+5. Choose the test level and the verification commands: the `verify:` block of `stack/stack.yaml` when present, otherwise the variant's. Typical are unit and widget tests, and E2E for critical flows; when a critical flow changes, its E2E coverage changes with it. Run them only when the user or the active workflow requires it, and never build unless the user asked for a build. Repair a check that fails, or report it.
 <!-- oma-docs:ignore-end -->
-6. Check the applicable checklist items and report the behavior, the platforms covered, what was verified, and what was not.
+6. Check the applicable items of `resources/checklist.md` and report the behavior, the platforms covered, what was verified, and what was not, for example because the SDK or the emulator is missing.
 
-### Resource scope and effects
-Reads and edits mobile source, tests, and platform configuration; reads the stack reference, snippets, and resources. A change may affect permissions, app lifecycle, offline data, or performance. Test, emulator, simulator, and E2E commands run only when the user or the active workflow requires them; builds run only on explicit request. Backend APIs are called when the feature integrates remotely.
-
-### Guardrails
+## Guardrails
 Apply framework, library, architecture, and data-model defaults only when the target project has no established choice. Scoped edits do not authorize a stack migration or unrelated infrastructure.
 1. Clean Architecture: domain -> data -> presentation (Swift native: `App/Core/Features/Shared`; Kotlin native: `app/{ui,data,di}` + `api-client`); business logic never lives in widgets, views, or composables
 2. State management is the variant's solution — Flutter: Riverpod/Bloc; React Native: Zustand + TanStack Query; Swift: `@MainActor @Observable`; Kotlin: `@HiltViewModel` + `StateFlow`. No raw setState or ad-hoc state for complex logic
@@ -47,36 +29,32 @@ Apply framework, library, architecture, and data-model defaults only when the ta
 7. E2E for critical user flows: Maestro (Flutter / React Native / Kotlin) or XCUITest (Swift native)
 8. Read `## Guardrails` in `variants/<platform>/tech-stack.md` of the selected platform before you edit its code, also when `stack/` exists.
 
-### Stack Detection
+## Stack
 
 <!-- oma-docs:ignore-start -->
 1. **Project files first**: detect the platform from `*.xcodeproj`, `*.xcworkspace` or `Package.swift` with neither `pubspec.yaml` nor `react-native` (Swift iOS), `settings.gradle.kts` + `com.android.application` (Kotlin Android), `pubspec.yaml` (Flutter), or `package.json` + `react-native` (React Native), and read the existing code.
-2. **Stack reference second**: use `stack/` when it exists; otherwise the matching `variants/<platform>/`. `/stack-set` writes `stack/` from the detected project, seeded from the variant, and `oma verify agent mobile` reads `stack/stack.yaml`. Treat either as supplementary reference for conventions and snippets — the project's own code wins.
+2. **Stack reference second**: use `stack/` when it exists; otherwise the matching `variants/<platform>/`. `/stack-set` writes `stack/` from the detected project, seeded from the variant, and `oma verify agent mobile` reads `stack/stack.yaml`. Either one only adds conventions and snippets: the project's own code wins.
 3. **Neither applies**: ask the user or suggest running `/stack-set`.
 <!-- oma-docs:ignore-end -->
 
-### Stack-Specific Reference
-
-File names are relative to the stack reference directory selected above. Load only the selected platform's files.
+Load only the selected platform's files, all in that one folder:
 
 <!-- oma-docs:ignore-start -->
-- **Stack manifest**: `stack.yaml`: structured declaration (`language`, `framework`, `state`, `navigation`, `http_client`, …) and the `verify:` contract. Schema: `variants/stack.schema.json`.
-- Tech stack narrative: `tech-stack.md`: human-readable reference only; `stack.yaml` wins on conflict.
-- Code snippets (data layer, state, screen, tests): `snippets.md`
+- `stack.yaml`: the structured declaration (`language`, `framework`, `state`, `navigation`, `http_client`, …) and the `verify:` contract. Schema: `variants/stack.schema.json`.
+- `tech-stack.md`: the same for a human reader; `stack.yaml` wins on conflict.
+- `snippets.md`: code for the data layer, state, screens and tests.
 <!-- oma-docs:ignore-end -->
 
-## References
-- Stack generation spec: `resources/stack-generation.md` (loaded by `/stack-set` when it generates this skill's `stack/`)
-- Execution steps (follow for the selected task): `resources/execution-protocol.md`
-- Checklist (check the applicable items before handoff): `resources/checklist.md`
-- Error recovery (on an observed failure): `resources/error-playbook.md`
-- Tech stack index (platform selection, shared response-cache contract): `resources/tech-stack.md`
-- Variant registry: `variants/README.md`
-- Swift iOS variant: `variants/swift-ios/tech-stack.md`, `variants/swift-ios/snippets.md`
-- Kotlin Android variant: `variants/kotlin-android/tech-stack.md`, `variants/kotlin-android/snippets.md`
-- Flutter variant: `variants/flutter/tech-stack.md`, `variants/flutter/snippets.md`
-- React Native variant: `variants/react-native/tech-stack.md`, `variants/react-native/snippets.md`
-- Context loading: `../_shared/core/context-loading.md`
-- Clarification: `../_shared/core/clarification-protocol.md`
-- Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
-- Observability handoff: `../oma-observability/SKILL.md` §Integrations — offline queuing, crash analytics, battery-aware sampling
+| Platform | Variant files |
+|---|---|
+| Swift iOS | `variants/swift-ios/tech-stack.md`, `variants/swift-ios/snippets.md` |
+| Kotlin Android | `variants/kotlin-android/tech-stack.md`, `variants/kotlin-android/snippets.md` |
+| Flutter | `variants/flutter/tech-stack.md`, `variants/flutter/snippets.md` |
+| React Native | `variants/react-native/tech-stack.md`, `variants/react-native/snippets.md` |
+
+## When it is needed
+- Choosing a platform, or a response cache: `resources/tech-stack.md`. What each variant holds: `variants/README.md`.
+- A failure you have seen: `resources/error-playbook.md`. The same failure before, or a retrospective: `../_shared/conditional/experiments.md`.
+- Offline queuing, crash analytics, battery-aware sampling: `../oma-observability/SKILL.md` §Integrations.
+- `/stack-set` generates this skill's `stack/`: `resources/stack-generation.md`.
+- An unclear request: `../_shared/core/clarification-protocol.md`. What to load: `../_shared/core/context-loading.md`.
