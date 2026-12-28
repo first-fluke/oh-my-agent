@@ -12,7 +12,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::{File, Front, Graph, Paths, Seen, Sought, Written, key, quoted};
 use crate::config::Built;
-use crate::disk::{folder, is_installed, join};
+use crate::disk::{folder, is_absolute, is_installed, join};
 use crate::statements::{ALL, DEFAULT, Statements, declared, taken_from};
 
 /// What a build makes, and others import it.
@@ -93,6 +93,42 @@ fn taken(text: &str, statements: &Statements, spec: &str) -> Taken {
     Some(taken.collect())
 }
 
+/// Many configs give the same alias a different home. A missing folder rules out every generated
+/// file below it, but the alias still counts when working out what a missing import can mean.
+#[derive(Default)]
+struct Missing(HashMap<String, bool>);
+
+impl Missing {
+    fn rules_out(&mut self, path: &str, absent: impl Fn(&str) -> bool) -> bool {
+        let Some((at, file)) = path.rsplit_once('/') else {
+            return false;
+        };
+        // Only paths that need no normalization. A later `..` can lead out of a missing folder.
+        let special = |part: &str| matches!(part, "" | "." | "..");
+        if special(file) || path.contains('\\') || is_absolute(path) {
+            return false;
+        }
+        if let Some(known) = self.0.get(at) {
+            return *known;
+        }
+        if at.split('/').any(special) {
+            return false;
+        }
+        let above = at.match_indices('/').any(|(end, _)| {
+            let prefix = &at[..end];
+            if let Some(known) = self.0.get(prefix) {
+                return *known;
+            }
+            let gone = absent(prefix);
+            self.0.insert(prefix.to_owned(), gone);
+            gone
+        });
+        let missing = above || absent(at);
+        self.0.insert(at.to_owned(), missing);
+        missing
+    }
+}
+
 impl Graph<'_> {
     /// Adds the files that a build has made to the others, and says which ones they are. Those of which the source is
     /// known are not among them, because an import of one leads there. When the question is over, it stops, and whoever
@@ -106,13 +142,14 @@ impl Graph<'_> {
         let mut made = BTreeSet::new();
         // By the number of a path: does it lead beside the files of the list, and only a text can say where?
         let mut missing = Vec::new();
+        let mut folders = Missing::default();
         let (mut sources, mut offers) = (Sources::default(), Offers::default());
         let mut begin = 0;
         while begin < files.len() && self.context.check().is_ok() {
             // The absolute paths to which imports lead beside the files of the list.
             let mut beside = BTreeSet::new();
             for (written, _) in paths.all().skip(missing.len()) {
-                missing.push(self.leads_beside(written, &mut beside));
+                missing.push(self.leads_beside(written, &mut beside, &mut folders));
             }
             let new = files[begin..].iter();
             let new = new.filter(|file| file.imports.iter().any(|(at, ..)| missing[*at]));
@@ -140,7 +177,12 @@ impl Graph<'_> {
 
     /// Adds where an import path leads beside the files of the list. Does it lead there, and is it a relative one? What that
     /// means stands only in the text.
-    fn leads_beside(&self, written: &Written, beside: &mut BTreeSet<String>) -> bool {
+    fn leads_beside(
+        &self,
+        written: &Written,
+        beside: &mut BTreeSet<String>,
+        folders: &mut Missing,
+    ) -> bool {
         let is_missing = |path: &str| {
             let path = key(path);
             !self.known.contains_key(&path) && !self.is_plain(&path)
@@ -151,7 +193,9 @@ impl Graph<'_> {
             Written::Other(spec) => {
                 let by_config = self.aliases.targets(spec);
                 let by_config = by_config.iter().map(|(_, path)| path);
-                let by_config = by_config.filter(|path| is_missing(path));
+                let absent = |at: &str| self.disk.folders().absent(&join(self.disk.root(), at));
+                let by_config =
+                    by_config.filter(|path| !folders.rules_out(path, absent) && is_missing(path));
                 beside.extend(by_config.map(|path| join(self.disk.root(), path)));
                 let own = self.own.leads(spec);
                 let own = own.iter().filter(|path| {
@@ -297,5 +341,37 @@ impl Graph<'_> {
         let is_source = Language::of(&file) == Some(Language::TypeScript);
         let is_ours = !is_installed(file.as_str()) && !self.disk.is_listed(&file);
         (is_source && is_ours).then_some(file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Missing;
+
+    #[test]
+    fn a_missing_folder_rules_out_only_its_own_subtree() {
+        let mut missing = Missing::default();
+        let absent = |at: &str| match at {
+            "web" | "web/other" => false,
+            "web/out" => true,
+            _ => panic!("unexpected lookup of {at}"),
+        };
+        assert!(missing.rules_out("web/out/cart/index", absent));
+        assert!(!missing.rules_out("web/other/cart", absent));
+        let cached = |_: &str| panic!("already known or needs normalization");
+        assert!(missing.rules_out("web/out/cart/item", cached));
+        assert!(missing.rules_out("web/out/shop/item", cached));
+        for path in [
+            "web/out",
+            "web/out/",
+            "web/out/..",
+            "web/out/../other/item",
+            "web/out/.",
+            "web/out/..\\item",
+            "/web/out/item",
+            "C:/web/out/item",
+        ] {
+            assert!(!missing.rules_out(path, cached), "{path}");
+        }
     }
 }

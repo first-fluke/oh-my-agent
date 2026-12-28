@@ -89,6 +89,11 @@ impl Folders {
         Some(names.keys().cloned().collect())
     }
 
+    /// Absence from a directory listing is conclusive. A failed stat can also mean lack of access.
+    pub fn absent(&self, full: &str) -> bool {
+        self.listed(full) == Some(Kind::Nothing)
+    }
+
     /// The path without links, by which the compiler knows a file of a package. The same path when nothing is there.
     pub fn real(&self, full: &str) -> String {
         match self.listed(full) {
