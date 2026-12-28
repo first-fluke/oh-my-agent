@@ -559,8 +559,8 @@ impl<'l> Look<'l, '_> {
             return Ok(Some(Vec::new()));
         };
         let itself = self.at(entry);
-        let mut found = found.iter().flat_map(|one| &one.declarations);
-        if !found.all(|one| *one == itself) {
+        let mut declared = found.iter().flat_map(|one| &one.declarations).peekable();
+        if declared.peek().is_some() && !declared.any(|one| *one == itself) {
             return Ok(Some(Vec::new()));
         }
         let Some(fits) = self.checker.fits(self.file, entry, expected, None)? else {

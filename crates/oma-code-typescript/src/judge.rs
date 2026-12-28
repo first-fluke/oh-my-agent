@@ -1577,7 +1577,9 @@ impl<'q> Judge<'q> {
         let entry = entry.unwrap_or(name.missing());
         let is_own = |declared: &Handle| is_beside(file, entry, declared);
         let found = self.checker.declared_in(of.cloned(), &name.text())?;
-        let is_made = found.iter().flat_map(|one| &one.declarations).all(is_own);
+        let mut declared = found.iter().flat_map(|one| &one.declarations).peekable();
+        // In `new Set([order, { total: 1 }])` the type is made from the object, too.
+        let is_made = declared.peek().is_none() || declared.any(is_own);
         if !is_made {
             return Ok(Verdict::Other);
         }

@@ -1,0 +1,52 @@
+=== package.json
+{ "name": "together", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+  tax?: number; // is:Cart/tax
+}
+export interface Order {
+  total: number; // is:Order/total
+  sent: boolean; // is:Order/sent
+}
+export interface Page { path: string; }
+export type Thing = Cart | Order | Page;
+export declare const isFull: boolean;
+export declare const maybe: Order | undefined;
+export declare const order: Order;
+export declare const page: Page;
+export declare const soon: Promise<Order>;
+export declare function bound<T extends Thing>(all: T[]): void;
+export declare function once<T>(make: () => T): T;
+export declare function run<A extends unknown[]>(by: (...all: A) => void, ...all: A): void;
+export declare function same<T>(one: T): T;
+export declare function show(one: Thing): void;
+=== src/together.ts
+import { bound, isFull, maybe, once, order, page, run, same, show, soon, type Order, type Page, type Thing } from "./cart";
+/** The type is made from the object and from what stands beside it. TypeScript's own search names only `Order` here. */
+export const first: Thing = same(isFull ? order : { total: 1 }); // more:Cart/total
+export const second: Thing = same(maybe ?? { total: 1 }); // more:Cart/total
+export const third: Thing[] = same([order, page, { total: 1 }]); // more:Cart/total
+export const fourth: Thing = Object.freeze(maybe || { total: 1 }); // more:Cart/total
+export const fifth: Set<Thing> = new Set([order, { total: 1 }]); // more:Cart/total
+export const sixth: Thing[] = Array.from([order, { total: 1 }]); // more:Cart/total
+export const waited: Promise<Thing[]> = Promise.all([order, { total: 1 }]); // more:Cart/total
+export const resolved: Promise<Thing> = Promise.resolve(isFull ? order : { total: 1 }); // more:Cart/total
+show(same(isFull ? order : isFull ? page : { total: 1 })); // more:Cart/total
+bound([order, { total: 1 }]); // more:Cart/total
+run(show, isFull ? order : { total: 1 }); // more:Cart/total
+/** Here a function makes the object. */
+export const made: Thing = once(() => (isFull ? order : { total: 1 })); // more:Cart/total
+export const given: Thing = once(() => { return maybe ?? { total: 1 }; }); // more:Cart/total
+export const mapped: Thing[] = [1, 2].map((one) => (isFull ? order : { total: one })); // more:Cart/total
+export const later: Promise<Thing> = soon.then((order) => (isFull ? order : { total: 1 })); // more:Cart/total
+/** The compiler can take the object without this key, too. */
+export const taxed: Thing = same(isFull ? order : { total: 1, tax: 1 }); // more:Cart/total open:Cart/tax
+/** This object is an `Order` itself. */
+export const sent: Thing = same(isFull ? order : { total: 1, sent: true });
+export const alone: Order | Page = same(isFull ? page : { total: 1, sent: true }); // more:Order/total more:Order/sent
+/** Nobody asks for anything. */
+export const none = same(isFull ? order : { total: 1 });
+export const every: Set<object> = new Set([order, { total: 1 }]);

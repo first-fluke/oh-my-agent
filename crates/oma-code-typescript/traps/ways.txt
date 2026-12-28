@@ -587,3 +587,18 @@ export declare const all: Held[];
 import { all } from "./shelf";
 declare const yes: boolean;
 all.push(...(yes ? [{ total: 1 }] : []));
+##### an object beside one of another type
+export interface Sent { sent: true; total: 1; }
+export declare function same<T>(one: T): T;
+=== main.ts
+import { same, type Held, type Sent } from "./shelf";
+declare const sent: Sent;
+declare const yes: boolean;
+export const it: Held | Sent = same(yes ? sent : { total: 2 });
+##### an object in a list beside one of another type
+export interface Sent { sent: true; total: 1; }
+export declare function each<T extends Held | Sent>(all: T[]): void;
+=== main.ts
+import { each, type Sent } from "./shelf";
+declare const sent: Sent;
+each([sent, { total: 2 }]);

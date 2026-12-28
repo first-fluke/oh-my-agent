@@ -566,6 +566,15 @@ export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // m
     );
 }
 
+/// `new Set([order, { total: 1 }])`: the type is made from both, and the compiler says that it expects one like `order` or one
+/// like the object itself.
+#[test]
+fn references_together_with_values_of_other_types() {
+    check(include_str!("../traps/together.txt"), false);
+    each_alone(include_str!("../traps/together.txt"));
+    renamed(include_str!("../traps/together.txt"));
+}
+
 /// `({ start } = require("./app"))`: tests take a name anew each time, without `const` in front.
 #[test]
 fn references_behind_a_pattern_without_a_declaration() {
