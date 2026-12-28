@@ -294,7 +294,8 @@ jobs:
     name: ${{ matrix.host }} plugin installation and discovery
     if: ${{ !inputs.os || contains(fromJSON(inputs.os), 'ubuntu-latest') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # A normal run takes under a minute; the limit is for one that hangs.
+    timeout-minutes: 10
     permissions:
       contents: read
     strategy:
@@ -306,7 +307,16 @@ jobs:
           - host: codex
             package: '@openai/codex@0.164.0'
     steps:
+      # By default Git waits without end for a connection that has gone silent,
+      # and the action tries again only after Git has given up. One such fetch
+      # held up a release until the job's limit. Git now gives up after 30
+      # seconds below 1000 bytes per second, and the step's limit leaves room
+      # for the action's three attempts. A normal checkout takes 2 to 6 seconds.
       - uses: actions/checkout@v7
+        timeout-minutes: 3
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
@@ -349,7 +359,7 @@ jobs:
     name: ${{ matrix.host }} Agent Plugins package installation
     if: ${{ !inputs.os || contains(fromJSON(inputs.os), 'ubuntu-latest') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     permissions:
       contents: read
     strategy:
@@ -361,7 +371,12 @@ jobs:
           - host: qwen
             package: '@qwen-code/qwen-code@0.26.9'
     steps:
+      # The same limits as in plugin-discovery, for the same reason.
       - uses: actions/checkout@v7
+        timeout-minutes: 3
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+          GIT_HTTP_LOW_SPEED_TIME: "30"
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
