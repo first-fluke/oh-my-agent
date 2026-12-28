@@ -1388,3 +1388,142 @@ const all: Cart[] = [...(is_full ? ([{ ~total: 1 }] as const) : [])];
 loads the library
 declare const is_full: boolean;
 const all: { tax?: number }[] = [...(is_full ? [{ ^~total: 1, tax: 1 }] : [])];
+##### a key that a function beside it takes
+interface Cart { ^total: number; }
+declare function perhaps<T>(by?: (one: T) => void, one?: T): void;
+declare function show(cart: Cart): void;
+perhaps(show, { ~total: 1 });
+##### a key in a list that is spread, for a type parameter
+lists all files
+loads the project
+interface Cart { ^total: number; }
+declare function bound<T extends Cart>(all: T[]): void;
+declare const is_full: boolean;
+bound([...(is_full ? [{ ~total: 1 }] : [])]);
+##### a key of an object beside one of another type
+interface Cart { ^total: number; tax?: number; }
+interface Order { ^total: number; sent: boolean; }
+declare const is_full: boolean, order: Order;
+declare function same<T>(one: T): T;
+const all: Cart | Order = same(is_full ? order : { ~total: 1 });
+##### a key that a function makes for a list that is spread
+interface Cart { ^total: number; }
+declare function made<T>(make: () => T): T[];
+const all: Cart[] = [...made(() => ({ ~total: 1 }))];
+##### the same inside of a switch
+interface Cart { ^total: number; }
+declare const kind: string;
+declare function made<T>(make: () => T): T[];
+switch (kind) { case "a": { const all: Cart[] = [...made(() => ({ ~total: 1 }))]; } }
+##### a key that can mean the same as the key of another object
+interface Cart { ^total: number; tax?: number; }
+interface Order { ^total: number; sent?: boolean; }
+declare const is_full: boolean, order: Order;
+declare function show(cart: Cart): void;
+declare function pick<T>(one: T, by: (one: T) => void, two: T | Order): void;
+pick({ total: 1 }, show, is_full ? { ~total: 2 } : order);
+##### a key that can mean the same as the keys of two other objects
+interface Cart { ^total: number; tax?: number; }
+interface Order { ^total: number; sent: boolean; }
+declare const first: boolean, second: boolean;
+declare function show(one: Cart | Order): void;
+declare function made<T>(make: () => T, by: (one: T) => void): void;
+made(() => (first ? { total: 1 } : second ? { total: 2, sent: true } : { ~total: 3 }), show);
+##### a key that a function makes for one of two types, and something else is missing for the second one
+interface Cart { ^total: number; tax?: number; }
+interface Order { ^total: number; sent: boolean; }
+declare function state<T>(one: T): { get(): T };
+const one: { get(): Cart | Order } = state({ ~total: 1 });
+##### a key that a function beside it takes, and next to it a key of another object
+interface Cart { ^total: number; tax?: number; }
+interface Order { total: number; sent?: boolean; }
+declare function show(cart: Cart): void;
+declare function pick<T>(one: T, by: (one: T) => void, two: T | Order): void;
+pick({ ~total: 1 }, show, { total: 2, sent: true });
+##### a key beside one of which a function asks something
+searches all files
+loads the library
+interface Cart { total: number; }
+declare function show(cart: Cart): void;
+declare function asking<T>(one: T, by: (one: T) => void): T;
+declare function either<A, B>(one: A, two: A | B): void;
+either({ ^~total: 1 }, asking({ total: 2 }, show));
+##### a key that one function makes for the next one
+searches all files
+loads the library
+interface Cart { total: number; }
+declare const soon: Promise<Cart>;
+soon.then((cart) => ({ ^~total: cart.total }));
+##### a key for a bound that is a condition, and a function beside it takes it
+open: Undecided: the compiler does not say if anything else declares this key
+lists all files
+loads the project
+interface Cart { ^total: number; }
+declare function show(cart: Cart): void;
+declare function bound<T, U extends T extends string ? Cart : never>(one: T, two: U, by: (two: U) => void): void;
+bound("one", { ~total: 1 }, show);
+##### a key that a function takes whatever it is, inside of a switch
+searches all files
+loads the library
+declare const kind: string;
+declare function some<T>(one: T): void;
+switch (kind) { case "a": some({ ^~total: 1 }); }
+##### a key for what a function beside it takes, and a part of that comes from a package that is not installed
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import type { Kit } from "kit";
+interface Cart { total: number; }
+declare function show(cart: Pick<Kit & Cart, "total">): void;
+declare function run<T>(one: T, by: (one: T) => void): void;
+run({ ^~total: 1 }, show);
+##### a key that can mean the same as one for which a part comes from a package that is not installed
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import type { Kit } from "kit";
+interface Cart { total: number; tax?: number; }
+interface Order { ^total: number; sent?: boolean; }
+declare const is_full: boolean, order: Order;
+declare function show(cart: Pick<Kit & Cart, "total">): void;
+declare function pick<T>(one: T, by: (one: T) => void, two: T | Order): void;
+pick({ total: 1 }, show, is_full ? { ~total: 2 } : order);
+##### a key for a type with a name, and only another file says which declaration it has
+searches all files
+=== a.ts
+import { props } from "./make";
+import type { Props } from "./props";
+export const all: Props = props({ ~total: 1 });
+=== base.ts
+export interface Base { rich: true }
+=== make.ts
+export declare function props<T>(cart: T): { cart: T };
+=== props.ts
+import type { Base } from "./base";
+interface Register extends Base {}
+export interface Props { cart: Register extends { rich: true } ? { ^total: number } : { total: number }; }
+##### a type that two files declare in the same module
+lists all files
+loads the project
+declare module "kit" { export interface ^~Shelf { width: number } }
+=== b.d.ts
+declare module "kit" { export interface ^Shelf { height: number } }
+##### a type in a module to which a file adds something
+lists all files
+loads the project
+export {}; declare module "./b" { interface ^~Shelf { width: number } }
+=== b.ts
+export class ^Shelf { first = 1; }
+##### a type that stands in what a file adds to a module
+import type { Cart } from "./cart"; declare module "./b" { interface Shelf { cart: ~Cart } }
+=== b.ts
+export class Shelf { first = 1; }
+=== cart.ts
+export interface ^Cart { total: number }
+##### a member of a type in a module to which a file adds something, by an alias
+lists all files
+loads the project
+=== a.ts
+export {}; declare module "$near/shelf" { interface Shelf { ^~width: number } }
+=== tsconfig.json
+{ "compilerOptions": { "types": [], "paths": { "$near/*": ["./src/*"] } } }
+=== src/shelf.ts
+export interface Shelf { ^width: number }

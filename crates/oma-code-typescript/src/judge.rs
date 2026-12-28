@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
-use crate::doubt::{Doubts, is_element, is_function, is_of_element, unknown};
+use crate::doubt::{Doubts, is_element, is_of_element, unknown};
 use crate::filled::Filled;
 use crate::graph::{Graph, is_script};
 use crate::inferred::is_beside;
@@ -1632,48 +1632,16 @@ impl<'q> Judge<'q> {
             }
         }
         let verdict = match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed)? => match self.is_next(file, object)? {
-                true => Verdict::Other,
-                false => LOOSE,
-            },
+            Proposed::By(proposed) if self.is_it(&proposed)? => {
+                match self.checker.is_next(file, object)? {
+                    true => Verdict::Other,
+                    false => LOOSE,
+                }
+            }
             Proposed::Unknown if fits.is_empty() || is_unsaid => Verdict::Undecided(UNSAID),
             _ => Verdict::Other,
         };
         Ok(verdict.unsaid(is_unsaid))
-    }
-
-    /// Does a function make this object for the next one, as in `load().then((cart) => ({ total: cart.sum }))`? For the
-    /// `R` in `then<R = Cart>` the compiler proposes a `Cart`, but whatever the function gives back stands for it. So
-    /// what the promise had before says nothing about the object.
-    fn is_next(&self, file: &File, object: Node) -> Reply<bool> {
-        let through = [
-            Kind::ARRAY_LITERAL_EXPRESSION,
-            Kind::BINARY_EXPRESSION,
-            Kind::CONDITIONAL_EXPRESSION,
-            Kind::OBJECT_LITERAL_EXPRESSION,
-            Kind::PARENTHESIZED_EXPRESSION,
-            Kind::PROPERTY_ASSIGNMENT,
-        ];
-        let mut above = object.above();
-        let outer = above.find(|outer| !through.contains(&outer.kind()));
-        let function = match outer.map(Node::kind) {
-            Some(Kind::ARROW_FUNCTION) => outer,
-            Some(Kind::RETURN_STATEMENT) => above.find(|outer| is_function(*outer)),
-            _ => None,
-        };
-        let Some(call) = function.map(Node::parent) else {
-            return Ok(false);
-        };
-        let called = call.child(Part::Expression);
-        let is_then = call.kind() == Kind::CALL_EXPRESSION
-            && called.kind() == Kind::PROPERTY_ACCESS_EXPRESSION
-            && ["then", "catch"].contains(&&*called.child(Part::Name).text());
-        if !is_then {
-            return Ok(false);
-        }
-        let called = self.checker.called_at(file, call)?;
-        let declared = called.and_then(|called| called.declaration);
-        Ok(declared.is_some_and(|one| self.checker.is_built_in(one.file())))
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and

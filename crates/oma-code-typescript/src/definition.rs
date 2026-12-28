@@ -45,10 +45,10 @@ use crate::program::{Came, Checker, Compiler, File, Handle, Level, Project, Repl
 use crate::reach::Tour;
 use crate::role::{Role, is_import_path};
 use crate::tree::{Node, Tree};
-use crate::walk::{Behind, Lack, Ordered, Shared, Walk, holds_for_everyone};
-use crate::ways::{Followed, Ways};
+use crate::walk::{Behind, GROWING, Lack, Ordered, Shared, Walk, holds_for_everyone};
+use crate::ways::{Followed, Import, Ways};
 use leads::{Doubt, Instead, Lead, Meaning, NO_NAME};
-use made::{Unseen, Unseens};
+use made::Unseens;
 use place::Places;
 
 /// So many places are looked at together. Each has a project of its own, and these take memory.
@@ -368,7 +368,13 @@ impl<'q> Search<'q> {
             {
                 return Ok(step);
             }
-            return Ok(match said.needs_order || !said.modules.is_empty() {
+            // Nothing has to import the others of which the compiler makes one with this.
+            let is_here = |found: &Declaration| found.path == Location::Project(one.file.clone());
+            let added = added_to(&self.disk.full(&one.file), name);
+            let added = added.filter(|_| said.declared.iter().any(is_here));
+            self.ways.extend(&mut one.project, added.iter());
+            let is_part = added.is_some() || !said.modules.is_empty();
+            return Ok(match said.needs_order || is_part {
                 true => Step::Whole,
                 false => Step::Done(said),
             });
@@ -611,6 +617,10 @@ impl<'q> Search<'q> {
         if meaning.doubt.is_none() {
             meaning.doubt = lead.doubt(&meaning.instead)?;
         }
+        if meaning.doubt.is_none() && meaning.is_unseen(lead.checker, behind, is_last) {
+            // `run({ total: 1 }, show)`: a part of what `show` takes is missing.
+            meaning.doubt = Some(Doubt::new(Why::Missing, UNSEEN));
+        }
         let is_final = match &meaning.doubt {
             Some(doubt) => doubt.is_none() || is_all_there && doubt.is_final,
             None => is_all_there && !(lead.can_grow(behind)? && self.is_added(lead)),
@@ -646,9 +656,7 @@ impl<'q> Search<'q> {
         if behind.is_chosen {
             meaning.doubt = Some(chosen(lead, behind));
         }
-        let is_unseen =
-            |unseen: Unseen| !unseen.is_mild() || behind.has_more(lead.checker, is_last);
-        if meaning.unseen.is_some_and(is_unseen) {
+        if meaning.is_unseen(lead.checker, behind, is_last) {
             meaning.doubt = Some(Doubt::new(Why::Missing, UNSEEN));
             // Without the package the whole project does not know more.
             return Ok(self.is_absent(lead.file, behind));
@@ -890,6 +898,16 @@ fn one_of_each<'d>(checker: Checker, declared: &'d [Handle]) -> Reply<Vec<&'d Ha
         found.push(first);
     }
     Ok(found)
+}
+
+/// What a name in `declare module "./shelf" { interface Shelf { … } }` belongs to. That file can declare more of the shelf, and
+/// others can add to it, too.
+fn added_to(file: &str, name: Node) -> Option<Import> {
+    let module = name.named_module()?;
+    let own = name.above().find(|outer| outer.parent().parent() == module);
+    let own = own.filter(|own| GROWING.contains(&own.kind()))?;
+    let path = module.child(Part::Name).text();
+    Some(Import::new(file, &path, &own.child(Part::Name).text()))
 }
 
 /// The import paths of which files of the repository say at these places what they mean. `places`: in their order.

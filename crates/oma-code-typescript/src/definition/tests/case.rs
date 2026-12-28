@@ -321,7 +321,7 @@ impl Case {
         (self.line.chars().take(at).collect(), behind.collect())
     }
 
-    fn is_comment(&self) -> bool {
+    pub fn is_comment(&self) -> bool {
         self.around().0.contains("//")
     }
 

@@ -513,6 +513,40 @@ impl Checker<'_> {
         Ok((fit, others))
     }
 
+    /// Does a function make this object for the next one, as in `load().then((cart) => ({ total: cart.sum }))`? For the
+    /// `R` in `then<R = Cart>` the compiler proposes a `Cart`, but whatever the function gives back stands for it. So
+    /// what the promise had before says nothing about the object.
+    pub fn is_next(&self, file: &File, object: Node) -> Reply<bool> {
+        let through = [
+            Kind::ARRAY_LITERAL_EXPRESSION,
+            Kind::BINARY_EXPRESSION,
+            Kind::CONDITIONAL_EXPRESSION,
+            Kind::OBJECT_LITERAL_EXPRESSION,
+            Kind::PARENTHESIZED_EXPRESSION,
+            Kind::PROPERTY_ASSIGNMENT,
+        ];
+        let mut above = object.above();
+        let outer = above.find(|outer| !through.contains(&outer.kind()));
+        let function = match outer.map(Node::kind) {
+            Some(Kind::ARROW_FUNCTION) => outer,
+            Some(Kind::RETURN_STATEMENT) => above.find(|outer| is_function(*outer)),
+            _ => None,
+        };
+        let Some(call) = function.map(Node::parent) else {
+            return Ok(false);
+        };
+        let called = call.child(Part::Expression);
+        let is_then = call.kind() == Kind::CALL_EXPRESSION
+            && called.kind() == Kind::PROPERTY_ACCESS_EXPRESSION
+            && ["then", "catch"].contains(&&*called.child(Part::Name).text());
+        if !is_then {
+            return Ok(false);
+        }
+        let called = self.called_at(file, call)?;
+        let declared = called.and_then(|called| called.declaration);
+        Ok(declared.is_some_and(|one| self.is_built_in(one.file())))
+    }
+
     /// What a function gives back.
     pub fn given_back(&self, function: &Type) -> Reply<Option<Type>> {
         match self.signatures(function, false)?.first() {
