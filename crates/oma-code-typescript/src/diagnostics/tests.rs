@@ -588,6 +588,37 @@ fn a_file_that_nobody_has() {
 }
 
 #[test]
+fn the_outermost_package_in_each_scope() {
+    let file = "/repo/apps/shop/src/cart.ts";
+    let asks = |at: &str| matches!(at, "/repo" | "/repo/apps/shop" | "/repo/apps/shop/src");
+    for (root, manifest) in [
+        ("/repo", "package.json"),
+        ("/repo/apps", "shop/package.json"),
+        ("/repo/apps/shop", "package.json"),
+    ] {
+        let open = missing_packages(root, file, false, asks).unwrap();
+        assert_eq!(open.path.as_str(), manifest);
+        assert_eq!(open.why, Why::Missing);
+    }
+}
+
+#[test]
+fn a_dependency_outside_the_project_does_not_count() {
+    let file = "C:/repo/shop/cart.ts";
+    let asks = |at: &str| {
+        assert_eq!(at, "C:/repo/shop");
+        false
+    };
+    assert!(missing_packages("C:/repo/shop", file, false, asks).is_none());
+}
+
+#[test]
+fn installed_packages_need_no_warning() {
+    let file = "/repo/shop/src/cart.ts";
+    assert!(missing_packages("/repo/shop", file, true, |_| true).is_none());
+}
+
+#[test]
 fn what_nobody_can_know() {
     let import = "import { kit } from 'kit';\nkit();\n";
     let project = Folder::new(&[
