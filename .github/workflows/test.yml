@@ -179,7 +179,8 @@ jobs:
           bun run --cwd cli test agentmemory-service.test schtasks.test
           schedule/port.test test-filter-run.test events.atomic-write.test
           state/events.test __tests__/install-ps1.test.ts find-executable.test
-          agentmemory-auth.test hook-wrapper-check.test doctor/doctor.test
+          agentmemory-auth.test io/hub-win32.test state/hub-sync.test
+          hook-wrapper-check.test doctor/doctor.test
           doctor/profile.test agentmemory-isolation.test
           platform/workflow-symlinks.test platform/old-host-entries.test
           platform/workflow-dependencies.test

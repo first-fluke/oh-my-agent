@@ -1,6 +1,7 @@
 import { recordRecallTelemetry } from "../../.agents/hooks/core/agentmemory-client.js";
 import { withMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
 import type { SemanticMemoryProviderName } from "../utils/providers.js";
+import { openHub } from "./hub-hooks.js";
 
 /**
  * Async-local injection isolates concurrent hook invocations without changing
@@ -37,7 +38,15 @@ export function withSelectedHookMemory<T>(
         const { resolveHandoffScope } = await import("./handoff-scope.js");
         const scope = resolveHandoffScope(projectDir, stream);
         const { lookupLocalHandoff } = await import("./handoff-recall.js");
-        return { scope, read: () => lookupLocalHandoff(projectDir, scope) };
+        const hub = await openHub(projectDir, scope);
+        hub?.schedule();
+        return {
+          scope,
+          read: () => {
+            const view = lookupLocalHandoff(projectDir, scope);
+            return !hub || view.closed ? view : { ...view, shared: hub.read() };
+          },
+        };
       },
       async emit(sid, event) {
         const adapter = await memory().catch(() => undefined);

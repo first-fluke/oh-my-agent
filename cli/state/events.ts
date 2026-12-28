@@ -7,6 +7,7 @@ import {
 import type { MemoryProvider } from "../types/memory.js";
 import { indexHandoff } from "./handoff-projection.js";
 import { resolveHandoffScope } from "./handoff-scope.js";
+import { openHub } from "./hub-hooks.js";
 import {
   deliverPreparedMemory,
   type PreparedMemoryDelivery,
@@ -62,13 +63,22 @@ export async function emitEventWithMemory(
   // Coalesced captures decide whether to append while holding the session lock.
   const coalesce =
     event.kind === "work.checkpoint" || event.kind === "attempt.failed";
+  const hub =
+    curated && handoff ? await openHub(projectDir, handoff) : undefined;
+  let queued = false;
   if (!coalesce) prepare();
   const committed = emitEvent(
     projectDir,
     sid,
     normalized,
-    coalesce ? prepare : undefined,
+    coalesce || hub
+      ? (row) => {
+          if (coalesce) prepare();
+          queued = hub?.prepare(row) ?? false;
+        }
+      : undefined,
   );
+  if (queued) hub?.schedule(true);
   if (curated) {
     try {
       indexHandoff(committed);

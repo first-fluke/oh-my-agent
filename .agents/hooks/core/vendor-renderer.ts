@@ -2,6 +2,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { HANDOFF_KINDS, type HandoffScope } from "./event-contract.ts";
 import { redactHandoffText } from "./inject-log.ts";
+import type { SharedEvidence } from "./memory-adapter.ts";
 import { isValidSid } from "./session-storage.ts";
 import type { OmaEvent } from "./state-core.ts";
 import type { Vendor } from "./types.ts";
@@ -177,6 +178,7 @@ interface HandoffCardInput {
   ownSid?: string;
   priorSid?: string;
   events: OmaEvent[];
+  shared?: SharedEvidence[];
   facts: MemoryFact[];
   scope?: HandoffScope;
   nowMs?: number;
@@ -208,7 +210,7 @@ function age(ts: string, now: number): string {
   return `${Math.floor(minutes / 1440)}d`;
 }
 
-function details(event: OmaEvent): string {
+function details(event: Pick<OmaEvent, "kind" | "payload">): string {
   const p = event.payload ?? {};
   const field = (key: string, bytes: number) =>
     `${key} ${quote(p[key], bytes)}`;
@@ -278,6 +280,20 @@ export function renderHandoffCard(input: HandoffCardInput): string {
     ) {
       previous = provenance;
       seen.add(id);
+    }
+  }
+  for (const event of input.shared?.slice(0, MAX_RECENT_EVENTS) ?? []) {
+    if (!HANDOFF_KINDS.has(event.kind)) continue;
+    const id = `hub/${event.writer}/${event.kind}`;
+    if (seen.has(id)) continue;
+    const provenance = `> hub writer ${quote(event.writer.slice(0, 12), 12)}`;
+    if (
+      append(
+        `${previous === provenance ? "" : `${provenance}\n`}> age ${age(event.ts, nowMs)} ${event.kind} ${details(event)}`,
+      )
+    ) {
+      seen.add(id);
+      previous = provenance;
     }
   }
   let count = 0;

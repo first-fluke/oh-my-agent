@@ -78,7 +78,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent board`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent restore`, `agent spawn`, `agent status`, `agent batch`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
-| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
+| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory hub`, `memory hub scope`, `memory hub sync`, `memory hub serve`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
@@ -1910,6 +1910,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 `memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi. Khi dọn session, `memory gc` cũng xóa các bản sao tệp bàn giao và ảnh chụp cây làm việc chỉ được tham chiếu bởi các lượt chạy thuộc session đã xóa (`prunedRunFiles` trong JSON); bản thân các run record vẫn được giữ lại.
 
 `memory keys` cấu hình kết nối Honcho hoặc credential cho embedding; `--dry-run` xem trước các đích đến mà không đọc hay ghi key. `memory setup` chuẩn bị một AgentMemory endpoint và có thể tùy chọn `--install` hoặc `--start` nó. `memory daemon` và `memory service` quản lý tiến trình cục bộ hoặc việc tích hợp OS service. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` và `memory gc` là các thao tác bảo trì; hãy kiểm tra đầu ra JSON hoặc dry-run của chúng trước khi áp dụng. Bản sao lưu chép `~/.agentmemory` và, nếu AgentMemory giữ kho dữ liệu ở thư mục khác, cả thư mục đó dưới tên `data-dir/`.
+
+Tính năng [tiếp tục công việc trên thiết bị khác](https://github.com/first-fluke/oh-my-agent/blob/main/docs/memory-hub.md) mặc định tắt. Hãy lưu thông tin xác thực của từng thiết bị bên ngoài kho mã. `oma memory hub scope --namespace <id>` cho phép xem trước liên kết với bản checkout hiện tại, nhánh chính xác và giá trị `OMA_HANDOFF_WORK` nếu có. Trên máy chủ cổng kết nối, chạy `oma memory hub serve` phía sau proxy HTTPS riêng của tailnet. Cổng chỉ lắng nghe trên giao diện loopback. Trước khi mở CLI của nhà cung cấp khác, chạy `oma memory hub sync` để trao đổi các bản tóm tắt đã loại bỏ thông tin nhạy cảm và lưu vào bộ nhớ đệm cục bộ để tham khảo.
 
 ## Quản lý skill
 

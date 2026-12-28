@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { recallFacts, recordRecallTelemetry } from "./agentmemory-client.ts";
 import { redactSecrets, writeInjectLog } from "./inject-log.ts";
-import { currentMemoryAdapter } from "./memory-adapter.ts";
+import { currentMemoryAdapter, type SharedEvidence } from "./memory-adapter.ts";
 import {
   getActiveSid,
   type OmaEvent,
@@ -164,18 +164,20 @@ export async function onBoundary(
   // Resolve authoritative context before looking at the prompt. An unhealthy
   // index cannot authorize remote fallback for potentially closed work.
   let events: OmaEvent[] = [];
+  let shared: SharedEvidence[] = [];
   let skipSearch = alreadyShown || (!!adapter?.local && !local);
   if (local && !alreadyShown) {
     try {
       const view = local.read();
       events = view.events;
+      if (!view.closed) shared = view.shared ?? [];
       skipSearch = view.closed || view.staleHead;
     } catch {
       skipSearch = true;
     }
   }
   const legacy =
-    !events.length && !skipSearch
+    !events.length && !shared.length && !skipSearch
       ? legacyReference(projectDir, idx, ownSid)
       : undefined;
   const priorSid = events.find((event) => event.sid !== ownSid)?.sid ?? legacy;
@@ -193,6 +195,7 @@ export async function onBoundary(
     ownSid,
     priorSid,
     events,
+    shared,
     facts,
     scope,
     onFactsRendered: (count) => {

@@ -239,6 +239,12 @@ with a target of 500 and a ceiling of 800. After rendering, the project
 index records the host, vendor session, work and compaction generation as
 opaque keys and counters. Empty startup leaves the first prompt eligible.
 
+The optional [private handoff gateway](../../docs/memory-hub.md) adds a
+separate user-approved binding for the exact work and branch. A detached
+client replicates only bounded summaries of new committed events. Its cache
+has no session IDs and never participates in workflow verification. The
+local profile, event schema and semantic provider destination stay unchanged.
+
 ## Event Kinds
 
 ### `work.checkpoint`

@@ -1,4 +1,7 @@
 import type { Command } from "commander";
+import { serveHub } from "../../io/hub-gateway.js";
+import { syncHub } from "../../state/hub-sync.js";
+import { previewHubBinding } from "../../state/hub-target.js";
 import type {
   MemoryGcOptions,
   MemoryMaintainOptions,
@@ -8,6 +11,7 @@ import {
   resolveJsonMode,
   runAction,
 } from "../../utils/cli-framework.js";
+import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { registerHonchoKeys } from "./honcho-keys.js";
 import {
   initMemory,
@@ -138,6 +142,60 @@ export function registerMemory(program: Command): void {
       .option("--dry-run", "Inspect retry queue without modifying it"),
     printMemoryRetryDrain,
   );
+
+  const hub = program
+    .command("memory:hub")
+    .description("Share selected handoff summaries between trusted devices");
+  jsonAction(
+    hub
+      .command("scope")
+      .description("Preview an exact local binding and its shared work scope")
+      .requiredOption(
+        "--namespace <id>",
+        "Shared profile identifier (32 lowercase hex digits)",
+      ),
+    (_json, options: { namespace: string }) => {
+      console.log(
+        JSON.stringify(
+          previewHubBinding(resolveProjectRoot(), options.namespace),
+          null,
+          2,
+        ),
+      );
+    },
+  );
+  jsonAction(
+    hub
+      .command("sync")
+      .description("Exchange queued summaries and refresh the advisory cache")
+      .option(
+        "--target <id>",
+        "Require the original destination of a detached drain",
+      )
+      .option("--recover", "Retry after repairing credentials or connectivity")
+      .option(
+        "--confirm-close <revision>",
+        "Confirm a pending close at the reviewed work revision",
+      ),
+    async (
+      json,
+      options: { target?: string; recover?: boolean; confirmClose?: string },
+    ) => {
+      const result = await syncHub(resolveProjectRoot(), options);
+      console.log(
+        json
+          ? JSON.stringify(result)
+          : Object.entries(result)
+              .map(([key, value]) => `${key}=${value}`)
+              .join(" "),
+      );
+      if (!["synced", "closed"].includes(result.status)) process.exitCode = 1;
+    },
+  );
+  hub
+    .command("serve")
+    .description("Run the private handoff gateway on loopback")
+    .action(runAction(serveHub));
 
   jsonAction(
     program
