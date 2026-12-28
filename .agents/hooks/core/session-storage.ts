@@ -241,3 +241,28 @@ export function listSessionIds(projectDir: string): string[] {
   }
   return [...ids];
 }
+
+/** Cross-project indexes can reference only owned HOME sessions, never repo-local lookalikes. */
+export function ownedSessionContext(sid: string): SessionContext | null {
+  if (!isValidSid(sid)) return null;
+  const dir = join(sessionsDir(), sid);
+  const context = readContext(dir);
+  if (
+    context?.schemaVersion !== 1 ||
+    context.profile !== profileSlot() ||
+    typeof context.projectDir !== "string"
+  )
+    return null;
+  const owner = projectIdentity(context.projectDir);
+  if (
+    owner.projectDir !== context.projectDir ||
+    owner.projectId !== context.projectId ||
+    sessionDir(context.projectDir, sid) !== dir
+  )
+    return null;
+  return context;
+}
+
+export function profileSessionIds(): string[] {
+  return sessionFolders(sessionsDir());
+}

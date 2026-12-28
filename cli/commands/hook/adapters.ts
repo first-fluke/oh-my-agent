@@ -262,6 +262,19 @@ export function normalizeInput(
       };
     }
     case "stop": {
+      // Some hosts report a child as Stop with parent metadata. It must
+      // neither run the parent's completion gate nor checkpoint its work.
+      if (
+        payload.agent_id ||
+        payload.agentId ||
+        payload.parent_session_id ||
+        payload.parentSessionId ||
+        payload.parent_agent_id ||
+        payload.parentAgentId ||
+        payload.subagent_type ||
+        payload.subagentType
+      )
+        return null;
       if (vendor === "antigravity" && isAgyNonBlockingStopReason(payload)) {
         return null;
       }

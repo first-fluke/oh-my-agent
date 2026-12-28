@@ -1,4 +1,5 @@
 import { observeWithTimeout } from "./agentmemory-client.ts";
+import { currentMemoryAdapter } from "./memory-adapter.ts";
 import {
   emitEvent as appendEvent,
   type OmaEvent,
@@ -11,6 +12,10 @@ export async function emitEvent(
   sid: string,
   event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
 ): Promise<OmaEvent> {
+  const adapter = currentMemoryAdapter();
+  if (adapter?.emit && SEMANTIC_EVENT_KINDS.has(event.kind))
+    return adapter.emit(sid, event);
+  // Standalone core and older adapters have no delivery outbox.
   const enriched = appendEvent(projectDir, sid, event);
   if (SEMANTIC_EVENT_KINDS.has(enriched.kind)) {
     await observeWithTimeout({

@@ -12,7 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { validateEventPayload } from "./event-contract.ts";
+import {
+  HANDOFF_KINDS,
+  type HandoffScope,
+  isHandoffScope,
+  validateEventPayload,
+} from "./event-contract.ts";
 import {
   ensureProfile,
   ensureSessionStorage,
@@ -31,16 +36,17 @@ export * from "./session-storage.ts";
 export const INDEX_SCHEMA_VERSION = 1;
 
 export const SEMANTIC_EVENT_KINDS = new Set([
+  ...HANDOFF_KINDS,
   "workflow.phase",
   "gate.passed",
   "gate.failed",
-  "blocker.raised",
   "session.ended",
-  "decision.made",
   "decision.missing",
 ]);
 
 export type EventKind =
+  | "work.checkpoint"
+  | "attempt.failed"
   | "boundary"
   | "session.created"
   | "workflow.phase"
@@ -74,6 +80,7 @@ export interface OmaEvent {
   vendorSid?: string;
   parentEventId?: string;
   causalityKey?: string;
+  handoff?: HandoffScope;
   payload?: Record<string, unknown>;
 }
 
@@ -303,9 +310,10 @@ export function emitEvent(
   projectDir: string,
   sid: string,
   event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
+  beforeAppend?: (event: OmaEvent) => void,
 ): OmaEvent {
   const enriched = withSessionWriteLock(projectDir, sid, () =>
-    appendEvent(projectDir, sid, event),
+    appendEvent(projectDir, sid, event, beforeAppend),
   );
   // Migration acquires index before session. Release the session lock before
   // updating the index so a concurrent migration can finish its path switch.
@@ -323,7 +331,10 @@ function appendEvent(
   projectDir: string,
   sid: string,
   event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
+  beforeAppend?: (event: OmaEvent) => void,
 ): OmaEvent {
+  if (event.handoff !== undefined && !isHandoffScope(event.handoff))
+    throw new Error("Invalid handoff scope");
   const payloadIssues = validateEventPayload(event.kind, event.payload);
   if (payloadIssues.length) {
     throw new Error(
@@ -340,8 +351,36 @@ function appendEvent(
     vendorSid: event.vendorSid,
     parentEventId: event.parentEventId,
     causalityKey: event.causalityKey,
+    handoff: event.handoff,
     payload: event.payload,
   };
+  if (
+    event.handoff &&
+    event.causalityKey &&
+    (event.kind === "work.checkpoint" || event.kind === "attempt.failed")
+  ) {
+    const scope = event.handoff;
+    const events = readEvents(projectDir, sid);
+    if (
+      events.some(
+        (candidate) =>
+          candidate.sid === sid && candidate.kind === "session.ended",
+      )
+    )
+      throw new Error("Cannot checkpoint an ended session");
+    const prior = events.findLast(
+      (candidate) =>
+        candidate.sid === sid &&
+        candidate.kind === event.kind &&
+        candidate.handoff?.repo === scope.repo &&
+        candidate.handoff.profile === scope.profile &&
+        candidate.handoff.work === scope.work &&
+        candidate.handoff.branch === scope.branch &&
+        candidate.handoff.writer === scope.writer,
+    );
+    if (prior?.causalityKey === event.causalityKey) return prior;
+  }
+  beforeAppend?.(enriched);
   const path = eventsPath(projectDir, sid);
   try {
     ensureSessionStorage(projectDir, sid);

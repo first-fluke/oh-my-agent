@@ -1,7 +1,4 @@
-import {
-  type HookMemoryAdapter,
-  withMemoryAdapter,
-} from "../../.agents/hooks/core/memory-adapter.js";
+import { withMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
 import type { SemanticMemoryProviderName } from "../utils/providers.js";
 
 /**
@@ -15,7 +12,7 @@ export function withSelectedHookMemory<T>(
   run: () => T,
   select?: () => Promise<SemanticMemoryProviderName>,
 ): T {
-  let opened: Promise<HookMemoryAdapter> | undefined;
+  let opened: ReturnType<typeof open> | undefined;
   const open = async () => {
     const { openHookMemory } = await import("./hook-memory-provider.js");
     return openHookMemory(projectDir, await select?.());
@@ -26,6 +23,15 @@ export function withSelectedHookMemory<T>(
   };
   return withMemoryAdapter(
     {
+      async emit(sid, event) {
+        const adapter = await memory().catch(() => undefined);
+        if (adapter) return adapter.emit(sid, event);
+        // Selection failed before append. Preserve L1 and fail closed on export.
+        const { emitEvent } = await import(
+          "../../.agents/hooks/core/state-core.ts"
+        );
+        return emitEvent(projectDir, sid, event);
+      },
       recall: async (...args) => (await memory()).recall(...args),
       observe: async (payload) => (await memory()).observe(payload),
     },

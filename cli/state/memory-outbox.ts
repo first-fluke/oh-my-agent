@@ -19,6 +19,7 @@ import {
   readEvents,
 } from "../../.agents/hooks/core/state-core.ts";
 import type { MemoryDeliveryTarget } from "../types/memory.js";
+import { projectHandoff } from "./handoff-projection.js";
 import {
   isMemoryDeliveryTarget,
   memoryDeliveryTargetKey,
@@ -31,7 +32,8 @@ import {
 import { runtimeStateDir } from "./project-runtime.js";
 
 interface MemoryDeliveryIntent {
-  version: 1;
+  version: 1 | 2;
+  sourceHash?: string;
   event: OmaEvent;
   delivery: MemoryRetryDelivery;
   target: MemoryDeliveryTarget;
@@ -78,7 +80,17 @@ export function writeMemoryDeliveryIntent(
     )
     .digest("hex");
   const path = join(directory, `${key}.json`);
-  const record: MemoryDeliveryIntent = { version: 1, event, delivery, target };
+  const projection =
+    target.provider === "agentmemory" ? projectHandoff(event) : null;
+  const record: MemoryDeliveryIntent = projection
+    ? {
+        version: 2,
+        event: projection,
+        sourceHash: createHash("sha256").update(canonical(event)).digest("hex"),
+        delivery,
+        target,
+      }
+    : { version: 1, event, delivery, target };
   if (existsSync(path)) {
     if (canonical(JSON.parse(readFileSync(path, "utf8"))) !== canonical(record))
       throw new Error("Conflicting memory delivery intent for the same event");
@@ -104,6 +116,7 @@ export function writeMemoryDeliveryIntent(
         );
     }
     // Ensure a process exit after L1 append cannot lose the preceding intent.
+    if (process.platform === "win32") return path; // Windows cannot open directories for fsync.
     const directoryFd = openSync(directory, "r");
     try {
       try {
@@ -139,7 +152,7 @@ export function reconcileMemoryDeliveryOutbox(projectDir: string): void {
         readFileSync(path, "utf8"),
       ) as MemoryDeliveryIntent;
       if (
-        record.version !== 1 ||
+        (record.version !== 1 && record.version !== 2) ||
         !isMemoryDeliveryTarget(record.target) ||
         !ownsTarget(projectDir, record.target) ||
         validateEventEnvelope(record.event).length ||
@@ -153,14 +166,25 @@ export function reconcileMemoryDeliveryOutbox(projectDir: string): void {
         sessionEvents = readEvents(projectDir, event.sid);
         events.set(event.sid, sessionEvents);
       }
-      if (
-        !sessionEvents.some(
-          (candidate) => canonical(candidate) === canonical(event),
-        )
-      )
-        continue;
+      const committed = sessionEvents.find(
+        (candidate) =>
+          candidate.sid === event.sid &&
+          candidate.eventId === event.eventId &&
+          (record.version === 1
+            ? canonical(candidate) === canonical(event)
+            : target.provider === "agentmemory" &&
+              createHash("sha256")
+                .update(canonical(candidate))
+                .digest("hex") === record.sourceHash &&
+              canonical(projectHandoff(candidate)) === canonical(event)),
+      );
+      if (!committed) continue;
+      const queued =
+        target.provider === "agentmemory"
+          ? (projectHandoff(committed) ?? event)
+          : event;
       if (!hasMemoryRetryEvent(projectDir, event, target))
-        enqueueMemoryRetry(projectDir, event, delivery, target);
+        enqueueMemoryRetry(projectDir, queued, delivery, target);
       // Queue append was fsynced, including already ACKed records after a crash.
       unlinkSync(path);
     } catch (error) {

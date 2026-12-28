@@ -7,11 +7,14 @@ export function resolveOmaInvocation(
   command: string;
   prefixArgs: string[];
 } {
+  // The hook bundle only handles host events. Its adjacent full CLI also
+  // handles background jobs such as memory retry drain.
+  const script = entry?.replace(/(^|[\\/])cli-hook\.(js|ts)$/i, "$1cli.$2");
   if (
-    entry &&
-    /(?:^|[\\/])(?:cli\.ts|cli\.js|oma)(?:\.[cm]?[jt]s)?$/.test(entry)
+    script &&
+    /(?:^|[\\/])(?:cli\.ts|cli\.js|oma)(?:\.[cm]?[jt]s)?$/.test(script)
   ) {
-    return { command: execPath, prefixArgs: [entry] };
+    return { command: execPath, prefixArgs: [script] };
   }
   return { command: "oma", prefixArgs: [] };
 }

@@ -717,7 +717,7 @@ export async function recordSessionEnd(
 }
 
 /** The L1 sessions that the state files of this chat name, with their workflow. */
-function openSessions(
+export function openSessions(
   projectDir: string,
   sessionId: string,
 ): Map<string, string> {

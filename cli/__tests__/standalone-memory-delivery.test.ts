@@ -157,7 +157,7 @@ describe("installed standalone semantic delivery", () => {
   });
 
   for (const vendor of ["pi", "opencode", "kilo", "antigravity"] as const) {
-    it(`${vendor} writes one L1 event and a destination-bound HOME retry`, {
+    it(`${vendor} keeps a terminal event local when there is no changed work`, {
       skip: !execsShebangLauncher,
     }, () => {
       configure("agentmemory");
@@ -171,7 +171,7 @@ describe("installed standalone semantic delivery", () => {
       );
       expect(ended).toHaveLength(1);
       const path = retryObservePath(root);
-      const { projectId, projectDir } = projectIdentity(root);
+      const { projectId } = projectIdentity(root);
       expect(path).toBe(
         join(
           process.env.OMA_STATE_HOME as string,
@@ -180,21 +180,7 @@ describe("installed standalone semantic delivery", () => {
           "retry/observe.jsonl",
         ),
       );
-      const queue = readFileSync(path, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line));
-      const retries = queue.filter(
-        (item) => item.eventId === ended[0]?.eventId,
-      );
-      expect(retries).toHaveLength(1);
-      expect(retries[0].memoryTarget).toMatchObject({
-        provider: "agentmemory",
-        profile: "7",
-        projectId,
-        projectDir,
-        destination: { endpoint: "http://127.0.0.1:1" },
-      });
+      expect(existsSync(path)).toBe(false);
       expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
         false,
       );
@@ -252,12 +238,8 @@ describe("installed standalone semantic delivery", () => {
     expect(
       readEvents(root, sid).filter((event) => event.kind === "session.ended"),
     ).toHaveLength(1);
-    const [retry = ""] = readFileSync(retryObservePath(root), "utf8")
-      .trim()
-      .split("\n");
-    expect(JSON.parse(retry).memoryTarget.projectDir).toBe(
-      projectIdentity(root).projectDir,
-    );
+    expect(existsSync(retryObservePath(root))).toBe(false);
+    expect(existsSync(retryObservePath(elsewhere))).toBe(false);
   });
 
   it("enforces an Antigravity Stop without event fields", {
