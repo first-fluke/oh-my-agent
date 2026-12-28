@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` en `oma update` voeren deze migratie ook uit. Ze voegt deze verouderde locaties samen:
+`oma docs migrate` voegt bestanden uit de onderstaande oude locaties samen.
 
 <!-- oma-docs:ignore-start -->
 | Verouderde locatie | Bestemming |

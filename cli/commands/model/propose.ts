@@ -176,8 +176,7 @@ function findProposalConfig(startDir: string): string | null {
  * Append accepted model entries to the `models:` block of
  * `.agents/oma-config.yaml`, creating the block when the user has none.
  *
- * Writes go through {@link appendSectionEntries}, the append-only merge
- * migration 022 uses, so no key the user already wrote is ever rewritten.
+ * {@link appendSectionEntries} preserves existing entries.
  * Slugs already present in the `models:` block are reported as skipped.
  */
 export function writeProposalToFile(

@@ -550,7 +550,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       try {
         spinner.message("Copying files...");
 
-        // Run migrations (e.g. legacy config path rename)
         runMigrations(cwd, { vendors: migrationVendors });
 
         // The bulk copy leaves the user's settings files out; installConfigs

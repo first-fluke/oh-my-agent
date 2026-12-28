@@ -67,7 +67,7 @@ Chạy command từ project để chọn thư mục `.agents/` gần nhất. Fil
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
 ```
 
-Chạy `oma update` để chuyển cấu hình CUE cũ. OMA sao lưu file gốc và chuyển các thiết lập đã chỉnh sửa nếu có sẵn `cue`. Nếu chuyển đổi thất bại, OMA giữ lại file cũ. Hãy chuyển các thiết lập sang file YAML dùng chung hoặc cục bộ tương ứng.
+Chép thủ công các thiết lập từ cấu hình CUE cũ vào tệp YAML dùng chung hoặc cục bộ tương ứng.
 
 | Triệu chứng hoặc thông báo | Nguyên nhân | Cách sửa |
 |--------------------|-------|-----|

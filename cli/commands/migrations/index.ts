@@ -55,23 +55,8 @@ export interface MigrationRunStatus {
   deferred: MigrationFailure[];
 }
 
-import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
-// Pre-v22 non-vendor-scoped migrations (`001`–`005`, `008`, `010`, `012`–`014`,
-// `016`–`021`) were compressed into `000-legacy-epoch.ts`.
-// 006-gemini-cli-compat was removed with the Gemini CLI vendor.
-// `007`, `009`, `015`, `024`–`027` and `029` repaired old Serena launchers;
-// link replaces every one of them (see isOmaSerenaEntry).
-// `034`, `036`–`038` and `040`–`042` are rows of `043-remove-retired-files.ts`.
-import { migrateUnifyWorkflowSkills } from "./011-unify-workflow-skills.js";
-import { migrateUnifySkillConfigs } from "./022-unify-skill-configs.js";
-import { migrateCapabilitySkillNames } from "./023-capability-skill-names.js";
-import { migrateProfileSessions } from "./028-profile-sessions.js";
-import { migrateLegacyGeminiMcp } from "./030-legacy-gemini-mcp.js";
-import { migrateClaudeMdAgents } from "./031-claude-md-agents.js";
-import { migrateArtifactLayoutPaths } from "./032-artifact-layout.js";
-import { migrateConsolidateConfigKeys } from "./033-consolidate-config-keys.js";
-import { migrateRemoveMcpToolGroups } from "./035-remove-mcp-tool-groups.js";
-import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
+// v28 is the oldest supported upgrade. Keep 043 and its retired-file rows
+// so updates still remove files shipped by older releases.
 import { migrateRemoveRetiredFiles } from "./043-remove-retired-files.js";
 import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
 import { migrateRemoveSkillLab } from "./045-remove-skill-lab.js";
@@ -81,17 +66,6 @@ import { migrateJudgeRole } from "./048-judge-role.js";
 import { migrateLoginServiceRestart } from "./049-login-service-restart.js";
 
 const migrations: Migration[] = [
-  migrateLegacyEpoch,
-  migrateUnifyWorkflowSkills,
-  migrateUnifySkillConfigs,
-  migrateCapabilitySkillNames,
-  migrateProfileSessions,
-  migrateLegacyGeminiMcp,
-  migrateClaudeMdAgents,
-  migrateArtifactLayoutPaths,
-  migrateConsolidateConfigKeys,
-  migrateRemoveMcpToolGroups,
-  migrateRemoveCueConfig,
   migrateRemoveRetiredFiles,
   migrateStableNodeInJobs,
   migrateRemoveSkillLab,

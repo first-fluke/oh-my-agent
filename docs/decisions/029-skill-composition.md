@@ -38,22 +38,23 @@ oma-market
     └── output-laws.md / checklist.md: brief and evidence checks
 ```
 
-조사 절차와 기본 출력 계약은 upstream 스킬을 읽고 따른다. Python 엔진의 실행은 CLI 가지에 해당한다. 별도 에이전트로 dispatch하는 관계는 아니다. OMA는 의도 선택, 분석 틀, 결과 검증을 관리하며, 엔진은 현재 정의의 managed-latest 정책을 따른다.
+조사 절차와 기본 출력 계약은 upstream 스킬을 읽고 따른다. Python 엔진의 실행은 CLI 가지에 해당한다. 별도 에이전트로 dispatch하는 관계는 아니다. OMA는 의도 선택, 분석 틀, 결과 검증을 관리하며, `oma market update`는 사용자 동의를 받아 OMA가 검토한 버전을 설치한다.
 
 ## oma-search
 
-근거: [SKILL.md](../../skills/oma-search/SKILL.md), [실행 경로](../../skills/oma-search/resources/execution-protocol.md), [출처·근거 규약](../../skills/oma-search/resources/trust-registry.md), [provider 설정](../capability-providers.md).
+근거: [SKILL.md](../../skills/oma-search/SKILL.md), [실행 경로](../../skills/oma-search/resources/execution-protocol.md), [출처·근거 규약](../../skills/oma-search/resources/source-provenance.md), [provider 설정](../capability-providers.md).
 
 ```text
 oma-search
 ├── skills
 │   └── none delegated in the current scope
 ├── CLI
+│   ├── bun x ctx7 library / docs: Context7 documentation lookup
 │   ├── oma search providers / web: registered provider selection
 │   ├── oma search code / gh / glab: remote code
 │   └── oma search fetch: known-URL retrieval
 ├── MCP
-│   └── Context7: library resolution and documentation queries
+│   └── none declared
 ├── API / host
 │   ├── native runtime web search and page retrieval
 │   └── Brave Search / Exa Search: selected API provider
@@ -62,7 +63,7 @@ oma-search
 └── OMA-owned specs
     ├── intent-rules.md: route selection
     ├── execution-protocol.md: selected-channel invocation
-    └── trust-registry.md / checklist.md: provenance and inspected evidence
+    └── source-provenance.md: provenance and inspected evidence
 ```
 
 `docs`·`web`·`code`·`fetch`를 요청 목적과 입력에 따라 선택한다. 웹 검색은 설정된 native·Brave·Exa 중 하나를 사용하고, 알려진 URL 읽기는 별도로 실행한다. 로컬 코드는 설정된 코드 탐색 도구로 직접 넘긴다. 일반 결과는 출처·원문 확인 상태·근거를 기록하며 숫자 도메인 점수는 선택적 진단으로 남긴다. Provider 등록이나 키 존재가 실제 API 호출 성공을 뜻하지 않는다.
@@ -464,13 +465,11 @@ oma-academic-writing
 │   └── host draft, rubric and evidence-file tools
 └── OMA-owned specs
     ├── anti-ai-checklist.md / sentence-structure-reference.md
-    ├── academic-verb-tiers.md / hedging-guide.md
+    ├── academic-verb-guide.md / hedging-guide.md / abstract-guide.md
     └── rubric, Claim-Evidence Map and draft / revise / review contracts
 ```
 
 조건부 전환 후보다. 현재는 자체 규약을 읽은 에이전트가 수행한다.
-
-작업 트리 관찰: `abstract-guide.md`는 조사 시점에 미추적 리소스다. 위의 유지 대상 스펙 목록과 구분하며, 이 문서에서 채택 여부를 결정하지 않는다.
 
 ## 갱신 규칙
 

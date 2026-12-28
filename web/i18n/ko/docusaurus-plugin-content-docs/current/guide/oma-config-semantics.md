@@ -67,7 +67,7 @@ agents:
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
 ```
 
-기존 CUE 설정을 옮기려면 `oma update`를 실행하세요. OMA는 원본을 백업하고, `cue`를 사용할 수 있으면 수정된 설정을 변환합니다. 변환에 실패하면 기존 파일을 보존합니다. 이 경우 값을 해당 공유 또는 로컬 YAML 파일로 옮기세요.
+기존 CUE 설정은 해당 공유 또는 로컬 YAML 파일로 직접 옮기세요.
 
 | 증상 또는 메시지 | 원인 | 해결 |
 |--------------------|-------|-----|

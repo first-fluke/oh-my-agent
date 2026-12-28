@@ -120,11 +120,7 @@ git config --global init.defaultBranch main
 - 已创建的符号链接
 - 跳过的项目（如有）
 
-安装与更新还会将旧版文档位置迁移到[产物布局](./artifact-layout.md)。发生名称冲突时会保留现有文件，并与执行证据绑定的报告仍保留在原路径。升级前可先预览变更：
-
-```bash
-oma docs migrate --dry-run
-```
+使用 `oma docs migrate --dry-run` 预览将旧文档迁移到[产物布局](./artifact-layout.md)时的更改。发生名称冲突时会保留现有文件，与执行证据绑定的报告仍保留在原路径。
 
 来源路径、冲突处理和手动命令见[迁移现有项目](./artifact-layout.md#migrate-an-existing-project)。
 
@@ -337,7 +333,7 @@ git clean -fd .agents/ .claude/
 
 ### 1. 旧版迁移 {#1-legacy-migration}
 
-安装器检查旧的 `.agent/` 目录（单数形式），如果找到则迁移到 `.agents/`（复数形式）。它还会执行[产物布局迁移](./artifact-layout.md#migrate-an-existing-project)，把决策文档和人类可读的结果报告收拢到一起。更新使用同一套迁移。对已经迁移过的项目再运行一次，项目保持不变。
+安装程序先迁移共享文件。选择工具后，再应用各供应商特有的更改。
 
 ### 2. 竞品检测 {#2-competitor-detection}
 

@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { garbageCollectLocalState } from "../commands/memory/gc.js";
-import { migrateProfileSessions } from "../commands/migrations/028-profile-sessions.js";
 import { registerState } from "../commands/state/command.js";
 import {
   collectArchivedState,
@@ -16,7 +15,6 @@ import {
 import { createCommandSurface } from "../utils/command-surface.js";
 import {
   emitEvent,
-  indexPath,
   legacySessionsDir,
   profileDir,
   projectIdentity,
@@ -284,20 +282,11 @@ describe("legacy session migration", () => {
     expect(() => migrateLegacySessions({ projectDir: project })).toThrow(
       SyntaxError,
     );
-    expect(migrateProfileSessions.up(project)[0]).toContain("deferred");
     expect(fs.existsSync(source)).toBe(true);
     vi.stubEnv("OMA_PROFILE", "1");
     expect(() => migrateLegacySessions({ projectDir: project })).toThrow(
       "profile 0",
     );
-    expect(migrateProfileSessions.up(project)).toEqual([]);
-  });
-
-  it("registers an idempotent install/update migration", () => {
-    legacy();
-    expect(migrateProfileSessions.up(project)[0]).toContain("migrated");
-    expect(migrateProfileSessions.up(project)).toEqual([]);
-    expect(fs.existsSync(indexPath(project))).toBe(true);
   });
 
   it("includes active sessions when requested while preserving active pointers", () => {

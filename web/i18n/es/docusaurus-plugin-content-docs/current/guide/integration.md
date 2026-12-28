@@ -120,11 +120,7 @@ El instalador muestra un resumen de todo lo instalado:
 - Symlinks creados
 - Elementos omitidos, si los hay
 
-La instalación y la actualización también migran las ubicaciones de documentos heredadas a la [disposición de artefactos](./artifact-layout.md). Los archivos existentes se conservan cuando coinciden los nombres, y los informes vinculados a evidencia de ejecución permanecen en sus rutas originales. Previsualiza los cambios antes de actualizar:
-
-```bash
-oma docs migrate --dry-run
-```
+Usa `oma docs migrate --dry-run` para previsualizar el traslado de documentos antiguos a la [disposición de artefactos](./artifact-layout.md). Los archivos existentes se conservan cuando coinciden los nombres, y los informes vinculados a evidencia de ejecución permanecen en sus rutas originales.
 
 Consulta [Migrar un proyecto existente](./artifact-layout.md#migrate-an-existing-project) para ver las rutas de origen, la gestión de conflictos y el comando manual.
 
@@ -337,7 +333,7 @@ Cuando ejecutas `oma` (el comando de instalación), esto es exactamente lo que s
 
 ### 1. Migración de legacy
 
-El instalador comprueba si existe el antiguo directorio `.agent/` (singular) y, si lo encuentra, lo migra a `.agents/` (plural). También aplica la [migración de la disposición de artefactos](./artifact-layout.md#migrate-an-existing-project), que consolida los documentos de decisiones y los informes de resultados legibles. La actualización usa la misma migración. Volver a ejecutarla deja sin cambios un proyecto que ya está migrado.
+El instalador migra primero los archivos compartidos. Aplica los cambios específicos de cada proveedor después de que selecciones las herramientas.
 
 ### 2. Detección de competidores
 

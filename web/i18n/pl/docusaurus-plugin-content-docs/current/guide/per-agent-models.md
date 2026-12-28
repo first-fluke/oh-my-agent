@@ -303,20 +303,7 @@ Każdy wiersz pokazuje rolę, rozstrzygnięty identyfikator modelu, CLI, które 
 
 ## Migracja ze starszego `agent_cli_mapping`
 
-Migracja 008 uruchamia się automatycznie podczas `oma install` i `oma update`. Konwertuje starsze projekty w miejscu:
-
-| Starsza konfiguracja | Wynik po migracji 008 |
-|:-------------|:--------------------------|
-| Wszystkie wpisy z tym samym vendorem (np. wszystkie `claude`) | `model_preset` ustawione na preset tego vendora (starsze `gemini` mapuje się na `antigravity`), bez `agents:` |
-| Mieszane vendory | Najczęstszy vendor → `model_preset`; pozostałe → nadpisania w `agents:` |
-| Wartości będące obiektami `AgentSpec` | Przeniesione bez zmian do `agents:` |
-| Zawartość `models.yaml` | Wstawiona do `oma-config.yaml.models` |
-
-Przed jakimikolwiek zmianami oryginały są kopiowane do `.agents/backup/008-model-preset/<timestamp>-<pid>/` (`~/.oma/backup/008-model-preset/...` dla instalacji globalnej). Migracja jest idempotentna. Jeśli `model_preset` już istnieje, zostaje pominięta.
-
-<!-- oma-docs:ignore-start -->
-Po migracji `.agents/config/defaults.yaml`, `.agents/config/models.yaml` i katalog `.agents/config/` są usuwane.
-<!-- oma-docs:ignore-end -->
+W `oma-config.yaml` zastąp `agent_cli_mapping` ustawieniem `model_preset` dla głównego dostawcy. Zdefiniuj wyjątki w `agents` i skopiuj własne definicje modeli z `models.yaml` do `models`. Sprawdź wynik za pomocą `oma doctor --profile`.
 
 ---
 

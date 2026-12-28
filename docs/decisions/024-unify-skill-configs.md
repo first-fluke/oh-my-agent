@@ -4,7 +4,8 @@
 > `.agents/oma-config.yaml`, the one file install/update/uninstall already treat as user-owned.
 
 - Status: **Implemented**, as a **breaking change** (§5, §7 and §8 amended — the one-release
-  deprecation window was cancelled by user decision before release; see §7)
+  deprecation window was cancelled by user decision before release; see §7).
+  Migration 022 described below was retired when v28 became the oldest supported upgrade source.
 - Date: 2026-08-12
 - Scope: `.agents/skills/*/config/*.yaml` (7 files) + the `.agents/config/models.yaml` preservation gap.
 - Related: `023-ownership-manifest.md` (the `seeded` ownership class this design leans on),

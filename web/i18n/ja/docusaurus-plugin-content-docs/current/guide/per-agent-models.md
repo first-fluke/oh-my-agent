@@ -293,20 +293,7 @@ oma doctor --profile
 
 ## レガシーな `agent_cli_mapping` からの移行
 
-Migration 008 は `oma install` と `oma update` で自動的に実行されます。レガシープロジェクトをその場で変換します。
-
-| レガシー設定 | Migration 008 後の結果 |
-|:-------------|:--------------------------|
-| すべてのエントリが同じベンダー（例：すべて `claude`） | `model_preset` をそのベンダーのプリセットに設定（レガシーな `gemini` は `antigravity` に対応）、`agents:` なし |
-| ベンダーが混在 | 最も多いベンダーを `model_preset` にし、それ以外を `agents:` の上書きにします |
-| `AgentSpec` オブジェクトの値 | そのまま `agents:` に移します |
-| `models.yaml` の内容 | `oma-config.yaml.models` にインライン化します |
-
-変更前に、元のファイルを `.agents/backup/008-model-preset/<timestamp>-<pid>/` にバックアップします（グローバルインストールでは `~/.oma/backup/008-model-preset/...`）。移行は冪等です。すでに `model_preset` がある場合はスキップします。
-
-<!-- oma-docs:ignore-start -->
-移行後、`.agents/config/defaults.yaml`、`.agents/config/models.yaml`、`.agents/config/` ディレクトリは削除されます。
-<!-- oma-docs:ignore-end -->
+`oma-config.yaml` の `agent_cli_mapping` を、主に使うベンダーの `model_preset` に置き換えます。例外は `agents` に設定し、カスタムモデルの定義は `models.yaml` から `models` にコピーします。`oma doctor --profile` で結果を確認してください。
 
 ---
 

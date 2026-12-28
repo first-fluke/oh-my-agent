@@ -101,13 +101,10 @@ Profile `0` continues to read and resume existing
 `.agents/state/sessions/<sid>/` sessions in place and can read existing
 `.agents/state/archive/` archives. Other profiles do not inherit these files.
 
-Migration `028-profile-sessions` runs during `oma install` and `oma update`
-for the current project. It copies inactive legacy sessions and archives to
-profile `0`, preserving session IDs, event bytes, metadata, injection logs,
-and archive month buckets. Active session pointers are deferred; rerun after
-the active workflow has moved to another session. No expiration is introduced.
-
-Preview or run the same migration explicitly from the project:
+Run `oma state migrate` from the project with profile `0` selected. It moves
+inactive legacy sessions and archives to profile `0`, preserving session IDs,
+event bytes, metadata, injection logs, and archive month buckets.
+`oma install` and `oma update` no longer move these sessions automatically.
 
 ```bash
 oma state migrate --dry-run --json
@@ -126,8 +123,8 @@ against home before removing them. The legacy index is removed after all
 sessions have moved and the home index is present. Session writes share a
 lock with the switch; index locks are held one session at a time.
 
-Automatic install/update migration defers active sessions. The explicit
-`--include-active` flag also migrates them while retaining their active
+By default, `oma state migrate` skips active sessions. Use
+`--include-active` to migrate them while retaining their active
 pointers. CLI and hook writers must use this storage implementation to share
 the migration locks.
 
@@ -136,9 +133,8 @@ an already published copy if it still matches the source. Different target
 contents, another project's same-named session, or links
 inside a source tree are reported and left untouched. A corrupt active index
 blocks migration rather than guessing which sessions are safe to move.
-Manual execution returns a nonzero exit status on failures; install/update
-reports them without aborting other installation work. Successful sessions
-can migrate even when another session is deferred or fails.
+`oma state migrate` returns a nonzero exit status on failures. Other sessions
+can still migrate when one session is deferred or fails.
 
 If the home project index does not yet exist, reads fall back to the legacy
 `_index.json`. The first index update preserves those pointers in the home

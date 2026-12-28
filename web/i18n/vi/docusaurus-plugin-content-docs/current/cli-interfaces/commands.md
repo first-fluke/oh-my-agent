@@ -116,7 +116,7 @@ Khi bị bỏ qua, `--web-search`, `--code-intelligence` và `--semantic-memory`
 `--preset` được ưu tiên hơn prompt chọn preset tương tác và mặc định `all` khi không giám sát. Tên không xác định, giá trị rỗng và `custom` bị từ chối trước khi cài đặt. Một gói vai trò điền sẵn danh sách skill, lựa chọn MCP trình duyệt DevTools và provider code-intelligence, đồng thời được lưu ở cấp cao nhất dưới khóa `preset:` trong `.agents/oma-config.yaml`; mỗi giá trị điền sẵn vẫn có thể thay đổi ở prompt riêng của nó. Tên cũ chỉ gồm skill chỉ chọn nội dung skill. Không lớp nào lọc file dùng chung, định nghĩa workflow/agent hay hook, và cả hai đều giữ các skill đã cài khác. [Phụ thuộc workflow](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) vì vậy có thể khác bundle đã chọn.
 
 **Hoạt động:**
-1. Kiểm tra thư mục legacy `.agent/` và di chuyển sang `.agents/` nếu tìm thấy.
+1. Chạy các bước di chuyển dữ liệu không yêu cầu chọn nhà cung cấp.
 2. Ở chế độ tương tác, phát hiện các công cụ agent khác và hỏi có gỡ chúng không (mặc định: giữ). `--yes`, `OMA_YES` và cài đặt CI giữ chúng; `oma update` không đề nghị gỡ.
 3. Dùng `--preset` khi được cung cấp; nếu không, hỏi preset cài đặt trước ở chế độ tương tác (các skill điền sẵn có thể tinh chỉnh hoặc thay thế qua chọn Custom) và dùng lại `preset:` đã lưu khi cài đặt lại không giám sát. Lần thiết lập mới không giám sát mà không có `--preset` sẽ cài mọi skill.
 4. Nếu chọn backend, hỏi biến thể ngôn ngữ (Python, Node.js, Rust, Other).

@@ -1,6 +1,7 @@
 # 021 — Serena Memory Reaper + Language Reconcile
 
-> Status: superseded by [030](030-oma-code-replaces-serena.md). OMA no longer runs Serena.
+> Status: superseded by [030](030-oma-code-replaces-serena.md). OMA no longer runs the Serena memory reaper.
+> Since v29.17.0, Serena is available only as a [lightweight opt-in provider](../capability-providers.md#serena).
 > Date: 2026-06-15
 
 ## Problem

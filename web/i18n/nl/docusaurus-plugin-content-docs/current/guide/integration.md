@@ -120,11 +120,7 @@ De installer toont een samenvatting van alles wat is geïnstalleerd:
 - Aangemaakte symlinks
 - Overgeslagen items (indien aanwezig)
 
-Install en update migreren ook verouderde documentlocaties naar de [artefactindeling](./artifact-layout.md). Bestaande bestanden blijven behouden bij naamconflicten, en rapporten die aan uitvoeringsbewijs zijn gekoppeld blijven op hun oorspronkelijke paden. Bekijk de wijzigingen vooraf vóór het upgraden:
-
-```bash
-oma docs migrate --dry-run
-```
+Bekijk met `oma docs migrate --dry-run` wat er verandert als je oudere documenten naar de [artefactindeling](./artifact-layout.md) verplaatst. Bestaande bestanden blijven behouden bij naamconflicten en rapporten die aan uitvoeringsbewijs zijn gekoppeld blijven op hun oorspronkelijke paden.
 
 Zie [Een bestaand project migreren](./artifact-layout.md#migrate-an-existing-project) voor de bronpaden, conflictafhandeling en de handmatige opdracht.
 
@@ -337,7 +333,7 @@ Wanneer je `oma` uitvoert (de installopdracht), gebeurt precies het volgende:
 
 ### 1. Legacy-migratie
 
-De installer controleert of de oude map `.agent/` (enkelvoud) bestaat en migreert die zo nodig naar `.agents/` (meervoud). Hij past ook de [migratie van de artefactindeling](./artifact-layout.md#migrate-an-existing-project) toe, die beslissingsdocumenten en leesbare resultaatrapporten samenvoegt. Update gebruikt dezelfde migratie. Opnieuw uitvoeren laat een al gemigreerd project ongewijzigd.
+Het installatieprogramma migreert eerst gedeelde bestanden. Het past leveranciersspecifieke wijzigingen toe nadat je de tools hebt geselecteerd.
 
 ### 2. Detectie van concurrerende tools
 

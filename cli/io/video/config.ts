@@ -107,9 +107,7 @@ export const DEFAULT_VIDEO_CONFIG: VideoConfig = {
  * Resolve the effective config: shipped defaults < the `video:` section of
  * `.agents/oma-config.yaml` < env vars < CLI flags (design 024).
  *
- * `.agents/skills/oma-video/config/video-config.yaml` is not consulted. It was
- * the pre-024 home for these settings; migration 022 moves a user's diverged
- * keys into oma-config.
+ * `.agents/skills/oma-video/config/video-config.yaml` is not consulted.
  */
 export async function loadVideoConfig(
   cwd = process.cwd(),

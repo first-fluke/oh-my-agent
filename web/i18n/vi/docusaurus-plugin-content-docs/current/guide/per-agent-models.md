@@ -293,20 +293,7 @@ Mỗi dòng cho biết role, model slug đã resolve, CLI chạy nó và auth st
 
 ## Migration từ `agent_cli_mapping` cũ
 
-Migration 008 tự chạy khi gọi `oma install` và `oma update`, chuyển project cũ tại chỗ:
-
-| Config legacy | Kết quả sau migration 008 |
-|:-------------|:--------------------------|
-| Mọi entry cùng vendor, ví dụ tất cả `claude` | `model_preset` được đặt thành preset của vendor đó (`gemini` legacy map sang `antigravity`), không có `agents:` |
-| Vendor hỗn hợp | Vendor xuất hiện nhiều nhất -> `model_preset`; phần còn lại -> override `agents:` |
-| Giá trị object `AgentSpec` | Chuyển nguyên trạng vào `agents:` |
-| Nội dung `models.yaml` | Inline vào `oma-config.yaml.models` |
-
-Original được backup vào `.agents/backup/008-model-preset/<timestamp>-<pid>/` trước khi đổi (`~/.oma/backup/008-model-preset/...` với global install). Migration idempotent; nếu `model_preset` đã có, nó bỏ qua.
-
-<!-- oma-docs:ignore-start -->
-Sau migration, `.agents/config/defaults.yaml`, `.agents/config/models.yaml` và thư mục `.agents/config/` bị xóa.
-<!-- oma-docs:ignore-end -->
+Trong `oma-config.yaml`, thay `agent_cli_mapping` bằng `model_preset` cho nhà cung cấp chính. Đặt các ngoại lệ trong `agents` và sao chép định nghĩa mô hình tùy chỉnh từ `models.yaml` vào `models`. Kiểm tra kết quả bằng `oma doctor --profile`.
 
 ---
 

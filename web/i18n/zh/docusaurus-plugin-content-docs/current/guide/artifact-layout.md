@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` 和 `oma update` 也会运行这次迁移。它会归并这些旧位置：
+`oma docs migrate` 会归并以下旧位置中的文件。
 
 <!-- oma-docs:ignore-start -->
 | 旧位置 | 目标 |

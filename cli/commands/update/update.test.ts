@@ -9,14 +9,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   getNeedsReconcile,
   hasInstalledProject,
   setNeedsReconcile,
 } from "../../platform/manifest.js";
 import * as skills from "../../platform/skills-installer.js";
-import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
+import { runMigrationsWithStatus } from "../migrations/index.js";
 import {
   classifyUpdateTarget,
   collectAgentRequiredSkills,
@@ -458,215 +458,37 @@ describe("resolveUpdateVendors", () => {
   });
 });
 
-describe("reconcile: migrations trigger full update even when version matches", () => {
-  const tempRoots: string[] = [];
+describe("update migrations", () => {
+  it("reconciles a v28 installation once when retiring files and switching providers", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
+    try {
+      const skills = join(root, ".agents", "skills");
+      const core = join(skills, "_shared", "core");
+      mkdirSync(core, { recursive: true });
+      writeFileSync(join(skills, "_version.json"), '{"version":"28.7.4"}');
+      const retired = join(core, "common-checklist.md");
+      writeFileSync(retired, "# Common Code Quality Checklist\n");
+      const config = join(root, ".agents", "oma-config.yaml");
+      writeFileSync(
+        config,
+        "language: ko\nproviders:\n  code_intelligence: serena\n",
+      );
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    for (const root of tempRoots) {
+      const first = runMigrationsWithStatus(root);
+      expect(first.failures).toEqual([]);
+      expect(first.requiresReconcile).toBe(true);
+      expect(existsSync(retired)).toBe(false);
+      const updated = readFileSync(config, "utf-8");
+      expect(updated).toContain("language: ko");
+      expect(updated).toContain("code_intelligence: oma-code");
+
+      const second = runMigrationsWithStatus(root);
+      expect(second.failures).toEqual([]);
+      expect(second.actions).toEqual([]);
+      expect(second.requiresReconcile).toBe(false);
+    } finally {
       rmSync(root, { recursive: true, force: true });
     }
-    tempRoots.length = 0;
-  });
-
-  it("runMigrations returns actions when legacy config exists — triggers reconcile", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
-    tempRoots.push(root);
-
-    // Template oma-config.yaml (from previous cpSync)
-    mkdirSync(join(root, ".agents"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: claude\n",
-      "utf-8",
-    );
-
-    // Legacy user config still present
-    mkdirSync(join(root, ".agents", "config"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "config", "user-preferences.yaml"),
-      "language: ko\n",
-      "utf-8",
-    );
-
-    const actions = runMigrations(root);
-
-    // Migration 003 should fire even though oma-config.yaml exists
-    expect(actions.length).toBeGreaterThan(0);
-    expect(actions).toContain(
-      ".agents/config/user-preferences.yaml → .agents/oma-config.yaml",
-    );
-
-    // Simulating update logic: migrations applied → should NOT early return
-    const localVersion = "4.26.1";
-    const remoteVersion = "4.26.1";
-    const shouldEarlyReturn =
-      localVersion === remoteVersion && actions.length === 0;
-    expect(shouldEarlyReturn).toBe(false);
-  });
-
-  it("runMigrations returns empty when no legacy state — allows early return", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
-    tempRoots.push(root);
-
-    // Only modern config — no legacy files
-    mkdirSync(join(root, ".agents"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "oma-config.yaml"),
-      MODERN_CONFIG,
-      "utf-8",
-    );
-
-    const actions = runMigrations(root);
-
-    expect(actions).toHaveLength(0);
-
-    // No migrations → early return is safe
-    const localVersion = "4.26.1";
-    const remoteVersion = "4.26.1";
-    const shouldEarlyReturn =
-      localVersion === remoteVersion && actions.length === 0;
-    expect(shouldEarlyReturn).toBe(true);
-  });
-
-  it("migration 004 (global CLAUDE.md cleanup) also triggers reconcile", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
-    tempRoots.push(root);
-    vi.stubEnv("HOME", root);
-    vi.stubEnv("USERPROFILE", root);
-
-    // Modern .agents/ setup (no legacy config)
-    mkdirSync(join(root, ".agents"), { recursive: true });
-
-    // Global CLAUDE.md with OMA block (will be cleaned by migration 004)
-    mkdirSync(join(root, ".claude"), { recursive: true });
-    writeFileSync(
-      join(root, ".claude", "CLAUDE.md"),
-      "<!-- OMA:START -->\noma content\n<!-- OMA:END -->",
-    );
-
-    const actions = runMigrations(root);
-
-    expect(actions.length).toBeGreaterThan(0);
-    expect(existsSync(join(root, ".claude", "CLAUDE.md"))).toBe(false);
-
-    // Migrations applied → reconcile should proceed (to re-run vendor docs merge etc.)
-    const localVersion = "4.26.1";
-    const remoteVersion = "4.26.1";
-    const shouldEarlyReturn =
-      localVersion === remoteVersion && actions.length === 0;
-    expect(shouldEarlyReturn).toBe(false);
-  });
-
-  it("multiple migrations firing together all trigger reconcile", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
-    tempRoots.push(root);
-    vi.stubEnv("HOME", root);
-    vi.stubEnv("USERPROFILE", root);
-
-    // Legacy config file
-    mkdirSync(join(root, ".agents", "config"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "config", "user-preferences.yaml"),
-      "language: ko\n",
-      "utf-8",
-    );
-
-    // Global CLAUDE.md with OMA block
-    mkdirSync(join(root, ".claude"), { recursive: true });
-    writeFileSync(
-      join(root, ".claude", "CLAUDE.md"),
-      "# Notes\n<!-- OMA:START -->\nblock\n<!-- OMA:END -->\n",
-    );
-
-    const actions = runMigrations(root);
-
-    // Both migration 003 and 004 should fire
-    expect(actions.length).toBeGreaterThanOrEqual(2);
-    expect(actions).toContain(
-      ".agents/config/user-preferences.yaml → .agents/oma-config.yaml",
-    );
-    expect(actions.some((a) => a.includes("CLAUDE.md"))).toBe(true);
-
-    // User config preserved through 003 (rename) → 008 (model_preset added)
-    const finalConfig = readFileSync(
-      join(root, ".agents", "oma-config.yaml"),
-      "utf-8",
-    );
-    expect(finalConfig).toContain("language: ko");
-    expect(finalConfig).toMatch(/model_preset:\s*\S+/);
-
-    // Global CLAUDE.md cleaned (user content preserved)
-    const globalMd = readFileSync(join(root, ".claude", "CLAUDE.md"), "utf-8");
-    expect(globalMd).toContain("# Notes");
-    expect(globalMd).not.toContain("OMA:START");
-  });
-});
-
-describe("migration backup cleanup after successful update", () => {
-  const tempRoots: string[] = [];
-
-  afterEach(() => {
-    for (const root of tempRoots) {
-      rmSync(root, { recursive: true, force: true });
-    }
-    tempRoots.length = 0;
-  });
-
-  it("backup dir is created by migration 002 when content differs", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-backup-cleanup-"));
-    tempRoots.push(root);
-
-    // Legacy file at old path with custom content
-    mkdirSync(join(root, ".agents", "skills", "_shared"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "skills", "_shared", "context-loading.md"),
-      "customized content\n",
-      "utf-8",
-    );
-
-    // New path with different (canonical) content
-    mkdirSync(join(root, ".agents", "skills", "_shared", "core"), {
-      recursive: true,
-    });
-    writeFileSync(
-      join(root, ".agents", "skills", "_shared", "core", "context-loading.md"),
-      "canonical content\n",
-      "utf-8",
-    );
-
-    runMigrations(root);
-
-    const backupDir = join(root, ".agents", "backup", "002-shared-layout");
-    expect(existsSync(backupDir)).toBe(true);
-
-    // Simulate: successful update would clean this up
-    rmSync(join(root, ".agents", "backup"), { recursive: true, force: true });
-    expect(existsSync(backupDir)).toBe(false);
-  });
-
-  it("backup dir is not created when content is identical", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-backup-cleanup-"));
-    tempRoots.push(root);
-
-    mkdirSync(join(root, ".agents", "skills", "_shared", "core"), {
-      recursive: true,
-    });
-    writeFileSync(
-      join(root, ".agents", "skills", "_shared", "context-loading.md"),
-      "same content\n",
-      "utf-8",
-    );
-    writeFileSync(
-      join(root, ".agents", "skills", "_shared", "core", "context-loading.md"),
-      "same content\n",
-      "utf-8",
-    );
-
-    runMigrations(root);
-
-    const backupDir = join(root, ".agents", "backup", "002-shared-layout");
-    expect(existsSync(backupDir)).toBe(false);
   });
 });
 
@@ -758,7 +580,6 @@ describe("persisted needsReconcile flag", () => {
       "utf-8",
     );
     // Simulates: previous reconcile attempt failed mid-download.
-    // Includes mode + schemaVersion=2 so migration 012 (backfill mode) is a no-op.
     writeFileSync(
       join(root, ".agents", "skills", "_version.json"),
       JSON.stringify({
@@ -794,7 +615,6 @@ describe("persisted needsReconcile flag", () => {
       MODERN_CONFIG,
       "utf-8",
     );
-    // Seed with mode + schemaVersion=2 so migration 012 is a no-op.
     writeFileSync(
       join(root, ".agents", "skills", "_version.json"),
       JSON.stringify({

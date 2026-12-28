@@ -694,8 +694,8 @@ describe("update --global: _install.json lifecycle", () => {
         requiresReconcile: false,
         deferred: [
           {
-            name: "039-remove-cue-config",
-            error: "Kept .agents/oma-config.cue. cue is unavailable.",
+            name: "100-deferred",
+            error: "Local file could not be converted.",
           },
         ],
       });
@@ -705,7 +705,7 @@ describe("update --global: _install.json lifecycle", () => {
 
       expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
       const messages = output.mock.calls.flat().join("\n");
-      expect(messages).toContain("Kept .agents/oma-config.cue");
+      expect(messages).toContain("Local file could not be converted.");
       expect(messages).toContain(reason);
       expect(messages).toContain("OMA assets are current.");
     });

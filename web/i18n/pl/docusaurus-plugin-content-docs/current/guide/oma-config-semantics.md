@@ -67,7 +67,7 @@ Uruchom polecenie z projektu, aby wybrany został najbliższy katalog `.agents/`
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
 ```
 
-Uruchom `oma update`, aby przenieść starszą konfigurację CUE. OMA tworzy kopię zapasową plików i konwertuje zmienione ustawienia, jeśli dostępne jest `cue`. Jeśli konwersja się nie powiedzie, OMA zachowa stary plik. Przenieś jego ustawienia do odpowiedniego wspólnego lub lokalnego pliku YAML.
+Ręcznie przenieś ustawienia ze starszych konfiguracji CUE do odpowiedniego wspólnego lub lokalnego pliku YAML.
 
 | Objaw lub komunikat | Przyczyna | Rozwiązanie |
 |--------------------|-------|-----|

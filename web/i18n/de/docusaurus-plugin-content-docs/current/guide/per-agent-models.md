@@ -293,20 +293,7 @@ Jede Zeile zeigt die Rolle, den aufgelösten Modell-Slug, die ausführende CLI u
 
 ## Migration vom veralteten `agent_cli_mapping`
 
-Migration 008 läuft bei `oma install` und `oma update` automatisch. Sie konvertiert veraltete Projekte direkt vor Ort:
-
-| Alte Konfiguration | Ergebnis nach Migration 008 |
-|:-------------|:--------------------------|
-| Alle Einträge desselben Vendors (z. B. alle `claude`) | `model_preset` wird auf das Preset dieses Vendors gesetzt (veraltetes `gemini` wird zu `antigravity`), kein `agents:` |
-| Gemischte Vendors | Häufigster Vendor → `model_preset`; übrige → `agents:`-Überschreibungen |
-| `AgentSpec`-Objektwerte | Unverändert nach `agents:` verschoben |
-| Inhalt von `models.yaml` | In `oma-config.yaml.models` inline eingefügt |
-
-Die Originale werden vor Änderungen nach `.agents/backup/008-model-preset/<timestamp>-<pid>/` gesichert (`~/.oma/backup/008-model-preset/...` bei globaler Installation). Die Migration ist idempotent. Wenn `model_preset` bereits vorhanden ist, wird sie übersprungen.
-
-<!-- oma-docs:ignore-start -->
-Nach der Migration werden `.agents/config/defaults.yaml`, `.agents/config/models.yaml` und das Verzeichnis `.agents/config/` entfernt.
-<!-- oma-docs:ignore-end -->
+Ersetzen Sie `agent_cli_mapping` in `oma-config.yaml` durch ein `model_preset` für Ihren Hauptanbieter. Legen Sie Ausnahmen unter `agents` fest und kopieren Sie eigene Modelldefinitionen aus `models.yaml` nach `models`. Prüfen Sie das Ergebnis mit `oma doctor --profile`.
 
 ---
 

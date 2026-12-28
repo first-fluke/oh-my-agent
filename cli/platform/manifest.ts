@@ -20,8 +20,7 @@ export async function getLocalVersion(
 /**
  * Read the install mode ("project" | "global") stamped into `_version.json`.
  * Returns null if `_version.json` is absent or pre-dates schemaVersion=2
- * (in which case the install is implicitly project mode — backfilled by
- * migration 012 on next install/update).
+ * (in which case the install is implicitly project mode).
  */
 export function readVersionInstallMode(
   targetDir: string,

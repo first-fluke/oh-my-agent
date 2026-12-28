@@ -120,11 +120,7 @@ Instalator wyświetla podsumowanie wszystkiego, co zostało zainstalowane:
 - utworzone dowiązania symboliczne
 - pominięte elementy (jeśli są)
 
-Instalacja i aktualizacja migrują również starsze lokalizacje dokumentów do [układu artefaktów](./artifact-layout.md). Istniejące pliki są zachowywane w razie kolizji nazw, a raporty powiązane z dowodami wykonania pozostają pod swoimi oryginalnymi ścieżkami. Przed aktualizacją podejrzyj zmiany:
-
-```bash
-oma docs migrate --dry-run
-```
+Użyj `oma docs migrate --dry-run`, aby sprawdzić, co zmieni przeniesienie starszych dokumentów do [układu artefaktów](./artifact-layout.md). Istniejące pliki są zachowywane w razie kolizji nazw, a raporty powiązane z dowodami wykonania pozostają pod oryginalnymi ścieżkami.
 
 Ścieżki źródłowe, obsługę konfliktów oraz polecenie ręczne opisano w [Migracji istniejącego projektu](./artifact-layout.md#migrate-an-existing-project).
 
@@ -337,7 +333,7 @@ Po uruchomieniu `oma` (polecenia instalacji) dzieje się dokładnie to:
 
 ### 1. Migracja starszego formatu
 
-Instalator sprawdza stary katalog `.agent/` (liczba pojedyncza) i w razie znalezienia migruje go do `.agents/` (liczba mnoga). Stosuje też [migrację układu artefaktów](./artifact-layout.md#migrate-an-existing-project), która scala dokumenty decyzji i czytelne dla człowieka raporty wyników. Update używa tej samej migracji. Ponowne uruchomienie pozostawia już zmigrowany projekt bez zmian.
+Instalator najpierw migruje pliki współdzielone. Zmiany dotyczące poszczególnych dostawców wprowadza po wybraniu narzędzi.
 
 ### 2. Wykrywanie konkurencyjnych narzędzi
 

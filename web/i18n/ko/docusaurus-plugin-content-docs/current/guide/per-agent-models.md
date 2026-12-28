@@ -302,20 +302,7 @@ oma doctor --profile
 
 ## 레거시 `agent_cli_mapping`에서 마이그레이션
 
-마이그레이션 008은 `oma install`과 `oma update` 실행 시 자동으로 동작합니다. 레거시 프로젝트를 그 자리에서 변환합니다.
-
-| 레거시 설정 | 마이그레이션 008 적용 후 결과 |
-|:-------------|:--------------------------|
-| 모든 항목이 동일한 벤더 (예: 전부 `claude`) | `model_preset`이 해당 벤더의 프리셋으로 설정됨(레거시 `gemini`는 `antigravity`로 매핑), `agents:` 없음 |
-| 혼합 벤더 | 가장 빈도 높은 벤더가 `model_preset`으로, 나머지는 `agents:` 오버라이드로 |
-| `AgentSpec` 객체 값 | `agents:`로 그대로 이동 |
-| `models.yaml` 내용 | `oma-config.yaml.models`에 인라인으로 통합 |
-
-변경 전 원본은 `.agents/backup/008-model-preset/<timestamp>-<pid>/`에 백업됩니다(글로벌 설치는 `~/.oma/backup/008-model-preset/...`). 마이그레이션은 멱등적입니다. 이미 `model_preset`이 있으면 건너뜁니다.
-
-<!-- oma-docs:ignore-start -->
-마이그레이션이 끝나면 `.agents/config/defaults.yaml`, `.agents/config/models.yaml`, 그리고 `.agents/config/` 디렉토리가 제거됩니다.
-<!-- oma-docs:ignore-end -->
+`oma-config.yaml`에서 `agent_cli_mapping`을 주로 사용하는 벤더의 `model_preset`으로 바꾸세요. 예외는 `agents`에 설정하고, 사용자 정의 모델은 `models.yaml`에서 `models`로 복사하세요. `oma doctor --profile`로 결과를 확인하세요.
 
 ---
 

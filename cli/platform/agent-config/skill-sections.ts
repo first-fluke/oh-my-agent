@@ -5,7 +5,7 @@
  * Seven skills used to ship a user-editable config inside their own skill
  * directory. `.agents/skills/` is replaced wholesale on every `oma update`, so
  * those edits did not survive; `.agents/oma-config.yaml` is the one file
- * install/update/uninstall treat as user-owned. Design: docs/plans/designs/
+ * install/update/uninstall treat as user-owned. Design: docs/decisions/
  * 024-unify-skill-configs.md.
  *
  * Sections are sparse: a user writes only the keys they changed, and an absent
@@ -18,9 +18,6 @@
  *   built-in defaults < oma-config section < env < flags
  *
  * The legacy skill configs are not a tier: the CLI does not read them at all.
- * Migration 022 is the sole compatibility path — it moves a user's diverged keys
- * into oma-config, and the diff helpers below (`sparseDiff`, `omitPaths`) exist
- * for it rather than for any reader.
  */
 import path from "node:path";
 import { loadConfigLayers } from "../../utils/config-layers.js";
@@ -72,50 +69,6 @@ export function loadSkillSection(
   return skillSectionFrom(readRootOmaConfig(cwd), section);
 }
 
-// ---------------------------------------------------------------------------
-// Sparse diff — "which leaves did the user actually change?"
-// ---------------------------------------------------------------------------
-
-function leavesEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return (
-      a.length === b.length && a.every((item, i) => leavesEqual(item, b[i]))
-    );
-  }
-  if (isPlainObject(a) && isPlainObject(b)) {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    for (const key of keys) if (!leavesEqual(a[key], b[key])) return false;
-    return true;
-  }
-  return false;
-}
-
-/**
- * Leaves of `actual` that differ from `defaults`, as a sparse nested object.
- * Used by migration 022 to decide which legacy keys are the user's own.
- *
- * Keys absent from `actual` are omitted rather than treated as changes: the
- * whole point of a sparse section is that "absent" means "default". A key
- * present in `actual` but absent from `defaults` is a divergence and is kept.
- */
-export function sparseDiff(
-  actual: Record<string, unknown>,
-  defaults: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(actual)) {
-    const base = defaults[key];
-    if (isPlainObject(value) && isPlainObject(base)) {
-      const nested = sparseDiff(value, base);
-      if (Object.keys(nested).length > 0) out[key] = nested;
-    } else if (!leavesEqual(value, base)) {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
 /** Recursively merge `patch` onto `base`, returning a new object. */
 export function deepMerge(
   base: Record<string, unknown>,
@@ -149,39 +102,6 @@ export function camelizeKeys(
       isPlainObject(value) && !verbatim.includes(name)
         ? camelizeKeys(value, verbatim)
         : value;
-  }
-  return out;
-}
-
-/** Drop `paths` (dot-separated) from a sparse object, pruning empty parents. */
-export function omitPaths(
-  source: Record<string, unknown>,
-  paths: readonly string[],
-): Record<string, unknown> {
-  const out = structuredClone(source);
-  for (const dotted of paths) {
-    const segments = dotted.split(".");
-    const chain: Array<Record<string, unknown>> = [out];
-    let cursor: Record<string, unknown> | undefined = out;
-    for (const segment of segments.slice(0, -1)) {
-      const next: unknown = cursor?.[segment];
-      if (!isPlainObject(next)) {
-        cursor = undefined;
-        break;
-      }
-      chain.push(next);
-      cursor = next;
-    }
-    if (!cursor) continue;
-    delete cursor[segments[segments.length - 1] as string];
-    // Prune parents left empty by the delete.
-    for (let i = chain.length - 1; i > 0; i--) {
-      const node = chain[i] as Record<string, unknown>;
-      if (Object.keys(node).length > 0) break;
-      delete (chain[i - 1] as Record<string, unknown>)[
-        segments[i - 1] as string
-      ];
-    }
   }
   return out;
 }

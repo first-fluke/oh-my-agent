@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` e `oma update` também executam esta migração. Ela consolida estes locais legados:
+`oma docs migrate` reúne os arquivos dos locais legados listados abaixo.
 
 <!-- oma-docs:ignore-start -->
 | Local legado | Destino |

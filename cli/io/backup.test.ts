@@ -36,8 +36,8 @@ describe("backup retention", () => {
 
   it("ages out snapshots but never the safe-write trail", () => {
     const now = Date.now();
-    const old = backupPathFromRoot(repo, "008-model-preset");
-    const fresh = backupPathFromRoot(repo, "028-profile-sessions");
+    const old = backupPathFromRoot(repo, "old-snapshot");
+    const fresh = backupPathFromRoot(repo, "fresh-snapshot");
     const safeWrite = backupPathFromRoot(repo, "safe-write");
     for (const dir of [old, fresh, safeWrite])
       mkdirSync(dir, { recursive: true });

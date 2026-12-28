@@ -120,11 +120,7 @@ The installer displays a summary of everything installed:
 - Created symlinks
 - Skipped items (if any)
 
-Install and update also migrate legacy document locations to the [artifact layout](./artifact-layout.md). Existing files are preserved when names collide, and reports tied to execution evidence stay at their original paths. Preview the changes before upgrading:
-
-```bash
-oma docs migrate --dry-run
-```
+To move older documents into the [artifact layout](./artifact-layout.md), preview the changes with `oma docs migrate --dry-run`. Existing files are preserved when names collide, and reports tied to execution evidence stay at their original paths.
 
 See [Migrate an existing project](./artifact-layout.md#migrate-an-existing-project) for the source paths, conflict handling, and manual command.
 
@@ -337,7 +333,7 @@ When you run `oma` (the install command), here is exactly what happens:
 
 ### 1. Legacy migration
 
-The installer checks for the old `.agent/` directory (singular) and migrates it to `.agents/` (plural) if found. It also applies the [artifact layout migration](./artifact-layout.md#migrate-an-existing-project), which consolidates decision documents and human-readable result reports. Update uses the same migration. Re-running it leaves an already migrated project unchanged.
+The installer runs migrations for shared files first. It applies vendor-specific changes after you select your tools.
 
 ### 2. Competitor detection
 

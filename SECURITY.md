@@ -21,7 +21,7 @@ arguments under your user account.
 
 ## Backup directories
 
-Migration 008 writes `.agents/.backup-pre-008-<timestamp>-<pid>/` directories
+Older releases wrote `.agents/.backup-pre-008-<timestamp>-<pid>/` directories
 containing copies of config files that existed before the migration. These may
 include user-edited content. Delete or rotate them according to your retention
 policy once you have verified the migration result.

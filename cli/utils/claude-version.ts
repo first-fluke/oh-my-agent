@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 /**
  * First Claude Code release that reads `AGENTS.md` natively. From this version
  * on, oma manages `AGENTS.md` for claude too and `CLAUDE.md` becomes purely
- * user-owned (migration 031 strips the legacy OMA block).
+ * user-owned.
  */
 export const CLAUDE_AGENTS_MD_MIN_VERSION = "2.1.277";
 

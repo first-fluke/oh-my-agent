@@ -121,11 +121,7 @@ Installer hiển thị summary mọi thứ đã cài:
 - Symlink đã tạo.
 - Mục bị bỏ qua, nếu có.
 
-Install và update cũng di trú vị trí tài liệu cũ sang [bố cục artifact](./artifact-layout.md). Các file sẵn có được giữ lại khi trùng tên, và báo cáo gắn với bằng chứng thực thi vẫn ở đường dẫn ban đầu. Xem trước các thay đổi trước khi nâng cấp:
-
-```bash
-oma docs migrate --dry-run
-```
+Dùng `oma docs migrate --dry-run` để xem trước thay đổi khi chuyển tài liệu cũ sang [bố cục artifact](./artifact-layout.md). Các file sẵn có được giữ lại khi trùng tên, và báo cáo gắn với bằng chứng thực thi vẫn ở đường dẫn ban đầu.
 
 Xem [Di trú dự án hiện có](./artifact-layout.md#migrate-an-existing-project) để biết đường dẫn nguồn, cách xử lý xung đột và lệnh thủ công.
 
@@ -338,7 +334,7 @@ Khi chạy `oma`, tức command install, các bước là:
 
 ### 1. Migration legacy
 
-Installer kiểm tra thư mục cũ `.agent/` (số ít) và migrate sang `.agents/` (số nhiều) nếu tìm thấy. Nó cũng áp dụng [di trú bố cục artifact](./artifact-layout.md#migrate-an-existing-project), vốn gộp các tài liệu quyết định và báo cáo result dễ đọc. Update dùng cùng migration. Chạy lại trên project đã di trú thì không đổi gì.
+Trình cài đặt di chuyển các tệp dùng chung trước. Sau khi bạn chọn công cụ, trình cài đặt áp dụng các thay đổi riêng cho từng nhà cung cấp.
 
 ### 2. Phát hiện tool cạnh tranh
 

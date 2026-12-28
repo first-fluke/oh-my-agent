@@ -67,7 +67,7 @@ Execute o comando no projeto para que o diretório `.agents/` mais próximo seja
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
 ```
 
-Execute `oma update` para migrar uma configuração CUE antiga. O OMA salva uma cópia dos arquivos originais e converte os ajustes editados se `cue` estiver disponível. Se a conversão falhar, o OMA preserva o arquivo antigo. Transfira os ajustes para o YAML compartilhado ou local correspondente.
+Transfira manualmente as configurações CUE antigas para o arquivo YAML compartilhado ou local correspondente.
 
 | Sintoma ou mensagem | Causa | Correção |
 |--------------------|-------|-----|
