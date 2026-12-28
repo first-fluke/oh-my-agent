@@ -12,10 +12,13 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use memchr::memmem::Finder;
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
-use oma_code_core::{Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word};
+use oma_code_core::{
+    Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel,
+};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::{Built, Config, Configs};
@@ -720,10 +723,12 @@ impl<'q> Graph<'q> {
         let files = files.map(|(path, seen)| File::new(path, seen, &mut paths));
         let mut files: Vec<_> = files.collect();
         graph.know(&files);
+        graph.aliases.prepare(&paths, &graph.known);
         (graph.made, graph.built) = graph.add_made(&mut files, &mut paths);
         // Somebody has asked already, and nobody knew these files then.
         graph.meant.take();
         if !graph.made.is_empty() {
+            graph.aliases.forget_files();
             graph.know(&files);
         }
         for (number, file) in files.iter().enumerate() {
@@ -860,6 +865,8 @@ impl<'q> Graph<'q> {
                 graph.named.insert(path);
             }
         }
+        // Quoted paths and imports of generated files have now joined the original imports.
+        graph.aliases.prepare(&paths, &graph.known);
         let mut groups = Groups::default();
         let mut elsewhere = HashSet::default();
         for (at, (written, files)) in paths.all().enumerate() {
@@ -1034,11 +1041,13 @@ impl<'q> Graph<'q> {
     }
 
     fn index<'a>(&mut self, paths: impl Iterator<Item = &'a ProjectPath> + Clone) {
-        let is_written = |path: &ProjectPath| {
-            let is_product = is_script(path.as_str()) && self.made.contains(path);
-            !is_product && !self.context.is_ignored(path)
-        };
-        index(&mut self.files, &mut self.known, paths, is_written);
+        index(
+            &mut self.files,
+            &mut self.known,
+            paths,
+            &self.made,
+            |path| self.context.is_ignored(path),
+        );
     }
 
     /// A relative import path, but that of the source when it means what a build makes of one.
@@ -1393,15 +1402,13 @@ impl<'q> Graph<'q> {
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
-        let by_config = self.aliases.targets(spec);
-        let by_config = by_config.iter().map(|(_, path)| key(path));
+        let mut keys = self.aliases.keys(spec, &self.known);
         let own = self.own.leads(spec);
         let own = own.iter().filter_map(|path| self.disk.inside(path));
         let own: Vec<_> = own.map(|path| key(path.as_str())).collect();
         // For `#inner` every package has its own `package.json`.
         let is_for_all = !spec.starts_with('#') && own.iter().any(|key| self.is_written(key));
-        let all = by_config.chain(own);
-        let mut keys: Vec<_> = all.filter(|path| self.known.contains_key(path)).collect();
+        keys.extend(own.into_iter().filter(|path| self.known.contains_key(path)));
         let found = match keys.iter().any(|key| self.is_written(key)) {
             _ if is_for_all => Found::Everywhere,
             true => Found::Somewhere,
@@ -1875,7 +1882,12 @@ fn target((pattern, target): &(String, String), spec: &str) -> Option<Lead> {
         None => (without_file_ending(pattern) == spec).then(|| (usize::MAX, target.clone())),
         Some((begin, end)) => {
             let star = spec.strip_prefix(begin)?.strip_suffix(end)?;
-            Some((begin.len(), target.replace('*', star)))
+            let path = match target.split_once('*') {
+                Some((before, after)) if !after.contains('*') => [before, star, after].concat(),
+                Some(_) => target.replace('*', star),
+                None => target.clone(),
+            };
+            Some((begin.len(), path))
         }
     }
 }
@@ -1957,6 +1969,18 @@ enum Found {
 /// path that stands anywhere, so they are found by how they begin.
 #[derive(Default)]
 struct Aliases {
+    patterns: Patterns,
+    known: RefCell<HashMap<String, Expansion>>,
+}
+
+/// Every target counts for generated and missing files. Only those with a matching file have keys.
+struct Expansion {
+    targets: Targets,
+    keys: Option<Vec<String>>,
+}
+
+#[derive(Default)]
+struct Patterns {
     /// All of them in their order: patterns, and the paths from the root that they stand for.
     all: Vec<(String, String)>,
     /// Those without a star, without their endings, by their places in the list.
@@ -1968,13 +1992,12 @@ struct Aliases {
     begins: HashMap<usize, HashSet<String>>,
     /// How long these texts are.
     lengths: BTreeSet<usize>,
-    known: RefCell<HashMap<String, Targets>>,
 }
 
 /// How much text stands in front of the star of a pattern, and the path from the root to which it leads. One that
 /// begins with its star fits every package, too.
 type Lead = (usize, String);
-type Targets = Rc<[Lead]>;
+type Targets = Arc<[Lead]>;
 
 /// All that a config says about such paths: the number of its `paths`, see [`Config::number_of_paths`], and the patterns for
 /// its `typeRoots`.
@@ -1982,6 +2005,74 @@ type Rules = (usize, Vec<(String, String)>);
 
 impl Aliases {
     fn new(all: BTreeSet<(String, String)>, disk: &Disk) -> Self {
+        let names = |at: &str| disk.names(&join(disk.root(), at));
+        Self {
+            patterns: Patterns::new(all, names),
+            ..Self::default()
+        }
+    }
+
+    /// Each distinct import can have targets in many projects. Expand the new paths in parallel
+    /// and look up the targets while the strings are still at hand.
+    fn prepare(&mut self, paths: &Paths, files: &HashMap<String, Named>) {
+        let patterns = &self.patterns;
+        if patterns.all.is_empty() {
+            return;
+        }
+        let known = self.known.get_mut();
+        let specs = paths.all().filter_map(|(written, _)| match written {
+            Written::Other(spec) if !known.contains_key(spec) => Some(spec.as_str()),
+            _ => None,
+        });
+        let specs: Vec<_> = specs.collect();
+        let expanded = parallel(&specs, |_, &spec| {
+            let targets = patterns.targets(spec);
+            let keys = Some(matching(&targets, files));
+            (spec.to_owned(), Expansion { targets, keys })
+        });
+        known.extend(expanded);
+    }
+
+    /// A generated file can give an existing target a key. Only the expansion of the path is still valid.
+    fn forget_files(&mut self) {
+        for expansion in self.known.get_mut().values_mut() {
+            expansion.keys = None;
+        }
+    }
+
+    fn keys(&self, spec: &str, files: &HashMap<String, Named>) -> Vec<String> {
+        let mut known = self.known.borrow_mut();
+        if let Some(expansion) = known.get_mut(spec) {
+            return expansion
+                .keys
+                .take()
+                .unwrap_or_else(|| matching(&expansion.targets, files));
+        }
+        drop(known);
+        matching(&self.targets(spec), files)
+    }
+
+    fn targets(&self, spec: &str) -> Targets {
+        if let Some(known) = self.known.borrow().get(spec) {
+            return known.targets.clone();
+        }
+        let targets = self.patterns.targets(spec);
+        let expanded = Expansion {
+            targets: targets.clone(),
+            keys: None,
+        };
+        self.known.borrow_mut().insert(spec.to_owned(), expanded);
+        targets
+    }
+}
+
+fn matching(targets: &[Lead], files: &HashMap<String, Named>) -> Vec<String> {
+    let keys = targets.iter().map(|(_, path)| key(path));
+    keys.filter(|path| files.contains_key(path)).collect()
+}
+
+impl Patterns {
+    fn new(all: BTreeSet<(String, String)>, names: impl Fn(&str) -> Option<Vec<String>>) -> Self {
         let mut out = Self {
             all: all.into_iter().collect(),
             ..Self::default()
@@ -1990,7 +2081,7 @@ impl Aliases {
             let folder = target.strip_suffix('*').filter(|_| pattern == "*");
             let folder =
                 folder.filter(|at| !at.contains('*') && (at.is_empty() || at.ends_with('/')));
-            let names = folder.and_then(|at| disk.names(&join(disk.root(), at)));
+            let names = folder.and_then(&names);
             if let Some(names) = names {
                 let begins = names.iter().map(|name| begin_of(name));
                 out.begins.insert(place, begins.collect());
@@ -2011,31 +2102,30 @@ impl Aliases {
     }
 
     fn targets(&self, spec: &str) -> Targets {
-        if let Some(known) = self.known.borrow().get(spec) {
-            return known.clone();
-        }
         let begun = self
             .lengths
             .iter()
             .filter_map(|length| self.begun.get(spec.get(..*length)?));
         let places = begun.chain(self.whole.get(spec)).flatten();
-        let begin = begin_of(spec.split('/').next().unwrap_or_default());
+        let begin =
+            (!self.begins.is_empty()).then(|| begin_of(spec.split('/').next().unwrap_or_default()));
         // Other signs can stand for more than themselves, and a disk can know other letters by several spellings.
         let is_plain = |sign: char| sign.is_ascii_alphanumeric() || "@_-~#$+:".contains(sign);
-        let is_name = !begin.is_empty() && begin.chars().all(is_plain) && !spec.contains("..");
+        let begin = begin
+            .filter(|name| !name.is_empty() && name.chars().all(is_plain) && !spec.contains(".."));
         let can_be_there = |place: &&usize| {
-            let begins = self.begins.get(*place).filter(|_| is_name);
-            begins.is_none_or(|begins| begins.contains(&begin))
+            let Some(name) = &begin else { return true };
+            self.begins
+                .get(*place)
+                .is_none_or(|names| names.contains(name))
         };
-        let places: BTreeSet<_> = places.filter(can_be_there).copied().collect();
-        let targets = places.into_iter();
-        let targets: Targets = targets
+        // Each rule belongs to exactly one list. Its position restores the order across lists.
+        let mut places: Vec<_> = places.filter(can_be_there).copied().collect();
+        places.sort_unstable();
+        places
+            .into_iter()
             .filter_map(|place| target(&self.all[place], spec))
-            .collect();
-        self.known
-            .borrow_mut()
-            .insert(spec.to_owned(), targets.clone());
-        targets
+            .collect()
     }
 }
 
@@ -2094,21 +2184,23 @@ fn is_whole(key: &str) -> bool {
 }
 
 /// A file can disappear or fail to read, and an import can add a generated file. Reuse the names
-/// only when every file still has the same number.
+/// only when every file still has the same number and no script has been marked as generated.
 fn index<'a>(
     files: &mut Vec<ProjectPath>,
     known: &mut HashMap<String, Named>,
     paths: impl Iterator<Item = &'a ProjectPath> + Clone,
-    is_written: impl Fn(&ProjectPath) -> bool,
+    made: &BTreeSet<ProjectPath>,
+    is_ignored: impl Fn(&ProjectPath) -> bool,
 ) {
-    if files.iter().eq(paths.clone()) {
+    if made.is_empty() && files.iter().eq(paths.clone()) {
         return;
     }
     files.clear();
     files.extend(paths.cloned());
     known.clear();
     for (number, path) in files.iter().enumerate() {
-        let written = is_written(path);
+        let is_product = is_script(path.as_str()) && made.contains(path);
+        let written = !is_product && !is_ignored(path);
         for (form, name) in import_names(path.as_str()) {
             let named = known.entry(name).or_default();
             named.is_written |= written;
@@ -2786,26 +2878,45 @@ mod tests {
     #[test]
     fn import_names_follow_the_numbers_of_the_files_that_were_read() {
         let (mut files, mut known) = (Vec::new(), HashMap::default());
+        let made = BTreeSet::new();
         let listed = [path("a.ts"), path("cart/index.ts"), path("last.ts")];
-        index(&mut files, &mut known, listed.iter(), |_| true);
+        index(&mut files, &mut known, listed.iter(), &made, |_| false);
         assert_eq!(known["cart"].files, [(Form::Index, 1)]);
-        index(&mut files, &mut known, listed.iter(), |_| {
+        index(&mut files, &mut known, listed.iter(), &made, |_| {
             panic!("already indexed")
         });
 
         let read = &listed[1..];
-        index(&mut files, &mut known, read.iter(), |_| true);
+        index(&mut files, &mut known, read.iter(), &made, |_| false);
         assert!(!known.contains_key("a"));
         assert_eq!(known["cart"].files, [(Form::Index, 0)]);
         assert_eq!(known["last"].files, [(Form::File, 1)]);
 
         let more = [path("cart.js"), path("cart/index.ts"), path("last.ts")];
-        index(&mut files, &mut known, more.iter(), |path| {
-            !is_script(path.as_str())
-        });
+        let made = BTreeSet::from([path("cart.js")]);
+        index(&mut files, &mut known, more.iter(), &made, |_| false);
         assert_eq!(known["cart"].files, [(Form::File, 0), (Form::Index, 1)]);
         assert!(known["cart"].is_written);
         assert!(!known.contains_key("a"));
+    }
+
+    #[test]
+    fn a_generated_script_stops_counting_as_written_even_at_the_same_number() {
+        let (mut files, mut known) = (Vec::new(), HashMap::default());
+        let paths = [path("cart.js"), path("cart.d.ts")];
+        let ignored = |file: &ProjectPath| file == &paths[1];
+        index(
+            &mut files,
+            &mut known,
+            paths.iter(),
+            &BTreeSet::new(),
+            ignored,
+        );
+        assert!(known["cart"].is_written);
+        let made = BTreeSet::from([paths[0].clone()]);
+        index(&mut files, &mut known, paths.iter(), &made, ignored);
+        assert!(!known["cart"].is_written);
+        assert_eq!(known["cart"].files, [(Form::File, 0), (Form::File, 1)]);
     }
 
     #[test]
@@ -3624,6 +3735,50 @@ mod tests {
     }
 
     #[test]
+    fn generated_files_change_the_keys_of_prepared_aliases() {
+        let rules = [
+            ("lib/*", "src/*"),
+            ("lib/*", "gen/*"),
+            ("lib/cart", "src/cart"),
+        ];
+        let rules = rules.map(|(from, to)| (from.to_owned(), to.to_owned()));
+        let mut aliases = Aliases {
+            patterns: Patterns::new(rules.into_iter().collect(), |_| None),
+            ..Aliases::default()
+        };
+        let mut paths = Paths::default();
+        paths.number(Written::Other("lib/cart".into()));
+        paths.number(Written::Other("lib/shop".into()));
+        let mut files = HashMap::default();
+        files.insert("src/cart".to_owned(), Named::default());
+        aliases.prepare(&paths, &files);
+        let expected = [(4, "gen/cart"), (4, "src/cart"), (usize::MAX, "src/cart")];
+        assert_eq!(
+            &*aliases.targets("lib/cart"),
+            &expected.map(|(n, path)| (n, path.to_owned()))
+        );
+        assert_eq!(aliases.keys("lib/cart", &files), ["src/cart", "src/cart"]);
+        assert_eq!(aliases.targets("lib/shop").len(), 2);
+        files.insert("gen/shop".to_owned(), Named::default());
+        aliases.forget_files();
+        paths.number(Written::Other("lib/missing".into()));
+        aliases.prepare(&paths, &files);
+        assert!(aliases.keys("lib/missing", &files).is_empty());
+        assert_eq!(aliases.targets("lib/missing").len(), 2);
+        assert_eq!(aliases.keys("lib/shop", &files), ["gen/shop"]);
+        assert_eq!(aliases.keys("lib/cart", &files), ["src/cart", "src/cart"]);
+    }
+
+    #[test]
+    fn alias_targets_keep_all_replacements() {
+        let lead =
+            |output: &str| target(&("ui/*.css".into(), output.into()), "ui/cart.css").unwrap();
+        assert_eq!(lead("src/*.ts"), (3, "src/cart.ts".into()));
+        assert_eq!(lead("src/*/*"), (3, "src/cart/cart".into()));
+        assert_eq!(lead("src/index"), (3, "src/index".into()));
+    }
+
+    #[test]
     fn indexed_aliases_match_in_config_order() {
         let patterns = [
             ("*", "root/*"),
@@ -3660,7 +3815,7 @@ mod tests {
             ("shop/cart", false),
             ("@acme/cart", false),
         ] {
-            let all = aliases.all.iter();
+            let all = aliases.patterns.all.iter();
             let all = all.filter(|(pattern, _)| is_there || pattern != "*");
             let expected: Vec<_> = all.filter_map(|alias| target(alias, spec)).collect();
             assert_eq!(&*aliases.targets(spec), &expected, "{spec}");
