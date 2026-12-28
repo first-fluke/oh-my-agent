@@ -374,6 +374,25 @@ fn each_alone(text: &str) {
     assert!(out.is_empty(), "{out}");
 }
 
+/// The lines with errors.
+fn broken(text: &str) -> BTreeSet<Line> {
+    let (project, _) = write(text);
+    let context = project.context();
+    let files = sources(&context);
+    let files: Vec<_> = files.iter().map(|path| (path.as_str(), None)).collect();
+    let found = looks(&files, |first, next| {
+        TypeScript.diagnostics(&context, first, next)
+    });
+    let (checked, _) = parts(found.unwrap());
+    context.finish();
+    let found = checked.into_iter().flat_map(|checked| match checked {
+        Checked::Analysed(found) => found,
+        Checked::Excluded => Vec::new(),
+    });
+    let errors = found.filter(|one| one.severity == Severity::Error);
+    errors.map(|one| (one.path, one.span.from.line())).collect()
+}
+
 /// Gives each declaration another name, and nothing else, and asks the compiler what is wrong then. That is what a use is:
 /// every line with one is wrong, and no other line that has no mark for it.
 fn renamed(text: &str) {
@@ -382,21 +401,7 @@ fn renamed(text: &str) {
         let name = key.rsplit('/').next().unwrap();
         let mark = format!(" // is:{key}");
         let line = text.lines().find(|line| line.contains(&mark)).expect(&key);
-        let (project, _) = write(&text.replace(line, &line.replacen(name, "renamed", 1)));
-        let context = project.context();
-        let files = sources(&context);
-        let files: Vec<_> = files.iter().map(|path| (path.as_str(), None)).collect();
-        let found = looks(&files, |first, next| {
-            TypeScript.diagnostics(&context, first, next)
-        });
-        let (checked, _) = parts(found.unwrap());
-        context.finish();
-        let found = checked.into_iter().flat_map(|checked| match checked {
-            Checked::Analysed(found) => found,
-            Checked::Excluded => Vec::new(),
-        });
-        let errors = found.filter(|one| one.severity == Severity::Error);
-        let broken: BTreeSet<Line> = errors.map(|one| (one.path, one.span.from.line())).collect();
+        let broken = broken(&text.replace(line, &line.replacen(name, "renamed", 1)));
         for word in ["use", "more"] {
             for (path, line) in marks.lines(word).filter(|line| !broken.contains(line)) {
                 writeln!(out, "{word}:{key} is fine without it: {path}:{line}").unwrap();
@@ -409,6 +414,39 @@ fn renamed(text: &str) {
         };
         for (path, line) in broken.iter().filter(|line| !is_marked(line)) {
             writeln!(out, "{key} is needed: {path}:{line}").unwrap();
+        }
+    }
+    assert!(out.is_empty(), "{out}");
+}
+
+/// The same for keys that break something only together, or in another line. When all lines with a mark have the new name,
+/// nothing is wrong, and when only one of them does not have it, something is.
+fn renamed_together(text: &str) {
+    let mut out = String::new();
+    for key in write(text).1.into_keys() {
+        let name = key.rsplit('/').next().unwrap();
+        let has = |line: &str, words: &[&str]| {
+            let marks = line.split_whitespace();
+            let mut marks = marks.filter_map(|word| word.split_once(':'));
+            marks.any(|(word, of)| of == key && words.contains(&word))
+        };
+        let without = |old: Option<&str>| {
+            let lines = text.lines().map(|line| {
+                let is_old = old.is_some_and(|old| std::ptr::eq(old, line));
+                match has(line, &["is", "use", "more"]) && !is_old {
+                    true => line.replacen(name, "renamed", 1),
+                    false => line.to_owned(),
+                }
+            });
+            broken(&lines.collect::<Vec<_>>().join("\n"))
+        };
+        for (path, line) in without(None) {
+            writeln!(out, "{key} is needed for {path}:{line}").unwrap();
+        }
+        for old in text.lines().filter(|line| has(line, &["use", "more"])) {
+            if without(Some(old)).is_empty() {
+                writeln!(out, "{key} is fine without it: {old}").unwrap();
+            }
         }
     }
     assert!(out.is_empty(), "{out}");
@@ -535,6 +573,73 @@ fn references_behind_a_function_that_calls_another_one() {
     check(include_str!("../traps/bound.txt"), false);
     each_alone(include_str!("../traps/bound.txt"));
     renamed(include_str!("../traps/bound.txt"));
+}
+
+/// `run({ by: show }, { total: 1 })`: also when the function stands in something else, or takes only a part of the values.
+#[test]
+fn references_beside_a_function() {
+    check(include_str!("../traps/beside.txt"), false);
+    each_alone(include_str!("../traps/beside.txt"));
+    renamed(include_str!("../traps/beside.txt"));
+}
+
+/// Somebody is still writing these objects. They have no `name` yet, and so they fit nothing.
+#[test]
+fn references_in_objects_that_are_not_ready() {
+    check(
+        r#"=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; name: string; } // is:Cart/total
+export declare function show(cart: Cart): void;
+export declare function same<T>(one: T): T;
+export declare function giver<T>(one: T): () => T;
+export declare function perhaps<T>(by: ((one: T) => void) | undefined, one: T): void;
+=== src/main.ts
+import { giver, perhaps, same, show, type Cart } from "./cart";
+perhaps(show, { total: 1 }); // use:Cart/total
+export const cart: Cart | undefined = same({ total: 1 }); // more:Cart/total
+export const give: () => Cart | undefined = giver({ total: 1 }); // more:Cart/total
+"#,
+        false,
+    );
+}
+
+/// `both({ total: 1 }, { total: 2 }, show, tell)`: each of the two has to fit something of its own.
+#[test]
+fn references_beside_other_objects() {
+    check(include_str!("../traps/objects.txt"), false);
+    renamed_together(include_str!("../traps/objects.txt"));
+}
+
+/// Nobody goes through all types of such a call, and what the last one asks is not known then.
+#[test]
+fn references_beside_very_many_functions() {
+    let all =
+        |member: &str| -> String { (0..1100).map(|at| format!("by{at}{member}; ")).collect() };
+    let (takes, gives) = (all(": (...all: A) => void"), all("(one: unknown): void"));
+    let objects = "{ total: 1 }, ".repeat(1100);
+    let text = format!(
+        "=== tsconfig.json
+{{ \"compilerOptions\": {{ \"strict\": true, \"types\": [] }}, \"include\": [\"src\"] }}
+=== src/cart.ts
+export interface Cart {{ total: number; }} // is:Cart/total
+export declare const many: {{ {gives} last(one: Cart): void; }};
+export declare function run<A extends unknown[]>(by: {{ {takes} last: (...all: A) => void; }}, ...all: A): void;
+export interface Held<T> {{ {gives} last: (one: T) => void; }}
+export declare function held<T, H extends Held<T>>(by: H, one: T): void;
+export declare function every<T>(by: (one: T) => void, ...all: T[]): void;
+=== src/main.ts
+import {{ every, held, many, run, type Cart }} from \"./cart\";
+run(many, {{ total: 1 }}); // open:Cart/total
+/** Only one of these functions has something to do with the object. */
+held(many, {{ total: 1 }}); // more:Cart/total
+/** So many objects may have as many pairs. */
+every((cart: Cart) => {{}}, {objects}); // more:Cart/total
+"
+    );
+    check(&text, false);
+    renamed(&text);
 }
 
 /// `const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`: the compiler does not say what it expects in there, and its own

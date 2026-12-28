@@ -1612,6 +1612,23 @@ mod tests {
         }
     }
 
+    /// Nobody can ask for the type of the value that is not there.
+    #[test]
+    fn an_attribute_without_a_value() {
+        let config = r#"{"compilerOptions": {"types": [], "jsx": "preserve"}}"#;
+        let cart = "export interface Cart { total: number } export declare const cart: Cart;";
+        let list = "import { cart } from \"./cart\";
+            interface Props<T> { is_full?: boolean; one: T; show: (one: T) => void }
+            declare function List<T>(props: Props<T>): { tag: string };
+            export const list = <List is_full one={cart} show={(one) => one.total} />;";
+        let files = [
+            ("cart.ts", cart),
+            ("list.tsx", list),
+            ("tsconfig.json", config),
+        ];
+        assert_eq!(follow(&files, &["total"]), [(1, true, Level::Files)]);
+    }
+
     /// All files of a small project are there from the beginning. It does not count who has the text of a large one, the
     /// repository or a package, but only what the asked files import counts.
     #[test]

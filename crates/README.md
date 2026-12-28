@@ -460,15 +460,21 @@ the compiler takes.
 ## What a key means in TypeScript
 
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
-only declaration of `total`. An answer goes by what the calls around the object take, like `C extends Cart`, and by what
-is expected of their result. The key is a use when the compiler refuses the object as soon as nothing but the property
-gets another name. The same holds in a list that is spread, as in
+only declaration of `total`. An answer goes by what the calls around the object take, like `C extends Cart`, by what is
+expected of their result, and by what the other values of such a call ask: in Node's
+`setTimeout(show, 100, { total: 1 })` it is `show` that has to take the object. When one object of a call has to fit
+another one, what is asked of one of them holds for both. The key is a use when the compiler refuses the object as soon
+as nothing but the property gets another name. The same holds in a list that is spread, as in
 `const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, where TypeScript's own search leaves the key out. The key is
 open when the compiler can take the object all the same:
 
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too
-- the function has several forms, or it takes other types beside this one, as in `Cart | object`
+- another form of the function takes something at this place, too, or the function takes other types beside this one, as
+  in `Cart | object`
+
+An object that has its type before it comes to such a call is not named: in `const cart = { total: 1 }; show(cart);` the
+key declares a property of its own, and TypeScript's own search leaves it out, too.
 
 ## Names in a page
 

@@ -34,6 +34,9 @@ pub enum Unseen {
     /// Somebody has written that type with a type parameter, `Omit<T & Priced, "id">`, and what comes out only the
     /// compiler knows. It says nothing about what it lacks there.
     Unsaid,
+    /// A call has more types than anybody goes through, or a condition makes one of them: `T extends string ? Show<T> : never`.
+    /// The compiler does not say what it asks of a key there.
+    Beyond,
     /// That type is `any`: somebody has written it, or it follows from something that is missing.
     Any,
     Unknown(Why),

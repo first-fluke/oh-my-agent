@@ -20,7 +20,8 @@ use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
-    ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags,
+    ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, SubstitutionType,
+    TypeDataTag, TypeFlags,
 };
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
@@ -32,6 +33,7 @@ use crate::config::Options;
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
 use crate::engine::{Each, Engine, Failure, Load, Loaded, Parsed};
 use crate::given::{Files, Written};
+use crate::inferred::{About, Asks};
 use crate::late::Late;
 use crate::pinned::{Flags, Kind, checks, symbols, types};
 use crate::service::{Meaning, Service};
@@ -180,6 +182,9 @@ pub struct Importer {
     pub path: Option<ProjectPath>,
 }
 
+/// A call or a value, what stands beside each other there, and the name of a property.
+type Asked = (P<tsrs_ast::Node>, About, String);
+
 /// A project that is loaded.
 pub struct Program {
     loaded: Rc<Loaded>,
@@ -193,6 +198,8 @@ pub struct Program {
     /// The types for which somebody has asked, by their nodes. For a list with very many objects the compiler makes the types of
     /// all of them, each time, and each of the objects asks for the list.
     types: RefCell<HashMap<P<tsrs_ast::Node>, P<tsrs_checker::Type>>>,
+    /// What is asked there of this property of the objects.
+    asks: RefCell<HashMap<Asked, Rc<Asks>>>,
 }
 
 impl Program {
@@ -396,9 +403,73 @@ impl Type {
         self.alias().is_some() || self.it.symbol().is_some()
     }
 
+    /// `[Cart, string]`
+    pub fn is_tuple(&self) -> bool {
+        self.it.is_tuple_type()
+    }
+
+    /// Which of the types in its brackets says what stands at this one of so many places? In `[Cart, ...Order[], string]`
+    /// the last one stands at the end, and in `Cart[]` the only one stands everywhere.
+    pub fn place_for(&self, place: usize, count: usize) -> usize {
+        let Some(list) = self.target().filter(|_| self.is_tuple()) else {
+            return 0;
+        };
+        let list = list.as_tuple_type();
+        let has_any_number = list.combined_flags().intersects(ElementFlags::Variable);
+        if !has_any_number || place < list.fixed_length() {
+            return place;
+        }
+        let behind = tsrs_checker::get_end_element_count_exported(list, ElementFlags::Fixed);
+        list.element_infos().len() - 1 - behind.min(count - 1 - place)
+    }
+
+    /// Does only a call say what this is, like `T`, `T["box"]` or `[...T]`?
+    pub fn is_left_to_calls(&self) -> bool {
+        let left = TypeFlags::TypeParameter | TypeFlags::IndexedAccess;
+        let list = self.target().filter(|_| self.is_tuple());
+        let list = list.map(|list| list.as_tuple_type().combined_flags());
+        self.it.flags().intersects(left)
+            || list.is_some_and(|list| list.intersects(ElementFlags::Variadic))
+    }
+
     /// Are both written at the same place, like all types that are made from one object?
     pub fn shares_origin(&self, other: &Self) -> bool {
         self.it.symbol().is_some() && self.it.symbol() == other.it.symbol()
+    }
+
+    /// Has the compiler made it from an object like `{ total: 1 }`?
+    pub fn is_of_object(&self) -> bool {
+        self.it
+            .object_flags()
+            .intersects(ObjectFlags::ObjectLiteral)
+    }
+
+    /// Is it the same one? The compiler makes a new type of an object, when it stands beside others in a list.
+    pub fn is_same_as(&self, other: &Self) -> bool {
+        let is_of_objects = self.is_of_object() && other.is_of_object();
+        self == other || is_of_objects && self.shares_origin(other)
+    }
+
+    /// Is it a text, a number or something like that, or one of several of them? No object can stand in it.
+    pub fn is_plain(&self) -> bool {
+        self.it.flags().intersects(TypeFlags::Primitive)
+            || self
+                .it
+                .object_flags()
+                .intersects(ObjectFlags::PrimitiveUnion)
+    }
+
+    /// Has a call put types into the same declaration for both, as into `Row<T>`? The compiler does not count `Row<Cart>` where
+    /// it stands like that in the code, and for `Partial<T>` it goes by what the `T` is.
+    pub fn repeats(&self, other: &Self) -> bool {
+        let written = ObjectFlags::FromTypeNode | ObjectFlags::Mapped;
+        let is_filled_in = |one: &Self| !one.it.object_flags().intersects(written);
+        self.shares_origin(other) && is_filled_in(self) && is_filled_in(other)
+    }
+
+    /// Has the compiler made it before the other one?
+    pub fn is_older_than(&self, other: &Type) -> bool {
+        self.it.id() < other.it.id()
     }
 
     /// `Promise<T>`, for `Promise<Cart>`.
@@ -408,7 +479,7 @@ impl Type {
     }
 
     /// Is it a class, an interface, or one of these with types put in, like `Array<Cart>`?
-    fn is_named(&self) -> bool {
+    pub fn is_named(&self) -> bool {
         let named = ObjectFlags::ClassOrInterface | ObjectFlags::Reference;
         self.it.object_flags().intersects(named)
     }
@@ -454,12 +525,11 @@ impl Index {
 
     /// Does the compiler compare it with this one, which another type has?
     pub fn meets(&self, other: &Self) -> bool {
-        let [own, theirs] = [self, other].map(|index| index.key_type.flags);
-        if own.has(types::ES_SYMBOL) || theirs.has(types::ES_SYMBOL) {
-            return own.has(types::ES_SYMBOL) && theirs.has(types::ES_SYMBOL);
-        }
-        // `[id: number]: Cart` says nothing about ``[name: `cart${string}`]: Cart``.
-        !own.has(types::NUMBER) || theirs.has(types::NUMBER) || theirs.has(types::STRING)
+        let [one, other] = [self, other].map(|index| index.key_type.flags);
+        let is_text = one.has(types::STRING) || other.has(types::STRING);
+        one.has(types::ES_SYMBOL) == other.has(types::ES_SYMBOL)
+            // `[id: number]: Cart` says nothing about ``[name: `cart${string}`]: Cart``.
+            && (is_text || one.has(types::NUMBER) == other.has(types::NUMBER))
     }
 }
 
@@ -819,6 +889,7 @@ impl<'q> Compiler<'q> {
                 project,
                 files: OnceCell::new(),
                 types: RefCell::default(),
+                asks: RefCell::default(),
             });
         }
         // What somebody has found out about a file holds as long as a project has the same tree of it.
@@ -891,6 +962,7 @@ impl<'q> Compiler<'q> {
                 project,
                 files: OnceCell::new(),
                 types: RefCell::default(),
+                asks: RefCell::default(),
             })
         });
         self.programs = programs.collect::<Result<_, _>>()?;
@@ -1247,7 +1319,15 @@ impl<'c> Checker<'c> {
     }
 
     fn type_(&self, it: P<tsrs_checker::Type>) -> Type {
-        Type::new(it, &self.program.loaded)
+        // `NoInfer<Cart>` is a cart. Only for the compiler it is one from which it does not learn what a call means.
+        let is_bare = |both: &&SubstitutionType| {
+            let known = both.subst_constraint();
+            known.is_some_and(|known| known.flags().intersects(TypeFlags::Unknown))
+        };
+        let both = it.flags().intersects(TypeFlags::Substitution);
+        let both = both.then(|| it.as_substitution_type()).filter(is_bare);
+        let bare = both.and_then(SubstitutionType::base_type);
+        Type::new(bare.unwrap_or(it), &self.program.loaded)
     }
 
     fn signature(&self, it: P<tsrs_checker::Signature>) -> Signature {
@@ -1409,8 +1489,30 @@ impl<'c> Checker<'c> {
         Ok(found.map(|it| self.type_(it)))
     }
 
+    /// What `find` says about this property of the objects in a call or in a value. There can be very many, and it is the same for
+    /// all of them.
+    pub fn asks_at(
+        &self,
+        (file, value): (&File, Node),
+        about: About,
+        name: &str,
+        find: impl FnOnce() -> Reply<Asks>,
+    ) -> Reply<Rc<Asks>> {
+        let place = (self.node(file, value)?, about, name.to_owned());
+        let asks = &self.program.asks;
+        if let Some(known) = asks.borrow().get(&place) {
+            return Ok(known.clone());
+        }
+        let found = Rc::new(find()?);
+        asks.borrow_mut().insert(place, found.clone());
+        Ok(found)
+    }
+
     /// What it would expect behind this key when the whole object has to have the type `object`.
     pub fn in_object(&self, object: &Type, key: &str) -> Reply<Option<Type>> {
+        if key.starts_with(tsrs_ast::INTERNAL_SYMBOL_NAME_PREFIX) {
+            return self.in_object_at(object, key);
+        }
         let ask = |checker: &mut tsrs_checker::Checker| {
             checker
                 .get_type_of_property_of_contextual_type_exported(object.it, &encode_js_string(key))
@@ -1422,12 +1524,17 @@ impl<'c> Checker<'c> {
     /// The same for `{ [Kind.Cart]: 1 }`, by the type of the key, see [`is_name`](Self::is_name). The object is no union.
     pub fn in_object_by(&self, object: &Type, key: &Type) -> Reply<Option<Type>> {
         let name = tsrs_checker::get_property_name_from_type_exported(key.it);
+        self.in_object_at(object, &name)
+    }
+
+    /// The same by [`Symbol::name`].
+    fn in_object_at(&self, object: &Type, key: &str) -> Reply<Option<Type>> {
         let ask = |checker: &mut tsrs_checker::Checker| {
-            if let Some(property) = checker.get_property_of_type_exported(object.it, &name) {
+            if let Some(property) = checker.get_property_of_type_exported(object.it, key) {
                 return Some(checker.get_type_of_symbol_exported(property));
             }
             // For a symbol only `[key: symbol]: number` holds.
-            let index = checker.get_applicable_index_info_for_name(object.it, &name)?;
+            let index = checker.get_applicable_index_info_for_name(object.it, key)?;
             Some(index.value_type())
         };
         let found = self.ask_about(&object.of, "type in an object", ask)?;
@@ -1679,9 +1786,16 @@ impl<'c> Checker<'c> {
         Ok(self.all_types(self.ask_about(&of.of, "arguments", ask)?))
     }
 
+    /// Is it `Cart[]`? A tuple is none.
+    pub fn is_list(&self, of: &Type) -> Reply<bool> {
+        self.ask_about(&of.of, "a list", |checker| {
+            checker.is_array_type_exported(of.it)
+        })
+    }
+
     /// The types of all that stands in `[Cart, string]`, when it has nothing like `...Cart[]`. None for everything else.
     pub fn each_place(&self, of: &Type) -> Reply<Option<Vec<Type>>> {
-        let list = of.target().filter(|_| of.it.is_tuple_type());
+        let list = of.target().filter(|_| of.is_tuple());
         let list = list.map(|list| list.as_tuple_type().combined_flags());
         match list.is_some_and(|list| !list.intersects(ElementFlags::Variable)) {
             true => self.arguments(of).map(Some),
@@ -1730,6 +1844,15 @@ impl<'c> Checker<'c> {
         Ok(Some(self.type_(self.ask_about(&of.of, "result", ask)?)))
     }
 
+    /// The cart in `(one: unknown) => one is Cart`.
+    pub fn predicate(&self, of: &Signature) -> Reply<Option<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker.get_type_predicate_of_signature_exported(of.it)
+        };
+        let found = self.ask_about(&of.of, "predicate", ask)?;
+        Ok(found.and_then(|one| one.type_()).map(|it| self.type_(it)))
+    }
+
     /// Does the first type go with the other one?
     pub fn is_assignable(&self, one: &Type, other: &Type) -> Reply<bool> {
         let ask = |checker: &mut tsrs_checker::Checker| {
@@ -1756,6 +1879,14 @@ impl<'c> Checker<'c> {
     /// The class, the interface or the object that a type comes from.
     pub fn symbol_of(&self, of: &Type) -> Reply<Option<Symbol>> {
         Ok(of.it.symbol().map(|symbol| self.symbol(symbol)))
+    }
+
+    /// Where somebody has written a type without a name just like that. Nothing when something was put into it.
+    pub fn written_as(&self, of: &Type) -> Reply<Vec<Handle>> {
+        let is_filled_in = of.it.object_flags().intersects(ObjectFlags::Instantiated);
+        let symbol = self.symbol_of(of)?;
+        let symbol = symbol.filter(|_| !is_filled_in && !of.is_named());
+        Ok(symbol.map_or(Vec::new(), |symbol| symbol.declarations))
     }
 
     /// The name that somebody gave to a type, with `type Cart = …`.
@@ -1814,8 +1945,8 @@ impl<'c> Checker<'c> {
             .map(|it| self.type_(it)))
     }
 
-    /// What a type has at least that only a call makes complete: `Shop[K]`, `T` in `T extends Cart`. There is none for
-    /// a type that is complete already.
+    /// What a type has at least that only a call makes complete: `Shop[K]`, `[...T]`, `T` in `T extends Cart`. There is
+    /// none for a type that is complete already.
     pub fn at_least(&self, of: &Type) -> Reply<Option<Type>> {
         let ask = |checker: &mut tsrs_checker::Checker| {
             checker.get_base_constraint_of_type_exported(of.it)
@@ -1845,10 +1976,10 @@ impl<'c> Checker<'c> {
         Ok(self.type_(self.ask_about(&of.of, "a parameter", ask)?))
     }
 
-    /// The `this` that a function takes, as it was written.
-    pub fn written_this(&self, of: &Signature) -> Option<Symbol> {
-        let written = of.it.target().unwrap_or(of.it);
-        self.all_symbols(written.this_parameter().as_slice()).pop()
+    /// The `this` that a function takes.
+    pub fn this(&self, of: &Signature) -> Reply<Option<Type>> {
+        let this = self.all_symbols(of.it.this_parameter().as_slice()).pop();
+        this.map_or(Ok(None), |this| self.type_of(&this))
     }
 
     /// Everything that the compiler's own search finds for the name at a node.

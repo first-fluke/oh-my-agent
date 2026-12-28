@@ -358,7 +358,8 @@ pub fn given(call: Node) -> Vec<Given> {
                     inner => inner,
                 },
             });
-            all.collect()
+            // `<Cart isFull />`: nobody wrote a value.
+            all.filter(|one| !one.value.is_missing()).collect()
         }
         // sql`${table}`: the first one gets the texts.
         Kind::TAGGED_TEMPLATE_EXPRESSION => {

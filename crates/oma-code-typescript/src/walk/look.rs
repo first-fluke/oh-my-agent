@@ -12,7 +12,7 @@ mod picked;
 
 use calculated::is_calculated;
 use forms::returned;
-pub use forms::{called, parameters};
+pub use forms::{called, given, parameters};
 use found::can_find;
 pub use keyed::Given;
 
@@ -1522,17 +1522,19 @@ impl<'l> Look<'l, '_> {
     fn through(&mut self, member: Node<'l>) -> Reply<()> {
         self.seen.is_typed = true;
         let mut functions = Vec::from_iter(self.checker.type_at(self.file, member)?);
-        let mut seen = HashSet::default();
-        while let Some(function) = functions.pop() {
+        // First comes what gives the values, and then each of them. In `interface Row<T> { next(): Row<T[]> }` there is no end.
+        for _ in 0..2 {
             let mut given = Vec::new();
-            for form in self.checker.signatures(&function, false)? {
-                given.extend(self.checker.result(&form)?);
+            for function in functions.drain(..) {
+                for form in self.checker.signatures(&function, false)? {
+                    given.extend(self.checker.result(&form)?);
+                }
             }
             for one in std::mem::take(&mut given) {
                 given.extend(self.checker.arguments(&one)?);
                 given.push(one);
             }
-            for one in given.into_iter().filter(|one| seen.insert(one.clone())) {
+            for one in given {
                 self.typed(Some(&one))?;
                 for name in ["value", "done"] {
                     self.property(Some(one.clone()), name, None)?;

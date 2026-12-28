@@ -1,0 +1,411 @@
+=== package.json
+{ "name": "objects", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "jsx": "preserve", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; tax?: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export declare function show(cart: Cart): void;
+export declare function tell(order: Order): void;
+export declare const isFull: boolean;
+export declare const order: Order;
+export declare const first: string, second: string;
+export interface Held<T> { of: T; }
+export declare function held<T>(one: T): Held<T>;
+export declare function pair<A, B>(one: A, two: B): [A, B];
+export declare function entry<K extends string, T>(name: K, one: T): Record<K, T>;
+export declare function giver<T>(one: T): () => T;
+export declare function run<T>(one: T, by: (one: T) => void): void;
+export declare function made<T>(one: () => T, by: (one: T) => void): void;
+export declare function both<A, B>(one: A, two: B, by: (one: A) => void, to: (two: B) => void): void;
+export declare function three<A, B>(one: A, next: A, two: B, by: (one: A) => void, to: (two: B) => void): void;
+export declare function perhaps<A, B>(one: A | string, two: B | number, by: (one: A) => void, to: (two: B) => void): void;
+export declare function listed<A, B>(all: [A, B], how: [(one: A) => void, (two: B) => void]): void;
+export declare function each<T>(all: T[], by: (one: T) => void): void;
+export declare function every<A extends unknown[]>(by: (...all: A) => void, ...all: A): void;
+export declare function gather<T>(by: (one: T) => void, ...all: T[]): void;
+export declare function couple(...all: [Cart, Order]): void;
+export declare function put<T>(into: Held<T>, one: T): void;
+export declare const kept: Held<Set<[number, Cart]>[]>;
+export declare const cart: Cart;
+export declare function maybe<T>(one: T): T | undefined;
+export declare function pick<A, B>(one: A, two: B, either: A | B, by: (one: A) => void, to: (two: B) => void): void;
+export declare function oneOf<A, B, C extends A | B>(one: A, two: B, three: C, by: (one: A) => void, to: (two: B) => void): void;
+export declare function allOf<A, B, C extends A & B>(by: (one: A) => void, one: A, two: B, three: C): void;
+export declare function oneMore<A extends unknown[], B extends A[number]>(all: A, two: B, by: (one: A[number]) => void): void;
+export declare function beneath<A, B extends A>(one: A, two: B, by: (two: B) => void): void;
+export declare function alike<T>(one: T, two: T): void;
+export declare function checked<T>(one: T, by: (one: T) => void): T;
+export interface Loose { total: number; note?: string; }
+export declare function choose<A>(one: A, by: (one: A) => void, two: A | Loose): void;
+export declare function last<A>(one: A, two: A, three: A | Loose): void;
+export declare function either<A, B>(one: A, two: A | B, by: (one: A) => void): void;
+export declare function eitherBy<A, B, F extends (one: A | B) => void>(one: A, two: B, by: F): void;
+export declare function mixed<A, B>(either: A | B, one: A, two: B, by: (one: A) => void, to: (two: B) => void): void;
+export declare function partly<T>(one: Held<T>, by: (one: T) => void, two: Held<Partial<T>>): void;
+export declare function twins<T>(one: T, two: T, by: (one: T) => void): void;
+export interface Dish { of?: Cart; note?: string; }
+export declare const dish: Dish;
+export interface Ticket { total: number; id: string; } // is:Ticket/total
+export interface Put<T> { put(one: T): void; }
+export declare function putter<T>(one: T): Put<T>;
+=== src/run.ts
+import { alike, allOf, beneath, both, cart, checked, choose, couple, dish, each, either, eitherBy, entry, every, first, gather, giver, held, isFull, kept, last, listed, made, maybe, mixed, oneMore, oneOf, order, pair, partly, perhaps, pick, put, putter, run, second, show, tell, three, twins, type Cart, type Held, type Order, type Put, type Ticket } from "./cart";
+/** Each of the two has a function of its own. */
+both(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+  show,
+  tell,
+);
+perhaps(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+  show,
+  tell,
+);
+listed(
+  [
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Order/total
+  ],
+  [show, tell],
+);
+every(
+  (cart: Cart, order: Order) => {},
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+);
+/** The compiler makes one type from two of them, and only the first one stands in it. */
+three(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Cart/total
+  { total: 3 }, // more:Order/total
+  show,
+  tell,
+);
+each(
+  [
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Cart/total
+  ],
+  show,
+);
+each(
+  [
+    held({ total: 1 }), // more:Cart/total
+    held({ total: 2 }), // more:Cart/total
+  ],
+  (one: { of: Cart; }) => {},
+);
+made(() => {
+  if (isFull) {
+    return { total: 1 }; // more:Cart/total
+  }
+  return { total: 2 }; // more:Cart/total
+}, show);
+/** That also holds where a call has put the object somewhere. */
+each(
+  [
+    entry("one", { total: 1 }), // more:Cart/total
+    entry("one", { total: 2 }), // more:Cart/total
+  ],
+  (one: { one: Cart; }) => {},
+);
+each(
+  [
+    giver({ total: 1 }), // more:Cart/total
+    giver({ total: 2 }), // more:Cart/total
+  ],
+  (one: () => Cart) => {},
+);
+gather(
+  show,
+  ...[
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Cart/total
+  ],
+);
+/** What is expected of them does not say so, but the type of what is around them does. */
+run(
+  [
+    held({ total: 1 }), // more:Cart/total
+    held({ total: 2 }), // more:Cart/total
+  ] satisfies object[],
+  (all: { of: Cart; }[]) => {},
+);
+couple(
+  ...(isFull
+    ? pair(
+        { total: 1 }, // more:Cart/total
+        order,
+      )
+    : pair(
+        { total: 2 }, // more:Cart/total
+        order,
+      )),
+);
+run(
+  (maybe(held({ total: 1 })) ?? // more:Cart/total
+    held({ total: 2 })) satisfies object, // more:Cart/total
+  (one: { of: Cart; }) => {},
+);
+run(
+  (async () => {
+    if (isFull) {
+      return held({ total: 1 }); // more:Cart/total
+    }
+    return held({ total: 2 }); // more:Cart/total
+  }) satisfies Function,
+  (one: () => Promise<{ of: Cart; }>) => {},
+);
+run(
+  {
+    [first]: held({ total: 1 }), // more:Cart/total
+    [second]: held({ total: 2 }), // more:Cart/total
+  } satisfies object,
+  (all: Record<string, { of: Cart; }>) => {},
+);
+run(
+  {
+    get one() {
+      if (isFull) {
+        return held({ total: 1 }); // more:Cart/total
+      }
+      return held({ total: 2 }); // more:Cart/total
+    },
+  } satisfies object,
+  (all: { one: { of: Cart; }; }) => {},
+);
+run(
+  (function* () {
+    yield held({ total: 1 }); // more:Cart/total
+    yield* [held({ total: 2 })]; // more:Cart/total
+  }) satisfies Function,
+  (one: () => Iterable<{ of: Cart; }>) => {},
+);
+/** The type of the dish stays there, too, but the second object goes by the first one. */
+run(
+  [
+    held({ total: 1 }), // more:Cart/total
+    held({ total: 2 }), // more:Cart/total
+    dish,
+  ] satisfies object[],
+  (all: { of?: Cart; }[]) => {},
+);
+/** Here it makes a type from each. */
+each(
+  [
+    { total: 1 }, // more:Cart/total
+    { total: 2, tax: 2 }, // more:Cart/total
+  ],
+  show,
+);
+/** Something is expected of what the call gives back. */
+export const two: [Cart, Order] = pair(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+);
+export const all: { carts: Cart[]; orders: Order[]; } = Object.freeze({
+  carts: [
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Cart/total
+  ],
+  orders: [
+    { total: 3 }, // more:Order/total
+  ],
+});
+/** Each is in what another call gives back. */
+run(
+  pair(
+    held({ total: 1 }), // more:Cart/total
+    held({ total: 2 }), // more:Order/total
+  ),
+  (all: [Held<Cart>, { of: Order; }]) => {},
+);
+/** Each place in a type has its own in the other one. */
+run(
+  [
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Cart/total
+    { total: 3 }, // more:Order/total
+  ] as const,
+  (all: readonly [...Cart[], Order]) => {},
+);
+run(
+  pair(
+    { total: 1 }, // more:Cart/total
+    { total: 2 }, // more:Cart/total
+  ),
+  (all: Iterable<Cart>) => {},
+);
+run(
+  new Map([
+    [
+      { total: 1 }, // more:Cart/total
+      { total: 2 }, // more:Order/total
+    ],
+  ]),
+  (all: Iterable<[Cart, Order]>) => {},
+);
+run(
+  (function* () {
+    yield { total: 1 }; // more:Cart/total
+    return { total: 2 }; // more:Order/total
+  })(),
+  (all: Generator<Cart, Order>) => {},
+);
+run(
+  function* () {
+    yield { total: 1 }; // more:Cart/total
+    yield* [{ total: 2 }]; // more:Cart/total
+  },
+  (all: () => Iterable<Cart>) => {},
+);
+put(kept, [new Set([[1, { total: 1 }]])]); // more:Cart/total
+/** The order has the same key, but only the cart can stand in for the object. */
+run(Object.assign({ total: 1 }, order), show); // more:Cart/total
+run(Object.assign({ total: 1 }, cart), show); // open:Cart/total
+/** When everything can be missing, the compiler refuses an object that has nothing of it. */
+run({ total: 1 }, (one: Partial<Cart>) => {}); // more:Cart/total
+run({ total: 1, tax: 2 }, (one: Partial<Cart>) => {}); // open:Cart/total
+run({ total: 1 }, (one: Partial<Cart> & { [name: string]: unknown; }) => {}); // open:Cart/total
+run(Object.assign({ total: 1 }, { tax: 2 }), (one: Partial<Cart>) => {}); // open:Cart/total
+partly(
+  held({ total: 1, tax: 1 }), // more:Cart/total
+  show,
+  held({ total: 2, tax: 2 }), // open:Cart/total
+);
+twins(
+  held({ total: 1 }), // more:Cart/total
+  held({ total: 2, tax: 2 }), // open:Cart/total
+  (one: Held<Partial<Cart>>) => {},
+);
+/** The third one has to fit only one of the two others. */
+pick(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+  { total: 3 }, // open:Cart/total open:Order/total
+  show,
+  tell,
+);
+pick(
+  held({ total: 1 }), // more:Cart/total open:Order/total
+  held({ total: 2 }), // more:Order/total open:Cart/total
+  held({ total: 3 }), // open:Cart/total open:Order/total
+  (one: { of: Cart; }) => {},
+  (one: { of: Order; }) => {},
+);
+oneOf(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Order/total
+  { total: 3 }, // open:Cart/total open:Order/total
+  show,
+  tell,
+);
+choose(
+  { total: 1 }, // more:Cart/total
+  show,
+  { total: 2 }, // open:Cart/total
+);
+last(
+  { total: 1 }, // more:Cart/total
+  checked({ total: 2 }, show), // more:Cart/total
+  { total: 3 }, // open:Cart/total
+);
+mixed(
+  isFull ? order : { total: 1 }, // open:Cart/total open:Order/total
+  { total: 2 }, // more:Cart/total open:Order/total
+  { total: 3 }, // more:Order/total
+  show,
+  tell,
+);
+/** Here each of them has only one place. */
+mixed(
+  held({ total: 1, tax: 1 }), // more:Cart/total
+  held({ total: 2, tax: 2 }), // more:Cart/total
+  held({ total: 3, sent: true }), // more:Order/total
+  (one: { of: Cart; }) => {},
+  (two: { of: Order; }) => {},
+);
+either(
+  { total: 1 }, // more:Cart/total
+  { total: 2, sent: true },
+  show,
+);
+export const putting: Put<Ticket> = putter(
+  isFull
+    ? { total: 1, sent: true }
+    : { total: 2 }, // more:Ticket/total
+);
+/** One has to fit the other one. So what is asked of one of them holds for both, wherever that is. */
+allOf(
+  show,
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Cart/total
+  { total: 3 }, // more:Cart/total
+);
+eitherBy(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Cart/total
+  show,
+);
+oneMore(
+  [held({ total: 1 })], // more:Cart/total
+  held({ total: 2 }), // more:Cart/total
+  (one: { of: Cart; }) => {},
+);
+beneath(
+  { total: 1 }, // more:Cart/total
+  { total: 2 }, // more:Cart/total
+  show,
+);
+alike(
+  held({ total: 1 }), // more:Cart/total
+  held(checked({ total: 2 }, show)), // more:Cart/total
+);
+/** Nothing is left of the first one beside the order, and the compiler compares that with the second one. */
+gather(
+  tell,
+  isFull ? order : { total: 1 }, // more:Order/total
+  giver({ total: 2 })(), // more:Order/total
+);
+/** The function around the call says what its own type parameter is at least. */
+export function around<A extends [Cart, Order]>(all: A) {
+  alike(
+    pair(
+      { total: 1 }, // more:Cart/total
+      { total: 2 }, // more:Order/total
+    ),
+    all,
+  );
+}
+/** The object around this one has the same key, and nobody asks for that one. */
+run(
+  {
+    of: held({ total: 1 }), // more:Cart/total
+    total: 5,
+  },
+  (one: { of: Held<Cart>; total: number; }) => {},
+);
+=== src/jsx.d.ts
+declare namespace JSX {
+  interface Element { tag: string }
+  interface ElementAttributesProperty { props: {} }
+}
+=== src/tags.tsx
+import { show, tell, type Cart, type Order } from "./cart";
+declare function List<A, B>(props: { one: A; by: (one: A) => void; two: B; to: (two: B) => void }): JSX.Element;
+declare function Row<T, F extends (one: T) => void>(props: T & { by: F }): JSX.Element;
+<List
+  one={{ total: 1 }} // more:Cart/total
+  by={show}
+  two={{ total: 2 }} // more:Order/total
+  to={tell}
+/>;
+/** An attribute is a key as well. */
+<Row
+  of={{ total: 1 }} // more:Order/total
+  total={2} // more:Cart/total
+  by={(one: Cart & { of: Order }) => {}}
+/>;
