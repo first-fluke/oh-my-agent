@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.5...cli-v29.20.6) (2026-12-28)
+
+
+### Performance
+
+* **code:** prepare TypeScript import names while reading sources ([#1910](https://github.com/first-fluke/oh-my-agent/issues/1910)) ([cd1ca5f](https://github.com/first-fluke/oh-my-agent/commit/cd1ca5f30ad53e2b41aea9bd0325711022de88b7))
+
 ## [29.20.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.4...cli-v29.20.5) (2026-12-28)
 
 
