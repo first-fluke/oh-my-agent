@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.3...cli-v29.20.4) (2026-12-28)
+
+
+### Performance
+
+* **code:** skip unused package and declaration work for top-level Dart references ([#1907](https://github.com/first-fluke/oh-my-agent/issues/1907)) ([711b146](https://github.com/first-fluke/oh-my-agent/commit/711b14680ffaf92c83b844c7f0b58669e7275db8))
+
 ## [29.20.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.2...cli-v29.20.3) (2026-12-28)
 
 
