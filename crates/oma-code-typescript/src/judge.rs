@@ -1584,7 +1584,8 @@ impl<'q> Judge<'q> {
         if !is_made {
             return Ok(Verdict::Other);
         }
-        let Some(fits) = self.checker.fits(file, entry, of, Some(&self.unseens))? else {
+        let fits = self.checker.fits(file, entry, of, Some(&self.unseens))?;
+        let Some(fits) = fits.all else {
             return Ok(Verdict::Other);
         };
         let mut is_ours = false;

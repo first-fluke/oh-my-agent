@@ -548,7 +548,7 @@ impl<'l> Look<'l, '_> {
     /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
     /// itself. What it should be is what the compiler proposes there. Nothing when it does not know that.
     fn suggested(
-        &self,
+        &mut self,
         object: Node<'l>,
         name: &str,
         found: &[Symbol],
@@ -563,7 +563,10 @@ impl<'l> Look<'l, '_> {
         if declared.peek().is_some() && !declared.any(|one| *one == itself) {
             return Ok(Some(Vec::new()));
         }
-        let Some(fits) = self.checker.fits(self.file, entry, expected, None)? else {
+        let fits = self.checker.fits(self.file, entry, expected, None)?;
+        // What the object has to fit also says which files are needed.
+        self.on(fits.steps.into_iter());
+        let Some(fits) = fits.all else {
             return Ok(Some(Vec::new()));
         };
         if !fits.is_empty() || expected.is_none() {

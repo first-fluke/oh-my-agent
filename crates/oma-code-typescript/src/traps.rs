@@ -612,13 +612,16 @@ fn references_beside_other_objects() {
     renamed_together(include_str!("../traps/objects.txt"));
 }
 
-/// Nobody goes through all types of such a call, and what the last one asks is not known then.
+/// Nobody goes through all types of such a call, and what the last one asks is not known then. Calls inside of calls cost no
+/// more than others: what one of them asks counts only once for all those around it.
 #[test]
 fn references_beside_very_many_functions() {
     let all =
         |member: &str| -> String { (0..1100).map(|at| format!("by{at}{member}; ")).collect() };
     let (takes, gives) = (all(": (...all: A) => void"), all("(one: unknown): void"));
     let objects = "{ total: 1 }, ".repeat(1100);
+    let nested = "gather(asking({ total: 1 }, show), ".repeat(20);
+    let ends = ")".repeat(20);
     let text = format!(
         "=== tsconfig.json
 {{ \"compilerOptions\": {{ \"strict\": true, \"types\": [] }}, \"include\": [\"src\"] }}
@@ -629,13 +632,17 @@ export declare function run<A extends unknown[]>(by: {{ {takes} last: (...all: A
 export interface Held<T> {{ {gives} last: (one: T) => void; }}
 export declare function held<T, H extends Held<T>>(by: H, one: T): void;
 export declare function every<T>(by: (one: T) => void, ...all: T[]): void;
+export declare const show: (cart: Cart) => void;
+export declare function asking<T>(one: T, by: (one: T) => void): T;
+export declare function gather<T>(one: T, two: T): T;
 === src/main.ts
-import {{ every, held, many, run, type Cart }} from \"./cart\";
+import {{ asking, every, gather, held, many, run, show, type Cart }} from \"./cart\";
 run(many, {{ total: 1 }}); // open:Cart/total
 /** Only one of these functions has something to do with the object. */
 held(many, {{ total: 1 }}); // more:Cart/total
 /** So many objects may have as many pairs. */
 every((cart: Cart) => {{}}, {objects}); // more:Cart/total
+{nested}asking({{ total: 1 }}, show){ends}; // more:Cart/total
 "
     );
     check(&text, false);

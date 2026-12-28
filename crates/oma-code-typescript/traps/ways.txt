@@ -602,3 +602,76 @@ export declare function each<T extends Held | Sent>(all: T[]): void;
 import { each, type Sent } from "./shelf";
 declare const sent: Sent;
 each([sent, { total: 2 }]);
+##### a type with a name around what a function makes
+export interface Inner { cart: Held; }
+export interface Props { inner?: Inner; }
+export declare function props<T>(cart: T): { inner: { cart: T; }; };
+=== main.ts
+import { props, type Props } from "./shelf";
+export const all: Props = props({ total: 1 });
+##### a type with a name and a base in another file
+import type { Basic } from "./basic";
+export interface Props extends Basic {}
+export declare function props<T>(cart: T): { cart: T; };
+=== basic.ts
+import type { Held } from "./shelf";
+export interface Basic { cart: Held; }
+=== main.ts
+import { props, type Props } from "./shelf";
+export const all: Props = props({ total: 1 });
+##### a type with a name in the brackets of another one
+export interface Box<T> { of: T; }
+export interface Props { box: Box<Held>; }
+export declare function props<T>(cart: T): { box: Box<T>; };
+=== main.ts
+import { props, type Props } from "./shelf";
+export const all: Props = props({ total: 1 });
+##### a type with a name as a bound
+export interface Props { cart: Held; }
+export declare function props<T>(cart: T): { cart: T; };
+export declare function show<P extends Props>(props: P): void;
+=== main.ts
+import { props, show } from "./shelf";
+show(props({ total: 1 }));
+##### a method that a bound asks for
+export interface Takes { by(one: Held): void; }
+export declare function taking<T, F extends { by: (one: T) => void; }>(how: F, one: T): void;
+export declare const takes: Takes;
+=== main.ts
+import { takes, taking } from "./shelf";
+taking(takes, { total: 1 });
+##### a function that a bound asks for by its type
+export declare function show(one: Held): void;
+export interface Takes { by: typeof show; }
+export declare function taking<T, F extends { by: (one: T) => void; }>(how: F, one: T): void;
+export declare const takes: Takes;
+=== main.ts
+import { takes, taking } from "./shelf";
+taking(takes, { total: 1 });
+##### a method that gives something back
+export declare class Gives { by(): Held; }
+export declare function gives<T>(one: T): { by: () => T; };
+=== main.ts
+import { gives, type Gives } from "./shelf";
+export const all: Gives = gives({ total: 1 });
+##### a type with a name inside of what a function makes
+import type { Inner } from "./inner";
+export interface Made<T> { inner: Inner<T>; }
+export interface Props { inner: { cart: Held; }; }
+export declare function props<T>(cart: T): Made<T>;
+=== inner.ts
+export interface Inner<T> { cart: T; }
+=== main.ts
+import { props, type Props } from "./shelf";
+export const all: Props = props({ total: 1 });
+##### [two] what a call further inside asks of another object, in a type of a package
+import type { Wraps } from "kit";
+export interface Takes { all: Wraps<Held>; }
+export declare const takes: Takes;
+export declare function pair<T>(one: T, two: T): void;
+export declare function asking<T, F extends { all: { of: T; }; }>(one: T, how: F): T;
+=== main.ts
+import { asking, pair, takes } from "./shelf";
+pair({ total: 1 }, asking({ total: 2 }, takes));
+=== node_modules/kit/index.d.ts
+export interface Wraps<T> { of: T; }

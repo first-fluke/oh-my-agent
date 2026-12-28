@@ -125,7 +125,7 @@ impl Lack {
 
 /// One thing that decides a type.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum Step {
+pub enum Step {
     /// The place that was asked about: what says what it means?
     Place(Handle),
     /// A name in an expression or in a type.

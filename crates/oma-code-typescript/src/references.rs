@@ -1733,8 +1733,8 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong}");
     }
 
-    /// What is wrong in the answers about both types of a program? The first one has a use, and the other one has none. With
-    /// `[whole]` nobody can follow the way, and the whole project has to decide.
+    /// What is wrong in the answers about both types of a program? The first one has a use, or two of them with `[two]`, and
+    /// the other one has none. With `[whole]` nobody can follow the way, and the whole project has to decide.
     fn wrong_in(case: &str) -> String {
         let title = case.lines().next().unwrap();
         let mut parts = case[title.len()..].split("\n=== ");
@@ -1753,7 +1753,8 @@ mod tests {
         let found = follow(&files, &["total: number }", "total: number; }"]);
         let uses: Vec<_> = found.iter().map(|(uses, ..)| *uses).collect();
         let is_whole = found.iter().any(|(.., level)| *level >= Level::Small);
-        match uses == [1, 0] && is_whole == title.starts_with("[whole]") {
+        let count = 1 + usize::from(title.starts_with("[two]"));
+        match uses == [count, 0] && is_whole == title.starts_with("[whole]") {
             true => String::new(),
             false => format!("{title}: {found:?}\n"),
         }
