@@ -165,7 +165,7 @@ fn line(ty: &mut Ty, files: &Files, class: &Spot, lines: &mut Lines) -> Result<V
 /// Does an import say that a class comes from Python or from a package? For most classes that saves a question, but to list
 /// the files of the project only for this costs more.
 fn is_foreign(files: &Files, tokens: &Tokens, class: usize) -> bool {
-    if !files.has_tree() {
+    if !files.has_searched() {
         return false;
     }
     let begin = tokens.value(class + 1);

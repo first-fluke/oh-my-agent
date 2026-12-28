@@ -34,9 +34,10 @@ const LARGEST: usize = 32 * 1024;
 const SIZES: usize = FINE / STEP + (LARGEST / FINE).ilog2() as usize * PARTS;
 
 /// The first piece of memory that a thread gets from the system, to cut small blocks from it. Each further one is twice
-/// as long, up to the last of these. Pages where nobody has written yet need no memory.
+/// as long, up to the last of these. Pages where nobody has written yet need no memory, but Windows counts them for the
+/// process all the same, and each thread has some at the end of its last piece.
 const FIRST_PIECE: usize = 64 * 1024;
-const LAST_PIECE: usize = 1024 * 1024;
+const LAST_PIECE: usize = 256 * 1024;
 
 /// Room for small blocks or for a [place](Place). It never goes back. Null when the system has none.
 fn piece(size: usize) -> *mut u8 {

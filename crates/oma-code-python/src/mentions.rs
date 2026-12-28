@@ -511,6 +511,7 @@ impl Mentions {
             renamed: BTreeSet::new(),
         };
         out.open = search.run()?;
+        files.context.has_seen_all();
         let kin = Kin::find(files, asked, &search.seen, environments)?;
         let Search {
             names,

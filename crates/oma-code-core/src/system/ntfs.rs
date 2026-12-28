@@ -23,7 +23,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 use windows_sys::Win32::System::Memory::{
     CreateFileMappingW, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_READONLY,
-    UnmapViewOfFile,
+    UnmapViewOfFile, VirtualUnlock,
 };
 
 use super::{Kind, State, There};
@@ -242,6 +242,13 @@ impl Drop for Mapped {
     }
 }
 
+/// Gives back all pages at which somebody has looked. Whoever looks at one again gets it again.
+pub(crate) fn leave(file: &Mapped) {
+    // SAFETY: so many bytes lie there. Nobody has locked them, and then this only takes them from those that the process has
+    // at hand.
+    unsafe { VirtualUnlock(file.begin.as_ptr().cast(), file.size) };
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -354,7 +361,10 @@ mod tests {
         let project = Project::new(&[("empty", ""), ("a", "text")]);
         let map = |name: &str| map(&project.root().path().join(name));
         assert!(map("empty").is_none() && map("nothing").is_none());
-        assert_eq!(&*map("a").unwrap(), b"text");
+        let file = map("a").unwrap();
+        leave(&file);
+        assert_eq!(&*file, b"text");
+        drop(file);
         // It is closed again.
         fs::remove_file(project.root().path().join("a")).unwrap();
     }

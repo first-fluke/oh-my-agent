@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use crate::files::ShortWalk;
 use crate::git::{self, Paths, Repository};
+use crate::place::is_called;
 use crate::{Context, Found, ProjectPath, Refusal};
 
 /// What Git tracks in a project, see [`Context::index`].
@@ -141,7 +142,8 @@ impl Index {
             _ => format!("{folder}/"),
         };
         let first = self.files.find(|path| path < begin.as_str());
-        let paths = self.files.iter().skip(first);
+        // `skip` would go through all that stand before them, for each folder that somebody asks about.
+        let paths = (first..self.files.len()).map(|number| &self.files[number]);
         paths.take_while(move |path| path.starts_with(&begin))
     }
 }
@@ -155,7 +157,7 @@ pub(crate) fn named(
     let Some(index) = context.index(near) else {
         return Ok(None);
     };
-    let has_name = |path: &str| names.contains(&path.rsplit('/').next().unwrap_or(path));
+    let has_name = |path: &str| is_called(path, names);
     let known = index.paths().filter(|path| has_name(path));
     let known: HashSet<_> = known.collect();
     let packages = known.iter().filter_map(|path| outer(path));

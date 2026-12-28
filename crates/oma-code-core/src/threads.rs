@@ -10,6 +10,10 @@ use std::thread;
 /// More threads than this cost more than they save: they wait for the same disk and memory.
 const MOST: usize = 6;
 
+/// So many threads list folders and read files at most. On Windows each of these takes the system so long that more threads
+/// are done earlier, without more work for all of them together.
+const READERS: usize = if cfg!(windows) { 12 } else { MOST };
+
 /// A thread takes so many items at a time.
 const STEP: usize = 16;
 
@@ -21,13 +25,11 @@ const STACK: usize = 64 * 1024 * 1024;
 /// this much.
 const ROOM: usize = 512 * 1024 * 1024;
 
-/// The system is asked only once: its answer takes about as long as to read a file.
-pub(crate) fn threads() -> usize {
+/// How many threads can work at the same time. The system is asked only once: its answer takes about as long as to read a
+/// file.
+fn threads() -> usize {
     static THREADS: OnceLock<usize> = OnceLock::new();
-    *THREADS.get_or_init(|| {
-        let all = thread::available_parallelism();
-        all.map_or(1, NonZero::get).min(MOST)
-    })
+    *THREADS.get_or_init(|| thread::available_parallelism().map_or(1, NonZero::get))
 }
 
 /// Does `work` with a stack that is large enough for deep syntax trees and for a compiler, on every system.
@@ -44,13 +46,23 @@ pub fn with_room<R: Send>(work: impl FnOnce() -> R + Send) -> R {
 /// Does `work` for every item, several at once, and gives the results in the order of the items. The
 /// first argument of `work` is the number of the item. Threads take the items in their order.
 pub fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
-    parallel_with(items, |_: &mut (), number, item| work(number, item))
+    let work = |_: &mut (), number, item: &T| Some(work(number, item));
+    in_order(MOST, items, work)
 }
 
-/// Each thread gets its own scratch space for the duration of the pass.
+/// The same for a pass over files, in which `work` can also have nothing for an item. Each thread gets its own scratch space
+/// for as long as it takes.
 pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
     items: &[T],
-    work: impl Fn(&mut S, usize, &T) -> R + Sync,
+    work: impl Fn(&mut S, &T) -> Option<R> + Sync,
+) -> Vec<R> {
+    in_order(READERS, items, |state, _, item| work(state, item))
+}
+
+fn in_order<T: Sync, R: Send, S: Default>(
+    most: usize,
+    items: &[T],
+    work: impl Fn(&mut S, usize, &T) -> Option<R> + Sync,
 ) -> Vec<R> {
     let next = AtomicUsize::new(0);
     let run = || {
@@ -61,15 +73,18 @@ pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
             let Some(rest) = items.get(from..).filter(|rest| !rest.is_empty()) else {
                 return done;
             };
-            for (number, item) in (from..).zip(rest.iter().take(STEP)) {
-                done.push((number, work(&mut state, number, item)));
-            }
+            let step = (from..).zip(rest.iter().take(STEP));
+            let step = step.filter_map(|(number, item)| work(&mut state, number, item));
+            done.push((from, step.collect::<Vec<_>>()));
         }
     };
-    let done = on_threads(threads().min(items.len().div_ceil(STEP)), run);
-    let mut done: Vec<(usize, R)> = done.into_iter().flatten().collect();
-    done.sort_unstable_by_key(|(number, _)| *number);
-    done.into_iter().map(|(_, result)| result).collect()
+    let most = most.min(items.len().div_ceil(STEP));
+    let done = on_threads(threads().min(most), run);
+    let mut done: Vec<_> = done.into_iter().flatten().collect();
+    done.sort_unstable_by_key(|(from, _)| *from);
+    let mut results = Vec::with_capacity(done.iter().map(|(_, step)| step.len()).sum());
+    done.into_iter().for_each(|(_, step)| results.extend(step));
+    results
 }
 
 /// Does two things at once.
@@ -106,7 +121,7 @@ fn on_threads<R: Send>(threads: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
     })
 }
 
-/// Does `work` for these items, and for those that it gives back, until there are no more, several at once.
+/// Does `work` for these folders, and for those that it gives back, until there are no more, several at once.
 /// What they have in common is put together by each thread for itself, in no order.
 pub(crate) fn parallel_from<T: Send, R: Default + Send>(
     items: Vec<T>,
@@ -125,7 +140,7 @@ pub(crate) fn parallel_from<T: Send, R: Default + Send>(
         waiting: Mutex::new((items.into(), 0)),
         news: Condvar::new(),
     };
-    let mut all = on_threads(threads(), || {
+    let mut all = on_threads(threads().min(READERS), || {
         let mut done = R::default();
         while let Some(item) = queue.next() {
             let mut busy = Busy {
@@ -241,6 +256,12 @@ mod tests {
                 |item, next| taken.push(item + next),
             );
             assert!(taken.into_iter().eq((0..count).map(|item| item * 2 + 1)));
+            let third = |_: &mut (), item: &usize| item.is_multiple_of(3).then_some(*item);
+            assert!(
+                parallel_with(&items, third)
+                    .into_iter()
+                    .eq((0..count).step_by(3))
+            );
         }
     }
 
