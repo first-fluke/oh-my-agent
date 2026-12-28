@@ -127,6 +127,7 @@ type Keys<T> = keyof T;
 type Some<T, K extends Keys<T>> = { [P in K]: T[P] };
 declare function update<T, U extends Update<T>>(of: T, by: U): U;
 declare function some<T extends { [name: string]: any }, S extends Some<T, "total">>(of: T, by: S): S;
+declare function check<T>(of: T): void;
 declare const cart: Cart;
 declare const priced: Priced;
 export const a = update(cart, { total: 1, weight: 1 }); // open:Cart/total open:Cart/weight
@@ -134,9 +135,10 @@ export const b = some(cart, { total: 1 }); // open:Cart/total
 export const c = update(priced, { total: 1 }); // other:Cart/total
 export const d = some(priced, { total: 1 }); // other:Cart/total
 export const g = update(basket, { total: 1, weight: 1, full: true }); // open:Cart/total open:Cart/weight
-// In a `switch` the compiler does not say what it proposes.
+// In a `switch` the compiler does not say what it proposes. A function that takes everything asks for nothing there either.
 export const e = (one: 1 | 2) => { switch (one) { case 1: return update(cart, { total: 1, weight: 1 }); } }; // open:Cart/total open:Cart/weight
 export const f = (one: 1 | 2) => { switch (one) { case 1: return some(cart, { total: 1 }); } }; // open:Cart/total
+export const h = (one: 1 | 2) => { switch (one) { case 1: check({ total: 1 }); } };
 === src/browser.ts
 import type { Cart } from "./cart";
 export const a = (of: Pick<Cart & DOMRect, "weight">) => of.weight; // use:Cart/weight quoted:Cart/weight

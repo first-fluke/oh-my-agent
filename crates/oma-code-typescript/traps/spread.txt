@@ -19,8 +19,11 @@ export declare const id: number;
 export declare const name: string;
 export const key = "cart";
 export declare const tag: unique symbol;
+export declare const sign: symbol;
 export declare const cart: Cart;
 export declare const carts: Cart[];
+export declare const shelf: Record<string, Cart>;
+export declare const shelves: { [id: number]: Cart; };
 export declare const order: Order;
 export declare function list(all: readonly Cart[]): void;
 export declare function many(name: string, ...all: Cart[]): void;
@@ -28,7 +31,7 @@ export declare function both(cart: Cart, order: Order): void;
 export declare function bound<T extends Cart>(all: T[]): void;
 export declare function same<T>(one: T): T;
 === src/lists.ts
-import { both, bound, cart, carts, id, isFull, key, list, many, name, order, same, tag, type Cart, type Order, type Page, type Thing } from "./cart";
+import { both, bound, cart, carts, id, isFull, key, list, many, name, order, same, shelf, shelves, sign, tag, type Cart, type Order, type Page, type Thing } from "./cart";
 /** The compiler refuses such an object as soon as the key has another name, but its own search leaves it out. */
 export const first: Cart[] = [...[{ total: 1 }]]; // more:Cart/total
 export const second: Cart[] = [cart, ...(isFull ? [{ total: 1 }] : [])]; // more:Cart/total
@@ -55,7 +58,15 @@ export const tagged: { [tag: symbol]: Cart; }[] = [...(isFull ? [{ [tag]: { tota
 /** `name` can be the text of a number, too, but no symbol, and a number does not begin with `cart`. */
 export const sized: { [name: string]: object; [id: number]: Cart; }[] = [...(isFull ? [{ [name]: { total: 1 } }] : [])]; // more:Cart/total
 export const untagged: Record<string, Cart>[] = [...(isFull ? [{ [tag]: { total: 1 } }] : [])];
+export const signed: { [tag: symbol]: Cart; }[] = [...(isFull ? [{ [sign]: { total: 1 } }] : [])]; // more:Cart/total
+export const unsigned: Record<string, Cart>[] = [...(isFull ? [{ [sign]: { total: 1 } }] : [])];
 export const shaped: { [name: `cart${string}`]: Cart; }[] = [...(isFull ? [{ [id]: { total: 1 } }] : [])];
+/** The compiler compares the object with what the type says about numbers, too, and that allows less. */
+export const numbered: { [name: string]: Cart | Order; [id: number]: Order; }[] = [...(isFull ? [{ [name]: { total: 1, sent: true } }] : [])]; // more:Order/total
+/** The type of the list shows only `Cart`, and nothing of the object. */
+export const under: Cart[] = [...(isFull ? <const>[isFull ? { total: 1 } : cart] : [])]; // more:Cart/total
+export const byName: Record<string, Cart>[] = [...(isFull ? [{ [name]: { total: 1 } }, shelf] : [])]; // more:Cart/total
+export const byNumber: { [id: number]: Cart; }[] = [...(isFull ? [{ [id]: { total: 1 } }, shelves] : [])]; // more:Cart/total
 /** Behind `as` only the type counts that stands there. */
 export const loose: Cart[] = [...([{ total: 1 }] as any)];
 export const looser: Cart[] = [...[{ total: 1 } as any]];

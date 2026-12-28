@@ -117,11 +117,11 @@ export const f4: Partial<Cart> = loose({ total: 0 }); // more:Cart/total
 export const f5: Partial<Cart> = loose({ total: 0, note: "" }); // open:Cart/total
 export const f6: Cart | string = same({ total: 0 }); // more:Cart/total
 export const f7: Cart | object = same({ total: 0 }); // open:Cart/total
-export const g1: { value: Cart } = box({ total: 0 }); // open:Cart/total
-export const g2 = both({ total: 0 }, (one: Cart) => one); // open:Cart/total
-export const g3 = (one: number) => { switch (one) { case 1: return both({ total: 0 }, (one: Cart) => one); } }; // open:Cart/total
+export const g1: { value: Cart } = box({ total: 0 }); // more:Cart/total
+export const g2 = both({ total: 0 }, (one: Cart) => one); // more:Cart/total
+export const g3 = (one: number) => { switch (one) { case 1: return both({ total: 0 }, (one: Cart) => one); } }; // more:Cart/total
 export const g4 = async (one: number) => { switch (one) { case 1: same({ total: 0 }); await same({ total: 0 }); } }; // other:Cart/total
-export const g5 = (one: number) => { switch (one) { case 1: return under({ total: 0 }, cart); } }; // open:Cart/total open:Page/total
+export const g5 = (one: number) => { switch (one) { case 1: return under({ total: 0 }, cart); } }; // more:Cart/total
 export const g6 = (one: number) => { switch (one) { case 1: return same({ total: 0 }); } }; // open:Cart/total open:Page/total
 export const g7 = (one: number) => { switch (one) { case 1: save({ total: 0 }); } }; // open:Cart/total open:Page/total
 export const g8 = save({ total: 0 }); // other:Cart/total
@@ -180,7 +180,7 @@ export const c9 = new Store({ total: 0 }); // more:Cart/total
 export const d1 = exact({ total: 0 }); // more:Cart/total
 export const d2 = later<Cart>()({ total: 0 }); // more:Cart/total
 export const d3 = wide({ total: 0 }); // open:Cart/total
-export const d4 = third(...two, { total: 0 }); // open:Cart/total
+export const d4 = third(...two, { total: 0 }); // more:Cart/total
 export const d5 = steps(function* () { yield { total: 0 }; }); // more:Cart/total
 export const d6 = steps(function* () { yield same({ total: 0 }); }); // more:Cart/total
 export const d7 = steps(function* () { yield* same([{ total: 0 }]); }); // more:Cart/total

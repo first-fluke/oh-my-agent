@@ -41,8 +41,24 @@ impl Checker<'_> {
         })
     }
 
+    /// `pair(...(isFull ? first : ([cart, order] as const)))`: each part of a tuple goes to a parameter of its own, and for
+    /// one of several the compiler speaks only of the first parameter.
+    fn is_one_of_tuples(&self, file: &File, node: Node) -> Reply<bool> {
+        let is_list = node.parent().kind() == Kind::ARRAY_LITERAL_EXPRESSION;
+        let value = match node.kind() == Kind::SPREAD_ELEMENT && !is_list {
+            true => self.type_at(file, node.child(Part::Expression))?,
+            false => None,
+        };
+        let several = value.filter(|value| value.flags.has(types::UNION));
+        let parts = several.map_or(Ok(Vec::new()), |value| self.parts(&value))?;
+        Ok(parts.iter().any(Type::is_tuple))
+    }
+
     fn expected_of(&self, file: &File, node: Node) -> Reply<Option<Expected>> {
-        let said = self.said_at(file, node)?;
+        let said = match self.is_one_of_tuples(file, node)? {
+            true => None,
+            false => self.said_at(file, node)?,
+        };
         let part = node.parent();
         let is_part =
             node.kind() == Kind::SPREAD_ELEMENT && part.kind() == Kind::ARRAY_LITERAL_EXPRESSION;

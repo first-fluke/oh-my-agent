@@ -49,7 +49,9 @@ pub mod guards;
 mod look;
 
 pub use behind::Behind;
-pub use look::{WITHOUT_DECLARATION, called, holds_for_everyone, is_const, parameters, plain};
+pub use look::{
+    WITHOUT_DECLARATION, called, given, holds_for_everyone, is_const, parameters, plain,
+};
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;

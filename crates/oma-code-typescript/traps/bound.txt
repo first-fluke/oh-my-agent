@@ -15,11 +15,11 @@ show.call(null!, { total: 1 }); // more:Order/total
 show.apply(null!, [{ total: 1 }]); // use:Order/total
 show.bind(null!)({ total: 1 }); // use:Order/total
 show.bind({ total: 1 }); // use:Cart/total
-/** Another form of `bind` takes only `this`. */
-show.bind(null!, { total: 1 }); // open:Order/total
-new (Shop.bind(null, { total: 1 }))(); // open:Cart/total
+/** The other form of `bind` takes only `this`, so it has no place for these. */
+show.bind(null!, { total: 1 }); // more:Order/total
+new (Shop.bind(null, { total: 1 }))(); // more:Cart/total
 /** The type of `this` comes from the object, and the function has to fit it. */
-show.call({ total: 1 }, null!); // open:Cart/total
+show.call({ total: 1 }, null!); // more:Cart/total
 === src/gives.ts
 import { load, Shop, type Cart } from "./cart";
 load.call("one", "two").total; // use:Cart/total

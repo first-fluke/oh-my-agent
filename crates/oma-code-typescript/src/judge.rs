@@ -127,6 +127,7 @@ impl Verdict {
     fn unseen(unseen: Unseen) -> Self {
         match unseen {
             Unseen::Unsaid => Self::Unsaid(Vec::new()),
+            Unseen::Beyond => Self::Undecided(UNSAID),
             Unseen::Any => Self::Open(Why::Untyped, UNSEEN),
             Unseen::Unknown(why) => Self::Open(why, UNSEEN),
         }
@@ -1577,9 +1578,9 @@ impl<'q> Judge<'q> {
         let entry = entry.unwrap_or(name.missing());
         let is_own = |declared: &Handle| is_beside(file, entry, declared);
         let found = self.checker.declared_in(of.cloned(), &name.text())?;
-        let mut declared = found.iter().flat_map(|one| &one.declarations).peekable();
+        let declared: Vec<_> = found.iter().flat_map(|one| &one.declarations).collect();
         // In `new Set([order, { total: 1 }])` the type is made from the object, too.
-        let is_made = declared.peek().is_none() || declared.any(is_own);
+        let is_made = declared.is_empty() || declared.iter().any(|one| is_own(one));
         if !is_made {
             return Ok(Verdict::Other);
         }
@@ -1607,22 +1608,35 @@ impl<'q> Judge<'q> {
         if found.is_empty() {
             return Ok(Verdict::Other.unsaid(is_unsaid));
         }
+        let place = Handle::new(file, entry);
+        if !declared.contains(&&place) {
+            // `pick(is_full ? { total: 1 } : cart, show, { total: 2 })`: nothing is left of the first object there, and the
+            // compiler compares it with the second one.
+            let mut others = Vec::new();
+            for one in &found {
+                for key in &one.declarations {
+                    let mut one = one.clone();
+                    one.declarations = vec![key.clone()];
+                    others.push(match self.by_key(&place, &one, false, way)? {
+                        Verdict::Undeclared(_) => Verdict::Other,
+                        verdict => verdict,
+                    });
+                }
+            }
+            others.dedup();
+            match others.pop() {
+                Some(_) if !others.is_empty() => return Ok(LOOSE),
+                Some(verdict) if verdict != Verdict::Other => return Ok(verdict),
+                _ => {}
+            }
+        }
         let verdict = match self.checker.proposed(file, name)? {
             Proposed::By(proposed) if self.is_it(&proposed)? => match self.is_next(file, object)? {
                 true => Verdict::Other,
                 false => LOOSE,
             },
-            Proposed::By(mut proposed) => {
-                // `make(() => is_full ? { total: 1 } : { total: 2 })`: the type is made from the first object, and only
-                // there the compiler says what was expected of both.
-                proposed.declarations.retain(is_own);
-                match self.by_key(&Handle::new(file, entry), &proposed, false, way)? {
-                    Verdict::Undeclared(_) => Verdict::Other,
-                    verdict => verdict,
-                }
-            }
             Proposed::Unknown if fits.is_empty() || is_unsaid => Verdict::Undecided(UNSAID),
-            Proposed::Unknown | Proposed::No => Verdict::Other,
+            _ => Verdict::Other,
         };
         Ok(verdict.unsaid(is_unsaid))
     }
