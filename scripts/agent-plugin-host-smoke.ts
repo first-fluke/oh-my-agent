@@ -54,7 +54,9 @@ function defaultRun(
   const result = spawnSync(command, args, {
     env,
     encoding: "utf8",
-    timeout: 10 * 60_000,
+    // Well below the limit of the CI job, so that a host that hangs fails here,
+    // where the report is still written.
+    timeout: 60_000,
     maxBuffer: 16 * 1024 * 1024,
     shell: process.platform === "win32",
   });
