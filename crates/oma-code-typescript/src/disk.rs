@@ -144,6 +144,19 @@ pub const ENDINGS: [&str; 11] = [
     ".ts", ".tsx", ".d.ts", ".mts", ".cts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs",
 ];
 
+/// Try replacing a source ending before appending one. Most import paths have no ending to replace.
+fn source_paths(path: &str) -> impl Iterator<Item = String> {
+    let stem = bare(path);
+    let same = path.ends_with(".json").then(|| path.to_owned());
+    let bases = [Some(stem), (stem != path).then_some(path)];
+    let tries = bases.into_iter().flatten().flat_map(with_ending);
+    same.into_iter().chain(tries)
+}
+
+fn with_ending(path: &str) -> impl Iterator<Item = String> {
+    ENDINGS.iter().map(move |ending| format!("{path}{ending}"))
+}
+
 impl<'c> Disk<'c> {
     pub fn new(context: &'c Context) -> Self {
         let root = with_slashes(context.root().path());
@@ -216,18 +229,10 @@ impl<'c> Disk<'c> {
 
     /// The source file at a path, which can lack its ending or name a folder.
     pub fn source(&self, path: &str) -> Option<String> {
-        let with_ending =
-            |path: String| ENDINGS.iter().map(move |ending| format!("{path}{ending}"));
-        let same = path.ends_with(".json").then(|| path.to_owned());
-        let mut tries = same
-            .into_iter()
-            .chain(with_ending(bare(path).to_owned()))
-            .chain(with_ending(path.to_owned()));
         let is_file = |path: &String| self.is_file(path);
-        tries.find(is_file).or_else(|| {
-            let is_folder = self.is_folder(path);
-            let inner = is_folder.then(|| with_ending(join(path, "index")));
-            inner?.find(is_file)
+        source_paths(path).find(is_file).or_else(|| {
+            let index = self.is_folder(path).then(|| join(path, "index"))?;
+            with_ending(&index).find(is_file)
         })
     }
 
@@ -303,6 +308,16 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+
+    #[test]
+    fn source_paths_in_order_without_repeats() {
+        let cart = ENDINGS.map(|end| format!("cart{end}"));
+        assert_eq!(source_paths("cart").collect::<Vec<_>>(), cart);
+        let more = ENDINGS.map(|end| format!("cart.js{end}"));
+        assert!(source_paths("cart.js").eq(cart.into_iter().chain(more)));
+        let json = ENDINGS.map(|end| format!("cart.json{end}"));
+        assert!(source_paths("cart.json").eq(["cart.json".to_owned()].into_iter().chain(json)));
+    }
 
     #[test]
     fn a_path_in_a_folder() {
