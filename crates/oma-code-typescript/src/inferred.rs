@@ -27,7 +27,7 @@ const NAMED: [Kind; 5] = [
 ];
 
 /// The type of one of these is made from what stands in it.
-const THROUGH: [Kind; 8] = [
+const THROUGH: [Kind; 7] = [
     Kind::ARRAY_LITERAL_EXPRESSION,
     Kind::AWAIT_EXPRESSION,
     Kind::BINARY_EXPRESSION,
@@ -35,7 +35,6 @@ const THROUGH: [Kind; 8] = [
     Kind::JSX_EXPRESSION,
     Kind::NON_NULL_EXPRESSION,
     Kind::PARENTHESIZED_EXPRESSION,
-    Kind::SPREAD_ELEMENT,
 ];
 
 const CALLS: [Kind; 4] = [
@@ -106,7 +105,11 @@ impl Checker<'_> {
         expected: Option<&Type>,
         unseens: Option<&Unseens>,
     ) -> Reply<Option<Vec<Fit>>> {
-        let mut is_expected = expected.is_some_and(|expected| !is_open(expected));
+        // The compiler expects something of `...[{ total: 1 }]`, but it does not say so to the list in there.
+        let mut is_expected = expected.is_some_and(|expected| !is_open(expected))
+            || entry
+                .above()
+                .any(|outer| outer.kind() == Kind::SPREAD_ELEMENT);
         let (mut entries, mut functions) = (vec![entry], 0);
         let mut inner = entry.parent();
         let mut has_spread = spreads(inner) > 0;
@@ -122,7 +125,12 @@ impl Checker<'_> {
             let mut outer = inner.parent();
             match outer.kind() {
                 kind if THROUGH.contains(&kind) => {}
-                Kind::AS_EXPRESSION if is_const(outer.child(Part::Type)) => {}
+                Kind::SPREAD_ELEMENT => {
+                    let way = start.with(&entries, functions);
+                    found.push(self.wanted(outer, way));
+                }
+                Kind::AS_EXPRESSION | Kind::TYPE_ASSERTION_EXPRESSION
+                    if is_const(outer.child(Part::Type)) => {}
                 // It gives back the object with its own type, whatever it asks for.
                 Kind::SATISFIES_EXPRESSION => is_expected = true,
                 Kind::ARROW_FUNCTION => functions += 1,
@@ -216,7 +224,16 @@ impl Checker<'_> {
         let (Some(given), Some(taken)) = (given?, self.type_of(parameter)?) else {
             return nobody_knows();
         };
-        let mut found = self.compared(&given, &taken, way)?;
+        let mut spreads = arguments
+            .iter()
+            .filter(|one| one.kind() == Kind::SPREAD_ELEMENT);
+        let mut found = match spreads.next() == Some(&value) {
+            true => self.taken_apart_from(&called, (value, position), way)?,
+            false => Vec::new(),
+        };
+        if found.is_empty() {
+            found = self.compared(&given, &taken, way)?;
+        }
         if found.is_empty() {
             // `...carts: C[]`
             let parts = self.arguments(&taken)?;
@@ -243,6 +260,23 @@ impl Checker<'_> {
             }
         }
         Ok(Some(found))
+    }
+
+    /// `both(...([cart, tax] as const))`: each part of such a list goes to a parameter of its own. Nothing when the list can
+    /// have any length.
+    fn taken_apart_from(
+        &self,
+        called: &Signature,
+        (list, first): (Node, usize),
+        way: Way,
+    ) -> Reply<Vec<Fit>> {
+        let list = self.type_at(way.file, list.child(Part::Expression))?;
+        let parts = list.map_or(Ok(None), |list| self.each_place(&list))?;
+        let parts = (first..).zip(parts.into_iter().flatten());
+        let written = called.written();
+        let found =
+            parts.map(|(place, part)| self.compared(&part, &self.taken_at(&written, place)?, way));
+        Ok(all(found)?.concat())
     }
 
     /// `run<A extends unknown[]>(by: (...all: A) => void, ...all: A)`: what the function that is given as `by` takes at this
@@ -391,13 +425,14 @@ impl Checker<'_> {
         let (mine, theirs) = (mine?, theirs?);
         let Some(mine) = mine else {
             // `Record<string, Cart>`, made from an object like that or from a list.
-            let (made, expected) = (self.indexes(one), self.indexes(other));
-            let pairs: Vec<_> = made?.into_iter().zip(expected?).collect();
+            let (made, expected) = (self.indexes(one)?, self.indexes(other)?);
             let through = |entries| {
                 let way = Way { entries, ..way };
-                let values = pairs.iter();
-                let values = values.map(|(one, other)| (&one.value_type, &other.value_type));
-                all(values.map(|(one, other)| self.compared(one, other, way)))
+                let pairs = made.iter().flat_map(|one| {
+                    let met = expected.iter().filter(|other| one.meets(other));
+                    met.map(move |other| (&one.value_type, &other.value_type))
+                });
+                all(pairs.map(|(one, other)| self.compared(one, other, way)))
             };
             let found = through(way.entries)?.concat();
             return Ok(match found.is_empty() {

@@ -530,6 +530,42 @@ fn references_behind_a_function_that_calls_another_one() {
     renamed(include_str!("../traps/bound.txt"));
 }
 
+/// `const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`: the compiler does not say what it expects in there, and its own
+/// search says nothing.
+#[test]
+fn references_in_a_list_that_is_spread() {
+    check(include_str!("../traps/spread.txt"), false);
+    each_alone(include_str!("../traps/spread.txt"));
+    renamed(include_str!("../traps/spread.txt"));
+    // Each of the two types can take the object, so that another name in one of them breaks nothing.
+    check(
+        r#"=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export declare const isFull: boolean;
+export const all: (Cart | Order)[] = [...(isFull ? [{ total: 1 }] : [])]; // more:Cart/total more:Order/total
+"#,
+        false,
+    );
+    // The key `[name]` can have every name, but it does not mean the one without a letter.
+    check(
+        r#"=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export interface Shelf { ""?: Order; [name: string]: Cart | undefined; }
+export declare const isFull: boolean;
+export declare const name: string;
+export const all: Shelf[] = [...(isFull ? [{ [name]: { total: 1 } }] : [])]; // more:Cart/total
+export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // more:Order/total
+"#,
+        false,
+    );
+}
+
 /// `({ start } = require("./app"))`: tests take a name anew each time, without `const` in front.
 #[test]
 fn references_behind_a_pattern_without_a_declaration() {

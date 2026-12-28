@@ -1339,7 +1339,11 @@ impl<'q> Judge<'q> {
             (false, _) => open.unwrap_or(Verdict::Other.unsaid(is_unsaid)),
             (true, false) => Verdict::Use,
             (true, true) if !self.is_complete => SHARED,
-            (true, true) if is_expected => self.searched(file, name)?,
+            (true, true) if is_expected => match Role::of(name) {
+                // The compiler does not say what it expects in a list that is spread, and its own search knows nothing there.
+                Role::Key(object) if self.checker.said_at(file, object)?.is_none() => Verdict::Use,
+                _ => self.searched(file, name)?,
+            },
             (true, true) => Verdict::Use,
         })
     }

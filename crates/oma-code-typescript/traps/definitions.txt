@@ -1362,3 +1362,29 @@ export declare function get(from: Shelf, by: 2): number;
 import { get, type Shelf } from "./b";
 declare const shelf: Shelf;
 get(shelf, null! as any).~total;
+##### a key in a list that is spread, and only one of two types takes the object
+lists all files
+loads the project
+interface Cart { ^total: number; tax?: number; }
+interface Order { total: number; sent: boolean; }
+declare const is_full: boolean;
+const all: (Cart | Order)[] = [...(is_full ? [{ ~total: 1 }] : [])];
+##### the same when both of them take it
+lists all files
+loads the project
+interface Cart { ^total: number; tax?: number; }
+interface Order { ^total: number; sent?: boolean; }
+declare const is_full: boolean;
+const all: (Cart | Order)[] = [...(is_full ? [{ ~total: 1 }] : [])];
+##### a key in a list that is spread, for one type
+interface Cart { ^total: number; }
+declare const is_full: boolean;
+const all: Cart[] = [...(is_full ? [{ ~total: 1 }] : [])];
+##### a key in a list of a known length that is spread
+interface Cart { ^total: number; }
+declare const is_full: boolean;
+const all: Cart[] = [...(is_full ? ([{ ~total: 1 }] as const) : [])];
+##### a key in a list that is spread, for a type without this member
+loads the library
+declare const is_full: boolean;
+const all: { tax?: number }[] = [...(is_full ? [{ ^~total: 1, tax: 1 }] : [])];

@@ -19,7 +19,9 @@ use oma_code_memory::free_mb;
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
-use tsrs_checker::{ContextFlags, MappedType, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags};
+use tsrs_checker::{
+    ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, TypeDataTag, TypeFlags,
+};
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
 use tsrs_core::{CheckerLifetime, P, with_checker_lifetime};
@@ -420,6 +422,12 @@ impl Signature {
     pub fn has_rest(&self) -> bool {
         self.it.has_rest_parameter()
     }
+
+    /// The function as it was written, before a call put types into it.
+    pub fn written(&self) -> Self {
+        let it = self.it.target().unwrap_or(self.it);
+        Self { it, ..self.clone() }
+    }
 }
 
 /// `[key: string]: number`
@@ -437,6 +445,16 @@ impl Index {
         let is_number = name.starts_with(|one: char| one.is_ascii_digit());
         let key = self.key_type.flags;
         is_number || !key.has(types::NUMBER) && !key.has(types::ES_SYMBOL)
+    }
+
+    /// Does the compiler compare it with this one, which another type has?
+    pub fn meets(&self, other: &Self) -> bool {
+        let [own, theirs] = [self, other].map(|index| index.key_type.flags);
+        if own.has(types::ES_SYMBOL) || theirs.has(types::ES_SYMBOL) {
+            return own.has(types::ES_SYMBOL) && theirs.has(types::ES_SYMBOL);
+        }
+        // `[id: number]: Cart` says nothing about ``[name: `cart${string}`]: Cart``.
+        !own.has(types::NUMBER) || theirs.has(types::NUMBER) || theirs.has(types::STRING)
     }
 }
 
@@ -1358,13 +1376,59 @@ impl<'c> Checker<'c> {
         Ok(Some(self.type_(it)))
     }
 
-    /// The type that is expected of an expression by what stands around it.
-    pub fn expected_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+    /// The type that the compiler expects of an expression, see [`expected_at`](Self::expected_at).
+    pub fn said_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
         let node = self.node(file, node)?;
         let ask = |checker: &mut tsrs_checker::Checker| {
             checker.get_contextual_type_exported(node, ContextFlags::None)
         };
         Ok(self.ask("expected type", ask)?.map(|it| self.type_(it)))
+    }
+
+    /// What it would expect of `one` in `[one, two]` when the whole has to have the type `list`.
+    pub fn in_list(&self, list: &Type, file: &File, whole: Node, one: Node) -> Reply<Option<Type>> {
+        let (whole, one) = (self.node(file, whole)?, self.node(file, one)?);
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            let (begin, _) = tree::range(one);
+            checker.get_contextual_type_for_array_literal_at_position(Some(list.it), whole, begin)
+        };
+        let found = self.ask_about(&list.of, "type in a list", ask)?;
+        Ok(found.map(|it| self.type_(it)))
+    }
+
+    /// What it would expect behind this key when the whole object has to have the type `object`.
+    pub fn in_object(&self, object: &Type, key: &str) -> Reply<Option<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            checker
+                .get_type_of_property_of_contextual_type_exported(object.it, &encode_js_string(key))
+        };
+        let found = self.ask_about(&object.of, "type in an object", ask)?;
+        Ok(found.map(|it| self.type_(it)))
+    }
+
+    /// The same for `{ [Kind.Cart]: 1 }`, by the type of the key, see [`is_name`](Self::is_name). The object is no union.
+    pub fn in_object_by(&self, object: &Type, key: &Type) -> Reply<Option<Type>> {
+        let name = tsrs_checker::get_property_name_from_type_exported(key.it);
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            if let Some(property) = checker.get_property_of_type_exported(object.it, &name) {
+                return Some(checker.get_type_of_symbol_exported(property));
+            }
+            // For a symbol only `[key: symbol]: number` holds.
+            let index = checker.get_applicable_index_info_for_name(object.it, &name)?;
+            Some(index.value_type())
+        };
+        let found = self.ask_about(&object.of, "type in an object", ask)?;
+        Ok(found.map(|it| self.type_(it)))
+    }
+
+    /// One type for all of these.
+    pub fn either(&self, all: &[Type]) -> Reply<Option<Type>> {
+        let Some(first) = all.first() else {
+            return Ok(None);
+        };
+        let all: Vec<_> = all.iter().map(|one| one.it).collect();
+        let ask = |checker: &mut tsrs_checker::Checker| checker.get_union_type_exported(&all);
+        Ok(Some(self.type_(self.ask_about(&first.of, "union", ask)?)))
     }
 
     /// What the compiler proposes to write at this place.
@@ -1600,6 +1664,16 @@ impl<'c> Checker<'c> {
         }
         let ask = |checker: &mut tsrs_checker::Checker| checker.get_type_arguments_exported(of.it);
         Ok(self.all_types(self.ask_about(&of.of, "arguments", ask)?))
+    }
+
+    /// The types of all that stands in `[Cart, string]`, when it has nothing like `...Cart[]`. None for everything else.
+    pub fn each_place(&self, of: &Type) -> Reply<Option<Vec<Type>>> {
+        let list = of.target().filter(|_| of.it.is_tuple_type());
+        let list = list.map(|list| list.as_tuple_type().combined_flags());
+        match list.is_some_and(|list| !list.intersects(ElementFlags::Variable)) {
+            true => self.arguments(of).map(Some),
+            false => Ok(None),
+        }
     }
 
     /// The type parameters for which these arguments stand.

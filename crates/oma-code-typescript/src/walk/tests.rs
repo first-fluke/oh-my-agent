@@ -266,6 +266,8 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
             match truth.iter().any(is_same) {
                 true => Outcome::Right,
                 false if truth.iter().any(|one| !one.is_mixed && has_all(one)) => Outcome::Part,
+                // Several types have it, and only the whole project says which one takes this object.
+                false if found.is_mixed => Outcome::Doubted,
                 false => Outcome::Wrong,
             }
         }
@@ -609,6 +611,7 @@ fn types_without_a_name() {
     );
     check(include_str!("../../traps/nameless.txt"), Level::Library, 5);
     check(include_str!("../../traps/in-place.txt"), Level::Library, 5);
+    check(include_str!("../../traps/spread.txt"), Level::Library, 5);
 }
 
 /// A key leads to each member that it can mean, but not to one that somebody writes out. Where a type takes over each member of
