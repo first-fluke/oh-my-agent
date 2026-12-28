@@ -306,6 +306,8 @@ pub struct Symbol {
     it: P<tsrs_ast::Symbol>,
     /// The project that it belongs to. It lies in the memory of that one.
     of: Rc<Loaded>,
+    /// As somebody has written it, also `__typename`. What the compiler has named itself begins with a character that no name
+    /// has.
     pub name: String,
     pub flags: Flags,
     checks: Flags,
@@ -1232,7 +1234,7 @@ impl<'c> Checker<'c> {
         Symbol {
             it,
             of: self.program.loaded.clone(),
-            name: tsrs_ast::escape_symbol_name(&js_string_for_json(it.name())),
+            name: js_string_for_json(it.name()).into_owned(),
             flags: Flags(it.flags().bits()),
             checks: Flags(it.check_flags().bits()),
             declarations: declarations.filter_map(|one| self.handle(*one)).collect(),

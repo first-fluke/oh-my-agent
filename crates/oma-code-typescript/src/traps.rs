@@ -521,6 +521,13 @@ fn references_behind_a_name_from_a_type_that_is_not_known() {
     each_alone(include_str!("../traps/unseen.txt"));
 }
 
+/// Where the compiler writes down a name like `__typename`, it puts another underscore in front of it.
+#[test]
+fn references_to_a_name_with_two_underscores() {
+    let text = include_str!("../traps/unseen.txt");
+    check(&text.replace("total", "__total"), false);
+}
+
 /// `show.call(shop, { total: 1 })`, `setTimeout(show, 100, { total: 1 })`: the function that takes the object is given to the one
 /// that is called. The compiler makes a type from the object itself then, and its own search says nothing.
 #[test]
