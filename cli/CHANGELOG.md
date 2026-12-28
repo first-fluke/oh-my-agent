@@ -1,5 +1,13 @@
 # Changelog
 
+## [29.20.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.1...cli-v29.20.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **code:** report missing TypeScript dependencies within the project root ([#1899](https://github.com/first-fluke/oh-my-agent/issues/1899)) ([006f889](https://github.com/first-fluke/oh-my-agent/commit/006f889b5ee6ac24037dce3d8912478abd30a284))
+* **skills:** check public version tags for the Checkov action ([#1901](https://github.com/first-fluke/oh-my-agent/issues/1901)) ([4784b76](https://github.com/first-fluke/oh-my-agent/commit/4784b768d4da6a6427fc2f93e7a0804933ed2fc8))
+
 ## [29.20.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.0...cli-v29.20.1) (2026-12-28)
 
 
