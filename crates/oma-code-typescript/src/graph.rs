@@ -723,7 +723,7 @@ impl<'q> Graph<'q> {
         let files = files.map(|(path, seen)| File::new(path, seen, &mut paths));
         let mut files: Vec<_> = files.collect();
         graph.know(&files);
-        graph.aliases.prepare(&paths, &graph.known);
+        graph.aliases.prepare(&paths, &graph.known, Batch::Imports);
         (graph.made, graph.built) = graph.add_made(&mut files, &mut paths);
         // Somebody has asked already, and nobody knew these files then.
         graph.meant.take();
@@ -866,7 +866,7 @@ impl<'q> Graph<'q> {
             }
         }
         // Quoted paths and imports of generated files have now joined the original imports.
-        graph.aliases.prepare(&paths, &graph.known);
+        graph.aliases.prepare(&paths, &graph.known, Batch::Lookups);
         let mut groups = Groups::default();
         let mut elsewhere = HashSet::default();
         for (at, (written, files)) in paths.all().enumerate() {
@@ -1239,7 +1239,7 @@ impl<'q> Graph<'q> {
     /// Where an import path without a dot in front leads by the config of the project that has this file, and for
     /// `#inner` by the next `package.json`, whether something is there or not. Empty when these say nothing about it.
     fn leads_in(&self, spec: &str, importer: &ProjectPath) -> Vec<Lead> {
-        let spec = without_file_ending(spec.trim_end_matches('/'));
+        let spec = lookup_name(spec);
         let projects = self.configs.projects_of(importer);
         let by_config = projects.iter();
         let mut leads: Vec<_> = by_config
@@ -1398,7 +1398,7 @@ impl<'q> Graph<'q> {
 
     /// What an import path without a dot in front stands for, whoever writes it.
     fn leads(&self, spec: &str) -> Rc<Leads> {
-        let spec = without_file_ending(spec.trim_end_matches('/'));
+        let spec = lookup_name(spec);
         if let Some(known) = self.leads.borrow().get(spec) {
             return known.clone();
         }
@@ -1973,6 +1973,16 @@ struct Aliases {
     known: RefCell<HashMap<String, Expansion>>,
 }
 
+/// The spelling used by `Graph::leads`. A path can have another ending after `Paths::number`.
+fn lookup_name(spec: &str) -> &str {
+    without_file_ending(spec.trim_end_matches('/'))
+}
+
+enum Batch {
+    Imports,
+    Lookups,
+}
+
 /// Every target counts for generated and missing files. Only those with a matching file have keys.
 struct Expansion {
     targets: Targets,
@@ -2014,20 +2024,24 @@ impl Aliases {
 
     /// Each distinct import can have targets in many projects. Expand the new paths in parallel
     /// and look up the targets while the strings are still at hand.
-    fn prepare(&mut self, paths: &Paths, files: &HashMap<String, Named>) {
+    fn prepare(&mut self, paths: &Paths, files: &HashMap<String, Named>, batch: Batch) {
         let patterns = &self.patterns;
         if patterns.all.is_empty() {
             return;
         }
         let known = self.known.get_mut();
-        let specs = paths.all().filter_map(|(written, _)| match written {
-            Written::Other(spec) if !known.contains_key(spec) => Some(spec.as_str()),
-            _ => None,
+        let specs = paths.free().filter_map(|(spec, _)| {
+            if known.contains_key(spec) {
+                return None;
+            }
+            // Only leads_beside needs the original targets when the lookup uses another name.
+            let lookup = lookup_name(spec) == spec;
+            (lookup || matches!(batch, Batch::Imports)).then_some((spec, lookup))
         });
         let specs: Vec<_> = specs.collect();
-        let expanded = parallel(&specs, |_, &spec| {
+        let expanded = parallel(&specs, |_, &(spec, lookup)| {
             let targets = patterns.targets(spec);
-            let keys = Some(matching(&targets, files));
+            let keys = lookup.then(|| matching(&targets, files));
             (spec.to_owned(), Expansion { targets, keys })
         });
         known.extend(expanded);
@@ -3735,6 +3749,43 @@ mod tests {
     }
 
     #[test]
+    fn only_imports_need_the_targets_before_a_second_ending_is_removed() {
+        let rules = (0..128).map(|n| ("lib/*.js".to_owned(), format!("out{n}/*")));
+        let mut rules: BTreeSet<_> = rules.collect();
+        rules.insert(("lib/*".into(), "src/*".into()));
+        let mut aliases = Aliases {
+            patterns: Patterns::new(rules, |_| None),
+            ..Aliases::default()
+        };
+        let mut files = HashMap::default();
+        files.insert("out0/item".into(), Named::default());
+        files.insert("src/cart".into(), Named::default());
+        files.insert("src/shop".into(), Named::default());
+        let text = "import 'lib/item.js.js'; const a = 'lib/cart.js.js', b = 'lib/shop.js'";
+        let file = path("a.ts");
+        let seen = Seen::new(&file, text, &Sought::new(None));
+        let mut paths = Paths::default();
+        let file = File::new(file, seen, &mut paths);
+        aliases.prepare(&paths, &files, Batch::Imports);
+        assert_eq!(aliases.known.borrow()["lib/item.js"].targets.len(), 129);
+        for (written, _) in file.seen.texts {
+            paths.number(written);
+        }
+        for i in 0..32 {
+            paths.number(Written::Other(format!("lib/other{i}.js.js")));
+        }
+        paths.number(Written::Other("lib/folder/.js".into()));
+        aliases.prepare(&paths, &files, Batch::Lookups);
+        assert_eq!(aliases.known.borrow().len(), 2);
+        assert!(aliases.known.borrow()["lib/item.js"].keys.is_none());
+        assert!(aliases.known.borrow()["lib/shop"].keys.is_some());
+        assert_eq!(aliases.keys("lib/shop", &files), ["src/shop"]);
+        let cart = paths.at(1).text();
+        assert_eq!(cart, "lib/cart.js");
+        assert_eq!(aliases.keys(lookup_name(cart), &files), ["src/cart"]);
+    }
+
+    #[test]
     fn generated_files_change_the_keys_of_prepared_aliases() {
         let rules = [
             ("lib/*", "src/*"),
@@ -3751,7 +3802,7 @@ mod tests {
         paths.number(Written::Other("lib/shop".into()));
         let mut files = HashMap::default();
         files.insert("src/cart".to_owned(), Named::default());
-        aliases.prepare(&paths, &files);
+        aliases.prepare(&paths, &files, Batch::Imports);
         let expected = [(4, "gen/cart"), (4, "src/cart"), (usize::MAX, "src/cart")];
         assert_eq!(
             &*aliases.targets("lib/cart"),
@@ -3762,7 +3813,7 @@ mod tests {
         files.insert("gen/shop".to_owned(), Named::default());
         aliases.forget_files();
         paths.number(Written::Other("lib/missing".into()));
-        aliases.prepare(&paths, &files);
+        aliases.prepare(&paths, &files, Batch::Lookups);
         assert!(aliases.keys("lib/missing", &files).is_empty());
         assert_eq!(aliases.targets("lib/missing").len(), 2);
         assert_eq!(aliases.keys("lib/shop", &files), ["gen/shop"]);
