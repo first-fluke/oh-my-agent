@@ -1037,6 +1037,8 @@ impl<'q> Graph<'q> {
     /// Takes the files, and the names by which they can be imported.
     fn know(&mut self, files: &[File]) {
         self.lengths = files.iter().map(|file| file.seen.length).collect();
+        // `add_made` can have asked where a path leads before it had all of these files.
+        self.leads.take();
         self.index(files.iter().map(|file| &file.path));
     }
 

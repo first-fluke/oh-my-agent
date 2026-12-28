@@ -346,7 +346,53 @@ impl Graph<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::Missing;
+    use std::time::Duration;
+
+    use oma_code_core::{Limits, Root, Tools};
+
+    use super::super::Aliases;
+    use super::*;
+    use crate::config::Configs;
+    use crate::disk::Disk;
+    use crate::own::Own;
+
+    #[test]
+    fn a_re_export_leads_to_files_that_were_found_after_somebody_followed_it() {
+        // Without any time nobody lists the folder, so there are only the files below.
+        let limits = Limits {
+            time: Duration::ZERO,
+            ..Limits::default()
+        };
+        let root = Root::open(&std::env::temp_dir()).unwrap();
+        let context = Context::new(root, Tools::in_folder(""), limits);
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let mut graph = Graph::empty(&context, &disk, &own, &configs);
+        let alias = ("@/*".to_owned(), "src/*".to_owned());
+        graph.aliases = Aliases::new(BTreeSet::from([alias]), &disk);
+        let mut paths = Paths::default();
+        let mut file = |path: &str| {
+            let path = ProjectPath::new(path).unwrap();
+            let seen = Seen::new(&path, "", &Sought::new(None));
+            File::new(path, seen, &mut paths)
+        };
+
+        // `add_made` follows `export *` in the source of a build before it knows what else a build has made.
+        let mut files = vec![file("src/index.ts")];
+        graph.know(&files);
+        let stars = ["@/made/chart", "@/made/graph"].map(str::to_owned);
+        let offer = graph.offer(&files[0].path, (HashSet::default(), stars.to_vec()));
+        assert_eq!(offer.stars, []);
+
+        files.extend(["src/made/chart.js", "src/made/graph.ts"].map(&mut file));
+        graph.made = files[1..].iter().map(|file| file.path.clone()).collect();
+        graph.know(&files);
+        let [chart, graph] = stars.map(|spec| graph.keys(&Written::Other(spec)));
+        assert_eq!(graph, ["src/made/graph"]);
+        // Nobody sees of what a script was made, so it can still be something else with this name.
+        assert_eq!(chart, ["src/made/chart", "/*/chart"]);
+    }
 
     #[test]
     fn a_missing_folder_rules_out_only_its_own_subtree() {
