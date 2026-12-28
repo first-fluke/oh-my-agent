@@ -400,6 +400,7 @@ export const BRIDGE_EVENTS: HookVariant["events"] = {
   ],
   UserPromptSubmit: [
     { hook: "keyword-detector.ts", timeout: 5 },
+    { hook: "state-boundary.ts", timeout: 5 },
     { hook: "skill-injector.ts", timeout: 3 },
   ],
   PreToolUse: [

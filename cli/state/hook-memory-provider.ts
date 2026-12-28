@@ -17,7 +17,7 @@ export function openHookMemory(
   selected: SemanticMemoryProviderName = loadProviders(
     projectDir,
   ).semantic_memory,
-): Required<HookMemoryAdapter> {
+): Required<Omit<HookMemoryAdapter, "local">> {
   let provider: MemoryProvider | undefined;
   try {
     provider =
@@ -34,9 +34,9 @@ export function openHookMemory(
         defer: true,
       });
     },
-    recall: (query, limit) =>
+    recall: (query, limit, _projectDir, handoff, signal) =>
       selected === "agentmemory"
-        ? recallAgentMemoryForHook(query, limit, projectDir)
+        ? recallAgentMemoryForHook(query, limit, projectDir, handoff, signal)
         : (provider?.recall?.({ query, limit }) ?? Promise.resolve([])),
     async observe(payload) {
       if (selected !== "none") {

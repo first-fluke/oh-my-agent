@@ -67,6 +67,8 @@ export interface LastSessionMarker {
 export interface StateIndex {
   schemaVersion: 1;
   lastSession?: LastSessionMarker;
+  /** Bounded per-chat history of successfully rendered work cards. */
+  handoffCards?: Record<string, { generation: number; rendered: string[] }>;
   active: Record<string, string>;
 }
 
@@ -214,6 +216,11 @@ export function readIndex(projectDir: string): StateIndex {
       schemaVersion: INDEX_SCHEMA_VERSION,
       active: parsed.active ?? {},
       lastSession: parsed.lastSession,
+      ...(parsed.handoffCards &&
+      typeof parsed.handoffCards === "object" &&
+      !Array.isArray(parsed.handoffCards)
+        ? { handoffCards: parsed.handoffCards }
+        : {}),
     };
   } catch {
     quarantineCorruptIndex(path);

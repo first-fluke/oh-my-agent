@@ -295,7 +295,7 @@ describe("AgentMemory provider", () => {
       query: "skill evolution test",
       limit: 3,
       project: createAgentMemoryScope().project,
-      cwd: createAgentMemoryScope().projectDir,
+      targetLayer: "memory",
       format: "full",
     });
   });

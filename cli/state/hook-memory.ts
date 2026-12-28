@@ -23,6 +23,14 @@ export function withSelectedHookMemory<T>(
   };
   return withMemoryAdapter(
     {
+      // Local evidence is available even when provider selection fails or
+      // semantic memory is disabled. Defer reading the index until after dedup.
+      async local(stream) {
+        const { resolveHandoffScope } = await import("./handoff-scope.js");
+        const scope = resolveHandoffScope(projectDir, stream);
+        const { lookupLocalHandoff } = await import("./handoff-recall.js");
+        return { scope, read: () => lookupLocalHandoff(projectDir, scope) };
+      },
       async emit(sid, event) {
         const adapter = await memory().catch(() => undefined);
         if (adapter) return adapter.emit(sid, event);

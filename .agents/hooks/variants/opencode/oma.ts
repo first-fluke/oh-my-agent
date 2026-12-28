@@ -18,7 +18,7 @@
  * Event mapping:
  *   chat.message                        ← UserPromptSubmit
  *       Extracts user text from output.parts and stashes the resulting
- *       context per session (keyed by input.sessionID). The session id is
+ *       workflow and handoff context per session (keyed by input.sessionID). The session id is
  *       forwarded because keyword-detector refuses to persist a workflow
  *       without one.
  *   experimental.chat.system.transform  ← context injection
@@ -244,9 +244,11 @@ export default (async ({
       // A genuine user turn resets the runaway idle backstop.
       if (sessionID) idleReentryCount.delete(sessionID);
 
+      // OpenCode has no startup hook. The prompt chain resolves the workflow
+      // and renders its handoff together, including on the first terse prompt.
       const context = omaHook(
         "UserPromptSubmit",
-        { prompt, sessionId: sessionID },
+        { prompt, sessionId: sessionID, source: "prompt" },
         cwd,
       )?.additionalContext;
       // Overwrite per session — even with "" — so the transform reflects this

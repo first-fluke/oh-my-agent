@@ -1,5 +1,4 @@
-import { createServer, type Server } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseSearchResults,
   recallFacts,
@@ -7,10 +6,26 @@ import {
 import { createAgentMemoryScope } from "../state/agentmemory-scope.js";
 import { withSelectedHookMemory } from "../state/hook-memory.js";
 
+const post = vi.hoisted(() => vi.fn());
+vi.mock("../io/http.js", () => ({ http: { post } }));
+vi.mock("../state/agentmemory-auth.js", () => ({
+  agentMemoryAuthHeaders: () => ({}),
+}));
+vi.mock("../state/semantic-memory.js", () => ({
+  createMemoryProvider: () => undefined,
+}));
+vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+  projectIdentity: (projectDir: string) => ({
+    projectDir,
+    projectId: projectDir.includes("team-d") ? "d".repeat(64) : "b".repeat(64),
+    profile: "0",
+  }),
+}));
+
 function recallFromCliHook(
   query: string,
   limit = 5,
-  projectDir = createAgentMemoryScope().projectDir,
+  projectDir = "/work/team-b/app",
 ) {
   return withSelectedHookMemory(
     projectDir,
@@ -19,105 +34,65 @@ function recallFromCliHook(
   );
 }
 
-async function startServer(
-  searchBody: unknown,
-  onSearch?: (body: Record<string, unknown>) => void,
-): Promise<{
-  server: Server;
-  url: string;
-}> {
-  const server = createServer((req, res) => {
-    if (req.url === "/agentmemory/health") {
-      res.statusCode = 200;
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ service: "agentmemory", status: "healthy" }));
-      return;
-    }
-    if (req.url === "/agentmemory/search" && req.method === "POST") {
-      let body = "";
-      req.setEncoding("utf-8");
-      req.on("data", (chunk) => {
-        body += chunk;
-      });
-      req.on("end", () => {
-        onSearch?.(JSON.parse(body));
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(searchBody));
-      });
-      return;
-    }
-    res.statusCode = 404;
-    res.end("not found");
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("expected TCP server address");
-  }
-  return { server, url: `http://127.0.0.1:${address.port}` };
-}
-
 describe("CLI-backed hooks recallFacts", () => {
-  const cleanup: Array<() => void> = [];
+  beforeEach(() => {
+    vi.stubEnv("AGENTMEMORY_URL", "https://memory.invalid");
+  });
   afterEach(() => {
-    for (const fn of cleanup.splice(0)) fn();
-    delete process.env.AGENTMEMORY_URL;
+    vi.unstubAllEnvs();
+    post.mockReset();
   });
 
   it("short-circuits an empty query without touching the network", async () => {
-    // No AGENTMEMORY_URL set, so any network attempt would fail — an empty
-    // result here proves the guard returned before dispatch.
     await expect(recallFromCliHook("   ", 5)).resolves.toEqual([]);
+    expect(post).not.toHaveBeenCalled();
   });
 
-  it("never rejects when the daemon transport fails (contract: best-effort)", async () => {
-    // Point at a port nothing is listening on so the request fails. recallFacts
-    // must honor its "never throws" contract and resolve to [] rather than
-    // reject — an unguarded throw here would blank the boundary snapshot the
-    // state-boundary hook emits, which surfaced as a flaky empty-output failure.
-    process.env.AGENTMEMORY_URL = "http://127.0.0.1:1";
+  it("never rejects when the daemon transport fails", async () => {
+    post.mockRejectedValueOnce(new Error("offline"));
     await expect(recallFromCliHook("adopt recall", 5)).resolves.toEqual([]);
+    expect(post).toHaveBeenCalledOnce();
   });
 
   it("maps enriched results and filters the raw-observe noise floor", async () => {
-    const scope = createAgentMemoryScope();
-    const { server, url } = await startServer({
-      format: "full",
-      results: [
-        {
-          score: 9.3,
-          observation: {
-            narrative: "Decision [x]: adopt recall.",
-            facts: ["adopt recall"],
-            title: "Decision adopt recall",
-            type: "decision",
-            concepts: [scope.concept],
+    const scope = createAgentMemoryScope("/work/team-b/app");
+    post.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        format: "full",
+        results: [
+          {
+            score: 9.3,
+            observation: {
+              narrative: "Decision [x]: adopt recall.",
+              facts: ["adopt recall"],
+              title: "Decision adopt recall",
+              type: "decision",
+              concepts: [scope.concept],
+            },
           },
-        },
-        {
-          // Raw `/observe` envelope — must be dropped by the score floor.
-          score: 0.0066,
-          observation: {
-            narrative: "",
-            facts: [],
-            title: "oma-workflow",
-            concepts: [scope.concept],
+          {
+            // Raw `/observe` envelope — must be dropped by the score floor.
+            score: 0.0066,
+            observation: {
+              narrative: "",
+              facts: [],
+              title: "oma-workflow",
+              concepts: [scope.concept],
+            },
           },
-        },
-        {
-          // No narrative; falls back to joined facts text.
-          score: 4.1,
-          observation: {
-            facts: ["fact a", "fact b"],
-            type: "fact",
-            concepts: [scope.concept],
+          {
+            // No narrative; falls back to joined facts text.
+            score: 4.1,
+            observation: {
+              facts: ["fact a", "fact b"],
+              type: "fact",
+              concepts: [scope.concept],
+            },
           },
-        },
-      ],
+        ],
+      },
     });
-    cleanup.push(() => server.close());
-    process.env.AGENTMEMORY_URL = url;
 
     const facts = await recallFromCliHook("adopt recall", 5);
     expect(facts).toEqual([
@@ -129,9 +104,9 @@ describe("CLI-backed hooks recallFacts", () => {
   it("separates same-name projects when a daemon returns mixed and unscoped results", async () => {
     const b = createAgentMemoryScope("/work/team-b/app");
     const d = createAgentMemoryScope("/work/team-d/app");
-    const requests: Record<string, unknown>[] = [];
-    const { server, url } = await startServer(
-      {
+    post.mockResolvedValue({
+      status: 200,
+      data: {
         results: [
           {
             score: 8,
@@ -153,10 +128,7 @@ describe("CLI-backed hooks recallFacts", () => {
           },
         ],
       },
-      (body) => requests.push(body),
-    );
-    cleanup.push(() => server.close());
-    process.env.AGENTMEMORY_URL = url;
+    });
 
     expect(await recallFromCliHook("네 진행", 5, b.projectDir)).toEqual([
       { text: "B database decision", score: 8, source: undefined },
@@ -166,19 +138,19 @@ describe("CLI-backed hooks recallFacts", () => {
     ]);
     expect(b.project).not.toBe(d.project);
 
-    expect(requests).toEqual([
+    expect(post.mock.calls.map(([, body]) => body)).toEqual([
       {
         query: "네 진행",
         limit: 5,
         project: b.project,
-        cwd: b.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
       {
         query: "네 진행",
         limit: 5,
         project: d.project,
-        cwd: d.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
     ]);

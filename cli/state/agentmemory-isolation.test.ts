@@ -247,21 +247,21 @@ describe("AgentMemory isolation on a shared endpoint", () => {
         query: "decision",
         limit: 8,
         project: scopeB.project,
-        cwd: scopeB.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
       {
         query: "decision",
         limit: 8,
         project: scopeD.project,
-        cwd: scopeD.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
       {
         query: "decision",
         limit: 8,
         project: createAgentMemoryScope(b, { OMA_PROFILE: "1" }).project,
-        cwd: scopeB.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
     ]);
@@ -469,7 +469,7 @@ describe("AgentMemory isolation on a shared endpoint", () => {
       ).toEqual(["Original worktree memory", "Delayed worktree event"]);
       expect(shared.requests[2]?.body).toMatchObject({
         project: original.project,
-        cwd: original.projectDir,
+        targetLayer: "memory",
         format: "full",
       });
     },
@@ -519,7 +519,7 @@ describe("AgentMemory isolation on a shared endpoint", () => {
       query: "owned",
       limit: 3,
       project: scope.project,
-      cwd: scope.projectDir,
+      targetLayer: "memory",
       format: "full",
     });
   });
