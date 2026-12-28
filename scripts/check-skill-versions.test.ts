@@ -205,6 +205,49 @@ describe("findOutdated", () => {
 });
 
 describe("newestVersions", () => {
+  const checkov = "github:bridgecrewio/checkov-action";
+  const tags =
+    "https://api.github.com/repos/bridgecrewio/checkov-action/git/matching-refs/tags/v";
+
+  it("reads the highest stable Checkov tag anonymously", async () => {
+    vi.stubEnv("GH_TOKEN", "a-token");
+    const fetch = serve({
+      [`GET ${tags}`]: [
+        { ref: "refs/tags/v12.9.0" },
+        { ref: "refs/tags/v13.10.0" },
+        { ref: "refs/tags/v13.9.0" },
+        { ref: "refs/tags/v14" },
+        { ref: "refs/tags/v14.0.0-rc.1" },
+      ],
+    });
+
+    const newest = await newestVersions([checkov]);
+
+    expect(newest.get(checkov)).toBe("13.10.0");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers);
+    expect(headers.has("Authorization")).toBe(false);
+  });
+
+  it("rejects the comparison if Checkov has no full version", async () => {
+    serve({
+      "GET https://registry.npmjs.org/zod/latest": { version: "4.0.1" },
+      [`GET ${tags}`]: [{ ref: "refs/tags/v12" }],
+    });
+
+    await expect(newestVersions(["npm:zod", checkov])).rejects.toThrow(
+      `${checkov}: no version in the answer`,
+    );
+  });
+
+  it("reports a forbidden Checkov tag lookup", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));
+
+    await expect(newestVersions([checkov])).rejects.toThrow(
+      `${checkov}: ${tags}: HTTP 403`,
+    );
+  });
+
   it("asks the registry of each product", async () => {
     vi.stubEnv("GH_TOKEN", "a-token");
     const fetch = serve({
