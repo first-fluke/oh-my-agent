@@ -27,7 +27,7 @@ use crate::demand::{Demand, Met};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
-use crate::graph::{self, Graph, Rivals, Scanned, is_mixed};
+use crate::graph::{self, Graph, Rivals, is_mixed};
 use crate::judge::{Judge, MADE, Places, UNSEEN, Verdict, member};
 use crate::kin::{can_be_overridden, can_override, declared_by};
 use crate::kind::kind;
@@ -79,31 +79,30 @@ pub fn references(context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
         found.map(|(_, name)| name.as_str())
     };
     let far = named(&[Reach::Importers, Reach::Renamed, Reach::Holders]);
-    let private = named(&[Reach::Private]);
-    let (begun, others) = std::thread::scope(|scope| {
-        // Nearly every question needs the texts of all files. They are read while the compiler starts.
-        let others = scope.spawn(|| match (far, private) {
-            (Some(name), _) => Others::scanned(context, Some(name)),
-            (None, Some(name)) => Others::past(context, name),
-            (None, None) => Ok(Others::default()),
-        });
+    let private = named(&[Reach::Private]).filter(|_| far.is_none());
+    let (begun, past) = std::thread::scope(|scope| {
+        let past = private.map(|name| scope.spawn(move || alone::past(context, name)));
         let begun = Compiler::start(context, &disk).and_then(|compiler| {
             let files = symbols.iter().map(|symbol| &symbol.place.path);
             let files = files.map(|path| compiler.tree_of(path));
             let files = files.collect::<Result<Vec<_>, _>>()?;
             Ok((compiler, files))
         });
-        (begun, others.join())
+        (
+            begun,
+            past.map(|past| past.join().unwrap_or_else(|panic| resume_unwind(panic))),
+        )
     });
     let (mut compiler, files) = begun?;
-    let others = others.unwrap_or_else(|panic| resume_unwind(panic))?;
+    let past = past.transpose()?;
 
     let known = Repository::default();
     let search = Search {
         context,
         disk: &disk,
         texts: &texts,
-        others: Cell::new(others),
+        name: far,
+        past: Cell::new(past),
         known: match context.ends_with_question() {
             // To give it back piece by piece takes a while in a large repository, and the system does not need that.
             true => Box::leak(Box::default()),
@@ -115,30 +114,6 @@ pub fn references(context: &Context, symbols: &[Symbol]) -> Answer<Vec<Use>> {
         known.join(search.symbol(&mut compiler, &symbol.place, &file)?);
     }
     Ok(search.answer(known))
-}
-
-/// What the texts of the other files say. Each part is there when somebody has looked for it.
-#[derive(Default)]
-struct Others {
-    scanned: Option<Scanned>,
-    /// The files that get past `private`, and how.
-    past: Option<Found<Vec<(ProjectPath, Past)>>>,
-}
-
-impl Others {
-    fn scanned(context: &Context, name: Option<&str>) -> Result<Self, Refusal> {
-        Ok(Self {
-            scanned: Some(graph::scan(context, name)?),
-            past: None,
-        })
-    }
-
-    fn past(context: &Context, name: &str) -> Result<Self, Refusal> {
-        Ok(Self {
-            scanned: None,
-            past: Some(alone::past(context, name)?),
-        })
-    }
 }
 
 /// What is known about the repository around the file of a declaration. Nothing of it is read before it is
@@ -301,12 +276,17 @@ impl Question<'_, '_> {
     }
 }
 
+/// The files that get past `private`, and how.
+type PastFiles = Found<Vec<(ProjectPath, Past)>>;
+
 /// What all steps of a question share.
 pub(crate) struct Search<'q> {
     context: &'q Context,
     pub(crate) disk: &'q Disk<'q>,
     texts: &'q Texts<'q>,
-    others: Cell<Others>,
+    /// The first name to look for when reading all files.
+    name: Option<&'q str>,
+    past: Cell<Option<PastFiles>>,
     known: &'q Repository<'q>,
 }
 
@@ -328,14 +308,22 @@ impl<'q> Search<'q> {
                 texts: self.texts,
             });
         }
-        let scanned = match self.others.take().scanned {
-            Some(scanned) => scanned,
-            None => graph::scan(self.context, None)?,
-        };
-        compiler.know(self.disk.files());
         let (own, configs) = self.configs(compiler);
-        let new = || Graph::new(self.context, self.disk, own, configs, scanned);
-        let graph = known.graph.get_or_init(new);
+        // This needs the list of files, but only the imports have to wait for their texts.
+        let (context, name) = (self.context, self.name);
+        let (finish, scanned) = std::thread::scope(|scope| {
+            let scan = scope.spawn(move || graph::scan(context, name));
+            compiler.know(self.disk.files());
+            let finish = Graph::prepare(context, self.disk, own, configs);
+            (
+                finish,
+                scan.join().unwrap_or_else(|panic| resume_unwind(panic)),
+            )
+        });
+        let scanned = scanned?;
+        // Later steps only read individual files. Windows can start reclaiming the pages of Git's packs.
+        context.has_seen_all();
+        let graph = known.graph.get_or_init(|| finish(scanned));
         let ways = known.ways.get_or_init(|| {
             let ways = Ways::new(self.disk, own, configs, self.texts);
             ways.add_paths(graph.own_paths());
@@ -466,12 +454,10 @@ impl<'q> Search<'q> {
 
     /// The other files that get past `private`.
     fn past(&self, compiler: &mut Compiler, subject: &Subject) -> Answer<BTreeSet<ProjectPath>> {
-        let mut others = self.others.take();
-        let past = match others.past.take() {
+        let past = match self.past.take() {
             Some(past) => past,
             None => alone::past(self.context, &subject.name)?,
         };
-        self.others.set(others);
         let (past, open) = parts(past);
         let mut files = BTreeSet::new();
         for (file, how) in past {
@@ -1467,7 +1453,8 @@ mod tests {
                 context: &context,
                 disk: &disk,
                 texts: &texts,
-                others: Cell::default(),
+                name: None,
+                past: Cell::default(),
                 known: &known,
             };
             let at = text.position(text.as_str().find(name).unwrap());

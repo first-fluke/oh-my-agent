@@ -366,9 +366,13 @@ pub fn each<T: Send>(
     keeps: impl Fn(&T) -> bool + Sync,
 ) -> Answer<Vec<(ProjectPath, T)>> {
     context.files()?.and_then(|mut files| {
-        files.retain(|path| Language::of(path) == Some(Language::TypeScript) || is_mixed(path));
+        files.retain(is_source);
         context.scan_files(files, look, keeps)
     })
+}
+
+fn is_source(path: &ProjectPath) -> bool {
+    Language::TypeScript.has(path) || is_mixed(path)
 }
 
 /// Is this a file of a framework, with code in it that only the compiler of the framework understands?
@@ -616,13 +620,35 @@ impl<'q> Graph<'q> {
         disk: &'q Disk<'q>,
         own: &'q Own<'q>,
         configs: &'q Configs<'q>,
-        Scanned { name, files, open }: Scanned,
+        scanned: Scanned,
+    ) -> Self {
+        Self::empty(context, disk, own, configs).finish(scanned)
+    }
+
+    /// While the texts are read, the list of files already says which names can import each file.
+    pub fn prepare(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        own: &'q Own<'q>,
+        configs: &'q Configs<'q>,
+    ) -> impl FnOnce(Scanned) -> Self {
+        let mut graph = Self::empty(context, disk, own, configs);
+        let files = disk.files().iter().filter(|file| is_source(file));
+        graph.index(files);
+        move |scanned| graph.finish(scanned)
+    }
+
+    fn empty(
+        context: &'q Context,
+        disk: &'q Disk<'q>,
+        own: &'q Own<'q>,
+        configs: &'q Configs<'q>,
     ) -> Self {
         let has_suffixes = |config: String| {
             let config = configs.read(&config);
             config.options().contains_key("moduleSuffixes")
         };
-        let mut graph = Self {
+        Self {
             context,
             disk,
             own,
@@ -669,7 +695,7 @@ impl<'q> Graph<'q> {
             around: Projects::default(),
             read: RefCell::default(),
             built: Sources::default(),
-            name,
+            name: None,
             named: BTreeSet::new(),
             has_elements: false,
             templates: Vec::new(),
@@ -680,8 +706,15 @@ impl<'q> Graph<'q> {
             closed: HashSet::default(),
             loaders: loaders::Loaders::default(),
             routes: Routes::default(),
-            open,
-        };
+            open: Vec::new(),
+        }
+    }
+
+    fn finish(self, Scanned { name, files, open }: Scanned) -> Self {
+        let mut graph = self;
+        graph.name = name;
+        graph.open = open;
+        let (own, configs) = (graph.own, graph.configs);
         let mut paths = Paths::default();
         let files = files.into_iter();
         let files = files.map(|(path, seen)| File::new(path, seen, &mut paths));
@@ -996,18 +1029,16 @@ impl<'q> Graph<'q> {
 
     /// Takes the files, and the names by which they can be imported.
     fn know(&mut self, files: &[File]) {
-        self.files = files.iter().map(|file| file.path.clone()).collect();
         self.lengths = files.iter().map(|file| file.seen.length).collect();
-        self.known.clear();
-        for (number, File { path, .. }) in files.iter().enumerate() {
-            let is_product = is_script(path.as_str()) && self.is_made(path);
-            let is_written = !is_product && !self.context.is_ignored(path);
-            for (form, name) in import_names(path.as_str()) {
-                let named = self.known.entry(name).or_default();
-                named.is_written |= is_written;
-                named.files.push((form, number));
-            }
-        }
+        self.index(files.iter().map(|file| &file.path));
+    }
+
+    fn index<'a>(&mut self, paths: impl Iterator<Item = &'a ProjectPath> + Clone) {
+        let is_written = |path: &ProjectPath| {
+            let is_product = is_script(path.as_str()) && self.made.contains(path);
+            !is_product && !self.context.is_ignored(path)
+        };
+        index(&mut self.files, &mut self.known, paths, is_written);
     }
 
     /// A relative import path, but that of the source when it means what a build makes of one.
@@ -2062,6 +2093,30 @@ fn is_whole(key: &str) -> bool {
     key.ends_with("/**")
 }
 
+/// A file can disappear or fail to read, and an import can add a generated file. Reuse the names
+/// only when every file still has the same number.
+fn index<'a>(
+    files: &mut Vec<ProjectPath>,
+    known: &mut HashMap<String, Named>,
+    paths: impl Iterator<Item = &'a ProjectPath> + Clone,
+    is_written: impl Fn(&ProjectPath) -> bool,
+) {
+    if files.iter().eq(paths.clone()) {
+        return;
+    }
+    files.clear();
+    files.extend(paths.cloned());
+    known.clear();
+    for (number, path) in files.iter().enumerate() {
+        let written = is_written(path);
+        for (form, name) in import_names(path.as_str()) {
+            let named = known.entry(name).or_default();
+            named.is_written |= written;
+            named.files.push((form, number));
+        }
+    }
+}
+
 /// The paths, without an ending, by which a file can be imported.
 fn import_names(file: &str) -> Vec<(Form, String)> {
     let path = key(file);
@@ -2726,6 +2781,43 @@ mod tests {
             out = files.iter().map(ToString::to_string).collect();
         });
         out
+    }
+
+    #[test]
+    fn import_names_follow_the_numbers_of_the_files_that_were_read() {
+        let (mut files, mut known) = (Vec::new(), HashMap::default());
+        let listed = [path("a.ts"), path("cart/index.ts"), path("last.ts")];
+        index(&mut files, &mut known, listed.iter(), |_| true);
+        assert_eq!(known["cart"].files, [(Form::Index, 1)]);
+        index(&mut files, &mut known, listed.iter(), |_| {
+            panic!("already indexed")
+        });
+
+        let read = &listed[1..];
+        index(&mut files, &mut known, read.iter(), |_| true);
+        assert!(!known.contains_key("a"));
+        assert_eq!(known["cart"].files, [(Form::Index, 0)]);
+        assert_eq!(known["last"].files, [(Form::File, 1)]);
+
+        let more = [path("cart.js"), path("cart/index.ts"), path("last.ts")];
+        index(&mut files, &mut known, more.iter(), |path| {
+            !is_script(path.as_str())
+        });
+        assert_eq!(known["cart"].files, [(Form::File, 0), (Form::Index, 1)]);
+        assert!(known["cart"].is_written);
+        assert!(!known.contains_key("a"));
+    }
+
+    #[test]
+    fn source_files_include_declarations_and_frameworks() {
+        for file in [
+            "app.vue", "a.mdx", "b.astro", "c.svelte", "x.d.ts", "ui.jsx", "m.mts",
+        ] {
+            assert!(is_source(&path(file)), "{file}");
+        }
+        for file in ["tsconfig.json", "icon.svg", "script.py"] {
+            assert!(!is_source(&path(file)), "{file}");
+        }
     }
 
     #[test]
