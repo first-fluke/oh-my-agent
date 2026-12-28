@@ -1,8 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { HandoffScope } from "./event-contract.ts";
 import type { OmaEvent } from "./state-core.ts";
+
+export interface LocalHandoff {
+  scope: HandoffScope;
+  read(): { events: OmaEvent[]; closed: boolean; staleHead: boolean };
+}
 
 /** The CLI injects its memory provider around every handler chain. */
 export interface HookMemoryAdapter {
+  local?(stream: string): Promise<LocalHandoff>;
   /** CLI-owned intent, append and scheduling transaction. */
   emit?(
     sid: string,
@@ -12,6 +19,8 @@ export interface HookMemoryAdapter {
     query: string,
     limit: number,
     projectDir?: string,
+    handoff?: HandoffScope,
+    signal?: AbortSignal,
   ): Promise<Array<{ text: string; score: number; source?: string }>>;
   observe(payload: {
     sessionId: string;

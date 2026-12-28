@@ -1,3 +1,5 @@
+import { type HandoffScope, isEventRecord } from "./event-contract.ts";
+import { redactSecrets } from "./inject-log.ts";
 import { currentMemoryAdapter } from "./memory-adapter.ts";
 
 export interface RecalledFact {
@@ -6,122 +8,222 @@ export interface RecalledFact {
   score?: number;
 }
 
-interface SearchResult {
-  score?: number;
-  timestamp?: unknown;
-  created_at?: unknown;
-  observation?: {
-    narrative?: unknown;
-    facts?: unknown;
-    title?: unknown;
-    type?: unknown;
-    timestamp?: unknown;
-    created_at?: unknown;
-  };
+// Process-local counts only. Queries, owners and recalled text never become labels.
+const counts = {
+  skipped: 0,
+  timeout: 0,
+  auth: 0,
+  scope: 0,
+  age: 0,
+  score: 0,
+  injected: 0,
+};
+export function recordRecallTelemetry(
+  reason: keyof typeof counts,
+  count = 1,
+): void {
+  counts[reason] += count;
+}
+export function recallTelemetry() {
+  return { ...counts };
 }
 
-/**
- * Recall TTL: facts older than this many days are dropped from the snapshot so
- * stale, long-resolved decisions stop rehydrating every boundary. Default 30
- * days; set `OMA_RECALL_MAX_AGE_DAYS=0` (or a non-positive value) to disable.
- * Returns the max age in ms, or null when disabled.
- */
-function recallMaxAgeMs(): number | null {
-  const raw = process.env.OMA_RECALL_MAX_AGE_DAYS;
-  const days = raw === undefined ? 30 : Number(raw);
-  if (!Number.isFinite(days) || days <= 0) return null;
-  return days * 24 * 60 * 60 * 1000;
+export const RECALL_TIMEOUT_MS = 200;
+const expired = new WeakSet<AbortSignal>();
+
+// Adapter startup and the transport can both finish after the same deadline.
+export function recordRecallTimeout(signal: AbortSignal): void {
+  if (expired.has(signal)) return;
+  expired.add(signal);
+  recordRecallTelemetry("timeout");
 }
 
-/**
- * Best-effort timestamp extraction from a search result. AgentMemory's response
- * envelope is not contractually fixed across versions, so several candidate
- * field names / locations are probed. Numeric epoch seconds are normalised to
- * ms. Returns null when no parseable timestamp is present — callers then keep
- * the fact (TTL filtering is fail-open, never dropping facts of unknown age).
- */
-function extractTimestampMs(entry: SearchResult): number | null {
-  const obs = entry.observation ?? {};
-  const candidates: unknown[] = [
-    obs.timestamp,
-    obs.created_at,
-    entry.timestamp,
-    entry.created_at,
-  ];
-  for (const candidate of candidates) {
-    if (typeof candidate === "number" && Number.isFinite(candidate)) {
-      return candidate < 1e12 ? candidate * 1000 : candidate;
-    }
-    if (typeof candidate === "string" && candidate.trim()) {
-      const parsed = Date.parse(candidate);
-      if (Number.isFinite(parsed)) return parsed;
+/** The same cancellation signal covers adapter startup and the search request. */
+export async function withRecallDeadline<T>(
+  run: (signal: AbortSignal) => Promise<T>,
+  fallback: T,
+  timeoutMs = RECALL_TIMEOUT_MS,
+): Promise<T> {
+  const controller = new AbortController();
+  const deadline = Promise.withResolvers<T>();
+  const timer = setTimeout(
+    () => {
+      recordRecallTimeout(controller.signal);
+      deadline.resolve(fallback);
+      controller.abort();
+    },
+    Math.min(timeoutMs, RECALL_TIMEOUT_MS),
+  );
+  try {
+    return await Promise.race([deadline.promise, run(controller.signal)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A non-positive override disables TTL. Unknown timestamps retain their legacy behavior. */
+export function recallMaxAgeMs(
+  env: NodeJS.ProcessEnv = process.env,
+): number | null {
+  const days = Number(env.OMA_RECALL_MAX_AGE_DAYS ?? 30);
+  return days <= 0 ? null : (Number.isFinite(days) ? days : 30) * 86400000;
+}
+
+function timestamp(
+  entry: Record<string, unknown>,
+  observation: Record<string, unknown>,
+): number | null {
+  for (const record of [observation, entry]) {
+    for (const value of [
+      record.timestamp,
+      record.created_at,
+      record.createdAt,
+    ]) {
+      if (typeof value === "number" && Number.isFinite(value))
+        return value < 1e12 ? value * 1000 : value;
+      if (typeof value === "string" && Number.isFinite(Date.parse(value)))
+        return Date.parse(value);
     }
   }
   return null;
 }
 
-export function parseSearchResults(
-  body: string,
-  k: number,
-  nowMs: number = Date.now(),
-): RecalledFact[] {
-  let parsed: { results?: unknown };
-  try {
-    parsed = JSON.parse(body) as { results?: unknown };
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(parsed.results)) return [];
-
-  const minScore = (() => {
-    const raw = Number(process.env.OMA_RECALL_MIN_SCORE);
-    return Number.isFinite(raw) ? raw : 1;
-  })();
-
-  const maxAgeMs = recallMaxAgeMs();
-  const cutoffMs = maxAgeMs === null ? null : nowMs - maxAgeMs;
-
-  const facts: RecalledFact[] = [];
-  for (const entry of parsed.results as SearchResult[]) {
-    const score = typeof entry.score === "number" ? entry.score : 0;
-    // Raw `/observe` envelopes score near-zero (~0.006); enriched facts score
-    // in the single digits. Drop the noise floor so the snapshot stays useful.
-    if (score < minScore) continue;
-    // TTL: drop facts older than the cutoff (fail-open on unknown age).
-    if (cutoffMs !== null) {
-      const tsMs = extractTimestampMs(entry);
-      if (tsMs !== null && tsMs < cutoffMs) continue;
+/** Extract a short list of prompt terms, relative file names and symbols. */
+export function safeRecallQuery(raw: string): string {
+  const clean = redactSecrets(raw.slice(0, 1024), [
+    /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/g,
+    /\b[\w-]*(?:token|password|passwd|api[_-]?key|secret|access[_-]?key)["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi,
+    /["'](?:[A-Za-z]:|~)?[/\\][^"']*["']/g,
+    /\b(?:Bearer\s+|github_pat_|sk-|gh[pousr]_)\S+/gi,
+    /\S*:\/\/\S+|\S+@\S+/g,
+  ]).replace(/\[REDACTED\]/g, "");
+  const terms = new Set<string>();
+  for (const word of clean.split(/\s+/)) {
+    if (/^(?:[A-Za-z]:|~)?[/\\]|(?:^|[/\\])\.env\b/i.test(word)) continue;
+    const base = word.split(/[/\\]/).at(-1) ?? "";
+    for (const match of base.match(/[\p{L}\p{N}_][\p{L}\p{N}_.-]*/gu) ?? []) {
+      if (match.length > 48 || /^[a-f0-9]{24,}$/i.test(match)) continue;
+      terms.add(match);
+      if (terms.size >= 12) break;
     }
-    const obs = entry.observation ?? {};
-    const narrative =
-      typeof obs.narrative === "string" && obs.narrative.trim()
-        ? obs.narrative.trim()
-        : "";
-    const factsText = Array.isArray(obs.facts)
-      ? obs.facts.filter((f): f is string => typeof f === "string").join("; ")
-      : "";
-    const title = typeof obs.title === "string" ? obs.title.trim() : "";
-    const text = narrative || factsText || title;
-    if (!text) continue;
-    const source = typeof obs.type === "string" ? obs.type : undefined;
-    facts.push({ text, source, score });
-    if (facts.length >= k) break;
+    if (terms.size >= 12) break;
   }
-  return facts;
+  return [...terms].join(" ").slice(0, 256);
 }
 
-/**
- * Recall enriched facts for boundary rehydration through the memory provider
- * the CLI injected. Best-effort: [] on any error, never throws, never blocks L1.
- */
+function words(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{N}_-]+/gu));
+}
+
+// BM25-only hybrid search uses reciprocal rank, while the fallback returns
+// raw keyword scores. Require memory-layer evidence below the legacy floor.
+const MAX_CANDIDATES = 100;
+function normalizedRank(score: number): boolean {
+  const rank = 61 / score - 60;
+  return (
+    rank >= 1 &&
+    rank <= MAX_CANDIDATES &&
+    Math.abs(rank - Math.round(rank)) < 1e-6
+  );
+}
+
+/** One parser and ranking policy for both the CLI and boundary readers. */
+export function parseSearchResults(
+  body: unknown,
+  k: number,
+  nowMs = Date.now(),
+  query = "",
+  env: NodeJS.ProcessEnv = process.env,
+): Array<RecalledFact & { score: number }> {
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return [];
+    }
+  }
+  if (!isEventRecord(body) || !Array.isArray(body.results) || k <= 0) return [];
+  const maxAgeMs = recallMaxAgeMs(env);
+  const floor = Number(env.OMA_RECALL_MIN_SCORE);
+  const terms = words(query);
+  const ranked = [];
+  for (const entry of body.results.slice(0, MAX_CANDIDATES)) {
+    if (!isEventRecord(entry) || !isEventRecord(entry.observation)) continue;
+    const obs = entry.observation;
+    const score = entry.score;
+    const at = timestamp(entry, obs);
+    if (maxAgeMs !== null && at !== null && at < nowMs - maxAgeMs) {
+      recordRecallTelemetry("age");
+      continue;
+    }
+    const facts = Array.isArray(obs.facts)
+      ? obs.facts
+          .filter((item): item is string => typeof item === "string")
+          .join("; ")
+      : "";
+    const text = [obs.narrative, facts, obs.title]
+      .find((item): item is string => typeof item === "string" && !!item.trim())
+      ?.trim();
+    if (!text) continue;
+    const tokens = words(text.slice(0, 4096));
+    const overlap = [...terms].filter((term) => tokens.has(term)).length;
+    const id = typeof obs.id === "string" ? obs.id : "";
+    const memory =
+      entry.layer === "memory" ||
+      id.startsWith("mem_") ||
+      obs.sessionId === "memory" ||
+      entry.sessionId === "memory";
+    if (
+      typeof score !== "number" ||
+      !Number.isFinite(score) ||
+      entry.layer === "observation" ||
+      id.startsWith("obs_") ||
+      (Number.isFinite(floor)
+        ? score < floor
+        : score < 1 &&
+          !(memory && score > 0 && (normalizedRank(score) || overlap > 0)))
+    ) {
+      recordRecallTelemetry("score");
+      continue;
+    }
+    const source = typeof obs.type === "string" ? obs.type : undefined;
+    ranked.push({ fact: { text, source, score }, at: at ?? 0, overlap, id });
+  }
+  ranked.sort(
+    (a, b) =>
+      b.overlap - a.overlap || b.at - a.at || b.fact.score - a.fact.score,
+  );
+  const seen = new Set<string>();
+  const ids = new Set<string>();
+  const results = [];
+  for (const { fact, id } of ranked) {
+    const key = fact.text.toLowerCase().replace(/\s+/g, " ");
+    if (seen.has(key) || (id && ids.has(id))) continue;
+    seen.add(key);
+    ids.add(id);
+    results.push(fact);
+    if (results.length >= k) break;
+  }
+  return results;
+}
+
+/** Bound optional context injection even while selecting the adapter. */
 export async function recallFacts(
   query: string,
   k = 5,
   projectDir: string = process.cwd(),
+  handoff?: HandoffScope,
 ): Promise<RecalledFact[]> {
-  if (!query.trim()) return [];
+  const adapter = currentMemoryAdapter();
+  if (!query.trim() || !adapter) {
+    recordRecallTelemetry("skipped");
+    return [];
+  }
   try {
-    return (await currentMemoryAdapter()?.recall(query, k, projectDir)) ?? [];
+    return await withRecallDeadline(
+      (signal) => adapter.recall(query, k, projectDir, handoff, signal),
+      [],
+    );
   } catch {
     return [];
   }

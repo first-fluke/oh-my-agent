@@ -102,6 +102,7 @@ Readers MUST derive state by sorting valid events by `(ts, eventId)`. Raw file o
           "payload": {
             "required": ["fingerprint", "base", "verification", "next", "staged", "unstaged", "untracked"],
             "properties": {
+              "closed": { "type": "boolean" },
               "fingerprint": { "$ref": "#/$defs/text" },
               "base": { "$ref": "#/$defs/text" },
               "verification": { "$ref": "#/$defs/text" },
@@ -224,6 +225,20 @@ matching committed L1 event. A queued observation remains retryable until
 the daemon confirms completion and durability. The existing
 `oma memory retry drain` can resume interrupted background delivery.
 
+At each chat boundary, recall reads local work heads without requiring a
+prompt or active session. It checks the newest checkpoint per writer against
+HEAD and excludes expired and future records. The default age limit is 30
+days. `OMA_RECALL_MAX_AGE_DAYS` overrides it and zero disables expiration.
+Optional AgentMemory search has a total budget of 200 ms and requests the
+memory layer in the exact work and branch. `OMA_RECALL_MIN_SCORE` overrides
+the automatic rank and keyword threshold.
+
+The hook quotes untrusted evidence in a single card and keeps this chat's
+workflow SID separate. It counts UTF-8 bytes as a conservative token bound
+with a target of 500 and a ceiling of 800. After rendering, the project
+index records the host, vendor session, work and compaction generation as
+opaque keys and counters. Empty startup leaves the first prompt eligible.
+
 ## Event Kinds
 
 ### `work.checkpoint`
@@ -232,6 +247,9 @@ Supported Stop hooks, gates and workflow termination coalesce changes per
 writer. The checkpoint records the tree fingerprint, base commit, staged,
 unstaged and untracked counts, verification and next step. Unverified or
 unspecified values remain `unknown`. Diff bodies and transcripts are excluded.
+An explicit `payload.closed: true` permanently closes that work across
+writers even after the checkpoint expires. Ending a host session alone
+keeps the work available to the next chat.
 Outside workflows a dedicated session leaves the active index unchanged.
 
 ### `attempt.failed`

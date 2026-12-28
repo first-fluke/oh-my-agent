@@ -75,6 +75,16 @@ export function redactSecrets(text: string, extra: RegExp[] = []): string {
   return out;
 }
 
+/** Projected text can leave this host. Include short and quoted credentials. */
+export function redactHandoffText(text: string): string {
+  return redactSecrets(text, [
+    /(?:https?|ssh):\/\/[^\s/]+@/gi,
+    /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/g,
+    /\b(?:Bearer\s+|github_pat_|sk-|gh[pousr]_)\S+/gi,
+    /(token|password|passwd|api[_-]?key|secret|access[_-]?key)(["']?\s*[:=]\s*)(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|\S+)/gi,
+  ]);
+}
+
 export interface InjectLogEntry {
   boundaryAt: string;
   fromVendor: string | null;

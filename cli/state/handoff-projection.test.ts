@@ -45,6 +45,20 @@ it("exports only the allowed fields and removes secrets", () => {
     }),
   ).toBeNull();
 });
+it("removes whole quoted values and short bearer credentials before export", () => {
+  const projected = projectHandoff({
+    ...event,
+    payload: {
+      ...event.payload,
+      subject: 'API_KEY="longvalue part-two" Bearer short',
+      decision: 'PASSWORD: "short phrase" https://user:pass@host',
+    },
+  });
+  expect(projected?.payload?.subject).toContain("[REDACTED]");
+  expect(JSON.stringify(projected)).not.toMatch(
+    /part-two|short|phrase|user:pass/,
+  );
+});
 it("orders exact work, explicit issue, promoted fact and drops foreign and unscoped events", () => {
   const make = (
     eventId: string,

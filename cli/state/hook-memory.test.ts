@@ -21,7 +21,7 @@ import { http } from "../io/http.js";
 import type { MemoryProvider } from "../types/memory.js";
 import {
   createAgentMemoryScope,
-  scopedAgentMemorySessionId,
+  handoffAgentMemoryScope,
 } from "./agentmemory-scope.js";
 import {
   emitEvent,
@@ -30,6 +30,7 @@ import {
   readEvents,
   retryObservePath,
 } from "./events.js";
+import { resolveHandoffScope } from "./handoff-scope.js";
 import { withSelectedHookMemory } from "./hook-memory.js";
 import {
   parseMemoryRetryLine,
@@ -138,16 +139,22 @@ describe("provider-aware CLI hooks", () => {
         query: "decision",
         limit: 5,
         project: scope.project,
-        cwd: scope.projectDir,
+        targetLayer: "memory",
         format: "full",
       },
-      expect.objectContaining({ timeout: 2000 }),
+      expect.objectContaining({
+        timeout: 200,
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 
   it("shares owned facts across vendor boundaries while excluding another project's facts", async () => {
     const root = project("agentmemory");
-    const scope = createAgentMemoryScope(root);
+    const scope = handoffAgentMemoryScope(
+      createAgentMemoryScope(root),
+      resolveHandoffScope(root, "first"),
+    );
     const foreign = createAgentMemoryScope(project("agentmemory"));
     vi.stubEnv("AGENTMEMORY_URL", "http://memory.test");
     vi.spyOn(semanticMemory, "createMemoryProvider").mockReturnValue({
@@ -164,7 +171,8 @@ describe("provider-aware CLI hooks", () => {
             score: 8,
             observation: {
               narrative: "Claude selected Postgres",
-              sessionId: scopedAgentMemorySessionId(scope, "claude-session"),
+              sessionId: "memory",
+              concepts: [scope.concept],
             },
           },
           {
@@ -203,7 +211,7 @@ describe("provider-aware CLI hooks", () => {
     for (const [, body] of post.mock.calls) {
       expect(body).toMatchObject({
         project: scope.project,
-        cwd: scope.projectDir,
+        targetLayer: "memory",
         format: "full",
       });
     }

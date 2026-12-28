@@ -6,7 +6,7 @@ import {
   isHandoffScope,
   validateEventEnvelope,
 } from "../../.agents/hooks/core/event-contract.ts";
-import { redactSecrets } from "../../.agents/hooks/core/inject-log.ts";
+import { redactHandoffText } from "../../.agents/hooks/core/inject-log.ts";
 import {
   isValidSid,
   ownedSessionContext,
@@ -17,7 +17,6 @@ import {
 import {
   type OmaEvent,
   readEvents,
-  sortEvents,
 } from "../../.agents/hooks/core/state-core.ts";
 import { handoffWriter } from "./handoff-scope.js";
 
@@ -44,15 +43,7 @@ const fields: Record<string, string[]> = {
 };
 
 function safeText(text: string): string {
-  return redactSecrets(text, [
-    /(?:https?|ssh):\/\/[^\s/]+@/gi,
-    /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/g,
-    /\b(?:github_pat_|sk-)[\w-]+/g,
-    /\b(token|password|api[_-]?key|secret)(\s*[:=]\s*["']?)[^\s"']+/gi,
-  ])
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 512);
+  return redactHandoffText(text).replace(/\s+/g, " ").trim().slice(0, 512);
 }
 
 /** The allowlist applies both to the local view and the remote envelope. */
@@ -70,6 +61,8 @@ export function projectHandoff(event: OmaEvent): OmaEvent | null {
   }
   if (event.kind === "decision.made" && event.payload?.promoted === true)
     payload.promoted = true;
+  if (event.kind === "work.checkpoint" && event.payload?.closed === true)
+    payload.closed = true;
   const { eventId, ts, sid, kind, writerPid, handoff } = event;
   return {
     eventId,
@@ -91,7 +84,15 @@ export function rankHandoffs(
   const exact: OmaEvent[] = [],
     related: OmaEvent[] = [],
     facts: OmaEvent[] = [];
-  for (const event of sortEvents(events).reverse()) {
+  // Directories and deliveries have no causal order. Use the L1 timestamp
+  // and event id, then the writer to break ties between independent streams.
+  const ordered = [...events].sort(
+    (a, b) =>
+      Date.parse(b.ts) - Date.parse(a.ts) ||
+      b.eventId.localeCompare(a.eventId) ||
+      (b.handoff?.writer ?? "").localeCompare(a.handoff?.writer ?? ""),
+  );
+  for (const event of ordered) {
     const candidate = event.handoff;
     if (
       !isHandoffScope(candidate) ||

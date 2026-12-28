@@ -9,7 +9,6 @@ import type {
   MemoryObservePayload,
   MemoryProvider,
   MemoryProviderStatus,
-  MemoryRecallResult,
   MemoryRememberPayload,
 } from "../types/memory.js";
 import { agentMemoryAuthHeaders } from "./agentmemory-auth.js";
@@ -19,7 +18,7 @@ import {
   handoffAgentMemoryScope,
   scopedAgentMemorySessionId,
 } from "./agentmemory-scope.js";
-import { searchScopedAgentMemory } from "./agentmemory-search.js";
+import { recallScopedAgentMemory } from "./agentmemory-search.js";
 import { memoryEndpointIdentity } from "./memory-delivery-target.js";
 
 function captureId(payload: MemoryObservePayload): string {
@@ -110,51 +109,7 @@ function inspectHealthBody(data: unknown): {
   return { isAgentMemory, version };
 }
 
-export function parseMemoryRecallResults(
-  data: unknown,
-  limit: number,
-): MemoryRecallResult[] {
-  if (!data || typeof data !== "object") return [];
-  const raw = (data as { results?: unknown }).results;
-  if (!Array.isArray(raw)) return [];
-
-  const results: MemoryRecallResult[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const entry = item as {
-      score?: unknown;
-      observation?: {
-        narrative?: unknown;
-        facts?: unknown;
-        title?: unknown;
-        type?: unknown;
-      };
-    };
-    const observation = entry.observation ?? {};
-    const narrative =
-      typeof observation.narrative === "string"
-        ? observation.narrative.trim()
-        : "";
-    const facts = Array.isArray(observation.facts)
-      ? observation.facts
-          .filter((fact): fact is string => typeof fact === "string")
-          .join("; ")
-          .trim()
-      : "";
-    const title =
-      typeof observation.title === "string" ? observation.title.trim() : "";
-    const text = narrative || facts || title;
-    if (!text) continue;
-    results.push({
-      text,
-      score: typeof entry.score === "number" ? entry.score : 0,
-      source:
-        typeof observation.type === "string" ? observation.type : undefined,
-    });
-    if (results.length >= limit) break;
-  }
-  return results;
-}
+export { parseSearchResults as parseMemoryRecallResults } from "../../.agents/hooks/core/agentmemory-client.ts";
 
 export function resolveAgentMemoryEndpoint(options: {
   env?: NodeJS.ProcessEnv;
@@ -396,19 +351,17 @@ export function createAgentMemoryProvider(
     async recall(payload) {
       const query = payload.query.trim();
       if (!query) return [];
-      const current = await status();
-      if (!current.reachable || !current.endpoint) return [];
+      if (!endpoint) return [];
       const limit = Math.max(1, Math.min(payload.limit ?? 8, 50));
       try {
-        const results = await searchScopedAgentMemory({
-          endpoint: current.endpoint,
+        return await recallScopedAgentMemory({
+          endpoint,
           scope: scope(),
           query,
           limit,
           timeoutMs: options.recallTimeoutMs,
           auth: authOptions,
         });
-        return parseMemoryRecallResults(results, limit);
       } catch {
         return [];
       }

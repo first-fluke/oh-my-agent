@@ -40,9 +40,13 @@ describe("state snapshot with several chats", () => {
     await runKeywordDetector(input, ctx);
     const result = await runStateBoundary(input, ctx);
     const text = result?.type === "context" ? result.additionalContext : "";
-    return [...text.matchAll(/^sid: (\S+)\nreason: (.+)$/gm)].map(
+    const own = [...text.matchAll(/^sid: (\S+)\nreason: (.+)$/gm)].map(
       ([, sid, reason]) => ({ sid, reason }),
     );
+    const prior = [
+      ...text.matchAll(/^> prior sid: (\S+) \(vendor\/session boundary\)$/gm),
+    ].map(([, sid]) => ({ sid, reason: OTHER }));
+    return [...prior, ...own];
   }
 
   /** The start of a chat: hosts run the handler there with an empty prompt. */
@@ -72,24 +76,21 @@ describe("state snapshot with several chats", () => {
     await start("chat-2");
 
     const second = await tell("chat-2", "/work build the billing page");
-    expect(second).toEqual([{ sid: ownSid("chat-2"), reason: OWN }]);
+    expect(second).toContainEqual({ sid: ownSid("chat-2"), reason: OWN });
     expect(ownSid("chat-2")).not.toBe(ownSid("chat-1"));
 
-    // Back and forth: the other chat was the last one, so this is a boundary.
-    expect(await tell("chat-1", "go on")).toEqual([
-      { sid: ownSid("chat-1"), reason: OWN },
-    ]);
-    expect(await tell("chat-2", "go on")).toEqual([
-      { sid: ownSid("chat-2"), reason: OWN },
-    ]);
+    // Interleaving other chats does not evict this chat's handoff marker.
+    expect(await tell("chat-1", "go on")).toEqual([]);
+    expect(await tell("chat-2", "go on")).toEqual([]);
   });
 
   it("names the own session again after a compaction", async () => {
     await tell("chat-1", "/work build the login page");
     await tell("chat-2", "/work build the billing page");
-    expect(await tell("chat-2", "", "compact")).toEqual([
-      { sid: ownSid("chat-2"), reason: OWN },
-    ]);
+    expect(await tell("chat-2", "", "compact")).toContainEqual({
+      sid: ownSid("chat-2"),
+      reason: OWN,
+    });
   });
 
   it("still hands over the active session to a chat that continues it", async () => {

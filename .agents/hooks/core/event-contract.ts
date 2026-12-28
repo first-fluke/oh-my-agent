@@ -53,6 +53,8 @@ export function validateEventPayload(kind: string, payload: unknown): string[] {
   const record = isEventRecord(payload) ? payload : undefined;
   if (kind === "attempt.failed") fields.push("cause", "evidence", "resolution");
   if (kind === "work.checkpoint") {
+    if (record?.closed !== undefined && typeof record.closed !== "boolean")
+      errors.push("payload.closed must be a boolean");
     fields.push("fingerprint", "base", "verification", "next");
     for (const key of ["staged", "unstaged", "untracked"]) {
       const count = record?.[key];
