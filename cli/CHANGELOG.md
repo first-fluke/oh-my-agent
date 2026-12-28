@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.2...cli-v29.20.3) (2026-12-28)
+
+
+### Performance
+
+* **code:** let Python questions wait less for Windows in large repositories ([#1905](https://github.com/first-fluke/oh-my-agent/issues/1905)) ([3eeecfa](https://github.com/first-fluke/oh-my-agent/commit/3eeecfa24b97d41b473e78393a9f771721bfa13a))
+
 ## [29.20.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.1...cli-v29.20.2) (2026-12-28)
 
 
