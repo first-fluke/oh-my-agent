@@ -7,6 +7,7 @@ import type {
   StateIndex,
 } from "../../.agents/hooks/core/state-core.ts";
 import { handleHubRequest } from "../io/hub-gateway.js";
+import { accountSid, descriptor, otherSid } from "../test/hub-security.js";
 import { emitEventWithMemory } from "./events.js";
 import { resolveHandoffScope } from "./handoff-scope.js";
 import { withSelectedHookMemory } from "./hook-memory.js";
@@ -22,6 +23,12 @@ const fake = vi.hoisted(() => ({
   branch: "refs/heads/topic",
   remote: "git@example.org:group/repo.git",
   files: new Map<string, string>(),
+  directories: new Set<string>(),
+  windows: false,
+  overrideHome: "",
+  acl: new Map<string, Buffer>(),
+  reparse: "",
+  links: "",
   logs: new Map<string, OmaEvent[]>(),
   index: { schemaVersion: 1, active: {} } as StateIndex,
   now: Date.UTC(2026, 11, 1),
@@ -37,22 +44,47 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock("node:os", async (original) => ({
   ...(await original<typeof import("node:os")>()),
-  homedir: () => fake.home,
-  userInfo: () => ({ homedir: fake.home, uid: 1000 }),
+  platform: () => (fake.windows ? "win32" : "darwin"),
+  homedir: () => fake.overrideHome || fake.home,
+  userInfo: () => ({ homedir: fake.home, uid: fake.windows ? -1 : 1000 }),
+}));
+vi.mock("node:path", async (original) => {
+  const paths = await original<typeof import("node:path")>();
+  const api = () => (fake.windows ? paths.win32 : paths.posix);
+  return {
+    ...paths,
+    join: (...parts: string[]) => api().join(...parts),
+    isAbsolute: (path: string) => api().isAbsolute(path),
+    dirname: (path: string) => api().dirname(path),
+    basename: (path: string) => api().basename(path),
+  };
+});
+vi.mock("../io/hub-win32-native.js", () => ({
+  windowsSecurityApi: () => ({
+    account: accountSid,
+    fixedDrive: () => true,
+    attributes: (path: string) =>
+      path === fake.reparse ? 0x410 : fake.files.has(path) ? 0x80 : 0x10,
+    descriptor: (path: string) => fake.acl.get(path) ?? descriptor(),
+  }),
 }));
 vi.mock("node:fs", async (original) => ({
   ...(await original<typeof import("node:fs")>()),
   existsSync: (path: string) =>
     fake.files.has(path) ||
     [...fake.files.keys()].some((k) => dirname(k) === path),
-  lstatSync: (path: string) => ({
-    isFile: () => fake.files.has(path),
-    isDirectory: () => path === join(fake.home, ".oma-hub"),
-    nlink: 1,
-    mode: 0o600,
-    uid: 1000,
-    size: fake.files.get(path)?.length ?? 0,
-  }),
+  lstatSync: (path: string) =>
+    !fake.files.has(path) && !fake.directories.has(path)
+      ? undefined
+      : {
+          isFile: () => fake.files.has(path),
+          isDirectory: () => fake.directories.has(path),
+          isSymbolicLink: () => false,
+          nlink: path === fake.links ? 2 : 1,
+          mode: fake.windows ? 0o666 : 0o600,
+          uid: fake.windows ? -1 : 1000,
+          size: fake.files.get(path)?.length ?? 0,
+        },
   realpathSync: (path: string) => path,
   readFileSync: (path: string) => {
     if (path.endsWith(".key")) fake.keyReads++;
@@ -63,7 +95,27 @@ vi.mock("node:fs", async (original) => ({
       .filter((k) => dirname(k) === dir)
       .map((k) => basename(k)),
   writeFileSync: (path: string, data: string) => fake.files.set(path, data),
-  mkdirSync: vi.fn(),
+  openSync: (path: string, flags: string) => {
+    if (flags === "wx") {
+      if (fake.files.has(path)) throw new Error("Already exists");
+      fake.files.set(path, "");
+    }
+    return path;
+  },
+  renameSync: (from: string, to: string) => {
+    fake.files.set(to, fake.files.get(from) ?? "");
+    fake.files.delete(from);
+  },
+  fsyncSync: vi.fn(),
+  closeSync: vi.fn(),
+  unlinkSync: (path: string) => fake.files.delete(path),
+  mkdirSync: (path: string) => fake.directories.add(path),
+}));
+vi.mock("../utils/oma-invocation.js", () => ({
+  resolveOmaInvocation: () => ({
+    command: "C:\\Node\\node.exe",
+    prefixArgs: ["C:\\Tools\\oma\\cli.js"],
+  }),
 }));
 vi.mock("node:https", () => ({ request: fake.requests }));
 vi.mock("../platform/oma-invocation.js", () => ({
@@ -103,8 +155,6 @@ vi.mock("../../.agents/hooks/core/state-core.ts", async (original) => ({
   readIndex: () => structuredClone(fake.index),
   updateIndex: (_: string, mutate: (index: StateIndex) => void) =>
     mutate(fake.index),
-  atomicWriteJson: (path: string, value: unknown) =>
-    fake.files.set(path, JSON.stringify(value)),
   readEvents: (dir: string, sid: string) => fake.logs.get(join(dir, sid)) ?? [],
   emitEvent: (
     dir: string,
@@ -156,12 +206,15 @@ const prompt = () =>
     async () => "none",
   );
 function select(device: string) {
-  fake.home = join("/account", device);
-  fake.dir = join("/checkout", device);
+  fake.windows = device === b;
+  fake.home = join(fake.windows ? "C:\\Users" : "/account", device);
+  fake.dir = join(fake.windows ? "D:\\checkout" : "/checkout", device);
   fake.index = { schemaVersion: 1, active: {} };
 }
 function enroll(device: string, url = origin) {
   select(device);
+  fake.directories.add(join(fake.home, ".oma-hub"));
+  fake.files.set(join(fake.home, ".oma", "u", fake.slot, "profile.json"), "{}");
   const binding = previewHubBinding(fake.dir, namespace);
   fake.files.set(
     configPath(),
@@ -217,6 +270,11 @@ beforeEach(() => {
   vi.stubEnv("OMA_HANDOFF_WORK", "issue:42");
   vi.stubEnv("OMA_RECALL_MAX_AGE_DAYS", "30");
   fake.files.clear();
+  fake.directories.clear();
+  fake.overrideHome = "";
+  fake.acl.clear();
+  fake.reparse = "";
+  fake.links = "";
   fake.logs.clear();
   fake.spawn.mockReset().mockReturnValue({ once: vi.fn(), unref: vi.fn() });
   fake.localDelivery.mockReset();
@@ -294,7 +352,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it("delivers all four summaries from Claude into a cold Codex card with no remote session or prompt traffic", async () => {
+it("delivers all four summaries from macOS Claude into a cold Windows Codex card with no remote session or prompt traffic", async () => {
   await capture("decision.made", decision);
   await capture("attempt.failed", {
     cause: "gate_timeout",
@@ -346,6 +404,91 @@ it("delivers all four summaries from Claude into a cold Codex card with no remot
   fake.head = checkpoint.base;
   vi.setSystemTime(fake.now + 31 * 86400000);
   expect((await openHub(fake.dir, current()))?.read()).toEqual([]);
+});
+
+it("pushes a Windows journal back to macOS, with no shell or credentials in the hook", async () => {
+  select(b);
+  await capture("blocker.raised", { summary: "Windows fixture" });
+  expect(fake.keyReads).toBe(0);
+  expect(fake.spawn).toHaveBeenCalledWith(
+    ["memory", "hub", "sync", "--target", expect.any(String)],
+    fake.dir,
+    ["C:\\Node\\node.exe", "C:\\Tools\\oma\\cli.js"],
+  );
+  expect(await sync()).toMatchObject({ status: "synced", delivered: 1 });
+  expect(await prompt()).toBeNull();
+  expect(fake.spawn).toHaveBeenCalledOnce();
+  select(a);
+  expect(await sync()).toMatchObject({ status: "synced" });
+  expect(await prompt()).toContain("Windows fixture");
+});
+
+it("fails closed on missing or wrong-owner Windows policy, profile redirection and unsafe roots", async () => {
+  select(b);
+  const config = configPath();
+  fake.overrideHome = "C:\\checkout";
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.overrideHome = "";
+  fake.reparse = join(fake.home, ".oma", "u");
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.reparse = join(fake.home, ".oma", "u", fake.slot, "profile.json");
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.reparse = join(fake.home, ".oma-hub");
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.reparse = "";
+  fake.acl.set(config, descriptor(otherSid));
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.acl.set(config, descriptor(accountSid, [accountSid, otherSid]));
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.acl.clear();
+  fake.files.delete(config);
+  await capture("decision.made", decision);
+  expect(fake.logs.size).toBe(1);
+  expect(fake.spawn).not.toHaveBeenCalled();
+  expect(fake.requests).not.toHaveBeenCalled();
+  expect(fake.keyReads).toBe(0);
+});
+
+it.each(["missing", "wrong owner", "shared", "reparse point", "hard link"])(
+  "quarantines a Windows key before reading its contents (%s)",
+  async (problem) => {
+    select(b);
+    const path = join(fake.home, ".oma-hub", `${b}.key`);
+    if (problem === "missing") fake.files.delete(path);
+    if (problem === "wrong owner") fake.acl.set(path, descriptor(otherSid));
+    if (problem === "shared")
+      fake.acl.set(path, descriptor(accountSid, [accountSid, otherSid]));
+    if (problem === "reparse point") fake.reparse = path;
+    if (problem === "hard link") fake.links = path;
+    expect(await sync()).toMatchObject({ status: "quarantined" });
+    expect(fake.requests).not.toHaveBeenCalled();
+    expect(fake.keyReads).toBe(0);
+  },
+);
+
+it("refuses an unsafe existing Windows journal or cache before writes, delivery or display", async () => {
+  select(b);
+  await capture("decision.made", decision);
+  const { directory } = hubTarget(fake.dir, current());
+  const journal = join(directory, `${digest("private-session")}.jsonl`);
+  const original = fake.files.get(journal);
+  expect(original).toBeTruthy();
+  fake.acl.set(journal, descriptor(otherSid));
+  await capture("blocker.raised", { summary: "Private" });
+  expect(fake.files.get(journal)).toEqual(original);
+  expect(await sync()).toMatchObject({ status: "quarantined" });
+  expect(fake.requests).not.toHaveBeenCalled();
+  fake.acl.clear();
+  fake.reparse = directory;
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  fake.reparse = "";
+  fake.acl.set(
+    join(directory, "state.json"),
+    descriptor(accountSid, [accountSid, otherSid]),
+  );
+  expect(await openHub(fake.dir, current())).toBeUndefined();
+  expect(await sync()).toMatchObject({ status: "unavailable" });
+  expect(fake.requests).not.toHaveBeenCalled();
 });
 
 it("keeps L1 offline, backs off, ignores failed appends and replays a lost ACK without duplicates", async () => {
@@ -447,3 +590,148 @@ it("requires confirmation to close over an unseen competing write and suppresses
   expect(ledger?.view.entries).toEqual([]);
   expect((await openHub(fake.dir, current()))?.read()).toEqual([]);
 });
+
+const closeWork = () =>
+  capture("work.checkpoint", { ...checkpoint, closed: true }, "closing");
+
+it.each(["close first", "decision first"])(
+  "drains the other local writer and quarantines a stale close (%s)",
+  async (order) => {
+    if (order === "close first") await closeWork();
+    await capture("decision.made", decision, "other");
+    if (order === "decision first") await closeWork();
+    expect(await sync()).toMatchObject({
+      status: "conflict",
+      delivered: 1,
+      revision: 1,
+    });
+    expect(ledger?.view).toMatchObject({
+      closed: false,
+      entries: [{ summary: { decision: decision.decision } }],
+    });
+    expect(await sync()).toMatchObject({ status: "quarantined" });
+    const { readHubState } = await import("./hub-cache.js");
+    const state = readHubState(hubTarget(fake.dir, current()));
+    expect(state.view).toEqual(ledger?.view);
+    expect(state.closeConflict).toBe(JSON.parse(bodies[1] ?? "{}").update.id);
+    // The other writer committed again while the old conflict was reviewed.
+    await capture("blocker.raised", { summary: "New blocker" }, "other");
+    expect(await syncHub(fake.dir, { confirmClose: "1" })).toMatchObject({
+      status: "conflict",
+      delivered: 1,
+      revision: 2,
+    });
+    expect(ledger?.view.entries).toHaveLength(2);
+    expect(await syncHub(fake.dir, { confirmClose: "2" })).toMatchObject({
+      status: "closed",
+      remaining: 0,
+    });
+  },
+);
+
+it("preserves every writer across a lost ACK and a full drain before closing", async () => {
+  await closeWork();
+  for (let i = 0; i < 17; i++) {
+    await capture(
+      "decision.made",
+      { ...decision, decision: `Choice ${i}` },
+      "other",
+    );
+  }
+  loseReply = true;
+  expect(await sync()).toMatchObject({ status: "offline" });
+  loseReply = false;
+  expect(await syncHub(fake.dir, { recover: true })).toMatchObject({
+    status: "synced",
+    revision: 16,
+    delivered: 16,
+    remaining: 2,
+  });
+  expect(bodies[0]).toBe(bodies[1]);
+  // A guessed future revision cannot pre-authorize the unseen seventeenth update.
+  expect(await syncHub(fake.dir, { confirmClose: "17" })).toMatchObject({
+    status: "conflict",
+    delivered: 1,
+    revision: 17,
+  });
+  expect(ledger?.view).toMatchObject({
+    closed: false,
+    entries: [{ seq: 17, summary: { decision: "Choice 16" } }],
+  });
+  expect(await syncHub(fake.dir, { confirmClose: "17" })).toMatchObject({
+    status: "closed",
+    remaining: 0,
+  });
+});
+
+it("closes an uncontested writer after its own queued predecessor", async () => {
+  await capture("decision.made", decision, "closing");
+  await closeWork();
+  expect(await sync()).toMatchObject({
+    status: "closed",
+    delivered: 2,
+    remaining: 0,
+  });
+  expect(ledger?.view).toMatchObject({
+    closed: true,
+    revision: 2,
+    entries: [],
+  });
+});
+
+it("quarantines a post-close update in the same stream without reordering it", async () => {
+  await closeWork();
+  await capture("decision.made", decision, "closing");
+  expect(await sync()).toMatchObject({ status: "quarantined", delivered: 0 });
+  expect(fake.requests).not.toHaveBeenCalled();
+  expect(fake.logs.get(join(fake.dir, "closing"))).toHaveLength(2);
+});
+
+it.each([
+  {
+    stage: "predecessor",
+    result: { status: "conflict", delivered: 2, revision: 2 },
+    subsequent: { status: "quarantined" },
+    entries: 2,
+  },
+  {
+    stage: "tombstone",
+    result: { status: "closed", delivered: 1, remaining: 1 },
+    subsequent: { status: "closed", remaining: 1 },
+    entries: 0,
+  },
+])(
+  "accounts for a local append while the $stage is in flight",
+  async ({ stage, result, subsequent, entries }) => {
+    if (stage === "predecessor")
+      await capture("decision.made", decision, "closing");
+    await closeWork();
+    const sid = "late";
+    const handoff = resolveHandoffScope(fake.dir, sid);
+    const hub = await openHub(fake.dir, handoff);
+    expect(hub).toBeDefined();
+    const event: OmaEvent = {
+      sid,
+      handoff,
+      writerPid: 1,
+      eventId: "late-decision",
+      ts: new Date().toISOString(),
+      kind: "decision.made",
+      payload: decision,
+    };
+    const save = vi.spyOn(store, "save").mockImplementationOnce((value) => {
+      ledger = value;
+      hub?.prepare(event);
+      fake.logs.set(join(fake.dir, sid), [event]);
+    });
+    try {
+      expect(await sync()).toMatchObject(result);
+      expect(ledger?.view.entries).toHaveLength(entries);
+      const count = fake.requests.mock.calls.length;
+      expect(await sync()).toMatchObject(subsequent);
+      expect(fake.requests).toHaveBeenCalledTimes(count);
+    } finally {
+      save.mockRestore();
+    }
+  },
+);

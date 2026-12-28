@@ -1,12 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
 import { z } from "zod";
-import { atomicWriteJson } from "../../.agents/hooks/core/state-core.ts";
 import {
   digest,
   HUB_ROUTE,
@@ -27,8 +25,8 @@ import {
   type GatewayConfig,
   gatewayPath,
   readGatewayConfig,
-  readPrivate,
 } from "./hub-config.js";
+import { hasPrivateFile, readPrivate, writeHubJson } from "./hub-files.js";
 
 const ledgerSchema = z
   .strictObject({
@@ -155,11 +153,11 @@ function storageFor(policy: GatewayConfig): Storage {
   return {
     load(scope) {
       const path = gatewayPath(policy, scope);
-      if (!existsSync(path)) return;
+      if (!hasPrivateFile(path, 2 * 1024 * 1024)) return;
       return ledgerSchema.parse(JSON.parse(readPrivate(path, 2 * 1024 * 1024)));
     },
     save(record) {
-      atomicWriteJson(gatewayPath(policy, record.view.scope), record);
+      writeHubJson(gatewayPath(policy, record.view.scope), record);
     },
   };
 }

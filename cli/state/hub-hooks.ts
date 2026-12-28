@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import { accountHome } from "../io/hub-files.js";
 import type { HandoffScope } from "./handoff-scope.js";
 
 // Keep the default prompt path free of schema, queue and provider imports.
@@ -9,8 +9,9 @@ import type { HandoffScope } from "./handoff-scope.js";
 export async function openHub(projectDir: string, scope: HandoffScope) {
   try {
     if (
-      !existsSync(join(homedir(), ".oma-hub", "client.json")) ||
-      homedir() !== userInfo().homedir
+      !lstatSync(join(accountHome(), ".oma-hub"), {
+        throwIfNoEntry: false,
+      })?.isDirectory()
     )
       return;
     const { hubTarget, scheduleHubSync } = await import("./hub-target.js");
@@ -18,11 +19,14 @@ export async function openHub(projectDir: string, scope: HandoffScope) {
     const { journalHubEvent } = await import("./hub-outbox.js");
     const { readHubState, sharedEvidence } = await import("./hub-cache.js");
     const state = readHubState(target);
-    const schedule = () => {
+    const schedule = (capture = false) => {
       if (
         !state.quarantined &&
         !state.view?.closed &&
-        state.retryAt <= Date.now()
+        state.retryAt <= Date.now() &&
+        (capture ||
+          !state.refreshedAt ||
+          Date.now() - state.refreshedAt >= 15_000)
       )
         scheduleHubSync(target);
     };

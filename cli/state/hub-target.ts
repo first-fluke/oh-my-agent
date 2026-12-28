@@ -1,5 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
-import { userInfo } from "node:os";
+import { platform } from "node:os";
 import { isAbsolute, join } from "node:path";
 import {
   ensureProfile,
@@ -7,11 +6,18 @@ import {
   projectIdentity,
 } from "../../.agents/hooks/core/session-storage.ts";
 import { tryGit } from "../io/git.js";
-import { clientSchema, privateHubDir, readPrivate } from "../io/hub-config.js";
+import { clientSchema } from "../io/hub-config.js";
+import {
+  checkHubProfile,
+  privateHubDir,
+  privateQueue,
+  readPrivate,
+} from "../io/hub-files.js";
 import {
   currentOmaInvocation,
   startOmaDetached,
 } from "../platform/oma-invocation.js";
+import { resolveOmaInvocation } from "../utils/oma-invocation.js";
 import {
   deriveHandoffScope,
   type HandoffScope,
@@ -32,12 +38,8 @@ export interface HubTarget {
 
 function localPin(projectDir: string, local: HandoffScope, scope: HubScope) {
   const owner = projectIdentity(projectDir);
-  const home = join(userInfo().homedir, ".oma", "u", owner.profile);
-  if (
-    owner.profile !== local.profile ||
-    profileDir() !== home ||
-    realpathSync(home) !== home
-  )
+  checkHubProfile(profileDir(), owner.profile);
+  if (owner.profile !== local.profile)
     throw new Error("Hub requires the default local profile store");
   return digest(
     owner.projectId,
@@ -116,8 +118,7 @@ export function hubTarget(projectDir: string, local: HandoffScope): HubTarget {
     throw new Error("No unique hub binding");
   const tag = digest("hub-v1", origin, device, binding);
   const directory = join(root, `client-${tag}`);
-  if (existsSync(directory) && realpathSync(directory) !== directory)
-    throw new Error("Unsafe hub queue");
+  privateQueue(directory);
   return {
     origin,
     device,
@@ -131,7 +132,18 @@ export function hubTarget(projectDir: string, local: HandoffScope): HubTarget {
 
 export function scheduleHubSync(target: HubTarget): void {
   try {
-    const invocation = currentOmaInvocation();
+    // Avoid a .cmd shim and shell expansion in a checkout on Windows.
+    let invocation = currentOmaInvocation();
+    if (platform() === "win32") {
+      const { command, prefixArgs } = resolveOmaInvocation();
+      if (
+        !/\.exe$/i.test(command) ||
+        !prefixArgs[0] ||
+        !isAbsolute(prefixArgs[0])
+      )
+        return;
+      invocation = [command, ...prefixArgs];
+    }
     if (!invocation[0] || !isAbsolute(invocation[0])) return;
     const child = startOmaDetached(
       ["memory", "hub", "sync", "--target", target.tag],

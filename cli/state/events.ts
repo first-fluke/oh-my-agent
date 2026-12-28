@@ -78,7 +78,7 @@ export async function emitEventWithMemory(
         }
       : undefined,
   );
-  if (queued) hub?.schedule();
+  if (queued) hub?.schedule(true);
   if (curated) {
     try {
       indexHandoff(committed);

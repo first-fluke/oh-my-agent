@@ -1,6 +1,5 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
-import { homedir as currentHome, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { platform } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import {
   digest,
@@ -8,6 +7,7 @@ import {
   originSchema,
   scopeSchema,
 } from "../state/hub-protocol.js";
+import { privateHubDir, readPrivate } from "./hub-files.js";
 
 export const bindingSchema = z.strictObject({
   local: opaque,
@@ -28,42 +28,9 @@ export const gatewaySchema = z.strictObject({
 });
 export type GatewayConfig = z.infer<typeof gatewaySchema>;
 
-// Neither cwd nor HOME, OMA_HOME, project config, or a config-supplied
-// filename may choose a credential store. POSIX ownership is required.
-export function privateHubDir(): string {
-  const { homedir, uid } = userInfo();
-  if (homedir !== currentHome())
-    throw new Error("Hub requires the account home");
-  const root = join(homedir, ".oma-hub");
-  const stat = lstatSync(root);
-  if (
-    uid < 0 ||
-    !stat.isDirectory() ||
-    stat.uid !== uid ||
-    (stat.mode & 0o077) !== 0 ||
-    realpathSync(root) !== root
-  )
-    throw new Error("Unsafe hub directory");
-  for (let dir = root; dir !== dirname(dir); dir = dirname(dir))
-    if (existsSync(join(dir, ".git")))
-      throw new Error("Hub storage inside a checkout");
-  return root;
-}
-
-export function readPrivate(path: string, limit: number): string {
-  const stat = lstatSync(path);
-  if (
-    !stat.isFile() ||
-    stat.nlink !== 1 ||
-    stat.uid !== userInfo().uid ||
-    (stat.mode & 0o077) !== 0 ||
-    stat.size > limit
-  )
-    throw new Error("Unsafe hub file");
-  return readFileSync(path, "utf8");
-}
-
 export function readGatewayConfig(): GatewayConfig {
+  if (platform() === "win32")
+    throw new Error("Hub gateway requires POSIX storage");
   const config = gatewaySchema.safeParse(
     JSON.parse(readPrivate(join(privateHubDir(), "gateway.json"), 256 * 1024)),
   );

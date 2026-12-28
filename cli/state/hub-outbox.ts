@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -10,7 +10,7 @@ import {
   type OmaEvent,
   readEvents,
 } from "../../.agents/hooks/core/state-core.ts";
-import { readPrivate } from "../io/hub-config.js";
+import { prepareHubWrite, privateQueue, readPrivate } from "../io/hub-files.js";
 import { handoffWriter } from "./handoff-scope.js";
 import type { HubState } from "./hub-cache.js";
 import {
@@ -66,10 +66,9 @@ export function journalHubEvent(
       ? (state.view?.revision ?? 0) - (state.acks[writer]?.seq ?? 0)
       : undefined;
   const intent = { tag: target.tag, sid: e.sid, hash: digest(e), otherWrites };
-  appendDurable(
-    join(target.directory, `${digest(e.sid)}.jsonl`),
-    JSON.stringify(intent),
-  );
+  const path = join(target.directory, `${digest(e.sid)}.jsonl`);
+  prepareHubWrite(path);
+  appendDurable(path, JSON.stringify(intent));
   return true;
 }
 
@@ -77,7 +76,7 @@ export function pendingHubUpdates(
   target: HubTarget,
   acks: Cursors,
 ): HubRequest[] {
-  if (!existsSync(target.directory)) return [];
+  if (!privateQueue(target.directory)) return [];
   const pending: HubRequest[] = [];
   for (const file of readdirSync(target.directory)) {
     if (!/^[a-f0-9]{32}\.jsonl$/.test(file)) continue;
@@ -106,6 +105,7 @@ export function pendingHubUpdates(
     const seen = new Set<string>();
     let seq = 0;
     let prev: string | null = null;
+    let closing = false;
     for (const { hash, otherWrites } of records) {
       if (seen.has(hash)) continue;
       seen.add(hash);
@@ -117,6 +117,11 @@ export function pendingHubUpdates(
       if (ack && seq === ack.seq && id !== ack.id)
         throw new Error("Divergent journal");
       if (!ack || seq > ack.seq) {
+        // The same writer cannot send a later update before its predecessor
+        // or resume a terminal stream. Preserve both intents for inspection.
+        if (closing)
+          throw new Error("Update after pending terminal checkpoint");
+        closing = otherWrites !== undefined;
         pending.push({
           scope: target.scope,
           ifRevision:
@@ -136,9 +141,11 @@ export function pendingHubUpdates(
     }
     if (ack && seq < ack.seq) throw new Error("Truncated journal");
   }
-  const closing = pending.find((r) => r.ifRevision !== undefined)?.update
-    ?.writer;
-  return closing
-    ? pending.filter((r) => r.update?.writer === closing)
-    : pending;
+  // A tombstone affects every writer on the binding. Drain ordinary updates
+  // first, preserving their per-writer order and the close's original CAS.
+  // A previously unseen writer must advance the revision before we can close.
+  return pending.sort(
+    (a, b) =>
+      Number(a.ifRevision !== undefined) - Number(b.ifRevision !== undefined),
+  );
 }

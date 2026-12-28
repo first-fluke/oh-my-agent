@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { recallMaxAgeMs } from "../../.agents/hooks/core/agentmemory-client.ts";
-import { atomicWriteJson } from "../../.agents/hooks/core/state-core.ts";
 import { getHeadCommit } from "../io/git.js";
-import { readPrivate } from "../io/hub-config.js";
+import { hasPrivateFile, readPrivate, writeHubJson } from "../io/hub-files.js";
 import { cursorsSchema } from "./hub-outbox.js";
 import {
   digest,
@@ -22,12 +20,14 @@ const stateSchema = z.strictObject({
   failures: z.number().int().nonnegative(),
   retryAt: z.number().int().nonnegative(),
   quarantined: z.boolean(),
+  closeConflict: opaque.optional(),
+  refreshedAt: z.number().int().nonnegative().optional(),
 });
 export type HubState = z.infer<typeof stateSchema>;
 
 export function readHubState(target: HubTarget): HubState {
   const file = join(target.directory, "state.json");
-  if (!existsSync(file))
+  if (!hasPrivateFile(file, 1024 * 1024))
     return {
       tag: target.tag,
       acks: {},
@@ -45,7 +45,7 @@ export function readHubState(target: HubTarget): HubState {
 }
 
 export function saveHubState(target: HubTarget, state: HubState) {
-  atomicWriteJson(join(target.directory, "state.json"), state);
+  writeHubJson(join(target.directory, "state.json"), state);
 }
 
 // Remote evidence has no session identifier, authority or ability to write

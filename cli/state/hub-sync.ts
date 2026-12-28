@@ -43,26 +43,51 @@ interface SyncOptions {
 async function syncClaimed(target: HubTarget, options: SyncOptions) {
   const state = readHubState(target);
   const recover = options.recover || options.confirmClose !== undefined;
-  if (state.view?.closed) return { status: "closed" };
+  let delivered = 0;
+  // A writer can commit while the tombstone is in flight. Keep its L1
+  // evidence and explicitly report any updates the closed hub never ACKed.
+  const closed = () => ({
+    status: "closed",
+    delivered,
+    remaining: pendingHubUpdates(target, state.acks).length,
+  });
+  if (state.view?.closed) return closed();
   if (state.quarantined && !recover) return { status: "quarantined" };
   if (Date.now() < state.retryAt && !recover)
     return { status: "backoff", retryAt: state.retryAt };
-  let delivered = 0;
+  let closeId: string | undefined;
   let preparing = true;
   try {
-    const pending = pendingHubUpdates(target, state.acks);
-    preparing = false;
+    let pending = pendingHubUpdates(target, state.acks);
     // Each append also pulls the bounded view. An idle reader sends scope only.
     if (!pending.length) pending.push({ scope: target.scope });
-    for (const request of pending.slice(0, 16)) {
+    for (let sent = 0; sent < 16 && pending.length; sent++) {
+      // A parallel session may have appended while the earlier requests ran.
+      // Re-read under the same claim, without holding a lock over the network.
+      if (pending[0]?.ifRevision !== undefined) {
+        preparing = true;
+        pending = pendingHubUpdates(target, state.acks);
+      }
+      const request = pending.shift();
+      if (!request) break;
+      preparing = false;
       const { update } = request;
-      if (
-        request.ifRevision !== undefined &&
-        options.confirmClose !== undefined
-      ) {
-        if (!/^(0|[1-9]\d{0,3})$/.test(options.confirmClose))
-          throw new HubRejected();
-        request.ifRevision = Number(options.confirmClose);
+      if (request.ifRevision !== undefined && update) {
+        closeId = update.id;
+        if (options.confirmClose !== undefined) {
+          // Confirmation applies only to the previously reviewed conflict.
+          // Newly delivered local writes require another review, even if
+          // the caller happened to guess the resulting revision.
+          if (
+            delivered ||
+            !state.quarantined ||
+            state.closeConflict !== closeId ||
+            !state.view ||
+            options.confirmClose !== String(state.view.revision)
+          )
+            throw new HubConflict();
+          request.ifRevision = state.view.revision;
+        }
       }
       const { view, ack } = await exchangeHub(target, request);
       checkProgress(state.view, view);
@@ -71,26 +96,42 @@ async function syncClaimed(target: HubTarget, options: SyncOptions) {
         delivered++;
       }
       state.view = view;
+      state.refreshedAt = Date.now();
       state.failures = 0;
       state.retryAt = 0;
       state.quarantined = false;
+      delete state.closeConflict;
       // The ACK advances atomically with the cache, independently of any
       // semantic provider. A lost reply replays exactly the same update.
       saveHubState(target, state);
-      if (view.closed) return { status: "closed", delivered };
+      if (view.closed) return closed();
     }
     return {
       status: "synced",
       delivered,
-      remaining: Math.max(0, pending.length - 16),
+      remaining: pending.length,
       revision: state.view?.revision,
     };
   } catch (error) {
     if (preparing || error instanceof HubRejected || state.quarantined) {
       state.quarantined = true;
+      delete state.closeConflict;
       saveHubState(target, state);
       if (error instanceof HubConflict) {
-        const { view } = await exchangeHub(target, { scope: target.scope });
+        let view: HubSnapshot;
+        try {
+          view = (await exchangeHub(target, { scope: target.scope })).view;
+          checkProgress(state.view, view);
+        } catch {
+          // An unverifiable revision cannot authorize confirmation.
+          return { status: "quarantined", delivered };
+        }
+        state.view = view;
+        state.refreshedAt = Date.now();
+        state.quarantined = !view.closed;
+        if (!view.closed && closeId) state.closeConflict = closeId;
+        saveHubState(target, state);
+        if (view.closed) return closed();
         return { status: "conflict", delivered, revision: view.revision };
       }
       return { status: "quarantined", delivered };
