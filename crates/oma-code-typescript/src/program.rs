@@ -190,6 +190,9 @@ pub struct Program {
     /// The keys of the files that it had from the beginning, each with its place in the order in which the compiler has read
     /// them, for those who ask.
     files: OnceCell<HashMap<String, usize>>,
+    /// The types for which somebody has asked, by their nodes. For a list with very many objects the compiler makes the types of
+    /// all of them, each time, and each of the objects asks for the list.
+    types: RefCell<HashMap<P<tsrs_ast::Node>, P<tsrs_checker::Type>>>,
 }
 
 impl Program {
@@ -815,6 +818,7 @@ impl<'q> Compiler<'q> {
                 level,
                 project,
                 files: OnceCell::new(),
+                types: RefCell::default(),
             });
         }
         // What somebody has found out about a file holds as long as a project has the same tree of it.
@@ -886,6 +890,7 @@ impl<'q> Compiler<'q> {
                 level: Level::Everything,
                 project,
                 files: OnceCell::new(),
+                types: RefCell::default(),
             })
         });
         self.programs = programs.collect::<Result<_, _>>()?;
@@ -1374,7 +1379,13 @@ impl<'c> Checker<'c> {
 
     pub fn type_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
         let node = self.node(file, node)?;
-        let it = self.ask("type", |checker| checker.get_type_at_location(node))?;
+        let types = &self.program.types;
+        let known = types.borrow().get(&node).copied();
+        let it = match known {
+            Some(it) => it,
+            None => self.ask("type", |checker| checker.get_type_at_location(node))?,
+        };
+        types.borrow_mut().insert(node, it);
         Ok(Some(self.type_(it)))
     }
 
@@ -2071,6 +2082,28 @@ mod tests {
         assert!(total(other).unwrap_err().contains("another project"));
         let both = other.find(|| other.is_assignable(&cart, &cart)).unwrap();
         assert!(both.unwrap_err().contains("another project"));
+    }
+
+    /// Each of the objects asks for the type of the list, and for that the compiler makes the types of all of them.
+    #[test]
+    fn the_type_of_a_list_is_made_once() {
+        let folder = Folder::new(&[("a.ts", "[{ total: 1 }, { total: 2 }];")]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        compiler.load_only(&path("a.ts")).unwrap();
+        let checker = Checker::new(&compiler, &compiler.programs()[0]);
+        let both = checker.find(|| {
+            let file = checker.file(&path("a.ts"))?;
+            let mut nodes = file.tree.root().below();
+            let list = nodes.find(|node| node.kind() == Kind::ARRAY_LITERAL_EXPRESSION);
+            let types = list.map(|list| [0, 1].map(|_| checker.type_at(&file, list)));
+            let [one, other] = types.unwrap();
+            Ok((one?, other?))
+        });
+        let (one, other) = both.unwrap().unwrap();
+        assert!(one.is_some());
+        assert_eq!(one, other);
     }
 
     /// All projects of a question share the text that can be there at once, except for those with many places.
