@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.6...cli-v29.20.7) (2026-12-28)
+
+
+### Performance
+
+* **code:** skip indexing Dart imports without the requested name ([#1914](https://github.com/first-fluke/oh-my-agent/issues/1914)) ([3600c90](https://github.com/first-fluke/oh-my-agent/commit/3600c90a6b9f5f5e33599a7ddcfde6431685edd9))
+
 ## [29.20.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.5...cli-v29.20.6) (2026-12-28)
 
 
