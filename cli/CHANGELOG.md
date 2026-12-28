@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.7...cli-v29.20.8) (2026-12-28)
+
+
+### Performance
+
+* **code:** validate Dart package manifests when a definition needs them ([#1919](https://github.com/first-fluke/oh-my-agent/issues/1919)) ([6915b00](https://github.com/first-fluke/oh-my-agent/commit/6915b0034fe7d57ac0b16cb9740763d88a05b93a))
+
 ## [29.20.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.6...cli-v29.20.7) (2026-12-28)
 
 
