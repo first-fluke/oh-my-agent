@@ -475,7 +475,10 @@ impl<'a> World<'a> {
     /// An imported file without the spelling cannot declare the name. If its declarations
     /// are already indexed or it has a tree for this question, use that directly.
     pub fn needs_declarations(&self, file: F<'a>, name: &str) -> bool {
-        !self.top_level_only
+        // For a definition, check only the one requested spelling. When several names
+        // need the same file it pays to index it once.
+        let single = !self.near.is_empty() && self.asked.is_some_and(|names| names == [name]);
+        !(self.top_level_only || single)
             || file.asked.get().is_some()
             || file.top.get().is_some()
             || memmem::find(self.text(file).as_bytes(), name.as_bytes()).is_some()
@@ -702,14 +705,28 @@ mod tests {
 
     #[test]
     fn a_library_without_the_name_can_export_it_from_a_part() {
+        for definition in [false, true] {
+            through_a_part(definition);
+        }
+    }
+
+    fn through_a_part(definition: bool) {
         use crate::project::Whose;
-        use oma_code_core::{Limits, Root, Tools};
+        use oma_code_core::{Limits, Position, Root, Tools};
 
         let root = Root::open(std::path::Path::new(".")).unwrap();
         let context = Context::new(root, Tools::in_folder("."), Limits::default());
         let arena = Arena::default();
         let mut world = World::new(&arena, &context, Some(&["Box"]), None);
-        world.top_level_only = true;
+        let places = [Place {
+            path: ProjectPath::new("use.dart").unwrap(),
+            at: Position::new(1, 20).unwrap(),
+        }];
+        if definition {
+            world.near = &places;
+        } else {
+            world.top_level_only = true;
+        }
         let make = |name: &str, text: &str| world.make(&format!("{}/{name}", world.root()), text);
         let exports = make("all.dart", "export 'lib.dart';");
         let library = make("lib.dart", "part 'item.dart';");
@@ -717,7 +734,15 @@ mod tests {
         world.ask(part, &[26]);
 
         let mut project = crate::project::Project::new(&world, Default::default());
-        let found = project.exported(exports, "Box", Whose::Ours).unwrap();
+        let found = if definition {
+            assert!(world.needs_declarations(exports, "Other"));
+            let user = make("use.dart", "import 'all.dart'; Box b;");
+            world.ask(user, &[19]);
+            project.top_level(user, "Box", Whose::Anybody)
+        } else {
+            project.exported(exports, "Box", Whose::Ours)
+        }
+        .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(world.file_of(found[0]).id, part.id);
         assert!(exports.top.get().is_none());
