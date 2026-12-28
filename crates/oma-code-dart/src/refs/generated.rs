@@ -21,8 +21,8 @@ pub struct Listed<'w, 'a> {
     files: FxHashSet<&'w str>,
     /// The `lib` folders of the packages in the project.
     packages: &'w FxHashMap<&'a str, &'a str>,
-    /// What leads from one of these packages to another, as far as somebody has looked for leads.
-    pub between: Leads<'w, 'a>,
+    /// What leads between packages, only for a search that needs to know which files a program can have.
+    pub between: Option<Leads<'w, 'a>>,
 }
 
 /// The address of a file in the project that the project does not list.
@@ -68,7 +68,7 @@ impl<'w, 'a> Listed<'w, 'a> {
             root: world.root(),
             files: files.filter(|path| path.ends_with(".dart")).collect(),
             packages: &world.own_packages().folders,
-            between: Leads::new(world),
+            between: (!world.top_level_only).then(|| Leads::new(world)),
         }
     }
 
@@ -76,26 +76,33 @@ impl<'w, 'a> Listed<'w, 'a> {
     pub fn leads(&self, path: &ProjectPath, text: &str) -> Vec<Lead> {
         let file = self.absolute(path);
         let folder = paths::folder(&file);
-        let package = self.between.package(&file);
+        let package = self
+            .between
+            .as_ref()
+            .map(|leads| (leads, leads.package(&file)));
         let mut leads = Vec::new();
         let mut add = |at: u32, uri: &str, is_part: bool| {
             let Some(path) = self.path(uri, folder) else {
                 let name = uri
                     .strip_prefix("package:")
                     .and_then(|uri| uri.split('/').next());
-                if let Some(name) = name {
-                    self.between.note_outside(package, name);
+                if let (Some((between, from)), Some(name)) = (package, name) {
+                    between.note_outside(from, name);
                 }
                 return;
             };
             let inside = path.strip_prefix(self.root);
             let Some(inside) = inside.and_then(|inside| inside.strip_prefix('/')) else {
                 // Nobody knows what that one needs.
-                self.between.note_outside(package, &path);
+                if let Some((between, from)) = package {
+                    between.note_outside(from, &path);
+                }
                 return;
             };
-            if paths::folder(&path) != folder {
-                self.between.note(package, &path);
+            if let Some((between, from)) = package
+                && paths::folder(&path) != folder
+            {
+                between.note(from, &path);
             }
             if !self.files.contains(inside) {
                 leads.push(Lead {
@@ -192,11 +199,15 @@ impl<'w, 'a> Listed<'w, 'a> {
                 .iter()
                 .flat_map(|(from, leads)| leads.iter().map(move |lead| (from, lead)))
             {
-                let package = self.between.package(&self.absolute(from));
-                match &known[&lead.path] {
-                    Some(Some(file)) => self.between.note(package, &self.absolute(file)),
-                    Some(None) => self.between.note_outside(package, &lead.path),
-                    None if lead.is_part || is_generated(&lead.uri) => {
+                match (&self.between, &known[&lead.path]) {
+                    (Some(between), Some(there)) => {
+                        let package = between.package(&self.absolute(from));
+                        match there {
+                            Some(file) => between.note(package, &self.absolute(file)),
+                            None => between.note_outside(package, &lead.path),
+                        }
+                    }
+                    (_, None) if lead.is_part || is_generated(&lead.uri) => {
                         beside.missing.push(Missing {
                             file: world.own_file(from),
                             at: lead.at,
@@ -204,7 +215,7 @@ impl<'w, 'a> Listed<'w, 'a> {
                             is_part: lead.is_part,
                         });
                     }
-                    None => {}
+                    _ => {}
                 }
             }
             let looked = world.context.look_into(&files, |path, text| {

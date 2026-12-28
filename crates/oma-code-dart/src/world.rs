@@ -150,6 +150,8 @@ pub struct World<'a> {
     /// For a definition, look for new packages around these places. A search for uses needs the whole list.
     pub(crate) near: &'a [Place],
     own_packages: OnceCell<OwnPackages<'a>>,
+    /// The question is about a top-level name. Imports decide who sees it.
+    pub(crate) top_level_only: bool,
     /// The `lib` folder of the SDK that somebody named, and of the one that was found.
     named_sdk: Option<&'a str>,
     found_sdk: OnceCell<Option<&'a str>>,
@@ -176,6 +178,7 @@ impl<'a> World<'a> {
             files: OnceCell::new(),
             near: &[],
             own_packages: OnceCell::new(),
+            top_level_only: false,
             named_sdk: named_sdk.map(|folder| arena.text(&paths::join(folder, "lib"))),
             found_sdk: OnceCell::new(),
             search: Cell::default(),
@@ -469,6 +472,15 @@ impl<'a> World<'a> {
         })
     }
 
+    /// An imported file without the spelling cannot declare the name. If its declarations
+    /// are already indexed or it has a tree for this question, use that directly.
+    pub fn needs_declarations(&self, file: F<'a>, name: &str) -> bool {
+        !self.top_level_only
+            || file.asked.get().is_some()
+            || file.top.get().is_some()
+            || memmem::find(self.text(file).as_bytes(), name.as_bytes()).is_some()
+    }
+
     /// The declarations of a name at the top level: one, or a getter and a setter.
     pub fn declared(&self, file: F<'a>, name: &str) -> impl Iterator<Item = N<'a>> {
         let top = self.top(file);
@@ -687,6 +699,30 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+
+    #[test]
+    fn a_library_without_the_name_can_export_it_from_a_part() {
+        use crate::project::Whose;
+        use oma_code_core::{Limits, Root, Tools};
+
+        let root = Root::open(std::path::Path::new(".")).unwrap();
+        let context = Context::new(root, Tools::in_folder("."), Limits::default());
+        let arena = Arena::default();
+        let mut world = World::new(&arena, &context, Some(&["Box"]), None);
+        world.top_level_only = true;
+        let make = |name: &str, text: &str| world.make(&format!("{}/{name}", world.root()), text);
+        let exports = make("all.dart", "export 'lib.dart';");
+        let library = make("lib.dart", "part 'item.dart';");
+        let part = make("item.dart", "part of 'lib.dart'; class Box {}");
+        world.ask(part, &[26]);
+
+        let mut project = crate::project::Project::new(&world, Default::default());
+        let found = project.exported(exports, "Box", Whose::Ours).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(world.file_of(found[0]).id, part.id);
+        assert!(exports.top.get().is_none());
+        assert!(library.top.get().is_none());
+    }
 
     #[test]
     fn made_file_reuses_entry() {

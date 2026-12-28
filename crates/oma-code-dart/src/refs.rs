@@ -62,6 +62,10 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         world = World::new(&arena, context, Some(arena.list(&names)), named_sdk);
         expect_sdk(&world, symbol);
     }
+    // Only a proven top-level target can do without the package graph. The tree
+    // stays in the world for aim and the search itself.
+    world.top_level_only =
+        symbol.name == symbol.own_name && target(&world, &names, symbol).is_some_and(is_top_level);
     let listed = Listed::new(&world);
     // Where a name stands, also in comments and texts. All names are ASCII, so bytes that are no text hide none.
     let looked = context.scan(Language::Dart, |path, text| {
@@ -81,7 +85,7 @@ pub fn references(context: &Context, symbol: &Symbol, named_sdk: Option<&str>) -
         }
         let beside = listed.follow(&world, &names, leads)?;
         files.extend(beside.files);
-        let programs = Some(Programs::new(&world, listed.between));
+        let programs = listed.between.map(|leads| Programs::new(&world, leads));
         let search = Search::new(&world, symbol, &names, files, beside.missing, programs)?;
         Ok(search.run()?.with_open(beside.unread))
     })
@@ -571,7 +575,7 @@ fn aim<'a>(
         return Err(Refusal::new(Reason::NoSymbol, message));
     };
     let one = |node: N<'a>| world.arena.list(&[node]);
-    if around(target).is_none() {
+    if is_top_level(target) {
         // Also the prefix of an import, which counts in all files of the library.
         let found = types.project.top_level(home, target.name(), Whose::Ours);
         let library = types.project.library(home);
@@ -618,6 +622,10 @@ fn aim<'a>(
             Ok((aim, world.arena.list(&halves)))
         }
     }
+}
+
+fn is_top_level(target: N) -> bool {
+    around(target).is_none()
 }
 
 /// Is it declared in a function, and nobody outside of its file can name it? That is not so for a parameter with a

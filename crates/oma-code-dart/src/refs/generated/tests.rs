@@ -7,6 +7,31 @@ fn check(files: &[(&str, &str)]) {
 }
 
 #[test]
+fn generated_files_without_the_program_graph() {
+    let packages = [("shop", "/app/lib")].into_iter().collect();
+    let listed = super::Listed {
+        root: "/app",
+        files: ["lib/cart.dart"].into_iter().collect(),
+        packages: &packages,
+        between: None,
+    };
+    let path = oma_code_core::ProjectPath::new("lib/main.dart").unwrap();
+    let text = "import 'cart.dart' if (dart.library.io) 'package:shop/io.g.dart' as cart;
+                export 'src/other.g.dart';
+                part 'main.g.dart';";
+    let leads = listed.leads(&path, text);
+    let paths = leads.iter().map(|lead| (lead.path.as_str(), lead.is_part));
+    assert_eq!(
+        paths.collect::<Vec<_>>(),
+        [
+            ("/app/lib/io.g.dart", false),
+            ("/app/lib/src/other.g.dart", false),
+            ("/app/lib/main.g.dart", true),
+        ]
+    );
+}
+
+#[test]
 fn files_that_git_ignores() {
     check(&[
         (".gitignore", "*.g.dart\n*.config.dart\nbuild/\n"),

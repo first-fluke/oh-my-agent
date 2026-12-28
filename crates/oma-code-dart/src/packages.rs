@@ -520,13 +520,14 @@ pub fn own<'a>(world: &World<'a>) -> OwnPackages<'a> {
         near = crate::world::found(context.named(&["pubspec.yaml"], &paths));
         near.iter().collect()
     };
+    let need_links = for_uses && !world.top_level_only;
     let read = parallel(&pubspecs, |_, path| {
         let read = |path: &ProjectPath| yaml::read(context.read(path).ok()?.as_str());
         let says = read(path);
         let value = |key| says.as_ref()?.value(key);
         let name = value("name")?.to_owned();
-        // Only a search for uses needs to know which packages can import which.
-        if !for_uses {
+        // A top-level name needs the package folders, but no graph of possible programs.
+        if !need_links {
             return Some((name, None));
         }
         let overrides = path.folder().join("pubspec_overrides.yaml").ok();
