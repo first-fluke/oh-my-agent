@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
@@ -291,7 +290,6 @@ describe("memory retry drain concurrency", () => {
         ],
         { stdio: ["pipe", "pipe", "pipe"] },
       );
-      let pendingDrain: ReturnType<typeof drainMemoryRetryQueue> | undefined;
       try {
         await new Promise<void>((resolve, reject) => {
           let stdout = "";
@@ -311,25 +309,31 @@ describe("memory retry drain concurrency", () => {
 
         const observed: string[] = [];
         const remembered: string[] = [];
-        pendingDrain = drainMemoryRetryQueue({
-          projectDir,
-          provider: {
-            ...provider(async (payload) => {
-              observed.push(JSON.parse(payload.content).eventId);
-              return true;
-            }),
-            async remember(payload) {
-              remembered.push(payload.content);
-              return true;
+        const drain = () =>
+          drainMemoryRetryQueue({
+            projectDir,
+            provider: {
+              ...provider(async (payload) => {
+                observed.push(JSON.parse(payload.content).eventId);
+                return true;
+              }),
+              async remember(payload) {
+                remembered.push(payload.content);
+                return true;
+              },
             },
-          },
+          });
+        // The running process owns the remaining delivery, not a database lock.
+        expect(await drain()).toMatchObject({
+          total: 1,
+          drained: 0,
+          retained: 1,
         });
-        await setTimeout(75);
         expect(observed).toEqual([]);
         child.kill("SIGKILL");
         await once(child, "exit");
 
-        expect(await pendingDrain).toMatchObject({ total: 1, drained: 1 });
+        expect(await drain()).toMatchObject({ total: 1, drained: 1 });
         expect(observed).toEqual(dimension === "remember" ? [] : ["second"]);
         expect(remembered).toEqual(
           dimension === "remember"
@@ -341,7 +345,6 @@ describe("memory retry drain concurrency", () => {
           child.kill("SIGKILL");
           await once(child, "exit");
         }
-        await pendingDrain;
       }
     },
   );

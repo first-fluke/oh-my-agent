@@ -78,13 +78,14 @@ describe("provider-aware CLI hooks", () => {
       }),
     );
     expect(readEvents(root, event.sid)).toEqual([event]);
-    expect(provider.observe).toHaveBeenCalledOnce();
-    expect(provider.remember).toHaveBeenCalledOnce();
+    expect(provider.observe).not.toHaveBeenCalled();
+    expect(provider.remember).not.toHaveBeenCalled();
     expect(existsSync(join(root, ".agents/state/retry"))).toBe(false);
     const pending = readMemoryRetryQueue(root);
     expect(pending).toHaveLength(1);
     expect(parseMemoryRetryLine(pending[0]?.line ?? "")).toMatchObject({
-      event: { eventId: event.eventId },
+      event: { eventId: event.eventId, handoff: event.handoff },
+      delivery: { observe: true, remember: true },
       target: {
         provider: "agentmemory",
         destination: { endpoint: "http://memory.test" },
