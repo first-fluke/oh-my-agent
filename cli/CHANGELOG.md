@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.18.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.17.1...cli-v29.18.0) (2026-12-28)
+
+
+### Features
+
+* **memory:** separate cross-vendor handoff scope, L1 index, and selective capture ([#1889](https://github.com/first-fluke/oh-my-agent/issues/1889)) ([5ea806b](https://github.com/first-fluke/oh-my-agent/commit/5ea806bcc91da005ad9efc49a2d669dfa5e7667e))
+
 ## [29.17.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.17.0...cli-v29.17.1) (2026-12-28)
 
 
