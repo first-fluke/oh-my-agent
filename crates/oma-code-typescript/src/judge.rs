@@ -1341,8 +1341,8 @@ impl<'q> Judge<'q> {
             (true, false) => Verdict::Use,
             (true, true) if !self.is_complete => SHARED,
             (true, true) if is_expected => match Role::of(name) {
-                // The compiler does not say what it expects in a list that is spread, and its own search knows nothing there.
-                Role::Key(object) if self.checker.said_at(file, object)?.is_none() => Verdict::Use,
+                // Where the compiler does not say all that it expects, its own search does not know all either.
+                Role::Key(object) if self.checker.told_at(file, object)?.is_none() => Verdict::Use,
                 _ => self.searched(file, name)?,
             },
             (true, true) => Verdict::Use,
@@ -1395,6 +1395,10 @@ impl<'q> Judge<'q> {
                 Verdict::Unsaid(names) => {
                     is_unsaid = true;
                     undeclared.extend(names);
+                }
+                // Only the whole project says which of several types behind `[name]` the object has to fit anyway.
+                LOOSE if !self.is_complete && name.above().any(crate::expected::is_unsaid) => {
+                    return Ok(SHARED);
                 }
                 verdict => return Ok(verdict),
             }

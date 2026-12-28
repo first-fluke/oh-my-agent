@@ -1376,6 +1376,59 @@ interface Cart { ^total: number; tax?: number; }
 interface Order { ^total: number; sent?: boolean; }
 declare const is_full: boolean;
 const all: (Cart | Order)[] = [...(is_full ? [{ ~total: 1 }] : [])];
+##### a key behind one that can be any name, for a type that says something else about numbers
+lists all files
+loads the project
+declare const key: string; interface Cart { ^total: number } interface Paid { ^total: number; tax: number }
+const both: { [name: string]: Cart } & { [id: number]: Paid } = { [key]: { ~total: 1, tax: 1 } };
+##### a key behind one that can be any name, and one of two types comes from a package that is not installed
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import type { Kit } from "kit";
+declare const key: string; interface Cart { ^total: number }
+const all: { [name: string]: Kit; [id: number]: Cart } = { [key]: { ~total: 1 } };
+##### a key behind one that can be any name, for a bound that is a condition, and a function beside it takes it
+open: Undecided: the compiler does not say if anything else declares this key
+lists all files
+loads the project
+declare const key: string; interface Cart { ^total: number }
+declare function show(carts: { [name: string]: Cart }): void;
+declare function bound<T, U extends T extends string ? object : never>(one: T, two: U, by: (two: U) => void): void;
+bound("one", { [key]: { ~total: 1 } }, show);
+##### a key behind one from a package that is not installed, for a type in which each means the same
+import { KEY } from "kit";
+interface Cart { ^total: number }
+const all: { [name: string]: Cart } = { [KEY]: { ~total: 1 } };
+##### a key behind one with a name, and only what the type says about each name lacks a package that is not installed
+lists all files
+loads the project
+import type { Kit } from "kit";
+const KEY = "cart";
+interface Shelf { [name: string]: { ^total: number; kit?: Kit } }
+const all: Shelf = { [KEY]: { ~total: 1 } };
+##### the same where the type extends something from that package
+open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+lists all files
+loads the project
+import type { Kit } from "kit";
+const KEY = "cart"; interface Cart { ^total: number }
+interface Shelf extends Kit { [name: string]: Cart }
+const all: Shelf = { [KEY]: { ~total: 1 } };
+##### the same where another part of the type extends it
+open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+lists all files
+loads the project
+import type { Kit } from "kit";
+const KEY = "cart"; interface Cart { ^total: number }
+interface Shelf extends Kit { box: string }
+const all: Shelf & { [name: string]: Cart } = { [KEY]: { ~total: 1 } };
+##### the same where that package says which names there are
+open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+lists all files
+loads the project
+import type { Names } from "kit";
+const KEY = "cart"; interface Cart { ^total: number }
+const all: { [N in Names]: Cart } = { [KEY]: { ~total: 1 } };
 ##### a key in a list that is spread, for one type
 interface Cart { ^total: number; }
 declare const is_full: boolean;

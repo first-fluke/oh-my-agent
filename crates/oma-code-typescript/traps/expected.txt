@@ -133,6 +133,24 @@ export const eleventh = { total: 1 } satisfies Open; // use:Cart/total
 export const twelfth = eleventh.total; // more:Cart/total
 export const thirteenth = () => { const { total } = eleventh; return total; }; // more:Cart/total
 export const last: Record<string, With<Cart>> = { total: { total: 1 } }; // use:Cart/total
+declare const name: string;
+interface Paid { total: number; tax: number; } // is:Paid/total
+interface Kind<K, T> { kind: K; of: T; }
+type Kinds = Kind<"cart", Cart> | Kind<"large", Large>;
+// Where the object has to fit only one type, the word of the compiler counts: it names both parts of a union, and `kind` tells it
+// which one it is.
+export const either: Record<string, Cart | Paid> = { [name]: { total: 1 } }; // use:Cart/total use:Paid/total
+export const told: Record<string, Kinds> = { [name]: { kind: "cart", of: { total: 1 } } }; // use:Cart/total other:Large/total
+export const written: Kinds = { kind: "cart", ["of"]: { total: 1 } }; // use:Cart/total other:Large/total
+export const free: Kind<"cart", object> | Kind<"large", Large> = { kind: "cart", ["of"]: { total: 1 } }; // other:Large/total
+export const whole: { [name: string]: Cart; } | { [id: number]: Paid; } = { [name]: { total: 1 } }; // use:Cart/total other:Paid/total
+// And it stays where there is another type.
+export const sized: { [name: string]: Cart | Large; [id: number]: Cart; } = { [name]: { total: 1 } }; // use:Cart/total use:Large/total
+// Here it speaks only of the part that does not take the object.
+export const part: { [name: string]: Paid; } | { [id: number]: Cart; } = { [name]: { total: 1 } }; // more:Cart/total use:Paid/total
+export const gives: { [name: string]: () => Paid; } | { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total use:Paid/total
+// This function says itself what it gives back.
+export const says: (() => Cart)[] = [...[(): Large => ({ total: 1 })]]; // use:Large/total other:Cart/total
 // The compiler knows these names only as names, and a search for uses does not find them.
 type Texts = Partial<Record<keyof Cart, string>>;
 export const texts: Texts = { total: "a" };

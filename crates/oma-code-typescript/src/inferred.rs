@@ -18,6 +18,7 @@ use self::beside::Ask;
 pub use self::beside::{About, Asks};
 use crate::definition::made::{Unseen, Unseens};
 use crate::doubt::is_function;
+use crate::expected::is_unsaid;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
 use crate::role::{Role, bare_key};
@@ -145,10 +146,8 @@ impl Checker<'_> {
     ) -> Reply<Vec<Option<Vec<Fit>>>> {
         let entry = own.entry;
         // The compiler expects something of `...[{ total: 1 }]`, but it does not say so to the list in there.
-        let mut is_expected = expected.is_some_and(|expected| !is_open(expected))
-            || entry
-                .above()
-                .any(|outer| outer.kind() == Kind::SPREAD_ELEMENT);
+        let mut is_expected =
+            expected.is_some_and(|expected| !is_open(expected)) || entry.above().any(is_unsaid);
         let mut inner = entry.parent();
         let mut keys = vec![(Same::of(Handle::new(own.file, entry)), true)];
         // `{ ...{ total: 1 }, ...cart }`: the property can come from somewhere else.
@@ -186,6 +185,7 @@ impl Checker<'_> {
                     }
                 }
                 Kind::PROPERTY_ASSIGNMENT | Kind::JSX_ATTRIBUTE => {
+                    is_asked = is_unsaid(outer);
                     outer = outer.parent();
                     whole = outer;
                     is_entry = false;
@@ -410,13 +410,49 @@ impl Checker<'_> {
     }
 
     /// The parts of a type that are neither `undefined` nor `null`.
-    fn something(&self, of: &Type) -> Reply<Vec<Type>> {
+    pub fn something(&self, of: &Type) -> Reply<Vec<Type>> {
         if !of.flags.has(types::UNION) {
             return Ok(vec![of.clone()]);
         }
         let mut parts = self.parts(of)?;
         parts.retain(|part| !part.flags.has(types::UNDEFINED) && !part.flags.has(types::NULL));
         Ok(parts)
+    }
+
+    /// Does what has to fit one of the others fit this type anyway, whatever a member is called? A cart fits `Cart | Order`,
+    /// and a `Set<Cart>` fits `Set<Cart | Order>`.
+    pub fn is_fit_by(&self, of: &Type, others: &[Type]) -> Reply<bool> {
+        let parts = self.something(of)?;
+        for one in others {
+            let one = self.something(one)?;
+            // `Cart` and `Cart | undefined` ask for the same, and one of them has to stay.
+            if let [single] = &one[..]
+                && one != parts
+                && self.always_fits(single, of)?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn always_fits(&self, one: &Type, of: &Type) -> Reply<bool> {
+        if one == of {
+            return Ok(true);
+        }
+        if of.flags.has(types::UNION) {
+            let parts = self.parts(of)?;
+            let fits = all(parts.iter().map(|part| self.always_fits(one, part)))?;
+            return Ok(fits.contains(&true));
+        }
+        // For a type of one's own only its members say which side has to fit the other one.
+        if !one.shares_origin(of) || !self.is_built_in_type(of)? {
+            return Ok(false);
+        }
+        let [mine, theirs] = [self.arguments(one)?, self.arguments(of)?];
+        let both = mine.iter().zip(&theirs);
+        let fits = all(both.map(|(one, of)| self.always_fits(one, of)))?;
+        Ok(mine.len() == theirs.len() && !fits.is_empty() && !fits.contains(&false))
     }
 
     /// At so many places a function takes something, also behind `...all: [string, Cart]`. `put`: what a call makes of the type
@@ -570,7 +606,7 @@ impl Same {
 }
 
 /// All of them are asked at once.
-fn all<T>(replies: impl IntoIterator<Item = Reply<T>>) -> Reply<Vec<T>> {
+pub fn all<T>(replies: impl IntoIterator<Item = Reply<T>>) -> Reply<Vec<T>> {
     let replies: Vec<_> = replies.into_iter().collect();
     replies.into_iter().collect()
 }

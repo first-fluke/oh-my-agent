@@ -184,7 +184,7 @@ impl<'l> Look<'l, '_> {
     }
 
     /// Goes on at what these types extend.
-    fn based(&mut self, all: &[Type]) -> Reply<()> {
+    pub(super) fn based(&mut self, all: &[Type]) -> Reply<()> {
         let all = self.checker.with_members(all)?;
         let symbols = all.iter().map(|one| self.checker.symbol_of(one));
         let symbols: Vec<_> = symbols.collect();

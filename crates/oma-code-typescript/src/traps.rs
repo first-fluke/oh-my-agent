@@ -685,6 +685,14 @@ export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // m
     );
 }
 
+/// The same behind some keys that are values.
+#[test]
+fn references_where_the_compiler_says_nothing() {
+    check(include_str!("../traps/unsaid.txt"), false);
+    each_alone(include_str!("../traps/unsaid.txt"));
+    renamed(include_str!("../traps/unsaid.txt"));
+}
+
 /// `new Set([order, { total: 1 }])`: the type is made from both, and the compiler says that it expects one like `order` or one
 /// like the object itself.
 #[test]

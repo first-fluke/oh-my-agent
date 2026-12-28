@@ -1,0 +1,145 @@
+=== package.json
+{ "name": "unsaid", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; tax?: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export type Numbered = { [id: number]: Cart; };
+export type Shaped = { [name: `cart${string}`]: Cart; };
+export interface Paid { total: number; tax: number; } // is:Paid/total
+/** Something with any name has to fit both. */
+export type Both = { [name: string]: Cart; } & { [id: number]: Paid; };
+/** Only the one for numbers asks for something. */
+export type Sized = { [name: string]: object; [id: number]: Cart; };
+/** What is a cart anyway fits the other one, too. */
+export type Either = { [name: string]: Cart | Order; [id: number]: Cart; };
+export type Listed = { [name: string]: unknown[]; [id: number]: Cart[]; };
+export type Sets = { [name: string]: Set<Cart | Order>; [id: number]: Set<Cart>; };
+/** But only when it is known that it asks for less in every place. */
+export type Maps = { [name: string]: Map<string, Cart>; } & { [id: number]: Map<string, Order>; };
+export type Three = { [name: string]: Cart; } & { [name: `cart${string}`]: Paid; } & { [id: number]: Cart | Order; };
+export type Halves = { [name: string]: Partial<Cart>; } & { [id: number]: Partial<Order>; };
+export type Shown = { [name: string]: Show<Cart | Order>; } & { [id: number]: Show<Cart>; };
+export interface Show<T> { (one: T): void; }
+/** The same in what functions give back. */
+export type Makers = { [name: string]: () => Cart; } & { [id: number]: () => Paid; };
+export type Later = { [name: string]: Promise<Cart>; } & { [id: number]: Promise<Paid>; };
+export type Yields = { [name: string]: () => Iterable<Cart>; } & { [id: number]: () => Iterable<Paid>; };
+/** What a symbol means is something else. */
+export type Mixed = { [name: string]: Cart; [tag: symbol]: Order; };
+export type Tagged = { [name: `cart${string}`]: Cart; [tag: symbol]: Order; };
+export declare const isFull: boolean;
+export declare const cart: Cart;
+export declare const order: Order;
+export declare const id: number;
+export declare const ONE: 1;
+export declare const name: string;
+export declare const names: string[];
+export declare function same<T>(one: T): T;
+export declare function shows<T>(one: T): Show<T>;
+/** What it gives back takes this. */
+export declare function byName<T>(one: T): (all: { [name: string]: T; }) => void;
+export declare function show(cart: Cart): void;
+export declare function each<T>(all: { [id: number]: () => T; }, by: (one: T) => void): void;
+=== src/keys.ts
+import { byName, cart, each, id, isFull, name, ONE, names, same, show, shows, type Both, type Cart, type Either, type Halves, type Listed, type Maps, type Mixed, type Numbered, type Order, type Sets, type Shaped, type Show, type Shown, type Sized, type Tagged, type Three } from "./cart";
+import type { Ordered, Sorted } from "./shops";
+/** A text can be a number, too, or begin with `cart`. The compiler compares the types, but says that it expects nothing. */
+export const first: Numbered = { [name]: { total: 1 } }; // more:Cart/total
+export const second: Shaped = { [name]: isFull ? cart : { total: 1 } }; // more:Cart/total
+export const third: { [id: number]: Cart[]; } = { [name]: [cart, { total: 1 }] }; // more:Cart/total
+export const fourth: Numbered = { [name]: same({ total: 1 }) }; // more:Cart/total
+export const inner: { [id: number]: { cart: Cart; }; } = { [name]: { cart: { total: 1 } } }; // more:Cart/total
+/** Only the library says that this is a text. */
+export const joined: Shaped = { [names.join("-")]: { total: 1 } }; // more:Cart/total
+export const pieces: Shaped[] = [...(isFull ? [{ [names.join("-")]: { total: 1 } }] : [])]; // more:Cart/total
+/** For a text it does not count what a symbol means. */
+export const marked: { [tag: symbol]: Cart; } = { [names.join("-")]: { total: 1 } };
+export const mixed: Mixed = { [names.join("-")]: { total: 1 } }; // use:Cart/total
+export const tagged: Tagged = { [name.trim()]: { total: 1 } }; // more:Cart/total other:Order/total
+export const both: Both = { [name]: { total: 1, tax: 1 } }; // use:Cart/total more:Paid/total
+export const byId: Both = { [id]: { total: 1, tax: 1 } }; // more:Cart/total use:Paid/total
+export const sides: Both = { [name]: isFull ? { total: 1, tax: 1 } : ({ total: 2, tax: 2 }) }; // use:Cart/total more:Paid/total
+export const spread: Both[] = [...(isFull ? [{ [name]: { total: 1, tax: 1 } }] : [])]; // more:Cart/total more:Paid/total
+export const numbered: Both[] = [...(isFull ? [{ [ONE]: { total: 1, tax: 1 } }] : [])]; // more:Cart/total more:Paid/total
+export const sized: Sized = { [name]: { total: 1 } }; // more:Cart/total
+export const listed: Listed = { [name]: [cart, { total: 1 }] }; // more:Cart/total
+export const either: Either = { [id]: { total: 1 } }; // use:Cart/total other:Order/total
+export const eithers: Either = { [id]: same({ total: 1 }) }; // more:Cart/total other:Order/total
+export const sets: Sets = { [id]: new Set([{ total: 1 }]) }; // more:Cart/total other:Order/total
+export const three: Three = { [name]: same({ total: 1, tax: 1 }) }; // more:Cart/total more:Paid/total other:Order/total
+export const maps: Maps = { [name]: new Map([["one", { total: 1 }]]) }; // more:Cart/total more:Order/total
+export const halves: Halves = { [name]: same({ total: 1 }) }; // more:Cart/total more:Order/total
+export const shown: Shown = { [id]: shows({ total: 1 }) }; // more:Cart/total open:Order/total
+/** What something takes has to fit the other way round: there every part of the union counts. */
+export const taken: (all: Either) => void = byName({ total: 1 }); // more:Cart/total open:Order/total
+export const takes: Show<Either> = shows({ [name]: same({ total: 1 }) }); // more:Cart/total open:Order/total
+/** What a function gives back, too. */
+export const made: { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total
+export const maybe: { [id: number]: (() => Cart) | undefined; [name: `cart${string}`]: () => Cart; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total
+export const signs: { [id: number]: () => Cart; [tag: symbol]: () => Order; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total other:Order/total
+each({ [name]: () => ({ total: 1 }) }, show); // more:Cart/total
+/** But a number does not begin with `cart`. */
+export const shaped: Shaped = { [id]: { total: 1 } };
+/** What has to be an order can be a `Cart | Order`, too. But this has to be a cart, because `kind` says so. */
+export const sorted: Sorted = { [id]: { kind: "cart", of: { total: 1 } } }; // more:Cart/total use:Order/total
+export const ordered: Ordered = { [id]: { kind: "order", of: { total: 1 } } }; // use:Cart/total more:Order/total
+=== src/key.ts
+export declare const KEY: "cart";
+=== src/shops.ts
+import type { Cart, Order } from "./cart";
+export interface Shop { cart: Cart; }
+export interface Shops { cart: Set<Cart>; }
+/** Only what has another name can be anything. */
+export interface Known { cart?: Cart; [name: string]: object | undefined; }
+export interface Kind<K, T> { kind: K; of: T; }
+/** What stands in the object says which part of the union it is. */
+export type Sorted = { [name: string]: Kind<"cart", Cart> | Kind<"order", Order>; } & { [id: number]: Kind<"cart", Order>; };
+export type Ordered = { [name: string]: Kind<"cart", object> | Kind<"order", Order>; } & { [id: number]: Kind<"order", Cart>; };
+=== src/known.ts
+import type { Both, Order } from "./cart";
+import { KEY } from "./key";
+import type { Kind, Known, Shop, Shops } from "./shops";
+/** The same for a key with one name, which stands in another file. */
+export const first: Shops = { [KEY]: new Set([{ total: 1 }]) }; // more:Cart/total
+export const second: Shop[] = [...[{ [KEY]: { total: 1 } }]]; // more:Cart/total
+export const third: Shop = { [KEY]: Object.assign({}, { total: 1 }) }; // more:Cart/total
+export const fourth = async (): Promise<Shop> => ({ [KEY]: await Promise.resolve({ total: 1 }) }); // more:Cart/total
+export const known: Known = { [KEY]: { total: 1 } }; // use:Cart/total
+/** And this name is no number. */
+export const both: Both = { [KEY]: { total: 1 } }; // use:Cart/total other:Paid/total
+/** Here the compiler says all, also which part of the union it is. */
+export const fifth: Record<string, Kind<"cart", object> | Kind<"order", Order>> = { [KEY]: { kind: "cart", of: { total: 1 } } }; // other:Order/total
+=== src/functions.ts
+import { cart, isFull, name, names, order, type Both, type Cart, type Later, type Makers, type Order, type Shaped, type Yields } from "./cart";
+/** What a function gives back behind such a key has to fit both, too. */
+export const makers: Makers = { [name]: () => ({ total: 1, tax: 1 }) }; // use:Cart/total more:Paid/total
+export const methods: Makers = { [name]() { return { total: 1, tax: 1 }; } }; // use:Cart/total more:Paid/total
+export const gets: Both = { get [name]() { return { total: 1, tax: 1 }; } }; // more:Cart/total more:Paid/total
+export const yields: Yields = { *[name]() { yield { total: 1, tax: 1 }; } }; // use:Cart/total more:Paid/total
+/** This one is called in place. */
+export const already: Both = { [name]: (() => ({ total: 1, tax: 1 }))() }; // use:Cart/total more:Paid/total
+export const later: Later = { [name]: (async () => ({ total: 1, tax: 1 }))() }; // use:Cart/total more:Paid/total
+export const goods: Cart[] = [...((() => (isFull ? [cart] : [{ total: 1 }])))()]; // more:Cart/total
+/** Only the library says that these keys are texts. */
+type Shapes = { [name: `cart${string}`]: () => Cart; };
+export const joined: Shapes = { [names.join("-")]: () => ({ total: 1 }) }; // more:Cart/total
+export const called: Shapes = { [names.join("-")]() { return { total: 1 }; } }; // more:Cart/total
+export const read: Shaped = { get [names.join("-")]() { return { total: 1 }; } }; // more:Cart/total
+/** Nothing is expected of a function in a list that is spread, and so nothing of what it gives back. */
+export const first: (() => Cart[])[] = [...(isFull ? [() => [cart, { total: 1 }]] : [])]; // more:Cart/total
+export const second: (() => Cart)[] = [...[function () { if (isFull) { return cart; } return { total: 1 }; }]]; // more:Cart/total
+export const third: (() => Promise<Cart>)[] = [...[async () => (isFull ? cart : { total: 1 })]]; // more:Cart/total
+export const fourth: { all(): Cart[]; }[] = [...[{ all() { return [cart, { total: 1 }]; } }]]; // more:Cart/total
+export const fifth: (() => () => Cart[])[] = [...[() => () => [cart, { total: 1 }]]]; // more:Cart/total
+export const sixth: { by?: () => Cart; }[] = [...[{ by: () => ({ total: 1 }) }]]; // more:Cart/total
+export const seventh: (() => Promise<Cart> | undefined)[] = [...[async () => ({ total: 1 })]]; // more:Cart/total
+/** A generator has a place for each: for what comes out of it, and for what it gives back at the end. */
+export const eighth: (() => Iterable<Cart>)[] = [...[function* () { yield isFull ? cart : { total: 1 }; }]]; // more:Cart/total
+export const ninth: (() => Generator<Cart, Order>)[] = [...[function* () { yield cart; return isFull ? order : { total: 1 }; }]]; // more:Order/total
+export const tenth: (() => Iterable<Cart>)[] = [...[function* () { yield* [cart, { total: 1 }]; }]]; // more:Cart/total
+/** It says itself what it gives back. */
+export const told: (() => Order)[] = [...[(): Order => ({ total: 1 })]]; // use:Order/total
+/** This goes back to the function inside. */
+export const inner: (() => Cart)[] = [...[() => { const one = function () { return { total: "one" }; }; return one() && cart; }]];

@@ -668,11 +668,18 @@ impl<'s> Search<'s> {
         }
         let indexes = each(sides, |one| checker.indexes(one).map(Some))?;
         let [written, made, given] = indexes.map(Option::unwrap_or_default);
+        let has_to_fit = !is_taken && !at.is_loose;
         for (at, made) in made.iter().enumerate() {
-            for given in given.iter().filter(|given| made.meets(given)) {
-                let sides = [written.get(at), Some(made), Some(given)];
-                let sides = sides.map(|one| one.map(|index| index.value_type.clone()));
-                found.push(new(sides));
+            let met = given.iter().filter(|given| made.meets(given));
+            let met: Vec<_> = met.map(|index| index.value_type.clone()).collect();
+            for given in &met {
+                // For a number `{ [name: string]: Cart | Order; [id: number]: Cart }` asks for nothing but a cart.
+                if has_to_fit && checker.is_fit_by(given, &met)? {
+                    continue;
+                }
+                let own = [written.get(at), Some(made)];
+                let [written, made] = own.map(|one| one.map(|index| index.value_type.clone()));
+                found.push(new([written, made, Some(given.clone())]));
             }
         }
         Ok(found)
