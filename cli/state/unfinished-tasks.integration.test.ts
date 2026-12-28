@@ -5,12 +5,9 @@
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  check,
-  studyTask,
-  useStudyProject,
-} from "./__fixtures__/study-project.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useDecisionProject } from "./__fixtures__/decision-project.js";
+import { check, studyTask } from "./__fixtures__/study-project.js";
 import {
   type AgentClaim,
   type AgentRun,
@@ -21,17 +18,8 @@ import {
 import type { ResumeProgressReport, ResumeTask } from "./agent-resume.js";
 import { restoreDelivered } from "./delivered-files.js";
 
-// How a check runs in a process group of its own, and how that ends, is in
-// execution-lifecycle.integration.test.ts.
-vi.mock("../io/owned-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
-);
-vi.mock("../io/subagent-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
-);
-
 describe("resume after an unfinished task", () => {
-  const app = useStudyProject();
+  const { app } = useDecisionProject();
   const log = "CHANGELOG.md";
   const partial: Partial<AgentClaim> = {
     status: "partial",
@@ -91,10 +79,6 @@ describe("resume after an unfinished task", () => {
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     app.write(log, "");
-    app.commit();
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   describe("goes on with it before the tasks that it builds on", () => {

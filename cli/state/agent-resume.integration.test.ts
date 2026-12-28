@@ -4,13 +4,13 @@
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useDecisionProject } from "./__fixtures__/decision-project.js";
 import {
   BUGGY,
   check,
   FIXED,
   studyTask,
-  useStudyProject,
 } from "./__fixtures__/study-project.js";
 import {
   readAgentRun,
@@ -19,15 +19,6 @@ import {
   verifyRequiredChecks,
 } from "./agent-results.js";
 import { runtimeStateDir } from "./project-runtime.js";
-
-// These cases are about decisions. How a check runs in a process group of its
-// own, and how that ends, is in execution-lifecycle.integration.test.ts.
-vi.mock("../io/owned-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
-);
-vi.mock("../io/subagent-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
-);
 
 const usage = check("usage", "docs/usage.check.mjs");
 /** Task `c` of the study: an example for the users of what `t` has made. */
@@ -39,25 +30,17 @@ const child = studyTask({
 });
 const comment = ["// Admits a request", "// Admits requests"] as const;
 
-describe("resume without agents", () => {
-  const app = useStudyProject();
-  /** A run whose checks passed, and whose claim was accepted. */
-  const accepted = (taskId?: string, artifacts: string[] = []) => {
-    if (app.read("lib/limit.mjs").includes(BUGGY))
-      app.edit("lib/limit.mjs", BUGGY, FIXED);
-    const run = app.begin(taskId);
-    verifyRequiredChecks(app.dir, run.runId);
-    const finished = app.finish(run, { artifacts });
-    if (finished.status !== "completed") throw new Error("Not accepted");
-    return finished;
-  };
+function useResumeProject({ repository = false } = {}) {
+  const project = useDecisionProject({ repository });
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    app.plan(studyTask());
+    project.app.plan(studyTask());
   });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  return project;
+}
+
+describe("resume after a commit", () => {
+  const { app, accepted } = useResumeProject({ repository: true });
 
   it("accepts a claim again after an edit somewhere else (C1)", async () => {
     const { runId } = accepted();
@@ -111,6 +94,10 @@ describe("resume without agents", () => {
       ],
     });
   });
+});
+
+describe("resume after edits", () => {
+  const { app, accepted } = useResumeProject();
 
   it("finds a change around the declared inputs that breaks the task (S12)", async () => {
     app.plan(studyTask({ inputs: ["lib/limit.mjs", "tests"] }));
@@ -285,6 +272,10 @@ describe("resume without agents", () => {
     expect(receipts[0]?.startedAt).toBe(receipts[1]?.startedAt);
     expect(receipts[0]?.after).not.toBe(receipts[1]?.after);
   });
+});
+
+describe("resume in a Git repository", () => {
+  const { app, accepted } = useResumeProject({ repository: true });
 
   describe("with checks that write around other tasks", () => {
     const writing = (id: string, script: string) =>
@@ -374,6 +365,10 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
       });
     });
   });
+});
+
+describe("resume from recorded claims", () => {
+  const { app, accepted } = useResumeProject();
 
   it("names an open point as the reason, and does not decide about it", async () => {
     app.edit("lib/limit.mjs", BUGGY, FIXED);
@@ -570,12 +565,9 @@ if (text !== old) fs.writeFileSync("lib/other.mjs", text);`,
 });
 
 describe("resume in a project below the root of its repository", () => {
-  const app = useStudyProject("app");
+  const { app } = useDecisionProject({ repository: true, inner: "app" });
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   it("does not take the files above for inputs", async () => {

@@ -3,7 +3,6 @@
  * docs/artifacts/verified-agent-workflows/study/harness/selftest_cases.py.
  */
 import {
-  afterEach,
   beforeEach,
   describe,
   expect,
@@ -12,14 +11,13 @@ import {
   vi,
 } from "vitest";
 import { ExecutionStoppedError } from "../io/session-execution.js";
-import { recordSubagentProcess } from "../io/subagent-process.js";
 import { FixtureSessionExecution } from "../test/agent-execution-fixture.js";
+import { useDecisionProject } from "./__fixtures__/decision-project.js";
 import {
   BUGGY,
   check,
   FIXED,
   studyTask,
-  useStudyProject,
 } from "./__fixtures__/study-project.js";
 import {
   readAgentRun,
@@ -28,15 +26,6 @@ import {
   verifyRequiredChecks,
 } from "./agent-results.js";
 import { readCopy } from "./delivered-files.js";
-
-// These cases are about decisions. How a check runs in a process group of its
-// own, and how that ends, is in execution-lifecycle.integration.test.ts.
-vi.mock("../io/owned-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
-);
-vi.mock("../io/subagent-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
-);
 
 /** Lets the checks run until `assertActive` was asked this many times. */
 class StoppingExecution extends FixtureSessionExecution {
@@ -49,23 +38,13 @@ class StoppingExecution extends FixtureSessionExecution {
 }
 
 describe("finish", () => {
-  const app = useStudyProject();
+  const { app, verified } = useDecisionProject();
   let stderr: MockInstance;
   const said = () => stderr.mock.calls.flat().join("\n");
   const fix = () => app.edit("lib/limit.mjs", BUGGY, FIXED);
-  /** A run that has fixed the bug, and whose checks have passed. */
-  const verified = () => {
-    fix();
-    const run = app.begin();
-    verifyRequiredChecks(app.dir, run.runId);
-    return run;
-  };
   beforeEach(() => {
     stderr = vi.spyOn(console, "error").mockImplementation(() => {});
     app.plan(studyTask());
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   it("runs the checks that nobody has run, and accepts right work (P1)", async () => {
@@ -327,20 +306,6 @@ fs.writeFileSync("lib/limit.mjs", old.replace(/^.*/, "// " + line));`;
       expect(readAgentRun(app.dir, run.runId).artifacts).toEqual(run.artifacts);
     });
 
-    it("needs no second run when Git ignores what a check writes", async () => {
-      const cache = `const fs = require("node:fs");
-fs.mkdirSync("tests/__pycache__", { recursive: true });
-fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()));`;
-      app.write(".gitignore", "__pycache__/\n");
-      app.plan(studyTask({ required_checks: [check("cache", "-e", cache)] }));
-      const run = app.begin();
-      verifyRequiredChecks(app.dir, run.runId);
-      expect(await app.settle(run)).toMatchObject({
-        checksRun: 0,
-        run: { status: "completed" },
-      });
-    });
-
     it("knows what the checks write themselves, such as a report", async () => {
       const write = `require("node:fs").writeFileSync("report.txt", String(process.hrtime.bigint()));`;
       const other = check("other", "tests/other.test.mjs");
@@ -446,6 +411,7 @@ fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()))
 
   it("keeps the claim when a check cannot be started", async () => {
     fix();
+    const { recordSubagentProcess } = await import("../io/subagent-process.js");
     vi.mocked(recordSubagentProcess).mockImplementationOnce(() => {
       throw new Error("ps: Operation not permitted");
     });
@@ -492,6 +458,24 @@ fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()))
     app.edit("lib/limit.mjs", "// Admits a request", "// Admits requests");
     expect(await app.settle(app.begin())).toMatchObject({
       checksRun: 2,
+      run: { status: "completed" },
+    });
+  });
+});
+
+describe("finish in a Git repository", () => {
+  const { app } = useDecisionProject({ repository: true });
+
+  it("needs no second run when Git ignores what a check writes", async () => {
+    const cache = `const fs = require("node:fs");
+fs.mkdirSync("tests/__pycache__", { recursive: true });
+fs.writeFileSync("tests/__pycache__/limit.pyc", String(process.hrtime.bigint()));`;
+    app.write(".gitignore", "__pycache__/\n");
+    app.plan(studyTask({ required_checks: [check("cache", "-e", cache)] }));
+    const run = app.begin();
+    verifyRequiredChecks(app.dir, run.runId);
+    expect(await app.settle(run)).toMatchObject({
+      checksRun: 0,
       run: { status: "completed" },
     });
   });

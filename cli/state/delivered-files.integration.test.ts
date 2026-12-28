@@ -4,13 +4,13 @@
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useDecisionProject } from "./__fixtures__/decision-project.js";
 import {
   BUGGY,
   check,
   FIXED,
   studyTask,
-  useStudyProject,
 } from "./__fixtures__/study-project.js";
 import {
   type AgentClaim,
@@ -22,33 +22,11 @@ import {
 } from "./agent-results.js";
 import { restoreDelivered } from "./delivered-files.js";
 
-// How a check runs in a process group of its own, and how that ends, is in
-// execution-lifecycle.integration.test.ts.
-vi.mock("../io/owned-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).ownedProcessFixture(),
-);
-vi.mock("../io/subagent-process.js", async () =>
-  (await import("../test/agent-execution-fixture.js")).subagentProcessFixture(),
-);
-
 describe("resume", () => {
-  const app = useStudyProject();
-  /** A run whose checks passed, and whose claim was accepted. */
-  const accepted = (taskId?: string, artifacts: string[] = []) => {
-    if (app.read("lib/limit.mjs").includes(BUGGY))
-      app.edit("lib/limit.mjs", BUGGY, FIXED);
-    const run = app.begin(taskId);
-    verifyRequiredChecks(app.dir, run.runId);
-    const finished = app.finish(run, { artifacts });
-    if (finished.status !== "completed") throw new Error("Not accepted");
-    return finished;
-  };
+  const { app, accepted } = useDecisionProject();
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     app.plan(studyTask());
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
   });
 
   describe("with a delivered file that has changed", () => {
