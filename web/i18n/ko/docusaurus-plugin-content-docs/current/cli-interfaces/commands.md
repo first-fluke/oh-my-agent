@@ -78,7 +78,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent board`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent restore`, `agent spawn`, `agent status`, `agent batch`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
-| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
+| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory hub`, `memory hub scope`, `memory hub sync`, `memory hub serve`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
@@ -1871,6 +1871,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 `memory gc --scope`는 `all`(기본값), `sessions`, `serena`를 받습니다. `--max-age <duration>`에는 `50d`처럼 단위가 필요하며, `0`이면 기간 기반 정리를 끕니다. 세션을 정리할 때 `memory gc`는 제거된 세션의 실행만 참조하는 전달 파일 사본과 작업 트리 스냅샷도 함께 지우며(JSON의 `prunedRunFiles`), 실행 기록 자체는 남습니다.
 
 `memory keys`는 Honcho 연결 또는 임베딩 자격 증명을 설정합니다. `--dry-run`은 키를 읽거나 쓰지 않고 대상을 미리 보여줍니다. `memory setup`은 AgentMemory 엔드포인트를 준비하며 필요하면 `--install` 또는 `--start`를 사용할 수 있습니다. `memory daemon`과 `memory service`는 로컬 프로세스 또는 OS 서비스 통합을 관리합니다. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade`, `memory gc`는 유지보수 작업이므로 적용 전에 JSON 또는 dry-run 결과를 검사합니다. 백업은 `~/.agentmemory`를 복사하고, AgentMemory가 저장소를 다른 폴더에 두면 그 폴더도 `data-dir/`로 함께 복사합니다.
+
+[기기 간 작업 이어받기](https://github.com/first-fluke/oh-my-agent/blob/main/docs/memory-hub.md)는 기본적으로 꺼져 있습니다. 기기별 인증 정보는 저장소 밖에 보관하세요. `oma memory hub scope --namespace <id>`로 현재 체크아웃과 정확한 브랜치, 선택 사항인 `OMA_HANDOFF_WORK`의 연결 범위를 미리 확인합니다. 게이트웨이 호스트에서는 테일넷 전용 HTTPS 프록시 뒤에서 `oma memory hub serve`를 실행합니다. 게이트웨이는 루프백에서만 연결을 받습니다. 다른 벤더의 CLI를 열기 전에 `oma memory hub sync`를 실행하면 민감한 정보를 제거한 요약을 주고받고 로컬 캐시에 참고 자료로 저장합니다.
 
 ## 스킬 관리 {#skill-management}
 

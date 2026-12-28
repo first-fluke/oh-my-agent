@@ -78,7 +78,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent board`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent restore`, `agent spawn`, `agent status`, `agent batch`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
-| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
+| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory hub`, `memory hub scope`, `memory hub sync`, `memory hub serve`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
@@ -1910,6 +1910,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 `memory gc --scope` принимает `all` (по умолчанию), `sessions` или `serena`. `--max-age <duration>` требует единицы измерения, например `50d`; `0` отключает очистку по возрасту. При очистке сессий `memory gc` также удаляет копии доставленных файлов и снимки рабочего дерева, на которые ссылаются только запуски удалённых сессий (`prunedRunFiles` в JSON); сами записи запусков сохраняются.
 
 `memory keys` настраивает учётные данные для подключения к Honcho или для embeddings; `--dry-run` показывает места назначения, не читая и не записывая ключи. `memory setup` подготавливает endpoint AgentMemory и при необходимости может выполнить `--install` или `--start`. `memory daemon` и `memory service` управляют локальным процессом или интеграцией со службой ОС. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` и `memory gc` — действия по обслуживанию; изучите их JSON-вывод или результат dry-run, прежде чем применять их. Резервная копия включает `~/.agentmemory`, а если AgentMemory хранит данные в другой папке, то и эту папку как `data-dir/`.
+
+[Перенос работы между устройствами](https://github.com/first-fluke/oh-my-agent/blob/main/docs/memory-hub.md) по умолчанию отключён. Храните учётные данные каждого устройства вне репозитория. `oma memory hub scope --namespace <id>` показывает будущую привязку к текущей рабочей копии, конкретной ветке и значению `OMA_HANDOFF_WORK`, если оно задано. На узле шлюза запустите `oma memory hub serve` за частным HTTPS-прокси в сети tailnet. Шлюз принимает подключения только на петлевом интерфейсе. Перед запуском CLI другого поставщика выполните `oma memory hub sync`, чтобы обменяться сводками без конфиденциальных данных и сохранить их в локальном кеше для справки.
 
 ## Управление навыками
 

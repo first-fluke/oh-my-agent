@@ -90,7 +90,7 @@ export function enqueueMemoryRetry(
   return line;
 }
 
-function appendDurable(path: string, line: string): void {
+export function appendDurable(path: string, line: string): void {
   ensureParent(path);
   const fd = openSync(path, "a", 0o600);
   try {

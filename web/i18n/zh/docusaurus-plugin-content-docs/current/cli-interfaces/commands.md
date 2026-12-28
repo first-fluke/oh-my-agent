@@ -79,7 +79,7 @@ sidebar_label: CLI 命令
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent board`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent restore`, `agent spawn`, `agent status`, `agent batch`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
-| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
+| `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory hub`, `memory hub scope`, `memory hub sync`, `memory hub serve`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
@@ -1874,6 +1874,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 `memory gc --scope` 接受 `all`（默认）、`sessions` 或 `serena`。`--max-age <duration>` 需要带单位，例如 `50d`；`0` 表示禁用按时间清理。清理会话时，`memory gc` 还会删除仅被已删除会话的运行引用的交付文件副本和工作树快照（JSON 中的 `prunedRunFiles`）；运行记录本身会保留。
 
 `memory keys` 配置 Honcho 连接或嵌入凭据；`--dry-run` 只预览写入位置，不读取也不写入密钥。`memory setup` 准备 AgentMemory 端点，并可选择用 `--install` 安装或用 `--start` 启动它。`memory daemon` 和 `memory service` 管理本地进程或操作系统服务集成。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade` 和 `memory gc` 属于维护操作；执行前请先检查它们的 JSON 或试运行输出。备份会复制 `~/.agentmemory`；如果 AgentMemory 把存储放在其他文件夹，也会把该文件夹复制为 `data-dir/`。
+
+[跨设备接续工作](https://github.com/first-fluke/oh-my-agent/blob/main/docs/memory-hub.md)默认关闭。请将各设备的凭据保存在仓库之外。使用 `oma memory hub scope --namespace <id>` 预览当前检出目录、确切分支和可选的 `OMA_HANDOFF_WORK` 之间的绑定关系。在网关主机上运行 `oma memory hub serve`，并通过仅限 tailnet 内部访问的 HTTPS 代理提供服务。网关只监听回环接口。打开另一家供应商的 CLI 之前，运行 `oma memory hub sync` 交换脱敏摘要并将其缓存在本地，仅供参考。
 
 ## 技能管理 {#skill-management}
 
