@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.19.0...cli-v29.20.0) (2026-12-28)
+
+
+### Features
+
+* **memory:** share scoped handoffs across devices through a private gateway ([#1894](https://github.com/first-fluke/oh-my-agent/issues/1894)) ([b6b051c](https://github.com/first-fluke/oh-my-agent/commit/b6b051c37606eba874277d8c8e19b31e953c3972))
+
 ## [29.19.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.18.0...cli-v29.19.0) (2026-12-28)
 
 
