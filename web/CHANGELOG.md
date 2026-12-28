@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.12.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.11.1...web-v20.12.0) (2026-12-28)
+
+
+### Features
+
+* **memory:** share scoped handoffs across devices through a private gateway ([#1894](https://github.com/first-fluke/oh-my-agent/issues/1894)) ([b6b051c](https://github.com/first-fluke/oh-my-agent/commit/b6b051c37606eba874277d8c8e19b31e953c3972))
+
 ## [20.11.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.11.0...web-v20.11.1) (2026-12-28)
 
 
