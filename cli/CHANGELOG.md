@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.17.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.17.0...cli-v29.17.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **skills:** remove SSL-lite boilerplate from skills and obsolete paper citation ([#1881](https://github.com/first-fluke/oh-my-agent/issues/1881)) ([0921c72](https://github.com/first-fluke/oh-my-agent/commit/0921c727dbb9b4e1be00815a4a896e5f18a76f2e))
+
 ## [29.17.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.16.5...cli-v29.17.0) (2026-12-27)
 
 
