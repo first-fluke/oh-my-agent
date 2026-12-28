@@ -485,6 +485,15 @@ impl<'t> Node<'t> {
             });
         Cow::Borrowed(text.unwrap_or_default())
     }
+
+    /// How this one node stands in the file, without the space in front of it.
+    pub fn source(self) -> &'t str {
+        let place = self.at.filter(|_| self.list.is_none()).map(range);
+        let (from, to) = place.unwrap_or_default();
+        let text = self.tree.file().get().text();
+        let part = text.get(from as usize..to as usize);
+        part.unwrap_or_default().trim_start()
+    }
 }
 
 /// One of the children of a node that are lists.
@@ -665,6 +674,22 @@ mod tests {
         assert!(tree.name_at(end("🚀 a")).is_missing(), "in a comment");
         assert!(tree.name_at(units(text)).is_missing(), "in a comment");
         assert!(tree.name_at(end("let")).is_missing(), "a keyword");
+    }
+
+    #[test]
+    fn how_a_node_stands_in_the_file() {
+        let tree = tree(
+            "a.ts",
+            "type A = /* é🚀 */ { [K in  keyof Cart]: 1 | \"b\" };",
+        );
+        let source = |kind| {
+            let mut all = tree.root().below();
+            all.find(|node| node.kind() == kind).unwrap().source()
+        };
+        assert_eq!(source(Kind::TYPE_OPERATOR), "keyof Cart");
+        assert_eq!(source(Kind::UNION_TYPE), "1 | \"b\"");
+        assert_eq!(source(Kind::STRING_LITERAL), "\"b\"");
+        assert_eq!(tree.node(None).source(), "");
     }
 
     #[test]

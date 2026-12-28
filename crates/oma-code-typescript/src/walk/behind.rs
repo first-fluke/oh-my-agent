@@ -8,8 +8,9 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap as HashMap;
 
+use super::look::TYPES;
 use super::{Choice, Kept, Lack, Ordered, Step};
-use crate::program::Checker;
+use crate::program::{Checker, Handle};
 use crate::ways::Import;
 
 /// Things that have a number each, in the order in which they came.
@@ -85,6 +86,15 @@ impl Numbers {
         self.0.is_empty()
     }
 
+    /// Has the other one all of these?
+    fn are_in(&self, other: &Self) -> bool {
+        let others = other.0.iter().copied().chain(std::iter::repeat(0));
+        self.0
+            .iter()
+            .zip(others)
+            .all(|(one, other)| one & !other == 0)
+    }
+
     fn iter(&self) -> impl Iterator<Item = usize> {
         self.0.iter().enumerate().flat_map(|(at, word)| {
             let bits = (0..BITS).filter(move |bit| (word >> bit) & 1 == 1);
@@ -100,6 +110,9 @@ struct Sum {
     files: Numbers,
     tags: Numbers,
     ordered: Numbers,
+    /// The types of the repository that values have here, and those that somebody names.
+    found: Numbers,
+    named: Numbers,
     has_gap: bool,
     /// There is a gap that is more than a plain type of the library.
     is_vague: bool,
@@ -122,6 +135,8 @@ impl Sum {
         self.files.join(&other.files);
         self.tags.join(&other.tags);
         self.ordered.join(&other.ordered);
+        self.found.join(&other.found);
+        self.named.join(&other.named);
         self.has_gap |= other.has_gap;
         self.is_vague |= other.is_vague;
         self.is_chosen |= other.is_chosen;
@@ -139,6 +154,7 @@ pub struct Sums {
     files: Numbered<str>,
     tags: Numbered<Import>,
     ordered: Numbered<Ordered>,
+    types: Numbered<Handle>,
     /// The ring of each step.
     rings: Vec<usize>,
     /// By the numbers of the rings.
@@ -172,6 +188,18 @@ impl Sums {
                 }
                 for pair in &kept.seen.ordered {
                     sum.ordered.insert(self.ordered.number(pair));
+                }
+                for next in &kept.next {
+                    let Step::Declared(at) = &*steps[*next] else {
+                        continue;
+                    };
+                    if TYPES.contains(&at.kind()) {
+                        let types = match kept.seen.is_by_value {
+                            true => &mut sum.found,
+                            false => &mut sum.named,
+                        };
+                        types.insert(self.types.number(at));
+                    }
                 }
                 sum.is_given |= kept.seen.is_given;
                 sum.has_own_types |= kept.seen.is_own_type;
@@ -217,7 +245,10 @@ impl Sums {
         for step in steps {
             let ring = step.and_then(|step| self.rings.get(step));
             match ring.and_then(|ring| self.all.get(*ring)) {
-                Some(one) => sum.join(one),
+                Some(one) => {
+                    is_lost |= !one.found.are_in(&one.named);
+                    sum.join(one);
+                }
                 None => is_lost = true,
             }
         }
@@ -301,7 +332,8 @@ pub struct Behind<'w> {
     pub has_own_types: bool,
     /// A class or an interface is on the way. Other files can add to these.
     pub can_grow: bool,
-    /// The walk did not go from here.
+    /// The walk did not go from here. Or a value has a type that nothing on the way names, so the compiler has found it in a
+    /// way that the walk has not seen.
     is_lost: bool,
     sums: &'w Sums,
     sum: Sum,
@@ -470,6 +502,47 @@ mod tests {
         assert!(behind(1).is_chosen && behind(6).is_chosen && !behind(3).is_chosen);
     }
 
+    /// A value has a type. When nothing else on the way names this type, the walk has not seen how the value gets it, and
+    /// there something can be missing.
+    #[test]
+    fn a_type_that_nothing_on_the_way_names() {
+        let file = testing::file("b.ts", "interface Cart {} interface Shop {}");
+        let types = file.tree.root().children().take(2);
+        let types = types.map(|type_| Step::Declared(Handle::new(&file, type_)));
+        let names = (0..6).map(|number| Step::Name(handle(number, "a.ts")));
+        let steps: Vec<_> = types.chain(names).map(Rc::new).collect();
+        // The first two are the types themselves. Each of the others is a value with a type, or names one.
+        let all = [
+            (false, &[][..]),
+            (false, &[]),
+            (true, &[0]),
+            (false, &[0]),
+            (false, &[1]),
+            (false, &[2, 3]),
+            (false, &[2, 4]),
+            (false, &[1, 2, 3]),
+        ];
+        let kept = all.into_iter().map(|(is_by_value, next)| {
+            let seen = Seen {
+                is_by_value,
+                ..Seen::default()
+            };
+            let next = next.to_vec();
+            Some(Kept { next, seen })
+        });
+        let mut sums = Sums::default();
+        sums.add_up(&steps, &kept.collect::<Vec<_>>());
+        let is_beyond = |steps: &[usize]| {
+            let steps = steps.iter().copied().map(Some);
+            sums.behind(steps).is_beyond()
+        };
+        let each = (0..steps.len()).map(|step| is_beyond(&[step]));
+        let wanted = [false, false, true, false, false, false, true, false];
+        assert_eq!(each.collect::<Vec<_>>(), wanted);
+        // What another place names is no way to the value of this one.
+        assert!(is_beyond(&[2, 3]) && !is_beyond(&[3, 5]));
+    }
+
     /// The compiler takes one of several ways. That is wrong at most when something is missing that decides it.
     #[test]
     fn a_choice_without_everything() {
@@ -567,6 +640,9 @@ mod tests {
         other.insert(5);
         other.join(&one);
         one.join(&other);
+        let mut few = Numbers::default();
+        few.insert(5);
+        assert!(few.are_in(&one) && !one.are_in(&few) && Numbers::default().are_in(&few));
         for set in [one, other] {
             assert_eq!(set.iter().collect::<Vec<_>>(), [0, 5, 63, 64, 200]);
         }

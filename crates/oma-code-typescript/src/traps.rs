@@ -730,6 +730,26 @@ fn references_behind_a_guess() {
 fn references_behind_a_key() {
     check(include_str!("../traps/keyed.txt"), false);
     each_alone(include_str!("../traps/keyed.txt"));
+    check(include_str!("../traps/picked-by-key.txt"), false);
+    each_alone(include_str!("../traps/picked-by-key.txt"));
+    check(include_str!("../traps/several-keys.txt"), false);
+    each_alone(include_str!("../traps/several-keys.txt"));
+}
+
+/// The compiler uses something without its name: a constructor, `then` and `next`, and the member of a class that says what
+/// its tag takes.
+#[test]
+fn references_without_a_name() {
+    check(include_str!("../traps/nameless.txt"), false);
+    each_alone(include_str!("../traps/nameless.txt"));
+}
+
+/// What stands around a name says what it is: a test in front of it, a pattern that nobody declares, what a decorator
+/// belongs to, and what goes through something step by step.
+#[test]
+fn references_that_their_place_decides() {
+    check(include_str!("../traps/in-place.txt"), false);
+    each_alone(include_str!("../traps/in-place.txt"));
 }
 
 /// Another file adds to a type, although nothing imports that file, and the compiler chooses something else, or finds

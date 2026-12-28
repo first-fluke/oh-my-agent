@@ -1,0 +1,577 @@
+##### [whole] a key of a shelf
+export interface Shelf { box: Held; bag: { total: 1; }; }
+=== main.ts
+import type { Shelf } from "./shelf";
+declare const shelf: Shelf;
+export function open<K extends keyof Shelf>(name: K) { const held = shelf[name]; return held.total; }
+export const other = { total: open("bag") };
+##### a key that a type names itself
+export interface Shelf { box: Held; }
+export declare function open<S extends { box: unknown; }>(shelf: S): S["box"];
+=== main.ts
+import { open, type Shelf } from "./shelf";
+declare const shelf: Shelf;
+open(shelf).total;
+##### a usual key
+export interface Shelf { box: Held; bag: { total: 1; }; }
+export type Get<K extends keyof Shelf = "box"> = Shelf[K];
+=== main.ts
+import type { Get } from "./shelf";
+declare const held: Get;
+declare const other: Get<"bag">;
+export const all = { total: other.total };
+held.total;
+##### [whole] one of two keys
+export interface Shelf { box: Held; tax: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+declare const held: Shelf["box" | "tax"];
+held.total;
+##### [whole] a key of a pattern
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+declare const shelf: Shelf;
+const name = "box";
+const { [name]: held } = shelf;
+held.total;
+##### a key that is made of a text
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+type By<T, N> = N extends `get_${infer K}` ? K extends keyof T ? T[K] : never : never;
+declare const held: By<Shelf, "get_box">;
+held.total;
+##### a key of a key
+export interface Shelf { box: Held; bag: { total: 1; }; }
+export interface Shop { shelf: Shelf; none: { bag: { total: 1; }; }; }
+=== main.ts
+import type { Shop } from "./shelf";
+declare const shop: Shop;
+export function open<A extends keyof Shop, K extends keyof Shop[A]>(one: A, name: K): Shop[A][K] { return shop[one][name]; }
+export const other = { total: open("none", "bag") };
+open("shelf", "box").total;
+##### a key behind a condition
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+type In<T, K extends string> = T extends { [N in K]: unknown } ? T[K] : never;
+declare const held: In<Shelf, "box">;
+held.total;
+##### an entry with a key
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+const name = "box";
+export const it: Shelf = { [name]: { total: 1 } };
+##### a method with a key
+export interface Shelf { put(it: Held): void; }
+=== main.ts
+import type { Shelf } from "./shelf";
+const name = "put";
+export const it: Shelf = { [name](it) { it.total; } };
+##### a part of a name that is also a key
+export interface Shelf { box: Held; }
+export type At<S, N> = N extends `get_${infer K}` ? S[K & keyof S] : never;
+=== main.ts
+import type { At, Shelf } from "./shelf";
+declare const held: At<Shelf, "get_box">;
+held.total;
+##### a shelf is no key, and another member leads nowhere
+declare function guess(by: 1): { total: 1; };
+declare function guess(by: 2): number;
+export const blind = guess(null! as any);
+export interface Shop { box: Held; tax: typeof blind; }
+export type At<T> = T extends keyof Shop ? Shop[T] : T;
+export interface Cart { held: Held; }
+=== main.ts
+import type { At, Cart } from "./shelf";
+declare const cart: At<Cart>;
+cart.held.total;
+##### only a condition says what the shelf has
+export interface Special { box: Held; }
+=== main.ts
+import type { Special } from "./shelf";
+type Key = "box";
+export function open<S>(held: S extends Special ? S[Key] : never) { return held.total; }
+##### a package can declare the name that a key means
+import type { Rest } from "rest";
+export interface Shelf extends Rest { [name: string]: { total: number, }; }
+export declare const shelf: Shelf;
+export declare const name: "box";
+=== main.ts
+import { name, shelf } from "./shelf";
+shelf[name].total;
+=== node_modules/rest/package.json
+{"name": "rest", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/rest/index.d.ts
+import type { Held } from "../../shelf";
+export interface Rest { box: Held; }
+##### all names that are texts
+export interface Shelf { box: Held; }
+export type Of<T> = T[keyof T & string];
+=== main.ts
+import type { Of, Shelf } from "./shelf";
+export const it: Of<Shelf> = { total: 1 };
+##### a key without a bound that a condition takes out
+export interface Shelf { box: Held; }
+export type Of<T, C> = C extends { key: infer K } ? K extends keyof T ? T[K] : never : never;
+=== main.ts
+import type { Of, Shelf } from "./shelf";
+export const it: Of<Shelf, { key: "box" }> = { total: 1 };
+##### [whole] inside of a class that somebody names with another key
+export interface Shelf { box: Held; bag: { total: 1; }; }
+=== main.ts
+import type { Shelf } from "./shelf";
+export class Case<K extends keyof Shelf> { it!: Shelf[K]; show() { return this.it.total; } }
+declare const none: Case<"bag">;
+export const other = { total: none.it.total };
+##### another file can declare the name that a key means
+export interface Rest { box: Held; }
+export interface Shelf extends Rest { [name: string]: unknown; }
+export declare function get<K extends string>(name: K): Shelf[K];
+=== main.ts
+import { get } from "./shelf";
+get("box").total;
+##### [whole] the type of a function
+export interface Shelf { box: Held; bag: { total: 1; }; }
+export declare function get<K extends keyof Shelf>(name: K): Shelf[K];
+=== main.ts
+import { get } from "./shelf";
+declare const held: ReturnType<typeof get>;
+export const other = { total: get("bag") };
+held.total;
+##### [whole] a function that somebody hands on, with a usual type
+export interface Shelf { box: Held; }
+export declare const shelves: Shelf[];
+export declare function pick<T = { box: { total: 1; }; }>(one: T): (T & { box: unknown; })["box"];
+=== main.ts
+import { pick, shelves } from "./shelf";
+shelves.map(pick)[0].total;
+##### [whole] a function that stands behind the place where somebody hands it on
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+declare const shelves: Shelf[];
+shelves.map(open)[0].total;
+function open<S extends { box: unknown; }>(shelf: S): S["box"] { return shelf.box; }
+##### [whole] a long function that somebody hands on in another file
+export interface Shelf { box: Held; }
+export function open<S extends { box: unknown; }>(shelf: S): S["box"] {
+  // It is so long that the place where somebody hands it on would lie within it, if both stood in one file.
+  return shelf.box;
+}
+=== main.ts
+import { open, type Shelf } from "./shelf";
+/** All of these words only stand here so that the place below comes as far behind the begin of its file as the body of
+ * the function that somebody hands on there comes behind the begin of the other file. That one begins behind two lines. */
+declare const shelves: Shelf[];
+shelves.map(open)[0].total;
+##### a member of the first one in a list
+export interface Shelf { box: Held; }
+export declare function open<T extends readonly { box: unknown; }[]>(all: T): T[0]["box"];
+export declare const shelves: [Shelf, number];
+=== main.ts
+import { open, shelves } from "./shelf";
+open(shelves as [typeof shelves[0]]).total;
+##### [whole] a member of what a function takes
+export interface Shelf { box: Held; }
+export declare function put(one: Shelf): void;
+export declare function open<F extends (one: never) => void>(by: F): Parameters<F>[0];
+=== main.ts
+import { open, put } from "./shelf";
+open(put).box.total;
+##### [whole] a member of what a class makes
+export declare class Shelf { box: Held; }
+export declare function open<C extends new () => { box: unknown; }>(by: C): InstanceType<C>["box"];
+=== main.ts
+import { open, Shelf } from "./shelf";
+open(Shelf).total;
+##### a member of each one in a list
+export interface Shelf { box: Held; }
+export type Of<T extends { box: unknown }[]> = T[number]["box"];
+=== main.ts
+import type { Of, Shelf } from "./shelf";
+export const it: Of<Shelf[]> = { total: 1 };
+##### a function that somebody calls and hands on
+export interface Shelf { box: Held; bag: { total: 1; }; 0: 0; }
+export declare const shelf: Shelf;
+export declare function get<K extends keyof Shelf>(name: K): Shelf[K];
+export declare const names: "box"[];
+=== main.ts
+import { get, names } from "./shelf";
+names.map(get)[get(0)].total;
+##### [whole] a function that somebody calls and hands on in an object
+export interface Shelf { box: Held; }
+export declare function pick<T extends { box: unknown; }>(one: T): T["box"];
+export declare const first: { box: 0; };
+export declare function use<R>(tools: { pick: (one: Shelf) => R; }, at: 0): R;
+=== main.ts
+import { first, pick, use } from "./shelf";
+use({ pick }, pick(first)).total;
+##### [whole] a class that somebody makes and hands on
+export interface Shelf { box: Held; }
+export declare class Box<T extends { box: unknown; }> { constructor(one: T); held: T["box"]; }
+export declare function make<A, R>(by: new (one: A) => R, one: A, at: 0): R;
+export declare const shelf: Shelf;
+export declare const first: { box: 0; };
+=== main.ts
+import { Box, first, make, shelf } from "./shelf";
+make(Box, shelf, new Box(first).held).held.total;
+##### [whole] a function out of a call that somebody calls and hands on
+export interface Shelf { box: Held; }
+export declare function prop(): <T extends { box: unknown; }>(one: T) => T["box"];
+export declare const shelves: Shelf[];
+export declare const first: { box: 0; };
+=== main.ts
+import { first, prop, shelves } from "./shelf";
+shelves.map(prop())[prop()(first)].total;
+##### a function that calls another one, and itself with something else
+export interface Shelf { box: Held; }
+export declare function inner<B extends { box: unknown; }>(one: B, name: string): B["box"];
+export declare const some: { box: { total: 5; }; };
+=== main.ts
+import { inner, some, type Shelf } from "./shelf";
+export function outer<A extends Shelf>(one: A): string { inner(one, outer(some)).total; return ""; }
+##### other names for keys
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+type Getters<T> = { [K in keyof T as `get_${K & string}`]: () => T[K] };
+declare const some: Getters<Shelf>;
+some.get_box().total;
+##### each member by its key
+export interface Shelf { box: unknown; }
+export interface Special extends Shelf { box: Held; }
+=== main.ts
+import type { Special } from "./shelf";
+type Open<T> = { [K in keyof T]: () => T[K] }[keyof T];
+declare const open: Open<Special>;
+open().total;
+##### for each name of one type what another one has there
+export interface Names { box: string; }
+export interface Shelf { box: Held; }
+export type Both = { [K in keyof Names]: Shelf[K] };
+=== main.ts
+import type { Both } from "./shelf";
+export const both: Both = { box: { total: 1 } };
+##### a shelf without one of its members
+export interface Shelf { box: Held; bag: { total: 1; }; }
+export declare function get<K extends "bag">(some: K): Omit<Shelf, K>;
+export declare const name: "box";
+=== main.ts
+import { get, name } from "./shelf";
+get("bag")[name].total;
+##### each member of a shelf, and another one leads nowhere
+declare function guess(by: 1): { total: 1; };
+declare function guess(by: 2): number;
+export const blind = guess(null! as any);
+export interface Shelf { box: Held; tax: typeof blind; }
+export type Each<S> = { [N in keyof S]: S[N]; };
+=== main.ts
+import type { Each, Shelf } from "./shelf";
+declare const some: Each<Shelf>;
+some.box.total;
+##### a member of each member
+export interface Shelf { box: Held; }
+=== main.ts
+import type { Shelf } from "./shelf";
+export type Totals = { [N in keyof Shelf]: Shelf[N]["total"]; };
+##### each member of two shelves
+export interface Shelf { box: Held; }
+export declare function open<A, B, K extends keyof (A & B)>(one: A, other: B, key: K): { [P in keyof (A & B)]: (A & B)[P][] }[K];
+export declare const shelf: Shelf;
+=== main.ts
+import { open, shelf } from "./shelf";
+open({}, shelf, "box")[0].total;
+##### some of the members
+export interface Shelf { box: Held; }
+export type Of<T, K extends keyof T> = Pick<T, K>[K];
+=== main.ts
+import type { Of, Shelf } from "./shelf";
+export const it: Of<Shelf, "box"> = { total: 1 };
+##### super with two makers
+export declare class Shop {
+  constructor(by: { rich: true }, held: { total: number });
+  constructor(by: object, held: { total: number; });
+}
+=== main.ts
+import { Shop, type Register } from "./shelf";
+export class Next extends Shop { constructor(by: Register) { super(by, { total: 1 }); } }
+##### a class without a maker of its own
+export declare class Shop { constructor(held: Held); }
+export declare class Next extends Shop {}
+=== main.ts
+import { Next } from "./shelf";
+new Next({ total: 1 });
+##### a maker that takes a member
+export declare class Shop<T> { constructor(by: { box: T }); value: T; }
+export declare class Next<T> extends Shop<T> {}
+export interface Shelf { box: Held; }
+export declare const shelf: Shelf;
+=== main.ts
+import { Next, shelf } from "./shelf";
+new Next(shelf).value.total;
+##### a class that somebody gets as a value
+export declare class Shop { constructor(held: Held); }
+=== main.ts
+import { Shop } from "./shelf";
+export const all: ConstructorParameters<typeof Shop> = [{ total: 1 }];
+##### a class that stands in place
+export declare function make<A>(shop: new (one: A) => unknown): (one: A) => void;
+=== main.ts
+import { type Held, make } from "./shelf";
+make(class { constructor(readonly held: Held) {} })({ total: 1 });
+##### a class without a name in a variable
+export declare function make<A>(shop: new (one: A) => unknown): (one: A) => void;
+export const Shop = class { constructor(readonly held: Held) {} };
+=== main.ts
+import { make, Shop } from "./shelf";
+make(Shop)({ total: 1 });
+##### a class out of a file that comes later
+export declare function make<A>(shop: new (one: A) => unknown): (one: A) => void;
+export declare class Shop { constructor(held: Held); }
+=== main.ts
+export async function show() { const { make, Shop } = await import("./shelf"); make(Shop)({ total: 1 }); }
+##### a class by its key in a file
+export declare function make<A>(shop: new (one: A) => unknown): (one: A) => void;
+export declare class Shop { constructor(held: Held); }
+=== main.ts
+import * as all from "./shelf";
+declare const name: "Shop";
+all.make(all[name])({ total: 1 });
+##### a class by its own this
+export declare function make<A>(shop: new (one: A) => unknown): (one: A) => void;
+export declare class Shop { constructor(held: Held); }
+=== main.ts
+import { make, Shop } from "./shelf";
+export class Near extends Shop { static all() { make(this)({ total: 1 }); } }
+##### a class above says what its constructor takes
+export interface Shelf { box: Held; }
+export declare class Case<T, K extends keyof T> { constructor(one: T[K]); }
+=== main.ts
+import { Case, type Shelf } from "./shelf";
+export class Shop extends Case<Shelf, "box"> { constructor() { super({ total: 1 }); } }
+##### something to wait for
+export interface Later { then(done: (held: Held) => void): void; }
+export declare const later: Later;
+=== main.ts
+import { later } from "./shelf";
+export async function show() { (await later).total; }
+##### steps with names
+export interface Step { done: boolean; value: Held; }
+export interface Steps { next(): Step; }
+export interface Shelves { [Symbol.iterator](): Steps; }
+export declare const shelves: Shelves;
+=== main.ts
+import { shelves } from "./shelf";
+function* walk() { yield* shelves; }
+for (const held of walk()) held.total;
+##### steps that say by a type whether they are the last
+export type Last = Register extends { rich: true } ? true : false;
+export type Next = Register extends { rich: true } ? false : true;
+export interface One { done: Next; value: { total: number } }
+export interface Two { done: Last; value: { total: number; }; }
+export interface Shelves { [Symbol.iterator](): { next(): One | Two; }; }
+export declare const shelves: Shelves;
+=== main.ts
+import { shelves } from "./shelf";
+for (const it of shelves) it.total;
+##### [whole] what a function gives at the end of own steps
+export interface Step { done?: boolean; value: { more?: 1; total: number, }; }
+export interface Last { done?: boolean; value: Held; }
+export interface Steps { next(): Step; return(value: never): Last; }
+export declare function walk(by: () => Steps): void;
+=== main.ts
+import { walk } from "./shelf";
+walk(function* () { return { total: 1 }; });
+##### own steps in an object, with an end
+export interface Step { done: boolean; value: number; }
+export interface Last { done: boolean; value: Held; }
+export declare function step(): Step;
+export declare function last(): Last;
+=== main.ts
+import { last, step } from "./shelf";
+const shelves = { [Symbol.iterator]: () => ({ next: step, return: last }) };
+for (const held of shelves) if (typeof held === "object") held.total;
+##### [whole] a pattern in a list out of own steps
+export interface Shelf { box: Held; }
+export interface Step { done: boolean; value: Shelf; }
+export interface Shelves { [Symbol.iterator](): { next(): Step; }; }
+export declare const shelves: Shelves;
+=== main.ts
+import { shelves } from "./shelf";
+let it;
+[{ box: it }] = shelves;
+it.total;
+##### own steps in a type without a name, expected of a generator
+export interface One { done?: boolean; value: Held; }
+export declare function put(all: () => { next(): One; }): void;
+=== main.ts
+import { put } from "./shelf";
+put(function* () { yield { total: 1 }; throw 0; });
+##### a loop that waits for each of a list
+export interface One { total: number }
+export interface Two { total: number; }
+export declare function pick(one: Base): One;
+export declare function pick(one: object): Two;
+export declare const all: Promise<Base>[];
+=== main.ts
+import { all, pick } from "./shelf";
+export async function show() { for await (const it of all) pick(it).total; }
+##### own steps to wait for, expected of a generator
+export interface One { done?: boolean; value: Held; }
+export interface Flow { next(): Promise<One>; }
+export declare function put(all: () => Flow): void;
+=== main.ts
+import { put } from "./shelf";
+put(async function* () { yield { total: 1 }; throw 0; });
+##### a name in brackets, taken
+export declare const shelf: { box: Held; };
+=== main.ts
+import { shelf } from "./shelf";
+const { ["box"]: held } = shelf;
+held.total;
+##### a name in brackets, expected
+export declare function set(shelf: { box: Held; }): void;
+=== main.ts
+import { set } from "./shelf";
+set({ ["box"]: { total: 1 } });
+##### a name in brackets, a field
+export declare function load(): Held;
+=== main.ts
+import { load } from "./shelf";
+export class Shop { ["box"]; constructor() { this.box = load(); } show() { return this.box.total; } }
+##### a setter with the key of a getter
+export declare function load(): Held;
+=== main.ts
+import { load } from "./shelf";
+const ONE = "one", KEY = "key";
+export class Shop {
+  get [ONE]() { return 1; }
+  set [ONE](it) {}
+  get [KEY]() { return load(); }
+  set [KEY](it) { it = { total: 1 }; }
+}
+##### a field that gets one of two
+export declare function load(): Held;
+=== main.ts
+import { load } from "./shelf";
+declare const is: boolean;
+export class Shop { box; constructor() { if (is) this.box = { total: 1 }; else this.box = load(); } show() { this.box.total; } }
+##### a name in brackets, a method
+export interface Shelf { put(it: Held): void; }
+=== main.ts
+import type { Shelf } from "./shelf";
+export const it: Shelf = { ["put"](it) { it.total; } };
+##### a name in brackets picks a part
+export type Kind = Register extends { rich: true } ? "a" : "b";
+export type Other = Register extends { rich: true } ? "b" : "a";
+export interface One { kind: Kind; one: { total: number } }
+export interface Two { kind: Other; one: { total: number; }; }
+=== main.ts
+import type { One, Two } from "./shelf";
+export const it: One | Two = { ["kind"]: "a", one: { total: 1 } };
+##### a test by a class with a prototype
+export interface Maker { new (): { total: 1; }; readonly prototype: Held; }
+export declare const Shop: Maker;
+=== main.ts
+import { Shop } from "./shelf";
+declare const held: unknown;
+if (held instanceof Shop) held.total;
+##### a test by the maker of a value, in brackets
+export interface Maker { new (): unknown; readonly prototype: Held; }
+export declare const Shop: Maker;
+=== main.ts
+import { Shop } from "./shelf";
+declare const it: any;
+if (it["constructor"] === Shop) it.total;
+##### a type like a tuple
+export interface Pair extends Array<unknown> { 0: Held; length: 1; }
+export declare function set(pair: Pair): void;
+=== main.ts
+import { set } from "./shelf";
+set([{ total: 1 }]);
+##### a type like a tuple, by its number
+export interface Pair extends Array<unknown> { 0: Held; length: 1; }
+export declare const pair: Pair;
+=== main.ts
+import { pair } from "./shelf";
+pair[0].total;
+##### the length of a type says whether a list is a tuple
+export interface Rows extends ReadonlyArray<unknown> { length: Register extends { rich: true } ? number : 2; }
+export declare function of<T extends Rows>(all: T): T extends readonly [unknown, unknown] ? { total: number; } : { total: number };
+=== main.ts
+import { of } from "./shelf";
+of([1, 2]).total;
+##### a field that gets its value by a pattern
+export declare const shelf: { box: Held; };
+=== main.ts
+import { shelf } from "./shelf";
+export class Shop { box; constructor() { ({ box: this.box } = shelf); } show() { return this.box.total; } }
+##### a list that gets it by its number
+export declare function load(): Held;
+=== main.ts
+import { load } from "./shelf";
+const all = [];
+all[0] = load();
+all[0].total;
+##### a decorator that stands there
+export declare function load(): Held;
+=== main.ts
+import { load } from "./shelf";
+export class Shop { @((make, context) => { make().total; }) make() { return load(); } }
+##### a function that is called where it stands
+export declare function set(held: Held): void;
+=== main.ts
+import { set } from "./shelf";
+set((() => ({ total: 1 }))());
+##### a function that is called where it stands, with the object
+export declare function set(held: Held): void;
+=== main.ts
+import { set } from "./shelf";
+set(((held) => held)({ total: 1 }));
+##### a test in the value of a variable
+export declare function isHeld(value: unknown): value is Held;
+=== main.ts
+import { isHeld } from "./shelf";
+declare const held: unknown;
+export const first = isHeld(held) && held.total;
+##### a tag of a class that takes something else than the class above
+export interface One { box: Held; }
+=== node_modules/react/package.json
+{ "name": "react", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/react/index.d.ts
+export declare class Component<P> { constructor(props: P); props: P; }
+declare global { namespace JSX { interface Element { made: true; } interface ElementAttributesProperty { props: {}; } interface IntrinsicElements { [name: string]: unknown; } } }
+=== main.tsx
+import { Component } from "react";
+import type { One } from "./shelf";
+declare class Show extends Component<One> { constructor(props: { box: { total: 1; }; }); }
+export const all = <Show box={{ total: 1 }} />;
+##### a decorator written in place
+=== main.ts
+import type { Held } from "./shelf";
+export class Shop {
+  @((put, context) => { const it: Parameters<typeof put>[0] = { total: 1 }; })
+  put(it: Held) {}
+}
+##### a tag that takes a key
+import type { Cart } from "./cart";
+export interface Shelf { box: Held; }
+export declare function List<S, K extends keyof S>(props: { of: S; name: K; show: (one: S[K]) => void; }): Cart;
+export declare const shelf: Shelf;
+export declare const name: "box";
+declare global { namespace JSX { interface Element { id: 1; } interface IntrinsicElements { div: {}; } } }
+=== cart.ts
+export interface Cart { id: 1; }
+=== main.tsx
+import { List, name, shelf } from "./shelf";
+export const list = <List of={shelf} name={name} show={(one) => one.total} />;
+##### [whole] a name with a colon in a tag
+export interface Props { "on:done": (held: Held) => void; }
+export declare function Load(props: Props): JSX.Element;
+declare global { namespace JSX { interface Element { made: true; } } }
+=== main.tsx
+import { Load } from "./shelf";
+export const all = <Load on:done={(held) => held.total} />;

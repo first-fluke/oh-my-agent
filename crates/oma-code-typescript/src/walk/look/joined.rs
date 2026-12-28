@@ -6,8 +6,9 @@ use super::forms::returned;
 use super::{JOINING, Look, plain};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Reply, Type};
-use crate::role::{Role, key};
+use crate::role::{Role, key, spelled};
 use crate::tree::Node;
+use crate::walk::guards::field;
 use crate::walk::{Lack, Step};
 
 impl<'l> Look<'l, '_> {
@@ -55,7 +56,7 @@ impl<'l> Look<'l, '_> {
             Kind::BLOCK => returned(node),
             // `{ cart = order }`
             Kind::BINDING_ELEMENT => vec![node.child(Part::Initializer)],
-            Kind::PROPERTY_DECLARATION => assigned(&format!("this.{}", name.text())),
+            Kind::PROPERTY_DECLARATION => field(node).map_or(Vec::new(), |way| assigned(&way)),
             _ => assigned(&name.text()),
         };
         values.retain(|value| !value.is_missing());
@@ -89,7 +90,7 @@ impl<'l> Look<'l, '_> {
             Kind::OBJECT_LITERAL_EXPRESSION if is_spread_over(node) => self.spread(node)?,
             Kind::BINDING_ELEMENT => {
                 let taken = self.checker.type_at(self.file, node.parent())?;
-                for property in self.checker.declared_in(taken, &key(node).text())? {
+                for property in self.checker.declared_in(taken, &spelled(node))? {
                     all.extend(self.checker.type_of(&property)?);
                 }
             }
@@ -197,7 +198,7 @@ impl<'l> Look<'l, '_> {
                     all.extend(self.checker.type_of(&from)?);
                 }
             }
-            for one in own.iter().filter(|one| key(**one).text() == property.name) {
+            for one in own.iter().filter(|one| spelled(**one) == property.name) {
                 all.extend(self.checker.type_at(self.file, key(*one))?);
             }
             let whole = self.checker.type_of(property)?;

@@ -1,0 +1,81 @@
+=== package.json
+{ "name": "several-keys", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "jsx": "preserve" }, "include": ["src"] }
+=== src/base.ts
+export interface Base { rich: true; }
+=== src/shelf.ts
+import type { Base } from "./base";
+export interface Register extends Base {}
+export interface Shelf {
+  box: Held;
+  bag: { total: string; }; // is:Bag/total
+}
+/** Without the base of the register the compiler takes the second one and does not say that something is missing. */
+export type Held = Register extends { rich: true }
+  ? { total: number; more?: 1; } // is:Rich/total
+  : { total: number; less?: 1; }; // is:Plain/total
+export declare const shelf: Shelf;
+=== src/functions.ts
+import type { Shelf } from "./shelf";
+export declare function get<K extends keyof Shelf>(name: K): Shelf[K];
+export declare function listen<K extends keyof Shelf>(name: K, by: (held: Shelf[K]) => void): void;
+export type Usual<K extends keyof Shelf = "box"> = Shelf[K];
+export declare class Box<K extends keyof Shelf> { constructor(name: K); readonly held: Shelf[K]; }
+=== src/calls.ts
+import { Box, type Usual, get, listen } from "./functions";
+/** On the way to each of these somebody gives another key, too. */
+declare const name: "box" | "bag";
+declare const usual: Usual;
+declare const written: Usual<"bag">;
+declare const returned: ReturnType<typeof get>;
+declare function same<T>(held: T): T;
+declare function run<N, R>(name: N, by: { get(name: N): R }): R;
+declare function make<N, R>(name: N, by: new (name: N) => R): R;
+export const first = [get("bag"), get("box")][0]!.total; // use:Rich/total use:Bag/total
+export const second = [get("bag"), [name].map(get)[0]!][0]!.total; // use:Rich/total use:Bag/total
+export const third = [get("bag"), run(name, { get })][0]!.total; // use:Rich/total use:Bag/total
+export const fourth = [get("bag"), run(name, { get: get })][0]!.total; // use:Rich/total use:Bag/total
+export const fifth = [get("bag"), returned][0]!.total; // use:Rich/total use:Bag/total
+export const sixth = [written, usual][0]!.total; // use:Rich/total use:Bag/total
+export const seventh = [new Box("bag").held, make(name, Box).held][0]!.total; // use:Rich/total use:Bag/total
+listen("bag", (held) => held.total); // use:Bag/total
+listen("box", same((held) => held.total)); // use:Rich/total
+=== src/inside.ts
+import { type Shelf, shelf } from "./shelf";
+/** In the function itself the key can be each one, whatever somebody gives for it. */
+export function picks<K extends keyof Shelf>(name: K) {
+  const held = shelf[name];
+  return held.total; // use:Rich/total use:Bag/total
+}
+export function takes<K extends keyof Shelf>(name: K, held: Shelf[K]) {
+  return held.total; // use:Rich/total use:Bag/total
+}
+export class Slot<K extends keyof Shelf> {
+  constructor(readonly name: K, readonly held: Shelf[K]) {}
+  open() {
+    return this.held.total; // use:Rich/total use:Bag/total
+  }
+  shut = () => {
+    return this.held.total; // use:Rich/total use:Bag/total
+  };
+}
+export const first = { total: picks("bag") };
+export const second = first.total;
+export const third = takes("bag", { total: "" }); // use:Bag/total
+export const fourth = new Slot("bag", { total: "" }).open(); // use:Bag/total
+=== src/jsx.d.ts
+declare namespace JSX {
+  interface Element { of: "tag"; }
+  interface ElementChildrenAttribute { children: {}; }
+}
+=== src/views.ts
+import type { Shelf } from "./shelf";
+export declare function Show<K extends keyof Shelf>(props: { name: K; held: Shelf[K]; }): JSX.Element;
+export declare function Load<K extends keyof Shelf>(props: { name: K; children: (held: Shelf[K]) => unknown; }): JSX.Element;
+=== src/tags.tsx
+import { Load, Show } from "./views";
+export const first = <Show name="bag" held={{ total: "" }} />; // use:Bag/total
+export const second = <Show name="box" held={{ total: 1 }} />; // use:Rich/total
+export const third = <Load name="bag">{(held) => held.total}</Load>; // use:Bag/total
+export const fourth = <Load name="box">{(held) => held.total}</Load>; // use:Rich/total

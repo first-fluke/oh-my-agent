@@ -1,0 +1,119 @@
+=== package.json
+{ "name": "nameless", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [], "jsx": "preserve" }, "include": ["src"] }
+=== src/base.ts
+export interface Base { rich: true; }
+=== src/by.ts
+import type { Second } from "./shelf";
+/** Without this file the compiler takes the first of two constructors. */
+export declare const by: Second;
+=== src/shelf.ts
+import type { Base } from "./base";
+export interface Register extends Base {}
+export interface Rich { total: number; more?: 1; } // is:Rich/total
+export interface Plain { total: number; less?: 1; } // is:Plain/total
+/** Without the base of the register this is a plain one, and the compiler does not say that something is missing. */
+export type Held = Register extends { rich: true } ? Rich : Plain;
+export interface First { one: 1; }
+export interface Second { two: 2; }
+export interface Shelf { box: Held; }
+export declare const shelf: Shelf;
+=== src/shops.ts
+import type { First, Held, Plain, Rich, Second } from "./shelf";
+export declare class Shop {
+  constructor(by: First, cart: Rich);
+  constructor(by: Second, cart: Plain);
+}
+/** Its constructors stand in the class above. */
+export declare class Next extends Shop {}
+export declare class Runs {
+  constructor(by: First, run: (cart: Rich) => void);
+  constructor(by: Second, run: (cart: Plain) => void);
+}
+export declare class Filled { constructor(cart: Held); }
+export declare class Empty extends Filled {}
+export declare class Box<T> { constructor(held: { box: T }); value: T; }
+export declare class Small<T> extends Box<T> {}
+export declare function mixed<C extends new (...all: any[]) => object>(of: C): C;
+=== src/makers.ts
+import { by } from "./by";
+import { shelf } from "./shelf";
+import { Empty, Filled, Next, Runs, Shop, Small, mixed } from "./shops";
+export const first = new Shop(by, { total: 1 }); // use:Plain/total
+export const second = new Next(by, { total: 1 }); // use:Plain/total
+export const third = new Runs(by, (cart) => cart.total); // use:Plain/total
+export const fourth = new Empty({ total: 1 }); // use:Rich/total
+export const fifth = new Small(shelf).value.total; // use:Rich/total
+export class Sixth extends Shop { constructor() { super(by, { total: 1 }); } } // use:Plain/total
+export class Seventh extends Next { constructor() { super(by, { total: 1 }); } } // use:Plain/total
+export class Eighth extends Runs { constructor() { super(by, (cart) => cart.total); } } // use:Plain/total
+export class Ninth extends Empty { constructor() { super({ total: 1 }); } } // use:Rich/total
+export class Tenth extends mixed(Filled) { constructor() { super({ total: 1 }); } } // use:Rich/total
+=== src/waits.ts
+import type { Held } from "./shelf";
+/** The compiler finds what comes back in what `then` takes. */
+export interface Later { then(done: (box: Held) => void): void; }
+export interface Field { then: (done: (box: Held) => void) => void; }
+export declare class Query { then(done: (box: Held) => void): void; }
+export declare class Found extends Query {}
+export declare const later: Later;
+export declare const field: Field;
+export declare const found: Found;
+export declare function load(): Promise<Later>;
+=== src/later.ts
+import { type Later, field, found, later, load } from "./waits";
+declare const waited: Awaited<Later>;
+const given = async () => later;
+export const first = async () => (await later).total; // use:Rich/total
+export const second = async () => (await field).total; // use:Rich/total
+export const third = async () => (await found).total; // use:Rich/total
+export const fourth = async () => (await load()).total; // use:Rich/total
+export const fifth = async () => (await given()).total; // use:Rich/total
+export const sixth = async () => (await Promise.all([later]))[0].total; // use:Rich/total
+export const seventh = waited.total; // use:Rich/total
+=== src/iterates.ts
+import type { Held } from "./shelf";
+/** The compiler goes through `next`, `value` and `done`. */
+export interface Step { done: boolean; value: Held; }
+export interface Steps { next(): Step; }
+export interface Shelves { [Symbol.iterator](): Steps; }
+export declare class Itself { [Symbol.iterator](): this; next(): Step; }
+export declare const shelves: Shelves;
+export declare const itself: Itself;
+=== src/steps.ts
+import { itself, shelves } from "./iterates";
+const [taken] = shelves;
+function* handed() { yield* shelves; }
+for (const box of shelves) box.total; // use:Rich/total
+for (const box of itself) box.total; // use:Rich/total
+for (const box of handed()) box.total; // use:Rich/total
+export const first = [...shelves][0]!.total; // use:Rich/total
+export const second = taken.total; // use:Rich/total
+=== src/jsx.d.ts
+declare namespace JSX {
+  interface Element { of: "tag"; }
+  interface ElementClass { render(): unknown; }
+  /** Without this the compiler goes by what a constructor takes. */
+  interface ElementAttributesProperty { props: {}; }
+}
+=== src/component.ts
+export declare class Component<P> { constructor(props: P); props: P; render(): unknown; }
+=== src/views.ts
+import { Component } from "./component";
+import type { Held, Plain, Rich, Shelf } from "./shelf";
+export declare class Own { props: Held; render(): unknown; }
+export declare class Other extends Component<Rich> { constructor(props: Plain); }
+export declare class None extends Component<Rich> { constructor(); }
+export declare class Same extends Component<Rich> { constructor(props: Rich); }
+export declare class Keyed<K extends keyof Shelf> extends Component<{ name: K; box: Shelf[K] }> {}
+export interface Made { props: Held; render(): unknown; }
+export declare const Typed: new (props: Plain) => Made;
+=== src/tags.tsx
+import { Keyed, None, Other, Own, Same, Typed } from "./views";
+export const first = <Own total={1} />; // use:Rich/total
+export const second = <Other total={1} />; // use:Rich/total
+export const third = <None total={1} />; // use:Rich/total
+export const fourth = <Same total={1} />; // use:Rich/total
+export const fifth = <Keyed name="box" box={{ total: 1 }} />; // use:Rich/total
+export const sixth = <Typed total={1} />; // use:Rich/total

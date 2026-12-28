@@ -12,7 +12,7 @@ use crate::graph::Graph;
 use crate::judge::{Judge, Places, Verdict, member};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
-use crate::role::key;
+use crate::role::spelled;
 use crate::tree::Node;
 use crate::walk::{Behind, Lack, Walk};
 use crate::ways::Ways;
@@ -403,7 +403,7 @@ impl Doubts<'_> {
             }
             name = match outer.kind() {
                 Kind::OBJECT_LITERAL_EXPRESSION if inner.kind() != Kind::SPREAD_ASSIGNMENT => {
-                    Some(key(inner).text().into_owned())
+                    Some(spelled(inner))
                 }
                 kind if SAME.contains(&kind) => name,
                 _ => None,

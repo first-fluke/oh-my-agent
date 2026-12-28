@@ -120,12 +120,27 @@ pub fn bare_key(entry: Node) -> Node {
     }
 }
 
+/// The name that a key spells, also in `{ ["total"]: 1 }`. Empty for `{ [total]: 1 }`: that can be any name.
+pub fn spelled(entry: Node) -> String {
+    let (name, bare) = (key(entry), bare_key(entry));
+    match name == bare || bare.is_quoted() {
+        true => bare.text().into_owned(),
+        false => String::new(),
+    }
+}
+
 /// The type `Cart` when this is the text in `Cart["total"]`, or one of those in `Cart["total" | "price"]`.
 fn indexed(literal: Node) -> Option<Node> {
     let part = whole_union(literal);
     let access = part.parent();
     (access.child(Part::IndexType) == part && !part.is_missing())
         .then(|| access.child(Part::ObjectType))
+}
+
+/// Is this key only one name, as in `Cart["total"]`? Of each name in `Cart["total" | "price"]` the compiler does not say what
+/// it means.
+pub fn is_spelled(key: Node) -> bool {
+    key.kind() == Kind::LITERAL_TYPE && key.children().all(|name| name.is_quoted())
 }
 
 /// All of `"total" | "price"` around one of these texts.
@@ -497,6 +512,58 @@ mod tests {
         ] {
             assert_eq!(role(text), wanted, "{text}");
         }
+    }
+
+    #[test]
+    fn which_key_is_one_name() {
+        for (key, wanted) in [
+            ("\"total\"", true),
+            ("'total'", true),
+            ("(\"total\")", false),
+            ("\"total\" | \"price\"", false),
+            ("K", false),
+            ("keyof Cart", false),
+            ("0", false),
+        ] {
+            let tree = tree("a.ts", &format!("type A<K> = Cart[{key}];"));
+            let mut all = tree.root().below();
+            let access = all.find(|node| node.kind() == Kind::INDEXED_ACCESS_TYPE);
+            let key = access.unwrap().child(Part::IndexType);
+            assert_eq!(is_spelled(key), wanted, "{}", key.source());
+        }
+    }
+
+    #[test]
+    fn which_name_a_key_spells() {
+        for (entry, wanted) in [
+            ("total: 1", "total"),
+            ("total", "total"),
+            ("\"total\": 1", "total"),
+            ("[\"total\"]: 1", "total"),
+            ("[`total`]: 1", "total"),
+            ("[total]: 1", ""),
+            ("[Cart.total]: 1", ""),
+            ("[\"to\" + tal]: 1", ""),
+            ("[\"total\"]() {}", "total"),
+            ("...total", ""),
+        ] {
+            let tree = tree("a.ts", &format!("({{ {entry} }});"));
+            let mut all = tree.root().below();
+            let object = all.find(|node| is_object(*node)).unwrap();
+            assert_eq!(
+                spelled(object.children().next().unwrap()),
+                wanted,
+                "{entry}"
+            );
+        }
+        let tree = tree(
+            "a.ts",
+            "const { [\"total\"]: sum, [name]: one, more } = cart;",
+        );
+        let entries = tree.root().below();
+        let entries = entries.filter(|node| node.kind() == Kind::BINDING_ELEMENT);
+        let names: Vec<_> = entries.map(spelled).collect();
+        assert_eq!(names, ["total", "", "more"]);
     }
 
     #[test]

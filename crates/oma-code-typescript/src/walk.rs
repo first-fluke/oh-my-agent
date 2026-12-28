@@ -29,9 +29,13 @@
 //! In the same way it picks a part of a union behind `cart.kind === FULL` and behind `cart = load()`, and when it
 //! does not know the other side, it names all parts and does not say so (`look/picked.rs`).
 //!
-//! There are ways that it does not follow, like the one from `events["cart"]` to the type behind `Events[K]`. But where
-//! the compiler does not know a type, something has to be missing. When nothing is missing behind such a step, the
-//! walk says [`Lack::Unknown`] itself (`behind.rs`). So a way that it does not know costs time, and no answer is wrong.
+//! A key can pick the type of a member without its name, as in `Shelf[K]`. What the key can be is known at the end, too
+//! (`look/keyed.rs`).
+//!
+//! There are ways that it does not follow. But where the compiler does not know a type, something has to be missing. When
+//! nothing is missing behind such a step, the walk says [`Lack::Unknown`] itself (`behind.rs`). It also does that when a
+//! value has a type of the repository that nothing on the way names: then the compiler has found it in a way that the walk
+//! has not seen, and there it can have chosen. So a way that it does not know costs time.
 //! Only of what such a type extends the compiler says nothing when it is missing. So the walk also goes on at the
 //! declarations of the type of each value whose member it meets.
 //!
@@ -61,6 +65,7 @@ use behind::{Numbered, Sums};
 use branch::Branches;
 use compare::{Compared, Shape};
 use guards::By;
+use look::Given;
 
 /// So many steps are cheaper than a whole project.
 const MOST_STEPS: usize = 9000;
@@ -172,6 +177,12 @@ enum Step {
     /// `T extends Cart ? A : B`: the compiler takes one of two ways. What it compares can be each type that the
     /// walk goes through, so it looks at this at the end.
     Branch(Handle),
+    /// `Shelf[K]`, `shelf[name]`: what the key means depends on what somebody gives on the way, so this comes at the end,
+    /// too.
+    Keyed(Handle),
+    /// The `[Symbol.iterator]()` or the `next()` of something to go through. `for (const cart of carts)` takes the `value` of
+    /// what these give, and nobody writes that name.
+    Through(Handle),
 }
 
 impl Step {
@@ -201,8 +212,15 @@ impl Step {
             | Self::Calculated(at)
             | Self::Constant(at)
             | Self::Kin(at)
-            | Self::Branch(at) => at,
+            | Self::Branch(at)
+            | Self::Keyed(at)
+            | Self::Through(at) => at,
         }
+    }
+
+    /// Does it depend on all that the walk has seen, so that it looks at this at the end?
+    fn comes_last(&self) -> bool {
+        matches!(self, Self::Branch(_) | Self::Keyed(_))
     }
 
     /// Is it in a file of a package?
@@ -275,6 +293,11 @@ struct Seen {
     /// The compiler does not know a type here that matters. When nothing is missing behind this step, the walk has
     /// overlooked it, or somebody has written `any`.
     is_blind: bool,
+    /// This is the name of a type where it is declared. The walk came here from a value that has this type, and not from
+    /// somebody who names it.
+    is_by_value: bool,
+    /// The calls and the tags whose functions count here. What stands for the type parameters of these they say.
+    calls: Vec<Handle>,
     /// The import that says what tags are, when that is missing. Nobody writes it.
     tags: Option<Import>,
     compared: Compared,
@@ -282,6 +305,14 @@ struct Seen {
 }
 
 impl Seen {
+    /// The compiler has failed here.
+    fn unknown() -> Self {
+        Self {
+            lacks: vec![Lack::Unknown],
+            ..Self::default()
+        }
+    }
+
     /// The compiler chooses by something of which it does not know the type.
     fn guess(&mut self) {
         self.choice = self.choice.max(Choice::Here);
@@ -316,6 +347,9 @@ pub struct Walk<'q> {
     /// The conditional types on the way.
     branches: BTreeSet<Handle>,
     types: Branches,
+    /// The places where a key says which member it is.
+    keyed: BTreeSet<Handle>,
+    given: Given,
     /// What the types have that the compiler compares. Their numbers hold only for one program.
     shapes: HashMap<Type, Shape>,
     /// The types with members that a type is made of, for the same program.
@@ -344,6 +378,8 @@ impl<'q> Walk<'q> {
             sums: Sums::default(),
             branches: BTreeSet::new(),
             types: Branches::default(),
+            keyed: BTreeSet::new(),
+            given: Given::default(),
             shapes: HashMap::default(),
             parts: HashMap::default(),
             typed: RefCell::default(),
@@ -376,21 +412,21 @@ impl<'q> Walk<'q> {
     /// The question is over.
     pub fn go(&mut self, checker: Checker, places: &[Handle]) -> Result<(), Refusal> {
         self.forget();
+        self.given = Given::new(places);
         let places = places.iter().cloned().map(Step::Place);
         let places = places.map(|place| self.steps.number(&place)).collect();
         self.follow(checker, places)?;
-        // The conditional types come last, and once more when the way got longer.
+        // These come last, and once more when the way got longer.
         let mut known = 0;
-        while self.is_whole && !self.branches.is_empty() {
-            let steps = self.looked().map(|(step, _)| step);
-            let count = steps
-                .filter(|step| !matches!(step, Step::Branch(_)))
-                .count();
+        while self.is_whole && !(self.branches.is_empty() && self.keyed.is_empty()) {
+            let steps = self.looked().filter(|(step, _)| !step.comes_last());
+            let count = steps.count();
             if count == known {
                 break;
             }
             known = count;
-            let next = self.branch(checker)?;
+            let mut next = self.keys(checker)?;
+            next.extend(self.branch(checker)?);
             self.follow(checker, next)?;
         }
         self.sums.add_up(self.steps.all(), &self.kept);
@@ -409,7 +445,7 @@ impl<'q> Walk<'q> {
                 gone.push(step);
                 let next = kept.iter().flat_map(|kept| &kept.next);
                 gone.extend(next.copied().filter(is_typed));
-            } else if matches!(&*self.steps.all()[step], Step::Branch(_)) {
+            } else if self.steps.all()[step].comes_last() {
                 gone.push(step);
             }
         }
@@ -436,12 +472,8 @@ impl<'q> Walk<'q> {
         while !layer.is_empty() && self.length() < self.most {
             let steps = self.steps.all();
             let found = checker.decide(&layer, |step| look::look(self, checker, &steps[*step]))?;
-            let found = found.into_iter().map(|found| {
-                found.unwrap_or_else(|_| Seen {
-                    lacks: vec![Lack::Unknown],
-                    ..Seen::default()
-                })
-            });
+            let found = found.into_iter();
+            let found = found.map(|found| found.unwrap_or_else(|_| Seen::unknown()));
             let mut found: Vec<_> = found.collect();
             self.compare(checker, &mut found)?;
             let mut next = Vec::new();
@@ -459,6 +491,7 @@ impl<'q> Walk<'q> {
         if checker.has_everything() {
             seen.lacks.retain(Lack::is_lost);
             seen.is_blind = false;
+            seen.is_by_value = false;
         }
         let next = std::mem::take(&mut seen.next);
         let next = next.iter().map(|step| self.steps.number(step));
@@ -471,7 +504,7 @@ impl<'q> Walk<'q> {
         next
     }
 
-    /// Those of these steps at which nobody has looked, each once. Branches are put aside.
+    /// Those of these steps at which nobody has looked, each once. What comes last is put aside.
     fn unseen(&mut self, steps: Vec<usize>) -> Vec<usize> {
         let mut added = HashSet::default();
         let mut layer = Vec::new();
@@ -479,6 +512,8 @@ impl<'q> Walk<'q> {
             let one = &*self.steps.all()[step];
             if let Step::Branch(at) = one {
                 self.branches.insert(at.clone());
+            } else if let Step::Keyed(at) = one {
+                self.keyed.insert(at.clone());
             } else if self.kept.get(step).is_none_or(Option::is_none) && added.insert(step) {
                 let is_outside = one.is_outside();
                 if !is_outside || self.outside < self.most_outside {
@@ -490,9 +525,10 @@ impl<'q> Walk<'q> {
         layer
     }
 
-    /// So many steps it has gone.
+    /// So many steps it has gone. A key counts by the steps to which it leads.
     pub fn length(&self) -> usize {
-        self.looked().count()
+        let steps = self.looked().map(|(step, _)| step);
+        steps.filter(|step| !matches!(step, Step::Keyed(_))).count()
     }
 
     /// Has it come to its end? Otherwise so much decides that only the whole project can help.

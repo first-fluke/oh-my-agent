@@ -23,13 +23,14 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 13] = [
+const BETTER: [&str; 14] = [
     // A name in a type.
     r#"const picked: Cart["price" | "total"] = 1;"#,
     r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,
     r#"export const byIndex = (table: Table) => table["second"].cell;"#,
     // The property that goes into the variable.
     "({ title } = holding.badge);",
+    "({ box } = shelf);",
     "({ badge: { title } } = holding);",
     r#"({ title = "x" } = holding.badge);"#,
     "({ shape } = { shape: left });",
