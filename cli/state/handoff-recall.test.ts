@@ -45,9 +45,13 @@ vi.mock("./handoff-scope.js", async (original) => ({
   resolveHandoffScope: () => scope,
 }));
 vi.mock("./hook-memory-provider.js", () => ({
-  openHookMemory: () => ({ recall: log.recall }),
+  openHookMemory: vi.fn(() => ({ recall: log.recall })),
+}));
+vi.mock("./hook-agentmemory.js", () => ({
+  recallAgentMemoryForHook: log.recall,
 }));
 vi.mock("../../.agents/hooks/core/state-core.ts", () => ({
+  getActiveSid: () => null,
   readIndex: () => structuredClone(log.index),
   updateIndex: (_: string, mutate: (index: StateIndex) => void) =>
     mutate(log.index),
@@ -123,6 +127,15 @@ afterEach(() => {
 });
 
 describe("local work heads", () => {
+  it("does not load the delivery adapter for disabled recall", async () => {
+    log.recall.mockResolvedValue([]);
+    await withSelectedHookMemory(
+      "/cold",
+      () => onBoundary("/cold", "codex", "disabled", "Thanks"),
+      async () => "none",
+    );
+    expect(log.recall).not.toHaveBeenCalled();
+  });
   it("renders local evidence on a stalled cold search and rehydrates it after compaction", async () => {
     add("latest", 60);
     add("ended", 30, {}, "session.ended", { status: "completed" });
@@ -134,8 +147,10 @@ describe("local work heads", () => {
       },
     );
     const boundary = (prompt: string, compact = false) =>
-      withSelectedHookMemory("/cold", () =>
-        onBoundary("/cold", "codex", "cold-chat", prompt, compact),
+      withSelectedHookMemory(
+        "/cold",
+        () => onBoundary("/cold", "codex", "cold-chat", prompt, compact),
+        async () => "agentmemory",
       );
     const response = boundary("이어서 해줘");
     const signal = await started.promise;

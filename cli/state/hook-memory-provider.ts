@@ -2,11 +2,7 @@ import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.j
 import type { HookMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
 import type { OmaEvent } from "../../.agents/hooks/core/state-core.js";
 import type { MemoryProvider } from "../types/memory.js";
-import {
-  loadProviders,
-  type SemanticMemoryProviderName,
-} from "../utils/providers.js";
-import { recallAgentMemoryForHook } from "./hook-agentmemory.js";
+import type { SemanticMemoryProviderName } from "../utils/providers.js";
 import { deliverEventMemory } from "./memory-delivery.js";
 import { createNoneMemoryProvider } from "./memory-provider.js";
 import { createMemoryProvider } from "./semantic-memory.js";
@@ -14,9 +10,7 @@ import { createMemoryProvider } from "./semantic-memory.js";
 /** The memory of a hook, with the provider that `selected` or the config names. */
 export function openHookMemory(
   projectDir: string,
-  selected: SemanticMemoryProviderName = loadProviders(
-    projectDir,
-  ).semantic_memory,
+  selected: SemanticMemoryProviderName,
 ): Required<Omit<HookMemoryAdapter, "local">> {
   let provider: MemoryProvider | undefined;
   try {
@@ -34,10 +28,8 @@ export function openHookMemory(
         defer: true,
       });
     },
-    recall: (query, limit, _projectDir, handoff, signal) =>
-      selected === "agentmemory"
-        ? recallAgentMemoryForHook(query, limit, projectDir, handoff, signal)
-        : (provider?.recall?.({ query, limit }) ?? Promise.resolve([])),
+    recall: (query, limit) =>
+      provider?.recall?.({ query, limit }) ?? Promise.resolve([]),
     async observe(payload) {
       if (selected !== "none") {
         let event: unknown;
