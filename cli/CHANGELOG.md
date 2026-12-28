@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.19.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.18.0...cli-v29.19.0) (2026-12-28)
+
+
+### Features
+
+* **hooks:** deterministic local handoff recall, 200ms AgentMemory search, and bounded card ([#1891](https://github.com/first-fluke/oh-my-agent/issues/1891)) ([1fd3681](https://github.com/first-fluke/oh-my-agent/commit/1fd3681471e7d84b01546c5d7825fae423cb1b02))
+
 ## [29.18.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.17.1...cli-v29.18.0) (2026-12-28)
 
 
