@@ -34,7 +34,7 @@ use serde_json::Value;
 
 use crate::config::{Configs, Options, Told};
 use crate::defaults;
-use crate::disk::{Disk, folder, is_below, join, upward};
+use crate::disk::{Disk, folder, inside, is_below, join, upward};
 use crate::engine::{Each, Failure};
 use crate::graph::{Part, has_only_declarations, is_script};
 use crate::names::Texts;
@@ -229,15 +229,11 @@ impl<'q> Check<'q> {
     /// Does this file belong to something that asks for packages, and nobody has installed any?
     fn not_installed(&self, path: &ProjectPath) -> Option<Open> {
         let full = self.disk.full(path);
-        if self.disk.has_packages(&full) {
-            return None;
-        }
-        let folders = upward(&full).skip(1);
-        let asks = |folder: &&str| !self.own.about(folder).dependencies.is_empty();
-        let package = join(folders.filter(asks).last()?, "package.json");
-        let package = self.disk.inside(&package)?;
-        let message = "its packages are not installed, so nobody knows what files import from them";
-        Some(Open::file(package, Why::Missing, message))
+        // A workspace can install packages above the root of the question.
+        let installed = self.disk.has_packages(&full);
+        missing_packages(self.disk.root(), &full, installed, |folder| {
+            !self.own.about(folder).dependencies.is_empty()
+        })
     }
 
     /// What a config is called in a message.
@@ -667,6 +663,25 @@ impl<'q> Check<'q> {
             ..project.clone()
         }
     }
+}
+
+/// Report the outermost package that asks for dependencies inside the project. A manifest
+/// above the root cannot be named in the answer and must not hide one inside it.
+fn missing_packages(
+    root: &str,
+    file: &str,
+    installed: bool,
+    asks: impl Fn(&str) -> bool,
+) -> Option<Open> {
+    if installed {
+        return None;
+    }
+    let folders = upward(file).skip(1);
+    let here = folders.take_while(|at| *at == root || is_below(at, root));
+    let folder = here.filter(|at| asks(at)).last()?;
+    let package = inside(root, &join(folder, "package.json"))?;
+    let message = "its packages are not installed, so nobody knows what files import from them";
+    Some(Open::file(package, Why::Missing, message))
 }
 
 /// Syntax and project layout do not change when another file adds a name or a type.
