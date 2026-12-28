@@ -1,6 +1,6 @@
 //! The files of a question, each read once.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeSet;
 use std::fs;
 use std::iter;
@@ -31,6 +31,10 @@ pub struct Files<'c> {
     imports: RefCell<HashMap<ProjectPath, Rc<Tokens>>>,
     tables: RefCell<HashMap<ProjectPath, Option<Rc<Table>>>>,
     tree: OnceCell<Rc<Tree>>,
+    /// All files that an import can find, in their order. Those that are gone come last.
+    code: OnceCell<Vec<ProjectPath>>,
+    /// How often somebody has searched for a module in all of them.
+    ends: Cell<usize>,
     /// The files that can be imported: those of the whole project, and those of which a question about a few files knows
     /// without a list.
     modules: OnceCell<Modules>,
@@ -63,13 +67,18 @@ pub fn tool<'t>(settings: &'t Table, at: &[&str]) -> Option<&'t toml::Value> {
     rest.iter().try_fold(value, |value, key| value.get(key))
 }
 
+/// To put so many files into the tree takes as long as to search for a module without it.
+const WORTH: usize = 16;
+
 /// What an import can find in the project, wherever it lies.
 #[derive(Debug, Default)]
 pub struct Tree {
     /// By their paths, without an ending.
-    modules: HashMap<String, Module>,
-    /// The folders that have a module with this name.
-    folders: HashMap<String, Vec<String>>,
+    modules: HashMap<Rc<str>, Module>,
+    /// The same paths in the order of the files, each folder behind the first module in it.
+    paths: Vec<Rc<str>>,
+    /// The folders that have a module with this name. Whoever knows where a module lies needs none of them.
+    folders: OnceCell<HashMap<String, Vec<String>>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -136,27 +145,42 @@ impl Tree {
             *known = module.max(*known);
             return;
         }
-        self.modules.insert(path.to_owned(), module);
-        let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
-        let folders = self.folders.entry(name.to_owned()).or_default();
-        folders.push(folder.to_owned());
-        if !folder.is_empty() {
+        let known: Rc<str> = path.into();
+        self.modules.insert(Rc::clone(&known), module);
+        self.paths.push(known);
+        if let Some((folder, _)) = path.rsplit_once('/') {
             self.add(folder, Module::Folder);
         }
     }
 
+    fn folders_with(&self, name: &str) -> &[String] {
+        let folders = self.folders.get_or_init(|| {
+            let mut folders = HashMap::<_, Vec<_>>::default();
+            for path in &self.paths {
+                let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+                let known = folders.entry(name.to_owned()).or_default();
+                known.push(folder.to_owned());
+            }
+            folders
+        });
+        folders.get(name).map_or(&[], Vec::as_slice)
+    }
+
     /// Can `a.b` be something in the project, wherever it lies?
     pub fn has(&self, parts: &[&str]) -> bool {
-        let folders = parts.first().and_then(|first| self.folders.get(*first));
+        let folders = parts.first().map(|first| self.folders_with(first));
         let mut folders = folders.into_iter().flatten();
         folders.any(|folder| self.follow(folder.clone(), parts).is_some())
     }
 
     /// Has the project something for the whole name `a.b`, wherever it lies?
     fn has_whole(&self, parts: &[&str]) -> bool {
-        let folders = parts.first().and_then(|first| self.folders.get(*first));
+        let folders = parts.first().map(|first| self.folders_with(first));
         let mut folders = folders.into_iter().flatten();
-        folders.any(|folder| self.modules.contains_key(&inside(folder, &parts.join("/"))))
+        folders.any(|folder| {
+            let path = inside(folder, &parts.join("/"));
+            self.modules.contains_key(path.as_str())
+        })
     }
 
     /// Can `a.b.c` mean the file `b.py` or `b/c.py` of the root, or something in it? Once a project is installed, its
@@ -169,7 +193,7 @@ impl Tree {
     /// The folders of a package `a.b` that have a module with this name, wherever they lie.
     pub fn around(&self, package: &[&str], name: &str) -> impl Iterator<Item = &str> {
         let package = package.join("/");
-        let folders = self.folders.get(name).into_iter().flatten();
+        let folders = self.folders_with(name).iter();
         let folders = folders.filter(move |folder| Path::new(folder).ends_with(&package));
         folders.map(String::as_str)
     }
@@ -180,7 +204,7 @@ impl Tree {
             return vec![];
         };
         let folders = self.around(above, name).map(|folder| inside(folder, name));
-        let is_file = |path: &String| self.modules.get(path) == Some(&Module::File);
+        let is_file = |path: &String| self.modules.get(path.as_str()) == Some(&Module::File);
         folders.filter(|path| !is_file(path)).collect()
     }
 
@@ -194,7 +218,7 @@ impl Tree {
         let mut end = None;
         for part in parts {
             push(&mut path, part);
-            end = self.modules.get(&path).copied();
+            end = self.modules.get(path.as_str()).copied();
             if end != Some(Module::Folder) {
                 break;
             }
@@ -626,6 +650,41 @@ pub fn joined(folder: &ProjectPath, parts: &[&str]) -> String {
     path
 }
 
+/// What the tree of these files has at a path without an ending. They are in their order, and all of them [are code](is_code).
+fn module_of(code: &[ProjectPath], path: &str) -> Option<Module> {
+    let find = |path: &str| code.binary_search_by(|file| file.as_str().cmp(path));
+    let has = |stem: &str| {
+        let mut files = ENDINGS.iter().map(|ending| format!("{stem}.{ending}"));
+        files.any(|file| find(&file).is_ok())
+    };
+    if has(&inside(path, "__init__")) {
+        return Some(Module::Package);
+    }
+    if path.rsplit('/').next() != Some("__init__") && has(path) {
+        return Some(Module::File);
+    }
+    let folder = format!("{path}/");
+    let next = code.get(find(&folder).unwrap_or_else(|at| at))?;
+    next.as_str().starts_with(&folder).then_some(Module::Folder)
+}
+
+/// Where the search for `a.b` in a folder ends, see [`Tree::end`], when `module` says what is at a path.
+pub fn follow(
+    folder: &ProjectPath,
+    parts: &[&str],
+    module: impl Fn(&str) -> Result<Option<Module>, Refusal>,
+) -> Result<Option<Module>, Refusal> {
+    let (mut path, mut end) = (folder.as_str().to_owned(), None);
+    for part in parts {
+        push(&mut path, part);
+        end = module(&path)?;
+        if end != Some(Module::Folder) {
+            break;
+        }
+    }
+    Ok(end)
+}
+
 fn push(path: &mut String, part: &str) {
     if !path.is_empty() {
         path.push('/');
@@ -643,6 +702,8 @@ impl<'c> Files<'c> {
             imports: RefCell::default(),
             tables: RefCell::default(),
             tree: OnceCell::new(),
+            code: OnceCell::new(),
+            ends: Cell::new(0),
             modules: OnceCell::new(),
             near_modules: OnceCell::new(),
             changing: OnceCell::new(),
@@ -763,18 +824,28 @@ impl<'c> Files<'c> {
 
     /// All files of the project.
     pub fn all(&self) -> Result<Vec<ProjectPath>, Refusal> {
-        let mut all = items(self.context.unignored_files()?);
-        all.extend(self.folders.gone.iter().cloned());
+        self.all_that(|_| true)
+    }
+
+    /// Those of them for which this holds.
+    pub fn all_that(
+        &self,
+        is_it: impl Fn(&ProjectPath) -> bool,
+    ) -> Result<Vec<ProjectPath>, Refusal> {
+        let mut all = items(self.context.files_that(&is_it)?);
+        let gone = self.folders.gone.iter().filter(|path| is_it(path));
+        all.extend(gone.cloned());
         Ok(all)
     }
 
     /// The files with Python in this folder.
     pub fn code_in(&self, folder: &ProjectPath) -> Result<Vec<ProjectPath>, Refusal> {
-        let mut files = match &self.near {
-            Some(_) => items(self.context.files_in(folder)?),
-            None => self.all()?,
-        };
-        files.retain(|path| path.is_within(folder) && is_code(path.as_str()));
+        let is_it = |path: &ProjectPath| path.is_within(folder) && is_code(path.as_str());
+        if self.near.is_none() {
+            return self.all_that(is_it);
+        }
+        let mut files = items(self.context.files_in(folder)?);
+        files.retain(is_it);
         Ok(files)
     }
 
@@ -788,11 +859,7 @@ impl<'c> Files<'c> {
         }
         let settings = match &self.near {
             Some(near) => near.settings()?,
-            None => {
-                let mut all = self.all()?;
-                all.retain(|path| PACKAGE.contains(&path.name()));
-                all
-            }
+            None => self.all_that(|path| path.is_called(&PACKAGE))?,
         };
         let settings: Rc<[_]> = settings.into();
         self.settings.replace(Some((count, settings.clone())));
@@ -845,7 +912,7 @@ impl<'c> Files<'c> {
         let Some(name) = parts.first() else {
             return Ok(false);
         };
-        let known = self.tree()?.folders.get(*name).into_iter().flatten();
+        let known = self.tree()?.folders_with(name).iter();
         let mut folders: BTreeSet<_> = known.flat_map(|path| ProjectPath::new(path)).collect();
         folders.extend(self.folders.having(name));
         for folder in &folders {
@@ -965,23 +1032,38 @@ impl<'c> Files<'c> {
         named.collect()
     }
 
+    /// See the field.
+    fn code(&self) -> Result<&[ProjectPath], Refusal> {
+        if let Some(known) = self.code.get() {
+            return Ok(known);
+        }
+        let code = self.all_that(|path| is_code(path.as_str()))?;
+        Ok(self.code.get_or_init(|| code))
+    }
+
     pub fn tree(&self) -> Result<&Tree, Refusal> {
         if let Some(known) = self.tree.get() {
             return Ok(known);
         }
         let tree = match &self.near {
             Some(near) => near.tree(),
-            None => Rc::new(Tree::new(self.all()?.iter().map(ProjectPath::as_str))),
+            None => Rc::new(Tree::new(self.code()?.iter().map(ProjectPath::as_str))),
         };
         Ok(self.tree.get_or_init(|| tree))
     }
 
     /// Where the search for `a.b` in a folder ends, see [`Tree::end`].
     pub fn end(&self, folder: &ProjectPath, parts: &[&str]) -> Result<Option<Module>, Refusal> {
-        match &self.near {
-            Some(near) => near.end(folder, parts),
-            None => Ok(self.tree()?.end(folder, parts)),
+        if let Some(near) = &self.near {
+            return near.end(folder, parts);
         }
+        let asked = self.ends.replace(self.ends.get() + 1);
+        let code = self.code()?;
+        let is_worth_it = asked >= code.len() / WORTH || !self.folders.gone.is_empty();
+        if is_worth_it || self.tree.get().is_some() {
+            return Ok(self.tree()?.end(folder, parts));
+        }
+        follow(folder, parts, |path| Ok(module_of(code, path)))
     }
 
     /// The folders of a package `a.b` that have a module with this name, wherever they lie.
@@ -1013,7 +1095,7 @@ impl<'c> Files<'c> {
     /// The folders in which the project has a file or a package for this whole module, wherever they lie. This costs much
     /// less than the tree.
     pub fn with_module(&self, module: &[&str]) -> Vec<ProjectPath> {
-        let new = || Modules::new(self.all().unwrap_or_default());
+        let new = || Modules::new(self.code().unwrap_or_default().to_vec());
         let having = self.modules.get_or_init(new).having(module);
         // A module can have a stub beside it.
         let folders: BTreeSet<_> = having.map(|(folder, _)| folder).collect();
@@ -1038,9 +1120,10 @@ impl<'c> Files<'c> {
         folders.into_iter().collect()
     }
 
-    /// Are the files listed already?
-    pub fn has_tree(&self) -> bool {
-        self.tree.get().is_some()
+    /// Has somebody searched in the files already? Then they are listed, and with the [tree](Self::tree) one more search costs
+    /// nearly nothing.
+    pub fn has_searched(&self) -> bool {
+        self.tree.get().is_some() || self.ends.get() > 0
     }
 }
 
@@ -1136,6 +1219,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+    use crate::testing::path;
 
     #[test]
     fn imports_that_lead_out_of_the_project() {
@@ -1296,6 +1380,46 @@ mod tests {
                 let token = tokens.at(line.rfind("Cart").unwrap()).unwrap();
                 let found = files.is_foreign(&tokens, token);
                 assert_eq!(found, Ok(is_foreign), "{line} {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_module_with_and_without_a_tree() {
+        let mut files: Vec<_> = [
+            "a.py",
+            "a/b.py",
+            "a-b/c.py",
+            "a/b/c.pyi",
+            "a/d/__init__.py",
+            "a/d/__init__/e.py",
+            "a/d.pyi",
+            "a/f.json",
+            "a/g/h.txt",
+            "a/g/i/j.py",
+            "a/k/.py",
+            "a/k/l.toml",
+            "a.b.py",
+            "m/__init__.pyi",
+            "m.py.txt",
+            "n.pyc",
+        ]
+        .map(path)
+        .into();
+        for has_root in [false, true] {
+            files.extend(has_root.then(|| path("__init__.py")));
+            files.sort_unstable();
+            let tree = Tree::new(files.iter().map(ProjectPath::as_str));
+            let code = files.iter().filter(|file| is_code(file.as_str()));
+            let code: Vec<_> = code.cloned().collect();
+            let ends = files.iter().flat_map(|file| {
+                let file = file.as_str();
+                let ends = file.match_indices(['/', '.', '-']);
+                ends.map(|(at, _)| &file[..at]).chain([file])
+            });
+            for path in ends.chain(["", "/", "a/", "none", "a/none", "a/d/__init__"]) {
+                let expected = tree.modules.get(path).copied();
+                assert_eq!(module_of(&code, path), expected, "{path}");
             }
         }
     }

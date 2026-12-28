@@ -24,7 +24,7 @@ pub use macos::clone_file;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::{Mapped, exact_disk, inside, map, there};
 #[cfg(windows)]
-pub(crate) use ntfs::{Mapped, exact_disk, inside, map, there};
+pub(crate) use ntfs::{Mapped, exact_disk, inside, leave, map, there};
 #[cfg(any(target_os = "macos", windows))]
 pub(crate) use packed::unpack;
 #[cfg(unix)]
@@ -44,6 +44,10 @@ pub(crate) use windows::{Group, nobody_reads, own_memory, spawn, total_memory};
 pub fn clone_file(_: &Path, _: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
+
+/// Only Windows needs long for this at the end of a process.
+#[cfg(not(windows))]
+pub(crate) fn leave(_: &Mapped) {}
 
 /// Does the system say how many entries a folder has, see [`There::entries`]?
 pub(crate) const COUNTS_ENTRIES: bool = cfg!(target_os = "macos");

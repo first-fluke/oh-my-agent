@@ -16,7 +16,8 @@ use memchr::{memchr, memchr_iter, memmem, memrchr};
 use crate::ProjectPath;
 use crate::attributes::Attributes;
 use crate::git::{Id, LARGEST, Repository, varint};
-use crate::system::{Mapped, exact_disk, map, unpack};
+use crate::system::{Mapped, exact_disk, leave, map, unpack};
+use crate::threads::parallel;
 
 /// To find out what can be taken from the packs takes as long as to open so many files.
 const FEW: usize = 64;
@@ -24,6 +25,9 @@ const FEW: usize = 64;
 /// Git can leave behind more than a hundred packs, the last ones with a few objects each. One more of them is worth its
 /// time when somebody reads so many files.
 const WORTH: usize = 8;
+
+/// When somebody reads so many files, several threads do it, and each would wait for one pack after the other.
+const MANY: usize = 1024;
 
 /// So many bytes are unpacked for a file at most, with everything that its text is put together from. More takes as long
 /// as to open it.
@@ -48,8 +52,8 @@ pub(crate) struct Packs {
 #[derive(Debug)]
 struct Opened {
     attributes: Attributes,
-    /// The largest one first. Each is opened when somebody looks for a text that those before it do not have. One that
-    /// cannot be read here, or that `git gc` has just removed, is no pack for us.
+    /// The largest one first. Each is opened when somebody looks for a text that those before it do not have, or
+    /// [expects](Packs::expect) many. One that cannot be read here, or that `git gc` has just removed, is no pack for us.
     packs: Vec<(PathBuf, OnceLock<Option<Pack>>)>,
 }
 
@@ -58,14 +62,13 @@ impl Packs {
         repository: Repository,
         top: PathBuf,
         prefix: String,
-        files: Vec<(ProjectPath, Id, u32)>,
         attributes: Vec<String>,
     ) -> Self {
         Self {
             repository,
             top,
             prefix,
-            files,
+            files: Vec::new(),
             attributes,
             asked: AtomicUsize::new(0),
             is_opening: AtomicBool::new(false),
@@ -73,9 +76,45 @@ impl Packs {
         }
     }
 
+    /// The same with the files, see [`files`](Self::files).
+    pub(crate) fn with(self, files: Vec<(ProjectPath, Id, u32)>) -> Self {
+        Self { files, ..self }
+    }
+
     /// Somebody is going to read so many files.
     pub(crate) fn expect(&self, files: usize) {
-        self.asked.fetch_add(files, Ordering::Relaxed);
+        let asked = files + self.asked.fetch_add(files, Ordering::Relaxed);
+        if files >= MANY {
+            self.open_for(asked);
+        }
+    }
+
+    /// Opens all packs that are worth it for so many files, when these are [`MANY`].
+    pub(crate) fn open_for(&self, files: usize) {
+        if files >= MANY
+            && let Some(opened) = self.opened.get_or_init(|| self.open())
+        {
+            let worth = opened.packs.iter().take(files / WORTH);
+            let closed: Vec<_> = worth.filter(|(_, pack)| pack.get().is_none()).collect();
+            parallel(&closed, |_, (index, pack)| {
+                pack.get_or_init(|| Pack::open(index));
+            });
+        }
+    }
+
+    /// Has somebody read so many files that several threads opened the packs?
+    pub(crate) fn had_many(&self) -> bool {
+        self.asked.load(Ordering::Relaxed) >= MANY
+    }
+
+    /// Gives back what somebody has looked at. All of it can still be read.
+    pub(crate) fn leave(&self) {
+        let opened = self.opened.get().and_then(Option::as_ref);
+        let packs = opened.into_iter().flat_map(|opened| &opened.packs);
+        for pack in packs.filter_map(|(_, pack)| pack.get()?.as_ref()) {
+            leave(&pack.index);
+            leave(&pack.objects);
+        }
     }
 
     /// Puts the text that a file has on the disk into `text`. Nothing when only the file itself says for sure what it
@@ -205,11 +244,13 @@ impl Pack {
             let packed = &packed[..packed.len().min(2 * size + 64)];
             let Some(base) = base else {
                 text.clear();
+                make_room(text, size);
                 text.resize(size, 0);
                 unpack(packed, text).then_some(())?;
                 break;
             };
             let end = changes.len();
+            make_room(&mut changes, size);
             changes.resize(end + size, 0);
             unpack(packed, &mut changes[end..]).then_some(())?;
             ends.push(end);
@@ -244,6 +285,21 @@ fn long(bytes: &[u8], at: usize) -> Option<usize> {
     usize::try_from(u32::from_be_bytes(*bytes)).ok()
 }
 
+/// Up to here a block that somebody gives back stays in the process for the next one of its size.
+const KEPT: usize = 32 * 1024;
+
+/// Makes room for so many more bytes, in a block of one of a few sizes. The texts have every length there is, and otherwise
+/// each thread would soon have a block of nearly every size.
+fn make_room(bytes: &mut Vec<u8>, more: usize) {
+    let size = bytes.len() + more;
+    let size = if size <= KEPT {
+        size.next_power_of_two()
+    } else {
+        size
+    };
+    bytes.reserve(size - bytes.len());
+}
+
 /// Puts a text together: some parts are copied out of another one, and the others stand in the changes themselves.
 fn changed(text: &[u8], mut changes: &[u8], new: &mut Vec<u8>) -> Option<()> {
     if size(&mut changes)? != text.len() {
@@ -251,7 +307,7 @@ fn changed(text: &[u8], mut changes: &[u8], new: &mut Vec<u8>) -> Option<()> {
     }
     let size = size(&mut changes).filter(|size| *size <= MOST)?;
     new.clear();
-    new.reserve(size);
+    make_room(new, size);
     while let Some(&sign) = changes.split_off_first() {
         let part = if sign & 0x80 == 0 {
             changes.split_off(..usize::from(sign))?
@@ -334,7 +390,7 @@ mod tests {
     }
 
     fn packed_in(context: &Context) -> Vec<String> {
-        let listed = files::list(context, &[], false).unwrap();
+        let listed = files::list(context, &[], false, None).unwrap();
         let Some(packs) = listed.packs else {
             return Vec::new();
         };
@@ -520,6 +576,22 @@ mod tests {
         assert_eq!(packed(&project), ["a.crlf", "a.ts"]);
     }
 
+    #[test]
+    fn room_for_texts_of_every_length() {
+        let mut sizes = std::collections::BTreeSet::new();
+        for size in 1..=KEPT {
+            let mut bytes = Vec::new();
+            make_room(&mut bytes, size);
+            assert!(bytes.capacity() >= size);
+            sizes.insert(bytes.capacity());
+        }
+        assert!(sizes.len() <= 16, "{sizes:?}");
+        // For a larger one, and for more behind what is there.
+        let mut bytes = vec![7; 3];
+        make_room(&mut bytes, KEPT);
+        assert!(bytes.capacity() >= KEPT + 3 && bytes == [7; 3]);
+    }
+
     /// On Windows Git mostly writes another end of a line than it keeps, and people write what they want.
     #[test]
     fn ends_of_lines() {
@@ -658,7 +730,10 @@ mod tests {
                 .unwrap()
         };
         let context = project.context();
-        let packs = files::list(&context, &[], false).unwrap().packs.unwrap();
+        let packs = files::list(&context, &[], false, None)
+            .unwrap()
+            .packs
+            .unwrap();
         let read = |name: &str| {
             let (path, mut text) = (ProjectPath::of_disk(name), Vec::new());
             let found = packs.read(&path, &mut text);

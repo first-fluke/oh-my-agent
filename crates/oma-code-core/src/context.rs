@@ -1,5 +1,6 @@
 //! What an engine works with while it answers one question.
 
+use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread;
 use std::time::{Duration, SystemTime};
 
 use crate::files::{self, Listed};
@@ -17,6 +19,7 @@ use crate::limits::Bounds;
 use crate::named::{self, Index};
 use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
+use crate::threads::parallel_with;
 use crate::{
     Answer, Found, Language, Limits, Line, MemoryStatus, Open, Position, ProjectPath, Reason,
     Refusal, Root, SourceText, Started, Why, Word, parallel,
@@ -137,8 +140,9 @@ impl Texts {
 
     fn read(&self, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.kept.get(path, || {
-            let bytes = self.bytes(root, path, Vec::new())?;
-            Ok(Arc::new(SourceText::from_bytes(bytes)))
+            let mut text = SourceText::from_bytes(self.bytes(root, path, Vec::new())?);
+            text.shrink();
+            Ok(Arc::new(text))
         })
     }
 
@@ -148,13 +152,12 @@ impl Texts {
 
     /// The bytes of a file, in memory that can be there already.
     fn bytes(&self, root: &Root, path: &ProjectPath, mut room: Vec<u8>) -> Result<Vec<u8>, Unread> {
-        let file = root.absolute(path);
         let packs = self.packs();
         let found = packs.and_then(|packs| packs.read(path, &mut room));
         if found.is_some() {
             return Ok(room);
         }
-        from_disk(&file, path.as_str(), room).map_err(|refusal| Unread {
+        from_disk(&root.absolute(path), path.as_str(), room).map_err(|refusal| Unread {
             path: path.clone(),
             reason: refusal.reason,
             message: refusal.message,
@@ -456,7 +459,7 @@ impl Context {
         {
             return Ok(found);
         }
-        self.of_list(|path| names.contains(&path.name()))
+        self.files_that(|path| path.is_called(names))
     }
 
     /// Those of [`unignored_files`](Self::unignored_files) that lie in this folder. Nobody looks into others for that, as long
@@ -471,7 +474,7 @@ impl Context {
         {
             return Ok(found);
         }
-        self.of_list(|path| path.is_within(folder))
+        self.files_that(|path| path.is_within(folder))
     }
 
     /// Is this one of [`unignored_files`](Self::unignored_files)? Nobody makes the list only for that.
@@ -492,7 +495,11 @@ impl Context {
         self.listed.get().is_some()
     }
 
-    fn of_list(&self, is_it: impl Fn(&ProjectPath) -> bool) -> Answer<Vec<ProjectPath>> {
+    /// Those of [`unignored_files`](Self::unignored_files) for which this holds.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn files_that(&self, is_it: impl Fn(&ProjectPath) -> bool) -> Answer<Vec<ProjectPath>> {
         let listed = self.listed()?;
         let files = listed.files.iter().filter(|path| is_it(path));
         Ok(Found::new(files.cloned().collect(), listed.open.clone()))
@@ -512,8 +519,13 @@ impl Context {
     }
 
     pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
+        self.listed_for(None)
+    }
+
+    /// The same for somebody who reads all files of a language `next`.
+    fn listed_for(&self, next: Option<Language>) -> Result<&Listed, Refusal> {
         let listed = self.listed.get_or_init(|| {
-            let mut listed = files::list(self, &[], false)?;
+            let mut listed = files::list(self, &[], false, next)?;
             if let Some(packs) = listed.packs.take() {
                 let _ = self.texts.packs.set(packs);
             }
@@ -542,7 +554,7 @@ impl Context {
 
     /// See [`files::list`].
     pub(crate) fn list(&self, within: &[ProjectPath], everything: bool) -> Result<Listed, Refusal> {
-        let mut listed = files::list(self, within, everything)?;
+        let mut listed = files::list(self, within, everything, None)?;
         if let Some(packs) = listed.packs.take() {
             // Hardly any question has two of these, and what the first one says stays right.
             let _ = self.texts.packs_of_part.set(packs);
@@ -564,7 +576,7 @@ impl Context {
         language: Language,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
     ) -> Answer<Vec<(ProjectPath, T)>> {
-        let listed = self.listed()?;
+        let listed = self.listed_for(Some(language))?;
         let ignored = match language {
             Language::TypeScript => self.ignored()?,
             // No other language reads what Git ignores.
@@ -572,12 +584,23 @@ impl Context {
         };
         let [mut files, more] = [&listed.files, ignored].map(|files| {
             let files = files.iter();
-            let files = files.filter(|path| Language::of(path) == Some(language));
-            files.cloned().collect::<Vec<_>>()
+            let files = files.filter(|path| language.has(path));
+            files.collect::<Vec<_>>()
         });
         files::add(&mut files, more);
         let files = Found::new(files, listed.open.clone());
         files.and_then(|files| self.scan_files(files, look, |_| true))
+    }
+
+    /// Nobody goes through all files any more for this question. When a process ends, the system takes back every page of a file
+    /// that somebody has looked at, and after a large project everybody waits for that. So it begins now.
+    pub fn has_seen_all(&self) {
+        let texts = self.texts.clone();
+        if cfg!(windows) && self.ends_with_question() && texts.packs().is_some_and(Packs::had_many)
+        {
+            // Without another thread it only takes longer.
+            let _ = thread::Builder::new().spawn(move || texts.packs().map(Packs::leave));
+        }
     }
 
     /// Like [`scan`](Self::scan), in the order of `files`. Every result of `look` is returned, but only
@@ -588,18 +611,21 @@ impl Context {
     /// The question is over.
     pub fn scan_files<T: Send>(
         &self,
-        files: Vec<ProjectPath>,
+        files: Vec<impl Borrow<ProjectPath> + Sync>,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
         keeps: impl Fn(&T) -> bool + Sync,
     ) -> Answer<Vec<(ProjectPath, T)>> {
-        let seen = self.inspect_files(&files, look, keeps)?;
+        // Most files have nothing. A list of these would take more memory than what is found in the others.
+        let seen = self.pass(&files, look, keeps, |path, seen| match seen {
+            Ok(what) => what.map(|what| Ok((path.clone(), what))),
+            // It was listed a moment ago and is gone now.
+            Err(unread) if unread.reason == Reason::NoSuchFile => None,
+            Err(unread) => Some(Err(unread)),
+        })?;
         let (mut found, mut open) = (Vec::new(), Vec::new());
-        for (path, seen) in files.into_iter().zip(seen) {
+        for seen in seen {
             match seen {
-                Ok(Some(what)) => found.push((path, what)),
-                Ok(None) => {}
-                // It was listed a moment ago and is gone now.
-                Err(unread) if unread.reason == Reason::NoSuchFile => {}
+                Ok(what) => found.push(what),
                 Err(unread) => open.push(unread.into()),
             }
         }
@@ -616,19 +642,24 @@ impl Context {
         files: &[ProjectPath],
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
     ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
-        self.inspect_files(files, look, |_| true)
+        self.pass(files, look, |_| true, |_, seen| Some(seen))
     }
 
-    fn inspect_files<T: Send>(
+    /// One pass over files. `take` gets what [`look_at`](Self::look_at) has for each of them, and says what stays of it.
+    fn pass<T, R: Send>(
         &self,
-        files: &[ProjectPath],
+        files: &[impl Borrow<ProjectPath> + Sync],
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
         keeps: impl Fn(&T) -> bool + Sync,
-    ) -> Result<Vec<Result<Option<T>, Unread>>, Refusal> {
+        take: impl Fn(&ProjectPath, Result<Option<T>, Unread>) -> Option<R> + Sync,
+    ) -> Result<Vec<R>, Refusal> {
         self.texts.expect(files.len());
-        let seen = crate::threads::parallel_with(files, |room, _, path| {
-            self.check()
-                .map(|()| self.look_at(path, &look, &keeps, room))
+        let seen = parallel_with(files, |room, path| {
+            let path = path.borrow();
+            match self.check() {
+                Ok(()) => take(path, self.look_at(path, &look, &keeps, room)).map(Ok),
+                Err(refusal) => Some(Err(refusal)),
+            }
         });
         seen.into_iter().collect()
     }
@@ -648,9 +679,9 @@ impl Context {
         let mut text = SourceText::from_bytes(bytes);
         let found = look(path, &text);
         if !found.as_ref().is_some_and(keeps) {
-            // Do not hold on to an unusually large file for the rest of the pass.
+            // Do not hold on to an unusually large file for the rest of the pass. Every thread would have one at the end.
             let bytes = text.into_bytes();
-            if bytes.capacity() <= 256 * 1024 {
+            if bytes.capacity() <= 64 * 1024 {
                 *room = bytes;
             }
             // A concurrent read may already have saved another version of this file.
@@ -759,6 +790,11 @@ impl Context {
             }
         }
         self.programs.wait();
+        if self.ends_with_question.load(Ordering::Relaxed) {
+            // To give back every path and every text one by one takes long after a large project, and the system does not
+            // need that.
+            std::mem::forget((self.texts, self.listed, self.ignored, self.index));
+        }
     }
 }
 
@@ -780,7 +816,7 @@ impl fmt::Debug for Later {
     }
 }
 
-fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal> {
+fn from_disk(file: &Path, name: &str, mut room: Vec<u8>) -> Result<Vec<u8>, Refusal> {
     let failed = |error: std::io::Error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => {
             Refusal::new(Reason::NoSuchFile, format!("there is no {name}"))
@@ -788,6 +824,9 @@ fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal>
         _ => Refusal::new(Reason::Unreadable, format!("cannot read {name}: {error}")),
     };
     let mut file = File::open(file).map_err(failed)?;
+    if read_small(&mut file, &mut room).map_err(failed)? {
+        return Ok(room);
+    }
     let size = file.metadata().map_err(failed)?.len();
     if size > LARGEST_FILE {
         let megabytes = size / 1024 / 1024;
@@ -797,14 +836,30 @@ fn from_disk(file: &Path, name: &str, room: Vec<u8>) -> Result<Vec<u8>, Refusal>
     read_all(&mut file, size, room).map_err(failed)
 }
 
-/// Reads to the end. The size is only what is expected, because somebody can write just now.
+/// Most files with code have less.
+const SMALL: usize = 16 * 1024;
+
+/// Whoever brings room from another file reads many of them, and to ask the system for the size of each would take longer than
+/// to read it. This reads so much of a file as a small one has, and says whether that is all. Without room it reads nothing.
+fn read_small(file: &mut impl Read, room: &mut Vec<u8>) -> std::io::Result<bool> {
+    room.clear();
+    if room.capacity() == 0 {
+        return Ok(false);
+    }
+    room.reserve(SMALL);
+    file.take(SMALL as u64).read_to_end(room)?;
+    Ok(room.len() < SMALL)
+}
+
+/// Reads to the end, behind what is there already. The size of all of it is only what is expected, because somebody can write
+/// just now.
 fn read_all(file: &mut impl Read, size: u64, mut bytes: Vec<u8>) -> std::io::Result<Vec<u8>> {
-    let size = usize::try_from(size).unwrap_or_default();
+    let (begin, size) = (bytes.len(), usize::try_from(size).unwrap_or_default());
     // With room for one byte more the end shows at once, without another call of the system.
-    bytes.resize(size + 1, 0);
-    let length = file.read(&mut bytes);
-    bytes.truncate(*length.as_ref().unwrap_or(&0));
-    if !length.is_ok_and(|length| length == size) {
+    bytes.resize(size.max(begin) + 1, 0);
+    let length = file.read(&mut bytes[begin..]);
+    bytes.truncate(begin + *length.as_ref().unwrap_or(&0));
+    if !length.is_ok_and(|length| begin + length == size) {
         // An error that lasts comes again.
         file.read_to_end(&mut bytes)?;
     }
@@ -920,9 +975,28 @@ mod tests {
             let expected = expected as u64;
             assert_eq!(read_all(&mut { text }, expected, Vec::new()).unwrap(), text);
             let mut parts = text[..4].chain(&text[4..]);
-            assert_eq!(read_all(&mut parts, expected, vec![7; 9]).unwrap(), text);
+            assert_eq!(read_all(&mut parts, expected, Vec::new()).unwrap(), text);
+            let begin = text[..4].to_vec();
+            assert_eq!(read_all(&mut &text[4..], expected, begin).unwrap(), text);
         }
-        assert_eq!(read_all(&mut std::io::empty(), 0, vec![7; 9]).unwrap(), b"");
+        assert_eq!(read_all(&mut std::io::empty(), 0, Vec::new()).unwrap(), b"");
+    }
+
+    #[test]
+    fn a_file_in_the_room_of_another_one() {
+        for size in [0, 5, SMALL - 1, SMALL, SMALL + 1, 3 * SMALL] {
+            let text = vec![b'a'; size];
+            for mut room in [Vec::new(), vec![7; 9], vec![7; 2 * SMALL]] {
+                let has_room = !room.is_empty();
+                let mut file = text.as_slice();
+                let is_all = read_small(&mut file, &mut room).unwrap();
+                assert_eq!(is_all, has_room && size < SMALL);
+                if !is_all {
+                    room = read_all(&mut file, size as u64, room).unwrap();
+                }
+                assert_eq!(room, text);
+            }
+        }
     }
 
     #[test]

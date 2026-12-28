@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, Index, ProjectPath, Refusal};
 
-use crate::files::{ENDINGS, Folders, Module, PACKAGE, Tree, inside, is_code, items, joined};
+use crate::files::{
+    ENDINGS, Folders, Module, PACKAGE, Tree, follow, inside, is_code, items, joined,
+};
 
 pub struct Near<'c> {
     context: &'c Context,
@@ -107,15 +109,7 @@ impl<'c> Near<'c> {
 
     /// Where the search for `a.b` in this folder ends, see [`Tree::end`](crate::files::Tree::end).
     pub fn end(&self, folder: &ProjectPath, parts: &[&str]) -> Result<Option<Module>, Refusal> {
-        let (mut path, mut end) = (folder.as_str().to_owned(), None);
-        for part in parts {
-            path = inside(&path, part);
-            end = self.module(&path)?;
-            if end != Some(Module::Folder) {
-                break;
-            }
-        }
-        Ok(end)
+        follow(folder, parts, |path| self.module(path))
     }
 
     /// What the list of all files would have at this path without an ending. The disk tells it, but not what Git ignores.

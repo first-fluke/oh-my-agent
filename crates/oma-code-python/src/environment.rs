@@ -11,12 +11,12 @@ use std::rc::Rc;
 use std::{env, fs, io};
 
 use oma_code_core::uri::to_path;
-use oma_code_core::{ProjectPath, Refusal, Root};
+use oma_code_core::{ProjectPath, Refusal, Root, parallel};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use toml::Table;
 
 use crate::around::Around;
-use crate::files::{Files, Module, module_at, tool};
+use crate::files::{Files, Module, PACKAGE, module_at, tool};
 use crate::missing::Missing;
 use crate::settings;
 use crate::setup::Step;
@@ -793,6 +793,14 @@ impl<'f> Environments<'f> {
         {
             return Ok(known.all.clone());
         }
+        // All of these are read below, or found missing. One after the other that would take longer than everything else here.
+        let around = settings.iter().map(ProjectPath::folder);
+        let around: BTreeSet<_> = around
+            .flat_map(|folder| PACKAGE.map(|name| folder.join(name)))
+            .flatten()
+            .collect();
+        let context = self.files.context;
+        parallel(&Vec::from_iter(around), |_, path| drop(context.read(path)));
         let mut packages = Vec::<Package>::new();
         for path in &*settings {
             let folder = path.folder();
@@ -851,11 +859,13 @@ pub fn layout(files: &Files, folder: &ProjectPath) -> Vec<ProjectPath> {
         return sources;
     }
     let source = folder.join("src").expect("a name is a path");
-    let is_module = ["__init__.py", "__init__.pyi"].iter().any(|name| {
-        let file = source.join(name).expect("a name is a path");
-        root.absolute(&file).is_file()
-    });
-    if is_folder(&source) && !is_module {
+    let is_module = || {
+        ["__init__.py", "__init__.pyi"].iter().any(|name| {
+            let file = source.join(name).expect("a name is a path");
+            root.absolute(&file).is_file()
+        })
+    };
+    if is_folder(&source) && !is_module() {
         vec![source]
     } else {
         vec![folder.clone()]

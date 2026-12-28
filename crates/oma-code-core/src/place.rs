@@ -82,6 +82,11 @@ impl ProjectPath {
         self.0.rsplit('/').next().unwrap_or_default()
     }
 
+    /// Is its last part one of these names?
+    pub fn is_called(&self, names: &[&str]) -> bool {
+        is_called(&self.0, names)
+    }
+
     /// The folder it lies in; the root for what lies at the top, and for the root itself.
     pub fn folder(&self) -> Self {
         Self(Arc::from(self.0.rsplit_once('/').map_or("", |(at, _)| at)))
@@ -89,8 +94,9 @@ impl ProjectPath {
 
     /// What follows the last dot of the name: `ts` of `cart.d.ts`, nothing for `.gitignore`.
     pub fn extension(&self) -> Option<&str> {
-        let (stem, extension) = self.name().rsplit_once('.')?;
-        (!stem.is_empty()).then_some(extension)
+        let (stem, extension) = self.0.rsplit_once('.')?;
+        let is_of_name = !extension.contains('/') && !stem.is_empty() && !stem.ends_with('/');
+        is_of_name.then_some(extension)
     }
 
     /// Is this the folder, or does it lie somewhere below it?
@@ -129,6 +135,15 @@ impl ProjectPath {
             || begins(name)
             || marks.iter().any(|mark| name.contains(mark))
     }
+}
+
+/// Is the last part of a path one of these names? Whoever asks this for all files of a project has the answer much earlier than
+/// when he takes each path apart.
+pub(crate) fn is_called(path: &str, names: &[&str]) -> bool {
+    names.iter().any(|name| {
+        let folder = path.strip_suffix(name);
+        folder.is_some_and(|folder| folder.is_empty() || folder.ends_with('/'))
+    })
 }
 
 fn has_drive(path: &str) -> bool {
@@ -309,6 +324,19 @@ mod tests {
         assert_eq!(file.folder(), path("src"));
         assert_eq!(file.folder().folder(), ProjectPath::root());
         assert_eq!(path(".gitignore").extension(), None);
+        assert_eq!(path("a/.b").extension(), None);
+        assert_eq!(path("a.b/c").extension(), None);
+        let is_called = |text: &str| path(text).is_called(&["setup.py", "b.toml"]);
+        assert!(
+            ["setup.py", "a/setup.py", "a/b.toml"]
+                .into_iter()
+                .all(is_called)
+        );
+        assert!(
+            !["my_setup.py", "a/b", "setup.py/a", "a.toml"]
+                .into_iter()
+                .any(is_called)
+        );
         assert!(file.is_within(&path("src")));
         assert!(file.is_within(&ProjectPath::root()));
         assert!(!path("srcs/a.ts").is_within(&path("src")));

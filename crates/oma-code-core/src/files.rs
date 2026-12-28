@@ -6,12 +6,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::attributes::ATTRIBUTES;
-use crate::git::{Id, Paths, Repository, Tracked};
+use crate::git::{Blob, Id, Paths, Repository, Tracked};
 use crate::gitignore::Gitignore;
 use crate::packs::Packs;
 use crate::system::{COUNTS_ENTRIES, Kind, State, There, exact_disk, inside, there};
-use crate::threads::{both, parallel, parallel_from};
-use crate::{Context, Found, Open, ProjectPath, Refusal, Why};
+use crate::threads::{both, parallel_from, parallel_with};
+use crate::{Context, Found, Language, Open, ProjectPath, Refusal, Why};
 
 /// Where version control keeps its own data: no files of the project.
 const STORES: [&str; 4] = [".git", ".hg", ".jj", ".svn"];
@@ -92,10 +92,13 @@ impl Listed {
 ///
 /// Links are not followed. Left out are packages in `node_modules` that Git does not track, and other
 /// worktrees of the same repository, which have the same files once more.
+///
+/// Whoever wants the list to read all files of a language says so in `next`.
 pub(crate) fn list(
     context: &Context,
     within: &[ProjectPath],
     everything: bool,
+    next: Option<Language>,
 ) -> Result<Listed, Refusal> {
     let is_file = |path: &ProjectPath| context.root().absolute(path).is_file();
     if !within.is_empty() && within.iter().all(is_file) {
@@ -107,7 +110,7 @@ pub(crate) fn list(
             ..Listed::default()
         });
     }
-    Walk::new(context, everything).list(within)
+    Walk::new(context, everything).list(within, next)
 }
 
 /// What Git ignores in the whole project and a compiler reads all the same, see [`speaks_for_the_project`].
@@ -134,7 +137,7 @@ fn sort<T: Ord>(files: &mut Vec<T>) {
 }
 
 /// Puts a few more files where they belong in a sorted list. To sort a long one again would compare all of its paths.
-pub(crate) fn add(files: &mut Vec<ProjectPath>, mut more: Vec<ProjectPath>) {
+pub(crate) fn add<T: Ord>(files: &mut Vec<T>, mut more: Vec<T>) {
     sort(&mut more);
     more.retain(|path| files.binary_search(path).is_err());
     if more.is_empty() {
@@ -373,7 +376,7 @@ impl<'a> Walk<'a> {
         repository?.tracked(inside)
     }
 
-    fn list(mut self, within: &[ProjectPath]) -> Result<Listed, Refusal> {
+    fn list(mut self, within: &[ProjectPath], next: Option<Language>) -> Result<Listed, Refusal> {
         self.keep_folders = within.is_empty() && !self.everything;
         let whole = [ProjectPath::root()];
         let within = if within.is_empty() { &whole } else { within };
@@ -399,22 +402,33 @@ impl<'a> Walk<'a> {
             repositories,
             mut attributes,
         } = seen?;
-        let mut tracked = self.tracked.take();
-        let texts = self.put_together(way, tracked.as_mut(), &starts, &mut all, &mut more);
-        if let Some(repository) = self.repository.take().filter(|_| !self.everything) {
-            match &tracked {
-                Some(tracked) if !tracked.blobs.is_empty() => {
-                    let is_sure =
-                        self.finds_attributes(tracked, within, &all.closed, &mut attributes);
-                    all.packs = is_sure.then(|| {
-                        let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
-                        Packs::new(repository, top, prefix, texts, attributes)
-                    });
-                }
-                Some(_) => {}
-                None => all.open.push(self.without_index("")),
-            }
+        let is_tracked = self.repository.is_some() && !self.everything;
+        if is_tracked && self.tracked.is_none() {
+            all.open.push(self.without_index(""));
         }
+        let mut tracked = self.tracked.take().unwrap_or_default();
+        let repository = self.repository.take().filter(|_| !tracked.blobs.is_empty());
+        let packs = repository
+            .filter(|_| self.finds_attributes(&tracked, within, &all.closed, &mut attributes))
+            .map(|repository| {
+                let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
+                Packs::new(repository, top, prefix, attributes)
+            });
+        let Tracked { files, blobs, .. } = &mut tracked;
+        let files = &*files;
+        let mut texts = Vec::new();
+        let put = || texts = self.put_together(way, (files, blobs), &starts, &mut all, &mut more);
+        if let (Some(packs), Some(next)) = (&packs, next) {
+            // Nobody has to wait for them then.
+            let is_next = |file: &&str| {
+                let ending = file.rsplit_once('.').map(|(_, ending)| ending);
+                ending.is_some_and(|ending| next.extensions().contains(&ending))
+            };
+            both(|| packs.open_for(files.iter().filter(is_next).count()), put);
+        } else {
+            put();
+        }
+        all.packs = packs.map(|packs| packs.with(texts));
         for (at, repository) in repositories.iter().filter(|_| !self.everything) {
             match repository.tracked(None) {
                 Some(tracked) => {
@@ -423,14 +437,14 @@ impl<'a> Walk<'a> {
                 None => all.open.push(self.without_index(at)),
             }
         }
-        let more = parallel(&more, |_, path| {
+        let more = parallel_with(&more, |(): &mut (), path| {
             // It can be deleted. And where the system does not care about upper and lower case, the disk
             // can have another spelling than Git: then the walk has found the file under that one.
             let root = self.context.root();
             let path = root.locate(path.as_str()).ok()?;
             root.absolute(&path).is_file().then_some(path)
         });
-        add(&mut all.files, more.into_iter().flatten().collect());
+        add(&mut all.files, more);
         all.contents.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         all.open.sort_by(|one, other| one.path.cmp(&other.path));
         Ok(all)
@@ -444,21 +458,19 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// Puts together what lies in the folders: what Git tracks, and of the others what no rule ignores. `missing` gets what
+    /// Puts together what lies in the folders: what Git `tracked`, and of the others what no rule ignores. `missing` gets what
     /// Git tracks behind one of these `starts` and the walk has not come by.
     ///
     /// For files that are still in the state that Git knows this gives back which texts they have, and their size.
     fn put_together(
         &self,
         way: Way,
-        tracked: Option<&mut Tracked>,
+        (files, blobs): (&Paths, &mut [(u32, Blob)]),
         starts: &[String],
         all: &mut Listed,
         missing: &mut Vec<ProjectPath>,
     ) -> Vec<(ProjectPath, Id, u32)> {
         let is_asked = |file: &&str| starts.iter().any(|start| file.starts_with(start));
-        let mut nothing = Tracked::default();
-        let Tracked { files, blobs, .. } = tracked.unwrap_or(&mut nothing);
         let mut next = files.find(|file| *file < *self.prefix);
         // Those of unchanged files come to the front, each with the number that its file has among all. They get a list of
         // their own when what the walk has seen is gone, because this is where most memory is needed.
@@ -958,7 +970,7 @@ mod tests {
     }
 
     fn list_in(context: &Context) -> Vec<String> {
-        let listed = list(context, &[], false).unwrap();
+        let listed = list(context, &[], false, None).unwrap();
         assert_eq!(listed.open, []);
         names(&listed.files)
     }
@@ -1186,7 +1198,10 @@ mod tests {
         let context = project.context();
         let mut slow = Walk::new(&context, false);
         slow.disk = None;
-        let (slow, quick) = (slow.list(&[]).unwrap(), list(&context, &[], false).unwrap());
+        let (slow, quick) = (
+            slow.list(&[], None).unwrap(),
+            list(&context, &[], false, None).unwrap(),
+        );
         assert_eq!(names(&quick.files), names(&slow.files));
         let ignored = |listed: &Listed| names(&ignored(&context, listed).unwrap());
         assert_eq!(ignored(&quick), ignored(&slow));
@@ -1326,8 +1341,6 @@ mod tests {
 
     #[test]
     fn an_untracked_file_moves_the_numbers_of_unchanged_files() {
-        use crate::git::Blob;
-
         let project = Project::new(&[]);
         let context = project.context();
         let walk = Walk::new(&context, false);
@@ -1337,20 +1350,17 @@ mod tests {
             number: 0,
             size: 4,
         };
-        let mut tracked = Tracked {
-            files: ["b", "c"].into_iter().collect(),
-            blobs: vec![
-                (0, Blob { id: [1; 20], state }),
-                (1, Blob { id: [2; 20], state }),
-            ],
-            ..Tracked::default()
-        };
+        let tracked: Paths = ["b", "c"].into_iter().collect();
+        let mut blobs = [
+            (0, Blob { id: [1; 20], state }),
+            (1, Blob { id: [2; 20], state }),
+        ];
         let mut way = Way::default();
         let files = ["a", "b", "c"].map(|name| (name.to_owned(), Some(state)));
         way.add(String::new(), None, files.into());
         let texts = walk.put_together(
             way,
-            Some(&mut tracked),
+            (&tracked, &mut blobs),
             &[String::new()],
             &mut Listed::default(),
             &mut Vec::new(),
@@ -1367,7 +1377,7 @@ mod tests {
     #[test]
     fn an_index_that_nobody_can_read() {
         let project = Project::new(&[("a.ts", ""), (".git/HEAD", ""), (".git/index", "DIRC")]);
-        let listed = list(&project.context(), &[], false).unwrap();
+        let listed = list(&project.context(), &[], false, None).unwrap();
         assert_eq!(names(&listed.files), ["a.ts"]);
         assert_eq!(listed.open.len(), 1);
     }
@@ -1437,7 +1447,7 @@ mod tests {
         // Entering sub through its parent starts new rules. Starting in sub/src also sees the outer *.out rule.
         let mut within = [ProjectPath::root(), ProjectPath::of_disk("sub/src")];
         for _ in 0..2 {
-            let listed = list(&project.context(), &within, false).unwrap();
+            let listed = list(&project.context(), &within, false, None).unwrap();
             assert_eq!(names(&listed.files), expected);
             within.reverse();
         }
@@ -1467,7 +1477,7 @@ mod tests {
         // Nobody has to look into these for the rest.
         let own = [".gitignore", ".nuxt/types/tracked.d.ts", "a.d.ts"];
         assert_eq!(list_in(&context), own);
-        let mut closed = list(&context, &[], false).unwrap().closed;
+        let mut closed = list(&context, &[], false, None).unwrap().closed;
         closed.sort();
         assert_eq!(closed, [".nuxt", ".venv"]);
         let Ok(Found::Complete(files)) = context.files() else {
@@ -1497,7 +1507,7 @@ mod tests {
                 .iter()
                 .map(|path| ProjectPath::of_disk(path))
                 .collect();
-            names(&list(&context, &paths, everything).unwrap().files)
+            names(&list(&context, &paths, everything, None).unwrap().files)
         };
         assert_eq!(within(&["src"], false), ["src/a.ts", "src/deep/b.ts"]);
         assert_eq!(within(&["src/deep", "src/a.out", "src"], false).len(), 3);
@@ -1521,7 +1531,7 @@ mod tests {
         symlink(".", root.join("again")).unwrap();
         let allow = |mode| std::fs::Permissions::from_mode(mode);
         std::fs::set_permissions(root.join("closed"), allow(0)).unwrap();
-        let listed = list(&project.context(), &[], false).unwrap();
+        let listed = list(&project.context(), &[], false, None).unwrap();
         std::fs::set_permissions(root.join("closed"), allow(0o700)).unwrap();
         // Only the disk knows where the links lead to.
         assert_eq!(listed.names_in(&ProjectPath::root()), None);

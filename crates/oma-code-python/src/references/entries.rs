@@ -90,8 +90,10 @@ pub fn uses(
         let entries = has_name.then(|| entries(path, text, is_file));
         entries.filter(|entries| is_file || !entries.is_empty())
     };
-    let mut all = files.all()?;
-    all.retain(|path| PACKAGE.contains(&path.name()) || is_file && PYTEST.contains(&path.name()));
+    let all = match is_file {
+        true => files.all_that(|path| path.is_called(&PACKAGE) || path.is_called(&PYTEST))?,
+        false => files.settings()?.to_vec(),
+    };
     let found = match files.context.scan_files(all, look, |_| true)? {
         Found::Complete(found) => found.into_items(),
         Found::Incomplete(some) => {

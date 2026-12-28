@@ -33,6 +33,12 @@ impl Language {
             .find(|language| language.extensions().contains(&extension))
     }
 
+    /// Is this a file of this language? For all files of a project that takes less time than to ask for the language of each.
+    pub fn has(self, path: &ProjectPath) -> bool {
+        let extension = path.extension();
+        extension.is_some_and(|extension| self.extensions().contains(&extension))
+    }
+
     /// The language whose compiler checks a file. These are its sources, and for Dart the two files beside
     /// them that set up a package. For all other questions those two are no Dart.
     pub fn checking(path: &ProjectPath) -> Option<Self> {
