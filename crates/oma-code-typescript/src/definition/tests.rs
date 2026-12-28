@@ -182,6 +182,11 @@ fn everywhere_in_a_list_that_is_spread() {
 }
 
 #[test]
+fn everywhere_together_with_values_of_other_types() {
+    check(include_str!("../../traps/together.txt"));
+}
+
+#[test]
 fn everywhere_with_a_type_that_grows() {
     check(include_str!("../../traps/switched.txt"));
     each_alone(include_str!("../../traps/switched.txt"));

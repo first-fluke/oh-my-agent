@@ -612,6 +612,7 @@ fn types_without_a_name() {
     check(include_str!("../../traps/nameless.txt"), Level::Library, 5);
     check(include_str!("../../traps/in-place.txt"), Level::Library, 5);
     check(include_str!("../../traps/spread.txt"), Level::Library, 5);
+    check(include_str!("../../traps/together.txt"), Level::Library, 5);
 }
 
 /// A key leads to each member that it can mean, but not to one that somebody writes out. Where a type takes over each member of
