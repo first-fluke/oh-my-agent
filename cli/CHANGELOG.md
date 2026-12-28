@@ -1,5 +1,17 @@
 # Changelog
 
+## [29.20.9](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.8...cli-v29.20.9) (2026-12-28)
+
+
+### Bug Fixes
+
+* **code:** follow TypeScript re-exports to generated files found later ([#1920](https://github.com/first-fluke/oh-my-agent/issues/1920)) ([73c4bdc](https://github.com/first-fluke/oh-my-agent/commit/73c4bdca1adeed3f9f7075a0510d59cadd47e2b9))
+
+
+### Performance
+
+* **code:** resolve TypeScript alias targets in batches ([#1917](https://github.com/first-fluke/oh-my-agent/issues/1917)) ([f1136e9](https://github.com/first-fluke/oh-my-agent/commit/f1136e91f314dace9fa5c43b38b33477c6a617e6))
+
 ## [29.20.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.7...cli-v29.20.8) (2026-12-28)
 
 
