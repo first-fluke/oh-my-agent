@@ -1,0 +1,41 @@
+=== package.json
+{ "name": "unions", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; tax?: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export interface Ticket { total: number; id?: string; } // is:Ticket/total
+/** What stands in `next` fits only the last two, though it could be a twig itself. */
+export interface Twig { total?: number; next?: string; } // is:Twig/total
+export interface Bud { next: Order; }
+export interface Bloom { next: Order; wide?: boolean; }
+/** Only what stands in it says which side has to fit the other. */
+export interface Taker<T> { take: (one: T) => void; }
+export declare function show(cart: Cart): void;
+export declare function either(one: Cart | Order): void;
+export declare function asked<T>(one: T, by: (one: T) => void, to: (one: T) => void): void;
+export declare function every<T>(one: T, ...all: ((one: T) => void)[]): void;
+export declare function nest<T>(one: T, by: (one: T) => void, to: (one: { next: T; }) => void): void;
+export declare function checked<T>(one: T, by: (one: T) => void): T;
+export declare function held<T>(one: T): T;
+export declare function handed<T>(one: T, by: (one: T) => void): (next: T) => void;
+export declare function taker<T>(one: T, by: (one: T) => void): Taker<T>;
+export declare function twins<T>(one: T, two: T, by: (one: T) => void): void;
+=== src/main.ts
+import { asked, checked, either, every, handed, held, nest, show, taker, twins, type Bloom, type Bud, type Cart, type Order, type Taker, type Ticket, type Twig } from "./cart";
+/** What has to be a cart fits a union that has one, whatever else stands there. */
+asked({ total: 1 }, show, either); // more:Cart/total other:Order/total
+asked({ total: 1 }, either, show); // more:Cart/total other:Order/total
+twins(checked(held({ total: 1 }), either), null! as Cart, show); // more:Cart/total other:Order/total
+/** For this one the compiler proposes the `total` of both. */
+twins(checked({ total: 1 }, either), null! as Cart, show); // more:Cart/total other:Order/total
+/** The first union is settled, and the second one has no cart. */
+every({ total: 1 }, show, either, (one: Order | Ticket) => {}); // more:Cart/total open:Order/total open:Ticket/total
+/** The object lacks something for the part that is a cart. */
+asked({ total: 1 }, show, (one: (Cart & { paid: boolean; }) | Order | Ticket) => {}); // more:Cart/total open:Order/total open:Ticket/total
+nest({ total: 1 }, (one: Twig) => {}, (one: Twig | Bud | Bloom) => {}); // more:Twig/total open:Order/total
+/** Here each part can have to fit what is made from the object. */
+export const next: (next: Cart | Order) => void = handed({ total: 1 }, show); // more:Cart/total open:Order/total
+export const told: Taker<Cart | Order> = taker({ total: 1 }, show); // more:Cart/total open:Order/total
+twins(checked({ total: 1 }, show), null! as Cart | Order, show); // more:Cart/total open:Order/total

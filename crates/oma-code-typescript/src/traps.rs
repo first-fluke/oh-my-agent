@@ -583,6 +583,14 @@ fn references_beside_a_function() {
     renamed(include_str!("../traps/beside.txt"));
 }
 
+/// `Cart | Order` asks nothing more of an object that has to be a cart anyway.
+#[test]
+fn references_beside_a_union() {
+    check(include_str!("../traps/unions.txt"), false);
+    each_alone(include_str!("../traps/unions.txt"));
+    renamed(include_str!("../traps/unions.txt"));
+}
+
 /// Somebody is still writing these objects. They have no `name` yet, and so they fit nothing.
 #[test]
 fn references_in_objects_that_are_not_ready() {
@@ -610,6 +618,32 @@ export const give: () => Cart | undefined = giver({ total: 1 }); // more:Cart/to
 fn references_beside_other_objects() {
     check(include_str!("../traps/objects.txt"), false);
     renamed_together(include_str!("../traps/objects.txt"));
+    // `twins` says that both objects are carts. That settles `Cart | Order`, but not `Order | Ticket`.
+    check(
+        r#"=== tsconfig.json
+{ "compilerOptions": { "strict": true, "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; tax?: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export interface Ticket { total: number; id?: string; } // is:Ticket/total
+export declare function checked<T>(one: T, by: (one: T) => void): T;
+export declare function twins<T>(one: T, two: T, by: (one: T) => void): void;
+=== src/main.ts
+import { checked, twins, type Cart, type Order, type Ticket } from "./cart";
+twins(
+  { total: 1 }, // more:Cart/total open:Order/total open:Ticket/total
+  checked(
+    checked(
+      { total: 2 }, // more:Cart/total open:Order/total open:Ticket/total
+      (one: Cart | Order) => {},
+    ),
+    (one: Order | Ticket) => {},
+  ),
+  (one: Cart) => {},
+);
+"#,
+        false,
+    );
 }
 
 /// Nobody goes through all types of such a call, and what the last one asks is not known then. Calls inside of calls cost no

@@ -473,7 +473,7 @@ open when the compiler can take the object all the same:
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too
 - another form of the function takes something at this place, too, or the function takes other types beside this one, as
-  in `Cart | object`
+  in `Cart | object`, and nothing else in the expression asks for one of them
 
 An object that has its type before it comes to such a call is not named: in `const cart = { total: 1 }; show(cart);` the
 key declares a property of its own, and TypeScript's own search leaves it out, too.

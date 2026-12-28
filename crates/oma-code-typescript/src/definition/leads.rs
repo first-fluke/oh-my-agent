@@ -223,6 +223,7 @@ impl<'l> Lead<'l> {
         found.retain(|declared| !declared.is_empty());
         let is_made = found.is_empty() || !beside.is_empty();
         let mut is_settled = expected.is_none() || !is_made && found.len() == 1;
+        let mut needless = Vec::new();
         if is_made {
             // `freeze({ total: 1 })`: the type can be made from the object itself. Then what the object has to fit says what
             // the key means.
@@ -235,6 +236,10 @@ impl<'l> Lead<'l> {
                 unseen = unseen.max(fit.unseen);
                 let declared = &mut fit.property.declarations;
                 declared.retain(|one| !is_beside(one));
+                if fit.is_needless {
+                    needless.append(declared);
+                    continue;
+                }
                 if !declared.is_empty() && !found.contains(declared) {
                     found.push(declared.clone());
                 }
@@ -284,7 +289,8 @@ impl<'l> Lead<'l> {
                 let mut proposed = proposed.declarations;
                 proposed.retain(|one| !is_beside(one));
                 if is_made {
-                    proposed.retain(|one| !meaning.declared.contains(one));
+                    proposed
+                        .retain(|one| !meaning.declared.contains(one) && !needless.contains(one));
                     if !proposed.is_empty() && !self.checker.is_next(self.file, object)? {
                         meaning.is_mixed |= !meaning.declared.is_empty();
                         meaning.declared.extend(proposed);

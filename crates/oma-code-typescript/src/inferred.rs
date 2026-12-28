@@ -63,6 +63,10 @@ pub struct Fit {
     pub is_certain: bool,
     /// `Pick<Gone, "total">` asks for a property that something else declares, and nobody sees what.
     pub unseen: Option<Unseen>,
+    /// The type of the object, and a union of which it fits several parts. One of them is enough.
+    among: Option<[Type; 2]>,
+    /// Does only such a union ask for it, and is another part of that settled?
+    pub is_needless: bool,
 }
 
 /// Everything that a key has to fit.
@@ -220,7 +224,37 @@ impl Checker<'_> {
         for fit in found.iter_mut().flatten().flatten() {
             fit.is_certain &= !has_spread;
         }
+        self.settle(&name_of(entry), &mut found)?;
         Ok(found)
+    }
+
+    /// `Cart | Order` asks nothing more of an object that has to be a cart anyway.
+    fn settle(&self, name: &str, found: &mut [Option<Vec<Fit>>]) -> Reply<()> {
+        let fits = || found.iter().flatten().flatten();
+        let certain = fits().filter(|fit| fit.is_certain);
+        let certain = certain.flat_map(|fit| fit.property.declarations.iter().cloned());
+        let certain: HashSet<_> = certain.collect();
+        let mut unions: HashSet<_> = fits().filter_map(|fit| fit.among.clone()).collect();
+        if certain.is_empty() || unions.is_empty() {
+            return Ok(());
+        }
+        for both in std::mem::take(&mut unions) {
+            let [object, union] = &both;
+            let is_enough = |part: &Type| {
+                let property = self.property(part, name)?;
+                let mut declared = property.iter().flat_map(|one| &one.declarations);
+                let is_meant = declared.any(|one| certain.contains(one));
+                Ok(is_meant && self.is_assignable(object, part)?)
+            };
+            if all(self.parts(union)?.iter().map(is_enough))?.contains(&true) {
+                unions.insert(both);
+            }
+        }
+        for fit in found.iter_mut().flatten().flatten() {
+            let among = fit.among.as_ref();
+            fit.is_needless |= among.is_some_and(|both| unions.contains(both));
+        }
+        Ok(())
     }
 
     /// What a call asks of this value, or a tag of its attributes. None when it takes everything, and is the only form of the
@@ -361,6 +395,7 @@ impl Checker<'_> {
                 let is_same = |known: &Fit| {
                     known.property.declarations == fit.property.declarations
                         && (known.is_certain, known.unseen) == (fit.is_certain, fit.unseen)
+                        && known.among == fit.among
                 };
                 if !found.iter().any(is_same) {
                     found.push(fit);
@@ -378,6 +413,8 @@ impl Checker<'_> {
             property,
             is_certain: false,
             unseen: Some(Unseen::Beyond),
+            among: None,
+            is_needless: false,
         }))
     }
 
@@ -509,6 +546,8 @@ impl Checker<'_> {
             property: theirs,
             is_certain,
             unseen,
+            among: ask.among.clone().map(|union| [made.clone(), union]),
+            is_needless: false,
         };
         Ok((fit, others))
     }

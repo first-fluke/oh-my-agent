@@ -1440,6 +1440,14 @@ interface Order { total: number; sent?: boolean; }
 declare function show(cart: Cart): void;
 declare function pick<T>(one: T, by: (one: T) => void, two: T | Order): void;
 pick({ ~total: 1 }, show, { total: 2, sent: true });
+##### a key that has to fit one type, and something beside it takes this one or another
+interface Cart { ^total: number; tax?: number; }
+interface Order { total: number; sent?: boolean; }
+declare function checked<T>(one: T, by: (one: T) => void): T;
+declare function twins<T>(one: T, two: T, by: (one: T) => void): void;
+declare function show(cart: Cart): void;
+declare const cart: Cart;
+twins(checked({ ~total: 1 }, (one: Cart | Order) => {}), cart, show);
 ##### a key beside one of which a function asks something
 searches all files
 loads the library

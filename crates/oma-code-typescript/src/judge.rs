@@ -1588,19 +1588,21 @@ impl<'q> Judge<'q> {
         let Some(fits) = fits.all else {
             return Ok(Verdict::Other);
         };
-        let mut is_ours = false;
+        let (mut is_ours, mut is_needless) = (false, false);
         for fit in &fits {
             if self.is_it(&fit.property)? {
                 if fit.is_certain {
                     return Ok(Verdict::Use);
                 }
-                is_ours = true;
+                is_needless |= fit.is_needless;
+                is_ours |= !fit.is_needless;
             }
         }
         if is_ours {
             return Ok(LOOSE);
         }
-        let unseen = fits.iter().filter_map(|fit| fit.unseen).max();
+        let needed = fits.iter().filter(|fit| !fit.is_needless);
+        let unseen = needed.filter_map(|fit| fit.unseen).max();
         // The compiler proposes what the function takes in this call, and there it knows what stands for a type parameter.
         let is_unsaid = unseen == Some(Unseen::Unsaid);
         if let Some(unseen) = unseen.filter(|_| !is_unsaid) {
@@ -1630,6 +1632,11 @@ impl<'q> Judge<'q> {
                 Some(verdict) if verdict != Verdict::Other => return Ok(verdict),
                 _ => {}
             }
+        }
+        if is_needless {
+            // The compiler can propose it all the same. For that it goes through the whole call again, and there can be a thousand
+            // objects in it.
+            return Ok(Verdict::Other);
         }
         let verdict = match self.checker.proposed(file, name)? {
             Proposed::By(proposed) if self.is_it(&proposed)? => {

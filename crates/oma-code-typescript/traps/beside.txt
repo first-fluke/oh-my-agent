@@ -279,7 +279,7 @@ pairs([cart, { total: 1 }]); // more:Order/total
 after(["one", cart, { total: 1 }]); // more:Order/total
 listed([cart, { total: 1 }]); // more:Cart/total
 /** With the first function alone nobody could say it. */
-asked(note, show, { total: 1, sent: true }); // more:Cart/total open:Sent/total
+asked(note, show, { total: 1, sent: true }); // more:Cart/total other:Sent/total
 /** The second object has the last word. */
 every((one: { value: Cart; }) => {}, { ...boxed({ total: 1 }), ...boxed({ total: 2 }) }); // open:Cart/total
 /** Only one part of what the first one takes has the right name. */

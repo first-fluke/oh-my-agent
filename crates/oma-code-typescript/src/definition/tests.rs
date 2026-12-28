@@ -213,8 +213,11 @@ fn everywhere_together_with_values_of_other_types() {
 /// In most of these lines the server finds nothing but the key itself. There the marks alone say what is right.
 #[test]
 fn everywhere_beside_a_function() {
-    let beside = include_str!("../../traps/beside.txt");
-    for text in [beside, include_str!("../../traps/objects.txt")] {
+    for text in [
+        include_str!("../../traps/beside.txt"),
+        include_str!("../../traps/objects.txt"),
+        include_str!("../../traps/unions.txt"),
+    ] {
         let [_, wrong] = judged(text);
         assert!(wrong.is_empty(), "{wrong}");
     }

@@ -49,6 +49,8 @@ pub struct Ask {
     pub is_certain: bool,
     /// Has the object to fit the other type, and not only the other way around?
     pub is_fitting: bool,
+    /// See [`Facing::among`].
+    pub among: Option<Type>,
 }
 
 /// Everything that is asked of one property of the objects in a call.
@@ -72,7 +74,7 @@ pub struct Asks {
 type Sides<T = Type> = [Option<T>; 3];
 
 /// What stands side by side, and what else is known about it.
-struct Facing {
+struct Facing<'f> {
     sides: Sides,
     /// Does the compiler go by nothing else? What is given can have more than one form.
     is_certain: bool,
@@ -85,6 +87,8 @@ struct Facing {
     /// Can it be the other way around as well? For what a method takes one of both is enough, and for `Show<Cart>` only the
     /// members say it.
     is_loose: bool,
+    /// The union that the object has to fit, when it fits several of its parts. What is given is one of them, and one is enough.
+    among: Option<&'f Type>,
 }
 
 /// Two types that stand side by side, and what is around them.
@@ -98,6 +102,9 @@ struct Pair<'p> {
     name: Option<&'p str>,
     around: Option<&'p Pair<'p>>,
 }
+
+/// Two types, with [`Facing::is_taken`], [`Facing::is_loose`] and [`Facing::among`].
+type Compared = ([Type; 2], [bool; 2], Option<Type>);
 
 struct Search<'s> {
     checker: Checker<'s>,
@@ -113,8 +120,8 @@ struct Search<'s> {
     asks: Asks,
     /// See [`Asks::same`].
     links: Vec<[Handle; 2]>,
-    /// Two types that were compared, with [`Facing::is_taken`] and [`Facing::is_loose`]. Was it [certain](Facing::is_certain)?
-    pairs: HashMap<([Type; 2], [bool; 2]), bool>,
+    /// What was compared, and whether that was [certain](Facing::is_certain).
+    pairs: HashMap<Compared, bool>,
     /// Can one of the objects stand in this type?
     holding: HashMap<Type, bool>,
     /// What the call has put into this part of a bound.
@@ -128,7 +135,7 @@ impl Asks {
     }
 }
 
-impl Facing {
+impl Facing<'_> {
     fn new(sides: Sides) -> Self {
         Self {
             sides,
@@ -136,6 +143,7 @@ impl Facing {
             is_bound: false,
             is_taken: true,
             is_loose: false,
+            among: None,
         }
     }
 }
@@ -396,7 +404,7 @@ impl<'s> Search<'s> {
 
     /// What stands for a type parameter has to fit its bound: a cart in `<C extends Box<Cart>>`, and in `<A, F extends (one:
     /// A) => void>` what stands for the `A`.
-    fn bounds(&self) -> Reply<Vec<Facing>> {
+    fn bounds(&self) -> Reply<Vec<Facing<'static>>> {
         let bound = |(parameter, given): &(Type, Type)| {
             let bound = self.checker.constraint(parameter)?;
             Ok(Facing {
@@ -473,7 +481,8 @@ impl<'s> Search<'s> {
         let above = || Pair::above(around).filter(|pair| pair.is_taken == at.is_taken);
         let is_endless = leads_to_itself(made, above().map(|pair| pair.one))
             && leads_to_itself(given, above().map(|pair| pair.other));
-        let both = ([made.clone(), given.clone()], [at.is_taken, at.is_loose]);
+        let both = [made.clone(), given.clone()];
+        let both = (both, [at.is_taken, at.is_loose], at.among.cloned());
         let is_known = |was: &bool| *was || !at.is_certain;
         if is_endless || self.pairs.len() > self.most || self.pairs.get(&both).is_some_and(is_known)
         {
@@ -555,15 +564,20 @@ impl<'s> Search<'s> {
             given: (given.clone(), theirs),
             is_certain: at.is_certain,
             is_fitting,
+            among: at.among.cloned(),
         });
         Ok(())
     }
 
     /// What stands side by side in these types.
-    fn parted(&mut self, at: &Facing, pair: &Pair) -> Reply<Vec<Facing>> {
+    fn parted<'f>(&mut self, at: &'f Facing, pair: &Pair) -> Reply<Vec<Facing<'f>>> {
         let checker = self.checker;
         let is_taken = at.is_taken;
-        let new = |sides| Facing { sides, ..*at };
+        let new = |sides| Facing {
+            sides,
+            among: None,
+            ..*at
+        };
         let sides = &at.sides;
         // `((...all: A) => void) | undefined`
         let mut types = sides.iter().flatten();
@@ -680,7 +694,7 @@ impl<'s> Search<'s> {
 
     /// The parts of unions, each with each. Two of them are left out when what has to fit is taken by another part, and not by
     /// this one. When several take it, nobody knows by which of them the compiler goes.
-    fn parts(&mut self, at: &Facing) -> Reply<Vec<Facing>> {
+    fn parts<'f>(&mut self, at: &'f Facing) -> Reply<Vec<Facing<'f>>> {
         let checker = self.checker;
         let is_union = |side: usize| {
             let side = at.sides[side].as_ref();
@@ -725,6 +739,10 @@ impl<'s> Search<'s> {
             if has_own {
                 taken = own;
             }
+            let has_to_fit = !at.is_taken && !at.is_loose;
+            let is_one_of_several = taken.iter().filter(|takes| **takes).count() > 1;
+            let among = at.sides[2].as_ref();
+            let among = among.filter(|_| has_to_fit && is_one_of_several);
             for (other, theirs) in given.iter().enumerate() {
                 if has_own && !taken[other] {
                     continue;
@@ -746,6 +764,7 @@ impl<'s> Search<'s> {
                 found.push(Facing {
                     sides: [None, Some(one.clone()), Some(theirs.clone())],
                     is_certain: at.is_certain && is_only,
+                    among,
                     ..*at
                 });
             }

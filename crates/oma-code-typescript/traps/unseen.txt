@@ -175,6 +175,10 @@ declare function wrap<T extends { in: Row<Shown & { total: string }> }>(of: T): 
 export const o = wrap({ in: { total: "" } }); // open:Cart/total
 declare function own<T extends { in: Row<{ id: 1; total: string }> }>(of: T): T;
 export const p = own({ in: { total: "" } }); // other:Cart/total
+interface Own { total: number; tax?: number }
+declare function asked<T>(one: T, by: (one: T) => void, to: (one: T) => void): void;
+asked({ total: 1 }, (one: Own) => {}, (one: Own | Pick<Cart & Gone, "total">) => {}); // other:Cart/total
+asked({ total: 1 }, (one: unknown) => {}, (one: Own | Pick<Cart & Gone, "total">) => {}); // open:Cart/total
 // A key or another parameter with the name of `T` is not what stands for it.
 type Without<T> = Omit<{ in: { T: 1; total: string; same<T>(one: T): T } }["in"], keyof T>;
 export const q = (of: Without<{ T: 1 }> & { gone?: Gone }) => of.total; // other:Cart/total
