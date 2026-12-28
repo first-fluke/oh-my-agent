@@ -166,6 +166,12 @@ describe("project-local config", () => {
     expect(
       messages.filter((message) => message.includes("oma-config.local.cue")),
     ).toHaveLength(1);
+    expect(messages).toContainEqual(
+      expect.stringContaining("oma-config.yaml manually"),
+    );
+    expect(messages).toContainEqual(
+      expect.stringContaining("oma-config.local.yaml manually"),
+    );
     warn.mockRestore();
   });
 

@@ -118,7 +118,7 @@ oma install --code-intelligence serena
 `--preset` tem prioridade sobre o prompt interativo de preset e sobre o padrão `all` do modo não supervisionado. Nomes desconhecidos, valores vazios e `custom` são rejeitados antes da instalação. Um pacote de função preenche inicialmente a lista de skills, a seleção do MCP de navegador DevTools e o provider de inteligência de código, e é salvo no nível superior como `preset:` em `.agents/oma-config.yaml`; cada valor preenchido ainda pode ser alterado em seu próprio prompt. Um nome legado apenas de skills seleciona somente conteúdo de skills. Nenhuma das camadas filtra arquivos compartilhados, definições de workflow/agente ou hooks, e ambas mantêm outras skills instaladas. As [dependências de workflow](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) podem, portanto, diferir do pacote selecionado.
 
 **O que o comando faz:**
-1. Procura um diretório legado `.agent/` e migra-o para `.agents/` se o encontrar.
+1. Executa as migrações que dispensam a escolha de um fornecedor.
 2. No modo interativo, detecta outras ferramentas de agente e pergunta se deve desinstalá-las (padrão: manter). Instalações com `--yes`, `OMA_YES` e CI as mantêm; `oma update` não oferece remoção.
 3. Usa `--preset` quando ele é informado; caso contrário, no modo interativo pede primeiro um preset de instalação (suas skills iniciais podem ser ajustadas ou substituídas pela seleção Custom) e reutiliza o `preset:` salvo em uma reinstalação não supervisionada. Uma configuração não supervisionada nova sem `--preset` instala todas as skills.
 4. Se o backend for selecionado, pede a variante de linguagem (Python, Node.js, Rust, Other).

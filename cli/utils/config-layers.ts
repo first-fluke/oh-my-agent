@@ -83,11 +83,7 @@ export function overlayConfig(
   return result;
 }
 
-/**
- * CUE support was removed; a leftover oma-config.cue is dead config. It is
- * reported once per file per process so an unmigrated project is not silent —
- * `oma update` migrates its values into oma-config.yaml (migration 039).
- */
+/** Warn once per file per process when a project still has CUE settings. */
 const warnedRemovedCue = new Set<string>();
 
 function warnRemovedCueOnce(file: string, yaml: string): void {
@@ -95,7 +91,7 @@ function warnRemovedCueOnce(file: string, yaml: string): void {
   warnedRemovedCue.add(file);
   console.warn(
     `[config] CUE support was removed, so ${file} is ignored. ` +
-      `Run 'oma update' to migrate it into ${yaml}.`,
+      `Transfer the settings you need to ${yaml} manually.`,
   );
 }
 

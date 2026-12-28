@@ -121,11 +121,7 @@ L'installateur affiche un récapitulatif de tout ce qui a été installé :
 - Liens symboliques créés
 - Éléments ignorés, le cas échéant
 
-L’installation et la mise à jour migrent aussi les emplacements de documents hérités vers la [disposition des artefacts](./artifact-layout.md). Les fichiers existants sont préservés en cas de collision de noms, et les rapports liés à des preuves d’exécution restent à leur emplacement d’origine. Prévisualisez les changements avant la mise à niveau :
-
-```bash
-oma docs migrate --dry-run
-```
+Utilisez `oma docs migrate --dry-run` pour prévisualiser le déplacement des anciens documents vers la [disposition des artefacts](./artifact-layout.md). Les fichiers existants sont préservés en cas de collision de noms, et les rapports liés à des preuves d’exécution restent à leur emplacement d’origine.
 
 Voir [Migrer un projet existant](./artifact-layout.md#migrate-an-existing-project) pour les chemins source, la gestion des conflits et la commande manuelle.
 
@@ -338,7 +334,7 @@ Lorsque vous exécutez `oma` (la commande d'installation), voici précisément c
 
 ### 1. Migration héritée
 
-L'installateur recherche l'ancien répertoire `.agent/` (au singulier) et le migre vers `.agents/` (au pluriel) s'il le trouve. Il applique aussi la [migration de la disposition des artefacts](./artifact-layout.md#migrate-an-existing-project), qui regroupe les documents de décision et les rapports de résultats lisibles. La mise à jour utilise la même migration. La relancer laisse intact un projet déjà migré.
+L’installateur migre d’abord les fichiers partagés. Il applique les changements propres à chaque fournisseur après la sélection des outils.
 
 ### 2. Détection des concurrents
 

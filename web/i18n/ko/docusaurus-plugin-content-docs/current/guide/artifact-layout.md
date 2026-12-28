@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install`과 `oma update`도 이 마이그레이션을 실행합니다. 다음 레거시 위치를 한곳으로 모읍니다.
+`oma docs migrate`는 아래의 기존 위치에 있는 파일을 한곳으로 모읍니다.
 
 <!-- oma-docs:ignore-start -->
 | 레거시 위치 | 이동 위치 |

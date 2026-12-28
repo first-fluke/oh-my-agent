@@ -116,7 +116,7 @@ oma install --code-intelligence serena
 `--preset` hat Vorrang vor der interaktiven Preset-Abfrage und dem unbeaufsichtigten Standard `all`. Unbekannte Namen, leere Werte und `custom` werden vor der Installation abgelehnt. Ein Rollenbündel belegt die Skill-Liste, die Auswahl des DevTools-Browser-MCP und den Code-Intelligence-Provider vor und wird auf oberster Ebene als `preset:` in `.agents/oma-config.yaml` gespeichert; jeder vorbelegte Wert lässt sich bei seiner eigenen Abfrage weiterhin ändern. Ein älterer reiner Skill-Name wählt nur Skill-Inhalte aus. Keine der beiden Ebenen filtert gemeinsame Dateien, Workflow-/Agentendefinitionen oder Hooks, und beide behalten andere installierte Skills. [Workflows, die Skills außerhalb eines Presets benötigen](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset), können daher vom ausgewählten Bündel abweichen.
 
 **Funktionsweise:**
-1. Prüft auf ein veraltetes `.agent/`-Verzeichnis und migriert es zu `.agents/`, falls vorhanden.
+1. Führt Migrationen aus, die keine Anbieterauswahl erfordern.
 2. Erkennt im interaktiven Modus andere Agenten-Tools und fragt, ob sie deinstalliert werden sollen (Standard: behalten). `--yes`, `OMA_YES` und CI-Installationen behalten sie; `oma update` bietet keine Entfernung an.
 3. Verwendet `--preset`, wenn es angegeben ist; sonst fragt es im interaktiven Modus zuerst nach einem Installations-Preset (dessen vorbelegte Skills sich feinjustieren oder per Custom-Auswahl ersetzen lassen) und verwendet bei einer unbeaufsichtigten Neuinstallation das gespeicherte `preset:` weiter. Eine neue unbeaufsichtigte Einrichtung ohne `--preset` installiert alle Skills.
 4. Wenn Backend ausgewählt ist, fragt nach der Sprachvariante (Python, Node.js, Rust, Other).

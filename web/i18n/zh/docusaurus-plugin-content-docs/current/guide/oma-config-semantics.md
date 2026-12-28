@@ -66,7 +66,7 @@ agents:
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
 ```
 
-运行 `oma update` 迁移旧版 CUE 配置。OMA 会备份原文件，并在 `cue` 可用时转换已编辑的设置。如果转换失败，OMA 会保留旧文件。请将设置移至对应的共享或本地 YAML 文件。
+请将旧版 CUE 配置中的设置手动复制到对应的共享或本地 YAML 文件中。
 
 | 症状或消息 | 原因 | 解决方法 |
 |--------------------|-------|-----|

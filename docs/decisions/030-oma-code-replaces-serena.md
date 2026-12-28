@@ -1,6 +1,6 @@
 # 030 · `oma-code` replaces Serena
 
-- Status: **Implemented**. `oma-code` is the default, and OMA no longer runs Serena.
+- Status: **Implemented**. `oma-code` is the default. Since v29.17.0, users can [opt in to Serena](../capability-providers.md#serena) through their MCP host.
 - Date: 2026-12-24
 - Checked against `main` at `4918655ed` (CLI 28.0.18)
 - Scope: every place where OMA uses, installs, configures, starts, patches, cleans up, documents or tests Serena
@@ -102,7 +102,7 @@ The test-smell audit is not lost: it is a script that asks `oma-code`.
 | Python patches in `cli/assets/serena/` | Removed |
 | Cleanup timer and reaper: `cli/platform/serena-daemon-gc-service.ts`, `cli/platform/serena-reaper*`, `cli/io/serena-reaper*`, `oma cleanup`, `oma serena reap`, `reaper` and `daemon gc` | Removed. `cli/platform/serena-retirement.ts` takes away what they have left on a computer: servers, their records, OMA's changes to the package and both timers. The migration calls it, and so do `oma serena reap` and `oma serena daemon gc`, which the timers of older versions start. |
 | `cli/io/global-home-migration.ts`, `global-home-service-migration.ts`, `cli/utils/oma-home.ts` | Kept, except that the records of Serena's servers no longer move. The removal reads the old folder, too. |
-| Migrations 030 and 044 | Kept |
+| Migrations 030 and 044 | Both were kept at the time. Migration 030 was later retired when v28 became the oldest supported upgrade source. |
 | Migrations 026 and 027 | Removed. They repaired two forms of OMA's entry that `oma link` replaces now. |
 
 ### The Dart check before a commit

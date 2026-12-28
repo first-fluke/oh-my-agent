@@ -116,7 +116,7 @@ Pominięte `--web-search`, `--code-intelligence` i `--semantic-memory` zachowuj�
 `--preset` ma pierwszeństwo przed interaktywnym pytaniem o preset oraz nieinteraktywnym domyślnym `all`. Nieznane nazwy, puste wartości i `custom` są odrzucane przed instalacją. Pakiet roli wstępnie ustawia listę umiejętności, wybór serwera MCP przeglądarki DevTools oraz dostawcę inteligencji kodu i jest zapisywany na najwyższym poziomie jako `preset:` w `.agents/oma-config.yaml`; każdą wstępnie ustawioną wartość można nadal zmienić w jej własnym pytaniu. Starsza nazwa obejmująca same umiejętności wybiera tylko treść umiejętności. Żadna z tych warstw nie filtruje plików współdzielonych, definicji workflowów i agentów ani hooków, i obie zachowują inne zainstalowane umiejętności. [Workflowy wymagające umiejętności spoza presetu](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset) mogą więc różnić się od wybranego zestawu.
 
 **Co robi:**
-1. Sprawdza obecność starego katalogu `.agent/` i w razie znalezienia migruje go do `.agents/`.
+1. Uruchamia migracje, które nie wymagają wyboru dostawcy.
 2. W trybie interaktywnym wykrywa inne narzędzia agentów i pyta, czy je odinstalować (domyślnie: zachowaj). Instalacje z `--yes`, `OMA_YES` i CI zachowują je; `oma update` nie proponuje usunięcia.
 3. Używa `--preset`, gdy go podano; w przeciwnym razie w trybie interaktywnym najpierw pyta o preset instalacyjny (jego wstępne umiejętności można dopasować lub zastąpić przez wybór Custom) i przy nieinteraktywnej reinstalacji ponownie wykorzystuje zapisany `preset:`. Świeża konfiguracja nieinteraktywna bez `--preset` instaluje wszystkie umiejętności.
 4. Jeśli wybrano backend, pyta o wariant języka (Python, Node.js, Rust, Other).

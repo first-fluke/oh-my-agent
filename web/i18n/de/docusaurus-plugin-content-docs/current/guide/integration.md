@@ -120,11 +120,7 @@ Der Installer zeigt eine Zusammenfassung aller installierten Elemente an:
 - Erstellte Symlinks
 - Übersprungene Elemente (falls vorhanden)
 
-Installation und Update migrieren außerdem ältere Dokumentablageorte in das [Artefakt-Layout](./artifact-layout.md). Vorhandene Dateien bleiben bei Namenskollisionen erhalten, und Berichte, die an Ausführungsbelege gebunden sind, bleiben an ihren ursprünglichen Pfaden. Sehen Sie sich die Änderungen vor dem Upgrade in einer Vorschau an:
-
-```bash
-oma docs migrate --dry-run
-```
+Mit `oma docs migrate --dry-run` können Sie die Übernahme älterer Dokumente in das [Artefakt-Layout](./artifact-layout.md) vorab prüfen. Vorhandene Dateien bleiben bei Namenskollisionen erhalten, und Berichte, die an Ausführungsbelege gebunden sind, bleiben an ihren ursprünglichen Pfaden.
 
 Unter [Ein bestehendes Projekt migrieren](./artifact-layout.md#migrate-an-existing-project) finden Sie die Quellpfade, die Konfliktbehandlung und den manuellen Befehl.
 
@@ -337,7 +333,7 @@ Wenn Sie `oma` (den Installationsbefehl) ausführen, geschieht genau Folgendes:
 
 ### 1. Legacy-Migration
 
-Der Installer prüft auf das alte `.agent/`-Verzeichnis (Singular) und migriert es, falls vorhanden, zu `.agents/` (Plural). Er wendet außerdem die [Migration des Artefakt-Layouts](./artifact-layout.md#migrate-an-existing-project) an, die Entscheidungsdokumente und menschenlesbare Ergebnisberichte zusammenführt. Update verwendet dieselbe Migration. Ein erneuter Lauf lässt ein bereits migriertes Projekt unverändert.
+Der Installer migriert zuerst gemeinsame Dateien. Anbieterspezifische Änderungen folgen nach der Auswahl der Tools.
 
 ### 2. Erkennung konkurrierender Tools
 

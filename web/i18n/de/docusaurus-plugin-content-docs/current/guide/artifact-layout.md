@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` und `oma update` führen diese Migration ebenfalls aus. Sie führt diese Legacy-Orte zusammen:
+`oma docs migrate` führt Dateien aus den unten aufgeführten älteren Verzeichnissen zusammen.
 
 <!-- oma-docs:ignore-start -->
 | Legacy-Ort | Ziel |

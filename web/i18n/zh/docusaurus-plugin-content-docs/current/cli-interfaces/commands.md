@@ -117,7 +117,7 @@ oma install --code-intelligence serena
 `--preset` 优先于交互式预设提示和无人值守时的 `all` 默认值。未知名称、空值和 `custom` 会在安装前被拒绝。角色组合包会预填技能列表、DevTools 浏览器 MCP 选择和代码智能提供商，并作为顶级字段 `preset:` 保存在 `.agents/oma-config.yaml` 中；每个预填值仍可在各自的提示中修改。旧版纯技能名称只选择技能内容。两层都不会过滤共享文件、工作流或智能体定义或钩子，且都会保留其他已安装的技能。因此[工作流依赖](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)可能与所选组合包不同。
 
 **功能**：
-1. 检查是否存在旧版 `.agent/` 目录，如果找到，则迁移到 `.agents/`。
+1. 执行无需选择供应商的迁移。
 2. 在交互模式下检测其他智能体工具，并询问是否卸载（默认：保留）。`--yes`、`OMA_YES` 和 CI 安装会保留这些工具；`oma update` 不提供移除选项。
 3. 提供 `--preset` 时直接使用该预设；否则在交互模式下先提示选择安装预设（其预填技能可微调，或通过 Custom 选择替换），并在无人值守重新安装时复用已保存的 `preset:`。不带 `--preset` 的全新无人值守安装会安装所有技能。
 4. 如果选择了 Backend，提示选择语言变体（Python、Node.js、Rust、Other）。

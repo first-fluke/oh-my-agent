@@ -293,20 +293,7 @@ oma doctor --profile
 
 ## 从旧版 `agent_cli_mapping` 迁移 {#migration-from-legacy-agent_cli_mapping}
 
-迁移 008 会在 `oma install` 和 `oma update` 时自动运行，并原地转换旧项目：
-
-| 旧版配置 | 迁移 008 后的结果 |
-|:-------------|:--------------------------|
-| 所有条目使用同一供应商（例如全部为 `claude`） | `model_preset` 设为该供应商的预设（旧版 `gemini` 映射到 `antigravity`），没有 `agents:` |
-| 供应商混用 | 使用频率最高的供应商作为 `model_preset`，其他供应商转为 `agents:` 覆盖 |
-| `AgentSpec` 对象值 | 原样移到 `agents:` |
-| `models.yaml` 内容 | 内联到 `oma-config.yaml.models` |
-
-任何更改前，原文件都会备份到 `.agents/backup/008-model-preset/<timestamp>-<pid>/`（全局安装为 `~/.oma/backup/008-model-preset/...`）。迁移具有幂等性。如果已经存在 `model_preset`，则跳过迁移。
-
-<!-- oma-docs:ignore-start -->
-迁移后，会删除 `.agents/config/defaults.yaml`、`.agents/config/models.yaml` 以及 `.agents/config/` 目录。
-<!-- oma-docs:ignore-end -->
+在 `oma-config.yaml` 中，将 `agent_cli_mapping` 替换为主要供应商的 `model_preset`。在 `agents` 下设置例外，并将自定义模型定义从 `models.yaml` 复制到 `models` 下。运行 `oma doctor --profile` 检查结果。
 
 ---
 

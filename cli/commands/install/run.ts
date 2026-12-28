@@ -226,7 +226,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       }
     }
 
-    // Run all migrations (legacy dirs, shared layout, config rename).
     // Vendor selection has not been prompted yet, so no vendor-owned file may
     // be touched here — `vendors: []` blocks those writes. The post-install
     // pass below re-runs every migration with the selection the user made.

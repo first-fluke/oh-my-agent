@@ -301,20 +301,7 @@ Each row shows the role, the resolved model slug, the CLI that runs it, and its 
 
 ## Migration from legacy `agent_cli_mapping`
 
-Migration 008 runs automatically on `oma install` and `oma update`. It converts legacy projects in place:
-
-| Legacy config | Result after migration 008 |
-|:-------------|:--------------------------|
-| All entries same vendor (e.g. all `claude`) | `model_preset` set to that vendor's preset (legacy `gemini` maps to `antigravity`), no `agents:` |
-| Mixed vendors | Most-frequent vendor → `model_preset`; others → `agents:` overrides |
-| `AgentSpec` object values | Moved to `agents:` as-is |
-| `models.yaml` content | Inlined into `oma-config.yaml.models` |
-
-Originals are backed up to `.agents/backup/008-model-preset/<timestamp>-<pid>/` before any changes (`~/.oma/backup/008-model-preset/...` for the global install). The migration is idempotent. If `model_preset` is already present, it skips.
-
-<!-- oma-docs:ignore-start -->
-After migration, `.agents/config/defaults.yaml`, `.agents/config/models.yaml`, and the `.agents/config/` directory are removed.
-<!-- oma-docs:ignore-end -->
+Replace `agent_cli_mapping` in `oma-config.yaml` with a `model_preset` for your main vendor. Set exceptions under `agents` and copy any custom model definitions from `models.yaml` into `models`. Run `oma doctor --profile` to check the result.
 
 ---
 

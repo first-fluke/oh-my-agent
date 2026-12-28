@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` và `oma update` cũng chạy migration này. Nó gộp các vị trí cũ sau:
+`oma docs migrate` tập hợp các tệp từ những vị trí cũ dưới đây.
 
 <!-- oma-docs:ignore-start -->
 | Vị trí cũ | Đích |

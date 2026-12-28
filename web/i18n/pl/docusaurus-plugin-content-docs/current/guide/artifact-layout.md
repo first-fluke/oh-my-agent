@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` i `oma update` również uruchamiają tę migrację. Konsoliduje ona te starsze lokalizacje:
+`oma docs migrate` zbiera pliki z wymienionych poniżej starszych lokalizacji.
 
 <!-- oma-docs:ignore-start -->
 | Starsza lokalizacja | Miejsce docelowe |

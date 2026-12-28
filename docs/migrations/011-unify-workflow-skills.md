@@ -1,5 +1,9 @@
 # Migration 011: Unify Vendor Workflow Skills into SSOT Symlinks
 
+> Historical reference for pre-v28 installations. `oma install` and `oma update`
+> no longer run migration 011. See the
+> [current skill layout](../AGENTS_SPEC.md#interoperability-model).
+
 ## Summary
 
 Before this migration, each vendor runtime kept its own real directory for workflow skills (e.g., `.claude/skills/orchestrate/`, `.codex/skills/orchestrate/`). After this migration, `.agents/skills/<workflow>/` is the single source of truth and per-vendor paths become relative symlinks pointing into it.
@@ -58,11 +62,11 @@ The migration is idempotent and safety-gated: only directories that carry the `<
 
 ## Step-by-Step Execution
 
-1. The migration runner calls `migrateUnifyWorkflowSkills.up(cwd)` automatically during `oma install` and `oma update`.
-2. For each vendor (`claude`, `codex`, `qwen`) it scans `.<vendor>/skills/`.
-3. For each entry it checks whether the entry is already a symlink (no-op), a user-authored directory (no-op), or an oma-generated directory (convert).
-4. Conversion: back up to `.migration-backup/011/.<vendor>/skills/<name>/`, remove the real directory, create a relative symlink.
-5. The log of actions is surfaced in the terminal as a "Migration" note.
+1. Older versions ran migration 011 during `oma install` and `oma update`.
+2. The migration scanned `.<vendor>/skills/` for each vendor (`claude`, `codex`, `qwen`).
+3. It skipped existing symlinks and user-authored directories.
+4. It backed up each generated directory to `.migration-backup/011/.<vendor>/skills/<name>/` and replaced the original with a relative symlink.
+5. The terminal displayed the actions in a "Migration" note.
 
 ## Rollback
 

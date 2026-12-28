@@ -120,8 +120,7 @@ export function resolveVendor(
     : undefined;
 
   // cli-config.yaml's `active_vendor` is no longer a tier (design 024 §4.6):
-  // it lived in a file `oma update` overwrites, and migration 022 maps it to
-  // oma-config's `default_cli`. The `vendors:` half of that file still loads.
+  // only the vendors in that file still load.
   // An agent with no override and no entry in the built-in preset follows the
   // runtime, as `auto` does for every agent.
   const followsRuntime =

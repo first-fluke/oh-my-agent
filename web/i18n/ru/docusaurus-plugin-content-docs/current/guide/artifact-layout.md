@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` и `oma update` тоже запускают эту миграцию. Она собирает такие устаревшие расположения:
+`oma docs migrate` собирает файлы из перечисленных ниже старых каталогов.
 
 <!-- oma-docs:ignore-start -->
 | Устаревшее расположение | Назначение |

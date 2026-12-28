@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` et `oma update` exécutent aussi cette migration. Elle regroupe ces emplacements hérités :
+`oma docs migrate` regroupe les fichiers des anciens emplacements indiqués ci-dessous.
 
 <!-- oma-docs:ignore-start -->
 | Emplacement hérité | Destination |

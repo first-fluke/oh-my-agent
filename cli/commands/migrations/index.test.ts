@@ -105,6 +105,8 @@ describe("REGISTERED_MIGRATIONS — structural invariants", () => {
     const fileStems = numberedFiles.map((file) => file.replace(/\.ts$/, ""));
     const registeredNames = REGISTERED_MIGRATIONS.map((m) => m.name);
 
+    // The v28 compatibility floor starts at 043.
+    expect(registeredNames[0]).toBe("043-remove-retired-files");
     expect(registeredNames).toEqual(fileStems);
 
     let previous = -1;

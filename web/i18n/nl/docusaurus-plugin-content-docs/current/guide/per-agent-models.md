@@ -293,20 +293,7 @@ Elke rij toont de rol, de opgeloste model-slug, de CLI die het model uitvoert en
 
 ## Migreren vanaf het verouderde `agent_cli_mapping` {#migration-from-legacy-agent_cli_mapping}
 
-Migratie 008 draait automatisch bij `oma install` en `oma update`. Zij zet verouderde projecten ter plaatse om:
-
-| Verouderde configuratie | Resultaat na migratie 008 |
-|:-------------|:--------------------------|
-| Alle entries gebruiken dezelfde vendor (bijv. alle `claude`) | `model_preset` ingesteld op de preset van die vendor (verouderd `gemini` wordt `antigravity`), zonder `agents:` |
-| Vendors gemengd | Meest voorkomende vendor → `model_preset`; overige vendors → overrides in `agents:` |
-| Waarden zijn `AgentSpec`-objecten | Ongewijzigd verplaatst naar `agents:` |
-| Inhoud van `models.yaml` | Inline opgenomen in `oma-config.yaml.models` |
-
-Voordat er iets wordt gewijzigd, worden originelen geback-upt naar `.agents/backup/008-model-preset/<timestamp>-<pid>/` (`~/.oma/backup/008-model-preset/...` voor de globale installatie). De migratie is idempotent. Als `model_preset` al aanwezig is, wordt deze overgeslagen.
-
-<!-- oma-docs:ignore-start -->
-Na de migratie worden `.agents/config/defaults.yaml`, `.agents/config/models.yaml` en de map `.agents/config/` verwijderd.
-<!-- oma-docs:ignore-end -->
+Vervang `agent_cli_mapping` in `oma-config.yaml` door een `model_preset` voor je belangrijkste leverancier. Geef uitzonderingen op onder `agents` en kopieer eigen modeldefinities uit `models.yaml` naar `models`. Controleer het resultaat met `oma doctor --profile`.
 
 ---
 

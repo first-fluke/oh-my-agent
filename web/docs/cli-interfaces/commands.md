@@ -126,7 +126,7 @@ both retain other installed skills. [Workflow dependencies](../getting-started/i
 can therefore differ from the selected bundle.
 
 **What it does:**
-1. Checks for legacy `.agent/` directory and migrates to `.agents/` if found.
+1. Runs migrations that do not require a vendor selection.
 2. In interactive mode, detects other agent tools and asks whether to uninstall them (default: keep). `--yes`, `OMA_YES`, and CI installations keep them; `oma update` does not offer removal.
 3. Uses `--preset` when supplied; otherwise asks for an install preset first in interactive mode (its seeded skills can be fine-tuned, or replaced through Custom selection) and reuses the saved `preset:` on an unattended reinstall. A fresh unattended setup without `--preset` installs every skill.
 4. If backend is selected, prompts for language variant (Python, Node.js, Rust, Other).

@@ -67,7 +67,7 @@ oma docs migrate --dry-run --json
 oma docs migrate
 ```
 
-`oma install` と `oma update` もこの移行を実行します。次の古い場所をまとめます。
+`oma docs migrate` は、以下の従来の場所にあるファイルをまとめます。
 
 <!-- oma-docs:ignore-start -->
 | 古い場所 | 移動先 |

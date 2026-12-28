@@ -109,7 +109,7 @@ export interface OmaConfig {
    * researcher | marketing). Absent keeps the per-axis prompt behavior.
    */
   preset?: string;
-  /** Legacy spelling of `providers.free` (still read; migration 033 moves it). */
+  /** Legacy spelling of `providers.free` (still read). */
   free?: { base_url?: string; api_key_env?: string; model?: string };
   date_format?: "ISO" | "US" | "EU";
   timezone?: string;
@@ -159,7 +159,7 @@ export interface OmaConfig {
   pdf?: SkillOverrideSection;
   /** `base_url` only; the rest of scholar-config.yaml is protocol shape. */
   scholar?: SkillOverrideSection;
-  /** Legacy spelling of `agents.default.cli` (still read; migration 033 moves it). */
+  /** Legacy spelling of `agents.default.cli` (still read). */
   default_cli?: string;
 }
 
