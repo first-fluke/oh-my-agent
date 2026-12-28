@@ -164,15 +164,37 @@ impl Cause {
 }
 
 /// How the files below a plain folder import what lies in it.
-#[derive(Default)]
-struct Taken {
-    /// By these names alone, like `import shop` for `src/app/shop`. They are also names of modules of Python or of installed
-    /// packages.
-    alone: HashSet<String>,
-    /// By a name alone that can mean nothing else. So somebody starts a program there.
-    is_begin: bool,
-    /// By these names behind that of the folder, or behind dots.
-    whole: HashSet<String>,
+enum Taken {
+    /// A program can start here. Neither question below needs any more imports.
+    Begin,
+    Names {
+        /// By these names alone, like `import shop` for `src/app/shop`. They can also name Python or installed modules.
+        alone: HashSet<String>,
+        /// By these names behind that of the folder, or behind dots.
+        whole: HashSet<String>,
+    },
+}
+
+impl Taken {
+    /// Can a program started here reach this file? An import that could also name a module of Python or an installed
+    /// package says so only for files under that name.
+    fn is_started(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
+        match self {
+            Self::Begin => true,
+            Self::Names { alone, .. } => {
+                part(folder, path).is_some_and(|name| alone.contains(name))
+            }
+        }
+    }
+
+    /// Is this folder only part of a package? A file directly in it can itself be a program unless somebody imports it.
+    fn is_part(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
+        let Self::Names { whole, .. } = self else {
+            return false;
+        };
+        let is_imported = || part(folder, path).is_some_and(|name| whole.contains(name));
+        !whole.is_empty() && (path.folder() != *folder || is_imported())
+    }
 }
 
 /// Where an import leads. One that takes several modules from a plain folder leads to each of them.
@@ -974,7 +996,7 @@ impl<'f> Around<'f> {
         let inner = inner.iter().filter(|Near { folder, .. }| {
             is_standard(module)
                 && self.has_name(folder, module[0])
-                && (!is_bare || self.is_started(folder, path))
+                && (!is_bare || self.taken(folder).is_started(folder, path))
         });
         // What is only imported as a part of a package hides nothing.
         let can_be_other = is_standard(module) || self.installed(&module[..1]).is_some();
@@ -982,7 +1004,7 @@ impl<'f> Around<'f> {
             !can_be_other
                 || matches!(near.cause, Cause::Package | Cause::Given)
                 || !self.has_name(&near.folder, module[0])
-                || !self.is_part(&near.folder, path)
+                || !self.taken(&near.folder).is_part(&near.folder, path)
         };
         let mut near = near.iter().chain(inner).filter(is_place);
         let Some(nearest) = near.find_map(inside) else {
@@ -1074,24 +1096,6 @@ impl<'f> Around<'f> {
         other.or_else(|| (1..=module.len()).find_map(|count| hides(first, &module[..count])))
     }
 
-    /// Can a program that is started in this folder come to a file that lies deeper? Then a file there imports something in
-    /// the folder by its name alone, like `import shop` for `src/app/shop`. Where the name can also mean a module of Python or
-    /// an installed package, that says something only about the files of `shop`.
-    fn is_started(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
-        let taken = self.taken(folder);
-        taken.is_begin || part(folder, path).is_some_and(|name| taken.alone.contains(name))
-    }
-
-    /// Is this plain folder only a part of a package for a file in it? Then the files there import each other by their whole
-    /// names, or with dots, and no test begins there. A file that lies in the folder itself can be a program as long as
-    /// nobody imports it.
-    fn is_part(&self, folder: &ProjectPath, path: &ProjectPath) -> bool {
-        let taken = self.taken(folder);
-        let is_imported = || part(folder, path).is_some_and(|name| taken.whole.contains(name));
-        let is_whole = !taken.whole.is_empty() && !taken.is_begin;
-        is_whole && (path.folder() != *folder || is_imported())
-    }
-
     fn taken(&self, folder: &ProjectPath) -> Rc<Taken> {
         let mut known = self.taken.borrow_mut();
         let find = || Rc::new(self.taken_from(folder));
@@ -1099,18 +1103,14 @@ impl<'f> Around<'f> {
     }
 
     fn taken_from(&self, folder: &ProjectPath) -> Taken {
-        let mut taken = Taken::default();
+        let mut alone = HashSet::default();
+        let mut whole = HashSet::default();
         let folders = &self.files.folders;
         let listed = folders.listed(folder.as_str());
         let Ok(files) = self.files.code_in(folder) else {
-            taken.is_begin = true;
-            return taken;
+            return Taken::Begin;
         };
         for file in files {
-            let Ok(tokens) = self.files.imports(&file) else {
-                taken.is_begin = true;
-                continue;
-            };
             let above = || {
                 iter::successors(Some(file.folder()), |folder| {
                     (!folder.is_root()).then(|| folder.folder())
@@ -1118,8 +1118,12 @@ impl<'f> Around<'f> {
             };
             let is_plain =
                 |folder: &ProjectPath| folders.module(folder, &[]) != Some(Module::Package);
-            taken.is_begin |=
-                is_test(file.name()) && above().find(is_plain).as_ref() == Some(folder);
+            if is_test(file.name()) && above().find(is_plain).as_ref() == Some(folder) {
+                return Taken::Begin;
+            }
+            let Ok(tokens) = self.files.imports(&file) else {
+                return Taken::Begin;
+            };
             for import in tokens.imports() {
                 for (module, names) in tokens.modules(import) {
                     // So many parts of the name are those of the folder.
@@ -1132,20 +1136,22 @@ impl<'f> Around<'f> {
                     if let Some(own) = own {
                         let behind = module.get(own).map_or(&names[..], slice::from_ref);
                         let behind = behind.iter().filter(|name| listed.has(name));
-                        taken.whole.extend(behind.map(|name| (*name).to_owned()));
+                        whole.extend(behind.map(|name| (*name).to_owned()));
                     }
                     if import.dots > 0 || !listed.has(module[0]) {
                         continue;
                     }
                     let name = module[0];
-                    taken.is_begin |= !is_standard(&[name]) && self.installed(&[name]).is_none();
+                    if !is_standard(&[name]) && self.installed(&[name]).is_none() {
+                        return Taken::Begin;
+                    }
                     if part(folder, &file) != Some(name) {
-                        taken.alone.insert(name.to_owned());
+                        alone.insert(name.to_owned());
                     }
                 }
             }
         }
-        taken
+        Taken::Names { alone, whole }
     }
 
     /// What a module means that is named from the folder of the file. That is always clear, but `ty` counts the names of the
@@ -2645,6 +2651,26 @@ mod tests {
         link(&project, &["my-lib/src"]);
         let files = ["my-lib/src/json/__init__.py", "my-lib/src/json/a.py"];
         assert_eq!(needs(&project, Step::Hidden, &files), ["my-lib", ""]);
+    }
+
+    #[test]
+    fn where_a_program_can_start() {
+        let folder = path("lib");
+        let imports = Taken::Names {
+            alone: ["json".to_owned()].into_iter().collect(),
+            whole: ["cart".to_owned()].into_iter().collect(),
+        };
+        for (file, started, part) in [
+            ("lib/json/load.py", true, true),
+            ("lib/cart.py", false, true),
+            ("lib/run.py", false, false),
+        ] {
+            let file = path(file);
+            assert_eq!(imports.is_started(&folder, &file), started);
+            assert_eq!(imports.is_part(&folder, &file), part);
+            assert!(Taken::Begin.is_started(&folder, &file));
+            assert!(!Taken::Begin.is_part(&folder, &file));
+        }
     }
 
     /// Nobody starts a program in a plain folder whose files import each other as parts of a package. So nothing there hides a
