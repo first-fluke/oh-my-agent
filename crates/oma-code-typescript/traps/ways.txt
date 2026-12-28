@@ -575,3 +575,15 @@ declare global { namespace JSX { interface Element { made: true; } } }
 === main.tsx
 import { Load } from "./shelf";
 export const all = <Load on:done={(held) => held.total} />;
+##### an object in a list that is spread
+export declare const all: Held[];
+=== main.ts
+import { all } from "./shelf";
+declare const yes: boolean;
+export const it: typeof all = [...(yes ? [{ total: 1 }] : [])];
+##### a list that is spread for a function
+export declare const all: Held[];
+=== main.ts
+import { all } from "./shelf";
+declare const yes: boolean;
+all.push(...(yes ? [{ total: 1 }] : []));

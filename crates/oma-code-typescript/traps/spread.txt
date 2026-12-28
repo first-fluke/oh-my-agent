@@ -1,0 +1,88 @@
+=== package.json
+{ "name": "spread", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "noImplicitAny": false, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart {
+  total: number; // is:Cart/total
+  tax?: number; // is:Cart/tax
+}
+export interface Order {
+  total: number; // is:Order/total
+  sent: boolean;
+}
+export interface Page { path: string; cart?: Cart; pages?: Page[]; }
+/** Two kinds of things in one list. */
+export type Thing = { kind: "cart"; of: Cart; } | { kind: "order"; of: Order; };
+export declare const isFull: boolean;
+export declare const id: number;
+export declare const name: string;
+export const key = "cart";
+export declare const tag: unique symbol;
+export declare const cart: Cart;
+export declare const carts: Cart[];
+export declare const order: Order;
+export declare function list(all: readonly Cart[]): void;
+export declare function many(name: string, ...all: Cart[]): void;
+export declare function both(cart: Cart, order: Order): void;
+export declare function bound<T extends Cart>(all: T[]): void;
+export declare function same<T>(one: T): T;
+=== src/lists.ts
+import { both, bound, cart, carts, id, isFull, key, list, many, name, order, same, tag, type Cart, type Order, type Page, type Thing } from "./cart";
+/** The compiler refuses such an object as soon as the key has another name, but its own search leaves it out. */
+export const first: Cart[] = [...[{ total: 1 }]]; // more:Cart/total
+export const second: Cart[] = [cart, ...(isFull ? [{ total: 1 }] : [])]; // more:Cart/total
+export const third: Cart[] = [...(isFull ? [cart] : [cart, { total: 1 }])]; // more:Cart/total
+export const fourth: Cart[] = [...((isFull && [{ total: 1, tax: 1 }]) || [])]; // more:Cart/total more:Cart/tax
+export const fifth: Cart[] = [...[...[{ total: 1 }], cart]]; // more:Cart/total
+export const sixth: [Order, ...Cart[]] = [null!, ...[{ total: 1 }]]; // more:Cart/total
+export const lists: Cart[][] = [...[[cart, { total: 1 }]]]; // more:Cart/total
+export const fixed: Cart[] = [...([{ total: 1 }] as const)]; // more:Cart/total
+export const before: Cart[] = [...(isFull ? <const>[{ total: 1 }] : [])]; // more:Cart/total
+list([...(isFull ? [{ total: 1 }] : [])]); // more:Cart/total
+bound([...(isFull ? [{ total: 1 }] : [])]); // more:Cart/total
+carts.push(...(isFull ? [{ total: 1, tax: 1 }] : [])); // more:Cart/total more:Cart/tax
+many("one", cart, ...(isFull ? [{ total: 1 }] : [])); // more:Cart/total
+carts.concat([...(isFull ? [{ total: 1 }] : [])]); // more:Cart/total
+/** An object in it, and a list in that one. */
+export const page: Page[] = [...(isFull ? [{ path: "/", cart: { total: 1, tax: 1 } }] : [])]; // more:Cart/total more:Cart/tax
+export const pages: Page[] = [...(isFull ? [{ path: "/", pages: [{ path: "/", cart: { total: 1 } }] }] : [])]; // more:Cart/total
+/** The key of the outer object is a value. */
+export const keyed: Page[] = [...(isFull ? [{ path: "/", [key]: { total: 1 } }] : [])]; // more:Cart/total
+export const named: Record<string, Cart>[] = [...(isFull ? [{ [name]: { total: 1 } }] : [])]; // more:Cart/total
+export const counted: { [id: number]: Cart; }[] = [...(isFull ? [{ [id]: { total: 1 } }] : [])]; // more:Cart/total
+export const tagged: { [tag: symbol]: Cart; }[] = [...(isFull ? [{ [tag]: { total: 1 } }] : [])]; // more:Cart/total
+/** `name` can be the text of a number, too, but no symbol, and a number does not begin with `cart`. */
+export const sized: { [name: string]: object; [id: number]: Cart; }[] = [...(isFull ? [{ [name]: { total: 1 } }] : [])]; // more:Cart/total
+export const untagged: Record<string, Cart>[] = [...(isFull ? [{ [tag]: { total: 1 } }] : [])];
+export const shaped: { [name: `cart${string}`]: Cart; }[] = [...(isFull ? [{ [id]: { total: 1 } }] : [])];
+/** Behind `as` only the type counts that stands there. */
+export const loose: Cart[] = [...([{ total: 1 }] as any)];
+export const looser: Cart[] = [...[{ total: 1 } as any]];
+export const cast: (Cart | Order)[] = [...([{ total: 1, sent: true }] as Order[])]; // use:Order/total
+export const casts: (Cart | Order)[] = [...(isFull ? [{ total: 1, sent: true } as Order] : [])]; // use:Order/total
+/** Here a function makes the object. */
+export const made: Cart[] = [...[1, 2].map((one) => ({ total: one }))]; // more:Cart/total
+export const passed: Cart[] = [...same([{ total: 1 }])]; // more:Cart/total
+export const called: Cart[] = [...(() => [{ total: 1 }])()]; // more:Cart/total
+/** Each part of such a list goes to a parameter of its own. */
+both(...([{ total: 1 }, order] as const)); // more:Cart/total
+both(...([cart, { total: 1, sent: true }] as const)); // more:Order/total
+/** What else stands in the object says which of the two it is. */
+export const things: Thing[] = [...(isFull ? [{ kind: "cart" as const, of: { total: 1 } }] : [])]; // more:Cart/total
+export const either: (Cart | Order)[] = [...(isFull ? [{ total: 1, tax: 1 }] : [])]; // more:Cart/total more:Cart/tax
+export const orders: (Page | Order)[] = [...(isFull ? [{ total: 1, sent: true }] : [])]; // more:Order/total
+/** These only decide, and nobody gets them. */
+export const asked: Cart[] = [...((isFull ? carts : [{ total: 1 }]) ? carts : [])];
+export const kept: Cart[] = [...((isFull ? carts : [{ total: 1 }]) && carts)];
+/** Nobody asks for anything. */
+export const none = [...(isFull ? [{ total: 1 }] : [])];
+export const every: object[] = [...(isFull ? [{ total: 1 }] : [])];
+=== src/functions.ts
+import { cart, isFull, type Cart } from "./cart";
+type By = (cart: Cart) => number;
+export const known: By[] = [(cart) => cart.total]; // use:Cart/total
+/** The compiler does not tell these functions what they take. */
+export const some: By[] = [...(isFull ? [(cart) => cart.total] : [])]; // open:Cart/total open:Order/total
+export const held: { by: By; }[] = [...(isFull ? [{ by: (cart) => cart.total }] : [])]; // open:Cart/total open:Order/total
+export const told: { by: By; }[] = [...(isFull ? [{ by: (cart: Cart) => cart.total }] : [])]; // use:Cart/total

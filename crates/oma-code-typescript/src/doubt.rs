@@ -359,7 +359,7 @@ impl Doubts<'_> {
         loop {
             let others = [Kind::JSX_ATTRIBUTES, Kind::IDENTIFIER];
             let can_be_expected = is_expression(inner) || others.contains(&inner.kind());
-            if can_be_expected && let Some(expected) = self.checker.expected_at(file, inner)? {
+            if can_be_expected && let Some(expected) = self.checker.said_at(file, inner)? {
                 let why = unknown(&expected);
                 if why == Some(Why::Untyped) && self.is_written(file, inner)? {
                     return Ok(None);
@@ -454,7 +454,7 @@ impl Doubts<'_> {
         } else if let Some(why) = self.unknown_at(file, tag)? {
             return Ok(Some(why));
         }
-        match self.checker.expected_at(file, attributes)? {
+        match self.checker.said_at(file, attributes)? {
             None => Ok(Some(Why::Undecided)),
             Some(expected) => self.vague(&expected, name, true),
         }

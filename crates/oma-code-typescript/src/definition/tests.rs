@@ -176,6 +176,12 @@ fn everywhere_that_a_place_decides() {
 }
 
 #[test]
+fn everywhere_in_a_list_that_is_spread() {
+    check(include_str!("../../traps/spread.txt"));
+    each_alone(include_str!("../../traps/spread.txt"));
+}
+
+#[test]
 fn everywhere_with_a_type_that_grows() {
     check(include_str!("../../traps/switched.txt"));
     each_alone(include_str!("../../traps/switched.txt"));

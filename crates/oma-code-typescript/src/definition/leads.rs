@@ -229,6 +229,12 @@ impl<'l> Lead<'l> {
         if found.len() == 1 || !is_expected {
             return Ok((meaning, beside));
         }
+        let is_partial = !found.is_empty() && !self.checker.has_everything();
+        if is_partial && self.checker.said_at(self.file, object)?.is_none() {
+            // In a list that is spread only the whole project says which part of a union takes the object.
+            meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
+            return Ok((meaning, beside));
+        }
         // What else stands in the object says which part of a union it is. And where the type is made from the
         // object, as for `register({ total: 1 })`, the property is the key itself.
         match self.checker.proposed(self.file, self.name)? {

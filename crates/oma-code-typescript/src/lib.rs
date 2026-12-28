@@ -17,6 +17,7 @@ mod doubt;
 #[cfg(test)]
 mod editor;
 mod engine;
+mod expected;
 mod filled;
 mod folders;
 mod given;

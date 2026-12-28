@@ -462,7 +462,9 @@ the compiler takes.
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
 only declaration of `total`. An answer goes by what the calls around the object take, like `C extends Cart`, and by what
 is expected of their result. The key is a use when the compiler refuses the object as soon as nothing but the property
-gets another name. The key is open when the compiler can take the object all the same:
+gets another name. The same holds in a list that is spread, as in
+`const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, where TypeScript's own search leaves the key out. The key is
+open when the compiler can take the object all the same:
 
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too
