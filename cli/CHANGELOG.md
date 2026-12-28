@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.20.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.4...cli-v29.20.5) (2026-12-28)
+
+
+### Performance
+
+* **code:** stop scanning Python imports once a folder can start a program ([#1908](https://github.com/first-fluke/oh-my-agent/issues/1908)) ([00bb07e](https://github.com/first-fluke/oh-my-agent/commit/00bb07e7153812a184fc4b8cdf4257192bb38259))
+
 ## [29.20.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.20.3...cli-v29.20.4) (2026-12-28)
 
 
