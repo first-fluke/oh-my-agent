@@ -35,6 +35,8 @@ export interface HookRequest {
   nativeEvent: string;
   /** Raw stdin payload (unparsed JSON string from the vendor hook invocation) */
   rawStdin: string;
+  /** The host runs this shell check independently of the foreground chain. */
+  background?: boolean;
   /** Working directory of the hook invocation */
   cwd: string;
   /** Optional session id, extracted from the payload or forwarded externally */

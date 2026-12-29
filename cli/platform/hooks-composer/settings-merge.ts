@@ -105,9 +105,15 @@ export function mergeHookGroups(
   // biome-ignore lint/suspicious/noExplicitAny: merged result
 ): any[] {
   const existingArray = Array.isArray(existing) ? existing : [];
-  const userGroups = existingArray.filter(
-    (g: unknown) => !isOmaManagedHookGroup(g),
-  );
+  const userGroups = existingArray.flatMap((group: unknown) => {
+    if (!isOmaManagedHookGroup(group)) return [group];
+    if (!isPlainObject(group) || !Array.isArray(group.hooks)) return [];
+    // Users can add a handler to our matcher as well as a group of their own.
+    const hooks = group.hooks.filter(
+      (hook: unknown) => !isPlainObject(hook) || !isOmaManagedHookCommand(hook),
+    );
+    return hooks.length ? [{ ...group, hooks }] : [];
+  });
   return [...userGroups, ...newOmaGroups];
 }
 

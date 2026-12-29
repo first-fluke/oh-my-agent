@@ -87,6 +87,12 @@ export function withStateIndexLock<T>(
   return withLock(projectDir, "session-index", action, timeoutMs);
 }
 
+/** One skill-routes.json covers all sessions. Take this before resolving
+ * the destination session, which can itself claim the state index. */
+export function withSkillRouteLock<T>(projectDir: string, action: () => T): T {
+  return withLock(projectDir, "skill-routes", action, 2000);
+}
+
 /** Serializes session writes with the final migration copy and path switch. */
 export function withSessionWriteLock<T>(
   projectDir: string,

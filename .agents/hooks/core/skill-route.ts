@@ -41,7 +41,7 @@ import {
   readIndex,
   vendorHomePayload,
 } from "./state-core.ts";
-import { emitEvent } from "./state-emit.ts";
+import { withSkillRouteLock } from "./state-index-lock.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
 
 export type SkillRouteSource =
@@ -188,14 +188,14 @@ export function closeRoutingSession(
   }
 }
 
-async function createRoutingSession(
+function createRoutingSession(
   projectDir: string,
   vendor: string | undefined,
   vendorSid: string | undefined,
   now: number,
-): Promise<string> {
+): string {
   const sid = createSessionId();
-  await emitEvent(projectDir, sid, {
+  appendStateEvent(projectDir, sid, {
     kind: "session.created",
     ...(vendor ? { vendor } : {}),
     ...(vendorSid ? { vendorSid } : {}),
@@ -238,6 +238,13 @@ export async function resolveRouteSid(
   projectDir: string,
   options: ResolveRouteSidOptions = {},
 ): Promise<string> {
+  return routingSession(projectDir, options);
+}
+
+function routingSession(
+  projectDir: string,
+  options: ResolveRouteSidOptions,
+): string {
   const { vendor, vendorSid, knownRouteSid, now = Date.now() } = options;
   const index = readIndex(projectDir);
 
@@ -291,64 +298,70 @@ export async function recordSkillRoutes(
 ): Promise<SkillRoute[]> {
   if (routes.length === 0) return [];
   try {
-    const now = ctx.now ?? Date.now();
-    const key = ctx.vendorSid || "unknown";
-    // Without a vendor session id every session would share one entry, so
-    // dedup and source memory would leak across unrelated sessions.
-    const tracked = key !== "unknown";
-    const state = readRouteState(ctx.projectDir);
-    for (const expired of pruneRouteState(state, now)) {
-      closeRoutingSession(ctx.projectDir, expired, now);
-    }
-    const entry: RouteSessionState = (tracked && state.sessions[key]) || {
-      suggested: [],
-      loaded: [],
-      timestamp: now,
-    };
-
-    const written: SkillRoute[] = [];
-    for (const route of routes) {
-      const seen = route.stage === "suggested" ? entry.suggested : entry.loaded;
-      if (seen.includes(route.skill)) continue;
-      const resolved: SkillRoute =
-        route.stage === "loaded" &&
-        route.source === "model-description" &&
-        entry.suggested.includes(route.skill)
-          ? { ...route, source: "hook-trigger" }
-          : route;
-      seen.push(route.skill);
-      written.push(resolved);
-    }
-    if (written.length === 0) return [];
-
-    const sid = await resolveRouteSid(ctx.projectDir, {
-      vendor: ctx.vendor,
-      vendorSid: ctx.vendorSid,
-      knownRouteSid: entry.routeSid,
-      now,
-    });
-    if (tracked) {
-      if (sid !== readIndex(ctx.projectDir).active.main) entry.routeSid = sid;
-      entry.timestamp = now;
-      state.sessions[key] = entry;
-      writeRouteState(ctx.projectDir, state);
-    }
-
-    for (const route of written) {
-      await emitEvent(ctx.projectDir, sid, {
-        kind: "skill.routed",
-        vendor: ctx.vendor,
-        ...(ctx.vendorSid ? { vendorSid: ctx.vendorSid } : {}),
-        causalityKey: `skill-route:${route.skill}`,
-        payload: { ...route },
-      });
-    }
-    return written;
+    // A background tool can load a skill at the same time as another tool
+    // or a prompt. Both events here are local, synchronous state appends.
+    return withSkillRouteLock(ctx.projectDir, () => recordRoutes(ctx, routes));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`[oma] skill route record failed: ${message}\n`);
     return [];
   }
+}
+
+function recordRoutes(ctx: RecordContext, routes: SkillRoute[]): SkillRoute[] {
+  const now = ctx.now ?? Date.now();
+  const key = ctx.vendorSid || "unknown";
+  // Without a vendor session id every session would share one entry, so
+  // dedup and source memory would leak across unrelated sessions.
+  const tracked = key !== "unknown";
+  const state = readRouteState(ctx.projectDir);
+  for (const expired of pruneRouteState(state, now)) {
+    closeRoutingSession(ctx.projectDir, expired, now);
+  }
+  const entry: RouteSessionState = (tracked && state.sessions[key]) || {
+    suggested: [],
+    loaded: [],
+    timestamp: now,
+  };
+
+  const written: SkillRoute[] = [];
+  for (const route of routes) {
+    const seen = route.stage === "suggested" ? entry.suggested : entry.loaded;
+    if (seen.includes(route.skill)) continue;
+    const resolved: SkillRoute =
+      route.stage === "loaded" &&
+      route.source === "model-description" &&
+      entry.suggested.includes(route.skill)
+        ? { ...route, source: "hook-trigger" }
+        : route;
+    seen.push(route.skill);
+    written.push(resolved);
+  }
+  if (written.length === 0) return [];
+
+  const sid = routingSession(ctx.projectDir, {
+    vendor: ctx.vendor,
+    vendorSid: ctx.vendorSid,
+    knownRouteSid: entry.routeSid,
+    now,
+  });
+  if (tracked) {
+    if (sid !== readIndex(ctx.projectDir).active.main) entry.routeSid = sid;
+    entry.timestamp = now;
+    state.sessions[key] = entry;
+    writeRouteState(ctx.projectDir, state);
+  }
+
+  for (const route of written) {
+    appendStateEvent(ctx.projectDir, sid, {
+      kind: "skill.routed",
+      vendor: ctx.vendor,
+      ...(ctx.vendorSid ? { vendorSid: ctx.vendorSid } : {}),
+      causalityKey: `skill-route:${route.skill}`,
+      payload: { ...route },
+    });
+  }
+  return written;
 }
 
 // ── Load detection ───────────────────────────────────────────
