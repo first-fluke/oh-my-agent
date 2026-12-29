@@ -1,5 +1,17 @@
 # Changelog
 
+## [20.12.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.1...web-v20.12.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** warn that the commands for real links undo what was written into the files ([#1950](https://github.com/first-fluke/oh-my-agent/issues/1950)) ([ab369c0](https://github.com/first-fluke/oh-my-agent/commit/ab369c04eb688023b721f4fcb410b1f2117f1c5c))
+
+
+### Performance
+
+* **hooks:** stop waiting for checks after a shell command ([#1938](https://github.com/first-fluke/oh-my-agent/issues/1938)) ([b466f5d](https://github.com/first-fluke/oh-my-agent/commit/b466f5dc3efdd8e4e1231c2cc7aee872a146dc73))
+
 ## [20.12.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.0...web-v20.12.1) (2026-12-29)
 
 
