@@ -5,7 +5,7 @@
 //! packages of the repository and the types of installed ones. What a name means is still for the compiler
 //! to say. This only decides what it gets to see.
 
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -101,6 +101,8 @@ pub struct Ways<'q> {
     known: RefCell<HashMap<String, Rc<Known>>>,
     /// What files of packages mean for a project that has them.
     parts: RefCell<HashMap<String, Arc<Part>>>,
+    /// The same of the files of whole projects, for [`all_parts`](Self::all_parts).
+    scanned: RefCell<Vec<(String, Part)>>,
 }
 
 impl<'q> Ways<'q> {
@@ -124,6 +126,7 @@ impl<'q> Ways<'q> {
             places: Places::default(),
             known: RefCell::default(),
             parts: RefCell::default(),
+            scanned: RefCell::default(),
         }
     }
 
@@ -142,6 +145,20 @@ impl<'q> Ways<'q> {
     /// The files of packages that somebody has read, and what they mean for a project that has them.
     pub fn parts(&self) -> &RefCell<HashMap<String, Arc<Part>>> {
         &self.parts
+    }
+
+    /// Keeps what the files of a whole project mean. These are many, and hardly anybody asks for a single one of them. So they
+    /// only get sorted when somebody does.
+    pub fn keep(&self, scanned: Vec<(String, Part)>) {
+        self.scanned.borrow_mut().extend(scanned);
+    }
+
+    /// The [`parts`](Self::parts), and all that somebody has kept.
+    pub fn all_parts(&self) -> RefMut<'_, HashMap<String, Arc<Part>>> {
+        let mut parts = self.parts.borrow_mut();
+        let scanned = self.scanned.take().into_iter();
+        parts.extend(scanned.map(|(file, part)| (file, Arc::new(part))));
+        parts
     }
 
     /// Adds import paths that begin with a package of the repository, without their endings, and the folders with files that

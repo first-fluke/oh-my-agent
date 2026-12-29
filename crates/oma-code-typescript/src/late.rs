@@ -8,13 +8,18 @@
 //! A file that comes so late has no place among the others, and that counts where several of them declare the same. And what
 //! it adds to other modules is lost. So whoever wants to know what the whole project says loads it once more, with all of these
 //! files from the beginning, until no other one comes, see [`crate::demand`].
+//!
+//! What is wrong in a file can depend on more than that, so there somebody has gone through the whole project before, see
+//! [`crate::trail`]. Then the compiler follows no import at all, and a [`Demand`] says which files there are.
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+mod names;
+
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_ast::{
-    Diagnostic, Kind, Node, NodeFactory, SourceFile, SourceFileMetaData, SourceFileParseOptions,
-    TokenFlags,
+    Diagnostic, Kind, Node, NodeFactory, NodeFlags, SourceFile, SourceFileMetaData,
+    SourceFileParseOptions, TokenFlags,
 };
 use tsrs_checker::{Program as Asked, SourceOutputAndProjectReference};
 use tsrs_compiler::Program;
@@ -24,14 +29,43 @@ use tsrs_core::{
     CompilerOptions, ModuleKind, ModuleResolutionKind, P, ResolutionMode, ScriptKind, alloc_str,
 };
 use tsrs_module::{
-    DefaultResolver, DiagAndArgs, ModeAwareCache, ModeAwareCacheKey, ResolutionData,
-    ResolvedModule, ResolvedProjectReference, ResolvedTypeReferenceDirective, Resolver,
-    get_resolution_diagnostic, mode_aware_cache_get,
+    DefaultResolver, DiagAndArgs, INFERRED_TYPES_CONTAINING_FILE, ModeAwareCache,
+    ModeAwareCacheKey, ResolutionData, ResolvedModule, ResolvedProjectReference,
+    ResolvedTypeReferenceDirective, Resolver, get_resolution_diagnostic, mode_aware_cache_get,
+    symlinks::KnownSymlinks,
 };
 use tsrs_modulespecifiers::ModuleSpecifierGenerationHost;
 use tsrs_tsoptions::ParsedCommandLine;
 
 use crate::engine::{Parsed, Sources};
+
+/// What a program for errors has from the beginning, and what it can have at all.
+#[derive(Debug, PartialEq)]
+pub struct Demand {
+    /// The files with which it begins, in this order, by their absolute paths.
+    pub files: Vec<String>,
+    /// Those of them that the question is about.
+    pub asked: HashSet<String>,
+    /// Without it nobody asks a checker. Then the compiler only finds out where the imports of the asked files lead.
+    pub rest: Option<Arc<Rest>>,
+}
+
+/// All that the whole project has.
+#[derive(Debug, Default, PartialEq)]
+pub struct Rest {
+    /// The names of its files. The path of a copy that the compiler leaves out leads to the one that it takes.
+    pub files: HashMap<Path, Arc<str>>,
+    /// The packages to which its imports lead, and whether one of them leads to a declaration file.
+    pub packages: HashMap<String, bool>,
+    /// The copies of these files, in the order in which the compiler finds them.
+    pub copies: HashMap<Path, Vec<String>>,
+    /// Paths that go over a link, and the file to which each of them leads.
+    pub links: Vec<(String, String)>,
+    /// The folders with a `package.json` around the files that the compiler would write.
+    pub homes: Vec<String>,
+    /// The same as `links` for the packages that those name. Nobody looks for them before a module needs a name.
+    pub named_links: OnceLock<Vec<(String, String)>>,
+}
 
 /// Says to the compiler that the imports in files of the repository lead nowhere, so that it does not follow them. What packages
 /// and the library import, it follows as always.
@@ -40,14 +74,38 @@ pub struct Leads {
     pub resolver: Arc<DefaultResolver<'static>>,
     /// Files of packages whose imports it does not follow either. It has them only because a checker has asked for them.
     pub alone: Arc<HashSet<String>>,
+    /// With this it follows none, also in packages.
+    pub demand: Option<Arc<Demand>>,
 }
 
 impl Leads {
     /// Does the compiler load what this file imports?
     fn follows(&self, file: &str) -> bool {
-        !is_own(file) && !self.alone.contains(file)
+        match &self.demand {
+            Some(demand) => {
+                demand.rest.is_none() && demand.asked.contains(file) || file.contains(FOR_LIBRARY)
+            }
+            None => !is_own(file) && !self.alone.contains(file),
+        }
+    }
+
+    /// The same for `/// <reference types="node" />`. The option `types` asks for them in the name of a file that is not there.
+    fn follows_types(&self, file: &str) -> bool {
+        match &self.demand {
+            Some(demand) => {
+                demand.asked.contains(file) || file.ends_with(INFERRED_TYPES_CONTAINING_FILE)
+            }
+            None => !self.alone.contains(file),
+        }
+    }
+
+    fn rest(&self) -> Option<&Rest> {
+        self.demand.as_ref()?.rest.as_deref()
     }
 }
+
+/// In the name of such a file, which is not there, the compiler asks whether a package replaces a part of the library.
+const FOR_LIBRARY: &str = "/__lib_node_modules_lookup_";
 
 /// Is it a file of the repository, and no part of a package or of the library?
 fn is_own(file: &str) -> bool {
@@ -86,7 +144,7 @@ impl Resolver for Leads {
         mode: ResolutionMode,
         by: Option<&dyn ResolvedProjectReference>,
     ) -> (P<ResolvedTypeReferenceDirective>, Vec<DiagAndArgs>) {
-        if self.alone.contains(file) {
+        if !self.follows_types(file) {
             return (
                 P::new(ResolvedTypeReferenceDirective::default()),
                 Vec::new(),
@@ -127,6 +185,10 @@ struct Known {
     about: HashMap<Path, Arc<About>>,
     led: HashMap<Path, ModeAwareCache<P<ResolvedModule>>>,
     wants_scripts: bool,
+    is_lost: bool,
+    /// See [`names`].
+    links: Option<P<KnownSymlinks>>,
+    named: HashSet<Path>,
 }
 
 /// What the compiler finds out about each file that it loads by itself.
@@ -134,6 +196,8 @@ struct About {
     data: SourceFileMetaData,
     /// The import that says what tags are. Nobody has written it.
     tags: Option<(String, P<Node>)>,
+    /// Its imports by their paths. See [`Late::written`].
+    imports: OnceLock<HashMap<&'static str, Vec<P<Node>>>>,
 }
 
 impl Late {
@@ -173,7 +237,18 @@ impl Late {
         self.known().wants_scripts
     }
 
-    /// The same with those who have asked for them.
+    /// Has an import led to a file that the compiler loads, and that the whole project does not have by its [`Rest`]? Then
+    /// somebody has gone another way than the compiler.
+    pub fn is_lost(&self) -> bool {
+        self.known().is_lost
+    }
+
+    /// The modules to which a name was given.
+    pub fn named(&self) -> HashSet<Path> {
+        self.known().named.clone()
+    }
+
+    /// The files that came later, with those who have asked for them.
     pub fn came(&self) -> Vec<Came> {
         let files = self.files().into_iter();
         let mut came: Vec<_> = files
@@ -244,35 +319,9 @@ impl Late {
         options.unwrap_or_else(|| self.program.options())
     }
 
-    /// What the `package.json` above a file says about it.
     fn data(&self, name: &str) -> SourceFileMetaData {
         let _scope = self.region.enter();
-        let folder = tspath::get_directory_path(name);
-        let kind = self.program.options().get_module_resolution_kind();
-        let mut data = SourceFileMetaData::default();
-        let package = self.leads.resolver.get_package_scope_for_path(&folder);
-        if let Some(package) = package.filter(|package| package.exists()) {
-            data.package_json_directory = package.package_directory.to_string();
-            let endings = [
-                tspath::EXTENSION_MTS,
-                tspath::EXTENSION_CTS,
-                tspath::EXTENSION_MJS,
-                tspath::EXTENSION_CJS,
-            ];
-            let counts = !tspath::file_extension_is_one_of(name, &endings)
-                && ModuleResolutionKind::NODE16 <= kind
-                && kind <= ModuleResolutionKind::NODE_NEXT
-                || name.contains("/node_modules/");
-            if let Some(contents) = package.contents
-                && let Some(value) = contents.fields.type_.get_value()
-                && counts
-            {
-                data.package_json_type.clone_from(value);
-            }
-        }
-        data.implied_node_format =
-            tsrs_ast::get_implied_node_format_for_file(name, &data.package_json_type);
-        data
+        data(&self.leads.resolver, &self.program.options(), name)
     }
 
     fn about(&self, file: P<SourceFile>) -> Arc<About> {
@@ -299,8 +348,34 @@ impl Late {
         let mut known = self.known();
         let about = known.about.entry(file.path().clone());
         about
-            .or_insert_with(|| Arc::new(About { data, tags }))
+            .or_insert_with(|| {
+                let imports = OnceLock::new();
+                Arc::new(About {
+                    data,
+                    tags,
+                    imports,
+                })
+            })
             .clone()
+    }
+
+    /// The imports of this path in a file. A generated module can pass on thousands of others, and the checker asks for each.
+    fn written(&self, file: P<SourceFile>, name: &str) -> Vec<P<Node>> {
+        const FEW: usize = 32;
+        let all = file.imports();
+        if all.len() <= FEW {
+            let written = all.iter().filter(|path| path.text() == name);
+            return written.copied().collect();
+        }
+        let about = self.about(file);
+        let imports = about.imports.get_or_init(|| {
+            let mut imports = HashMap::<_, Vec<_>>::default();
+            for path in all {
+                imports.entry(path.text()).or_default().push(*path);
+            }
+            imports
+        });
+        imports.get(name).cloned().unwrap_or_default()
     }
 
     /// Has the compiler loaded this one itself?
@@ -312,8 +387,7 @@ impl Late {
     /// nowhere for it.
     fn is_import(&self, file: P<SourceFile>, name: &str) -> bool {
         let is_tags = |(path, _): &(String, _)| path == name;
-        file.imports().iter().any(|path| path.text() == name)
-            || self.about(file).tags.as_ref().is_some_and(is_tags)
+        !self.written(file, name).is_empty() || self.about(file).tags.as_ref().is_some_and(is_tags)
     }
 
     /// Where an import leads.
@@ -370,23 +444,61 @@ impl Late {
         )
     }
 
-    /// Does the compiler load the file to which this import leads? It does not load every kind of file.
+    /// Does the compiler load the file to which this import leads?
     fn is_loaded(&self, file: P<SourceFile>, led: &ResolvedModule) -> bool {
-        let options = self.options_for(file.path());
-        let to = led.resolved_file_name;
-        let endings = tspath::SUPPORTED_TS_EXTENSIONS_WITH_JSON_FLAT;
-        let is_js = !led.resolved_using_extra_extensions
-            && !tspath::file_extension_is_one_of(to, endings)
-            && self.other_project(&self.path(to)).is_none();
-        let is_packed = is_js && led.is_external_library_import && to.contains("/node_modules/");
-        let is_loaded = get_resolution_diagnostic(&options, led, file).is_none()
-            && !options.no_resolve.is_true()
-            && (!is_js || options.get_allow_js());
+        let is_made = self
+            .other_project(&self.path(led.resolved_file_name))
+            .is_some();
+        let brings = brings(&self.options_for(file.path()), led, file, is_made);
         let depth = self.program.options().max_node_module_js_depth;
-        if is_loaded && is_packed && depth.is_some_and(|depth| depth > 0) {
+        if brings == Brings::Script && depth.is_some_and(|depth| depth > 0) {
             self.known().wants_scripts = true;
         }
-        is_loaded && !is_packed
+        brings == Brings::File
+    }
+
+    /// Where an import leads in the whole project, also when it does not have the file. `rest` is all that it has.
+    ///
+    /// The compiler has looked for each path only in the mode of the place where it stands. For the name of a module it asks
+    /// also in others, and then it knows nothing.
+    fn led_by(
+        &self,
+        rest: &Rest,
+        file: P<SourceFile>,
+        name: &str,
+        mode: ResolutionMode,
+    ) -> Option<P<ResolvedModule>> {
+        let is_asked = |path: &P<Node>| {
+            !path.parent().is_some_and(tsrs_ast::is_source_phase_import)
+                && Asked::get_mode_for_usage_location(self, file, *path) == mode
+        };
+        let is_meant = |path: &P<Node>| path.text() == name && is_asked(path);
+        let is_made = || {
+            let tags = self.about(file).tags.as_ref().map(|(_, path)| *path);
+            let helpers = self
+                .program
+                .get_import_helpers_import_specifier(file.path());
+            tags.iter().chain(&helpers).any(is_meant)
+        };
+        let is_added = || file.module_augmentations().iter().any(is_meant);
+        // Has the compiler gone there, too? Not for an import in a comment of TypeScript, and not to add something.
+        let goes = |path: &P<Node>| {
+            !path.flags().intersects(NodeFlags::JSDoc) || tsrs_ast::is_in_js_file(*path)
+        };
+        let written = self.written(file, name);
+        let goes = written
+            .iter()
+            .filter(|path| is_asked(path))
+            .map(goes)
+            .reduce(|one, other| one || other)
+            .or_else(|| is_made().then_some(true))
+            .or_else(|| is_added().then_some(false))?;
+        let led = self.lead(file, name, mode);
+        let is_known = || rest.files.contains_key(&self.path(led.resolved_file_name));
+        if goes && led.is_resolved() && !is_known() && self.is_loaded(file, &led) {
+            self.known().is_lost = true;
+        }
+        Some(led)
     }
 }
 
@@ -416,6 +528,10 @@ impl Asked for Late {
     }
 
     fn get_source_file_for_resolved_module(&self, name: &str) -> Option<P<SourceFile>> {
+        if let Some(rest) = self.leads.rest() {
+            let name = rest.files.get(&self.path(name))?;
+            return self.file(&self.path(name), name);
+        }
         if let Some(file) = Asked::get_source_file_for_resolved_module(self.program, name) {
             return Some(file);
         }
@@ -458,6 +574,9 @@ impl Asked for Late {
         name: &str,
         mode: ResolutionMode,
     ) -> Option<P<ResolvedModule>> {
+        if let Some(rest) = self.leads.rest() {
+            return self.led_by(rest, file, name, mode);
+        }
         if self.leads.follows(file.file_name()) && self.is_first(file) {
             // All that comes with this file is there. So if one is not, the compiler does not want it.
             let led = self.program.get_resolved_module(file, name, mode);
@@ -484,7 +603,10 @@ impl Asked for Late {
     }
 
     fn get_packages_map(&self) -> &HashMap<String, bool> {
-        Asked::get_packages_map(self.program)
+        match self.leads.rest() {
+            Some(rest) => &rest.packages,
+            None => Asked::get_packages_map(self.program),
+        }
     }
 
     fn get_source_file_meta_data(&self, path: &Path) -> SourceFileMetaData {
@@ -553,14 +675,7 @@ impl Asked for Late {
             return self.program.get_default_resolution_mode_for_file(file);
         }
         let (options, about) = (self.options_for(file.path()), self.about(file));
-        match counts(&options) {
-            true => tsrs_ast::get_implied_node_format_for_emit_worker(
-                file.file_name(),
-                options.get_emit_module_kind(),
-                &about.data,
-            ),
-            false => ModuleKind::NONE,
-        }
+        usual_mode(file.file_name(), &about.data, &options)
     }
 
     fn get_mode_for_usage_location(&self, file: P<SourceFile>, at: P<Node>) -> ResolutionMode {
@@ -568,14 +683,14 @@ impl Asked for Late {
             return self.program.get_mode_for_usage_location(file, at);
         }
         let (options, about) = (self.options_for(file.path()), self.about(file));
-        said_mode(at).unwrap_or_else(|| match counts(&options) {
-            true => syntax(file.file_name(), &about.data, at, &options),
-            false => ModuleKind::NONE,
-        })
+        mode_at(file.file_name(), &about.data, at, &options)
     }
 
     fn as_module_specifier_generation_host(&self) -> &dyn ModuleSpecifierGenerationHost {
-        Asked::as_module_specifier_generation_host(self.program)
+        match self.leads.rest() {
+            Some(_) => self,
+            None => Asked::as_module_specifier_generation_host(self.program),
+        }
     }
 
     fn hidden_by_ts_ignore(&self, diagnostic: P<Diagnostic>) -> bool {
@@ -583,8 +698,104 @@ impl Asked for Late {
     }
 }
 
+/// What the `package.json` above a file says about it.
+pub fn data(
+    resolver: &DefaultResolver,
+    options: &CompilerOptions,
+    name: &str,
+) -> SourceFileMetaData {
+    let folder = tspath::get_directory_path(name);
+    let kind = options.get_module_resolution_kind();
+    let mut data = SourceFileMetaData::default();
+    let package = resolver.get_package_scope_for_path(&folder);
+    if let Some(package) = package.filter(|package| package.exists()) {
+        data.package_json_directory = package.package_directory.to_string();
+        let endings = [
+            tspath::EXTENSION_MTS,
+            tspath::EXTENSION_CTS,
+            tspath::EXTENSION_MJS,
+            tspath::EXTENSION_CJS,
+        ];
+        let counts = !tspath::file_extension_is_one_of(name, &endings)
+            && ModuleResolutionKind::NODE16 <= kind
+            && kind <= ModuleResolutionKind::NODE_NEXT
+            || name.contains("/node_modules/");
+        if let Some(contents) = package.contents
+            && let Some(value) = contents.fields.type_.get_value()
+            && counts
+        {
+            data.package_json_type.clone_from(value);
+        }
+    }
+    data.implied_node_format =
+        tsrs_ast::get_implied_node_format_for_file(name, &data.package_json_type);
+    data
+}
+
+/// What an import makes the compiler load.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Brings {
+    Nothing,
+    File,
+    /// JavaScript of a package. It comes only when few others lead there, and mostly not at all.
+    Script,
+}
+
+/// Does the compiler load the file to which an import in the file `by` leads? It does not load every kind of file. `is_made`:
+/// another project makes it.
+pub fn brings(
+    options: &CompilerOptions,
+    led: &ResolvedModule,
+    by: P<SourceFile>,
+    is_made: bool,
+) -> Brings {
+    let to = led.resolved_file_name;
+    let endings = tspath::SUPPORTED_TS_EXTENSIONS_WITH_JSON_FLAT;
+    let is_js = !led.resolved_using_extra_extensions
+        && !tspath::file_extension_is_one_of(to, endings)
+        && !is_made;
+    let is_loaded = get_resolution_diagnostic(options, led, by).is_none()
+        && !options.no_resolve.is_true()
+        && (!is_js || options.get_allow_js());
+    let is_packed = is_js && led.is_external_library_import && to.contains("/node_modules/");
+    match (is_loaded, is_packed) {
+        (false, _) => Brings::Nothing,
+        (true, false) => Brings::File,
+        (true, true) => Brings::Script,
+    }
+}
+
+/// In which way the compiler looks for the module of an import path.
+pub fn mode_at(
+    name: &str,
+    data: &SourceFileMetaData,
+    at: P<Node>,
+    options: &CompilerOptions,
+) -> ResolutionMode {
+    said_mode(at).unwrap_or_else(|| match counts(options) {
+        true => syntax(name, data, at, options),
+        false => ModuleKind::NONE,
+    })
+}
+
+/// The same for what stands in no import, as in `/// <reference types="node" />`.
+pub fn usual_mode(
+    name: &str,
+    data: &SourceFileMetaData,
+    options: &CompilerOptions,
+) -> ResolutionMode {
+    match counts(options) {
+        true => tsrs_ast::get_implied_node_format_for_emit_worker(
+            name,
+            options.get_emit_module_kind(),
+            data,
+        ),
+        false => ModuleKind::NONE,
+    }
+}
+
 /// Does it matter in which syntax an import is written?
-fn counts(options: &CompilerOptions) -> bool {
+pub fn counts(options: &CompilerOptions) -> bool {
     let kind = options.get_module_resolution_kind();
     ModuleResolutionKind::NODE16 <= kind && kind <= ModuleResolutionKind::NODE_NEXT
         || options.get_resolve_package_json_exports()
@@ -643,6 +854,11 @@ fn syntax(
             ModuleKind::ES_NEXT
         };
     }
+    syntax_of_statement(format)
+}
+
+/// The same for `import "./cart"` in a file with this format, and for a type like `import("./cart").Cart`.
+pub fn syntax_of_statement(format: ModuleKind) -> ResolutionMode {
     if format == ModuleKind::COMMON_JS {
         ModuleKind::COMMON_JS
     } else if format.is_non_node_esm() || format == ModuleKind::PRESERVE {

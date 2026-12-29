@@ -47,6 +47,7 @@ mod subject;
 mod templates;
 #[cfg(test)]
 mod testing;
+mod trail;
 #[cfg(test)]
 mod traps;
 mod tree;

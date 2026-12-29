@@ -23,7 +23,7 @@ fn reached<T>(
     let files = files.iter().map(|file| format!("{root}{file}")).collect();
     let config = format!("{root}tsconfig.json");
     let config = disk.is_file(&config).then(|| configs.read(&config));
-    let mut reach = Reach::new(&context, &disk, &ways, config, files).unwrap();
+    let mut reach = Reach::new(&context, &disk, &ways, config, files, false).unwrap();
     look(&mut reach, &|files| {
         let files = files
             .iter()

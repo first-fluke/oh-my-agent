@@ -138,6 +138,15 @@ impl Files {
         self.given.write().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Does the question know this file better than the disk?
+    pub fn is_told(&self, path: &str) -> bool {
+        let given = self.given();
+        let key = || key_of(path, self.is_exact());
+        given.only_here(path).is_some()
+            || !given.texts.is_empty() && given.texts.contains_key(&key())
+            || !given.hidden.is_empty() && given.hidden.contains(&key())
+    }
+
     /// Our text for a file. Nothing when the compiler shall read it by itself.
     fn text(&self, path: &str) -> Option<String> {
         let given = self.given();

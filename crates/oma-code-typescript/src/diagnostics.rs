@@ -9,12 +9,15 @@
 //! There is one exception: about a file that should not be in the project the compiler complains only once, at the
 //! first import of it. Which one that is depends on all files, so then the whole project is loaded, too.
 //!
+//! In a large project most of these files come only when the checker needs them, see `demand.rs`.
+//!
 //! When a name is missing then, a file deep in the packages can still declare it for everyone. Only for that
 //! their texts are followed to the ends, and the compiler is asked once more with the files that have it.
 //!
 //! A file that no config above it lists can still have a project, see `projects.rs`. When it has none, nobody knows with
 //! which settings somebody looks at it, see `guess.rs`.
 
+mod demand;
 mod guess;
 mod projects;
 
@@ -32,16 +35,18 @@ use oma_code_core::{
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::Value;
 
-use crate::config::{Configs, Options, Told};
+use crate::config::{Config, Configs, Options, Told};
 use crate::defaults;
 use crate::disk::{Disk, folder, inside, is_below, join, upward};
 use crate::engine::{Each, Failure};
-use crate::graph::{Part, has_only_declarations, is_script};
+use crate::graph::{Part, has_code, has_only_declarations, is_script};
 use crate::names::Texts;
 use crate::own::Own;
-use crate::program::{Checker, Compiler, Finding, Level, Project};
+use crate::program::{Checker, Compiler, Finding, Project};
 use crate::reach::Reach;
 use crate::ways::Ways;
+
+use demand::Way;
 
 /// `File '/shop/cart.ts' is not under 'rootDir'`
 const NOT_UNDER_ROOT: u32 = 6059;
@@ -57,8 +62,24 @@ const OUT_OF_PLACE: [u32; 2] = [NOT_UNDER_ROOT, NOT_LISTED];
 /// first two are about names that differ in upper and lower case.
 const EXPLAINED: [u32; 4] = [1149, 1261, NOT_UNDER_ROOT, NOT_LISTED];
 
-/// With fewer files it costs less to read the project once than to risk asking the compiler twice.
-const LARGE: usize = 1_000;
+/// From which size on a project is large.
+#[derive(Debug, Clone, Copy)]
+struct Large {
+    /// So many files are in the repository. With fewer it costs less to read the project once than to risk asking the
+    /// compiler twice.
+    files: usize,
+    /// So many of them have code. With fewer all files of a project are loaded in the time that `demand.rs` needs for some.
+    code: usize,
+    /// More of them than this come next at some moment while the compiler loads the project, see
+    /// [`Most::ahead`](crate::engine::Most::ahead). A file that leads to a large part of the repository shows that soon.
+    ahead: usize,
+}
+
+const LARGE: Large = Large {
+    files: 1_000,
+    code: 4_000,
+    ahead: 75,
+};
 
 /// When no config above a file has it, so many others are asked at most.
 const MOST: usize = 4;
@@ -66,6 +87,10 @@ const MOST: usize = 4;
 /// # Errors
 /// The question is over.
 pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()> {
+    find(context, first, next, LARGE)
+}
+
+fn find(context: &Context, first: Look, next: &mut Next, large: Large) -> Answer<()> {
     let disk = Disk::new(context);
     let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk).near(first.files.clone());
@@ -78,6 +103,7 @@ pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()
         own: &own,
         configs: &configs,
         ways: &ways,
+        large,
         reaches: HashMap::default(),
         elsewhere: BTreeMap::new(),
         texts: BTreeMap::new(),
@@ -120,6 +146,7 @@ struct Check<'q> {
     own: &'q Own<'q>,
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
+    large: Large,
     /// What holds for everyone in a project, by its config, and whether that is for files that the project has.
     reaches: HashMap<(Rc<str>, bool), Reach<'q>>,
     /// The projects of the files that no config above them lists, see [`projects::having`].
@@ -350,14 +377,22 @@ impl<'q> Check<'q> {
             options,
             ..Project::default()
         };
+        let configs = self.configs;
+        // Can this one be a file that should not be in the project?
+        let is_strange = |file: &str| match (config.as_deref(), &about) {
+            (Some(config), Some(about)) if is_part => {
+                let root = about.root().filter(|_| !has_no_root);
+                is_strange(configs, config, about, root, file)
+            }
+            _ => false,
+        };
         let mut is_one_out = false;
         let mut parts = Vec::new();
         for (number, path) in numbers.iter().zip(&paths) {
             let full = self.disk.full(path);
             let part = Part::new(path.as_str(), self.sources[number].as_str());
-            if let (Some(config), Some(about), true) = (config.as_deref(), &about, is_part) {
-                let root = about.root().filter(|_| !has_no_root);
-                is_one_out |= self.leads_out(config, root, &full, &part.leads);
+            if let Some(about) = about.as_ref().filter(|_| is_part) {
+                is_one_out |= self.leads_out(about, &full, &part.leads, is_strange);
             }
             // The compiler complains about a wrong spelling only when it has the file with the right one, too.
             project
@@ -365,7 +400,6 @@ impl<'q> Check<'q> {
                 .extend(self.ways.misspelled(&full, &part.leads));
             parts.push((full, part));
         }
-        let configs = self.configs;
         // Nobody says where a file has to lie that no project has.
         let holds = |one: &Finding| match one.code {
             NOT_UNDER_ROOT => is_part && !has_no_root,
@@ -380,12 +414,13 @@ impl<'q> Check<'q> {
             .as_deref()
             .filter(|_| known.is_none() && is_part && ordinary && self.texts.is_empty())
             .and_then(|config| self.declarations(config, &paths));
-        let mut answer = None;
+        let (mut answer, mut way) = (None, self.way(&paths));
         if let Some(files) = first {
-            let mut reach = Reach::new(self.context, self.disk, self.ways, about.clone(), files)?;
+            let (about, is_exact) = (about.clone(), way.can_change(false));
+            let mut reach = Reach::new(self.context, self.disk, self.ways, about, files, is_exact)?;
             self.add(&mut project, &reach.added_to()?);
             self.add(&mut project, reach.speaking());
-            let said = ask(compiler, &project, &paths, is_declared)?;
+            let said = self.ask(compiler, &project, &paths, is_declared, &mut way)?;
             answer = Some(said);
         }
         let needs_more =
@@ -401,7 +436,11 @@ impl<'q> Check<'q> {
             first => {
                 let mut reach = match known {
                     Some(known) => known,
-                    None => self.reach(config.as_deref(), is_part, first.is_some())?,
+                    None => {
+                        let has_answer = first.is_some();
+                        let is_exact = way.can_change(has_answer);
+                        self.reach(config.as_deref(), is_part, has_answer, is_exact)?
+                    }
                 };
                 for (full, part) in parts {
                     reach.remember(&full, &part);
@@ -412,12 +451,12 @@ impl<'q> Check<'q> {
                 self.add(&mut project, reach.speaking());
                 let mut said = match first.filter(|_| before == count(&project)) {
                     Some(said) => said,
-                    None => ask(compiler, &project, &paths, is_declared)?,
+                    None => self.ask(compiler, &project, &paths, is_declared, &mut way)?,
                 };
                 let more = explaining(self.context, compiler, &said, &mut reach)?;
                 if !more.is_empty() {
                     self.add(&mut project, &more);
-                    said = ask(compiler, &project, &paths, is_declared)?;
+                    said = self.ask(compiler, &project, &paths, is_declared, &mut way)?;
                 }
                 if let Some(key) = key {
                     self.reaches.insert(key, reach);
@@ -426,17 +465,25 @@ impl<'q> Check<'q> {
             }
         };
         let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
-        if is_one_out || said.iter().flatten().flatten().any(is_out) {
+        let is_any_out = match &way {
+            Way::AtOnce(_) => is_one_out || said.iter().flatten().flatten().any(is_out),
+            // The compiler has not gone where these files lead, so it says nothing about it.
+            Way::OnDemand(trail) => {
+                let mut leads = paths.iter().map(|path| self.disk.full(path));
+                leads.any(|file| trail.leads(&file).any(is_strange))
+            }
+        };
+        if is_any_out {
             // Only the whole project knows which import comes first.
             let whole = self.whole(&project);
-            let all = ask(compiler, &whole, &paths, is_declared)?;
+            let all =
+                self.out_of_place(compiler, &whole, &paths, is_declared, is_strange, &mut way)?;
             take_over(&mut said, all, is_out);
         }
-        let checker = Checker::new(compiler, &compiler.programs()[0]);
         let said = numbers.iter().zip(paths).zip(said);
         let said = said.map(|((number, path), said)| {
             let said = said?.into_iter().filter(holds);
-            let found = said.map(|one| self.shown(*number, &one, message(checker, &one)));
+            let found = said.map(|one| self.shown(*number, &one, message(&one)));
             let mut found: Vec<_> = found.collect();
             found.sort_by(by_place);
             found.dedup();
@@ -507,7 +554,8 @@ impl<'q> Check<'q> {
             let mild = guess::mild(self.disk, guessed, about.as_deref(), has_runtime, &files);
             project.options.others = mild;
             project.config = config;
-            let said = ask(compiler, &project, &paths, false)?;
+            let mut way = self.way(&paths);
+            let said = self.ask(compiler, &project, &paths, false, &mut way)?;
             for (number, said) in numbers.into_iter().zip(said) {
                 // When the compiler fails at it, nothing is sure.
                 let said = said.unwrap_or_default().into_iter();
@@ -528,6 +576,24 @@ impl<'q> Check<'q> {
         format!("no config has this file, and with the settings of {whose} this is an error")
     }
 
+    /// How the compiler begins with the project of these files.
+    fn way(&self, paths: &[&ProjectPath]) -> Way {
+        let Large { code, ahead, .. } = self.large;
+        let is_enough = |files: &mut dyn Iterator<Item = &str>| {
+            let files = files.filter(|path| has_code(path));
+            files.take(code).count() == code
+        };
+        let has_large_ones = match self.disk.listing(self.disk.root()) {
+            Some(files) => is_enough(&mut files.iter().map(ProjectPath::as_str)),
+            None => {
+                let paths: Vec<_> = paths.iter().copied().cloned().collect();
+                let index = self.context.index(&paths);
+                index.is_none_or(|index| is_enough(&mut index.paths()))
+            }
+        };
+        Way::AtOnce(Some(if has_large_ones { ahead } else { usize::MAX }))
+    }
+
     /// The declarations in Git, plus new and generated declarations along the way to the files.
     /// For small projects reading everything costs less than checking twice.
     fn declarations(&self, config: &str, paths: &[&ProjectPath]) -> Option<Vec<String>> {
@@ -538,14 +604,16 @@ impl<'q> Check<'q> {
             let files_in_project = declarations
                 .map(|path| self.disk.full(path))
                 .filter(|path| self.configs.contains(config, path));
-            return (files.len() >= LARGE).then(|| files_in_project.collect());
+            return (files.len() >= self.large.files).then(|| files_in_project.collect());
         }
         if self.context.is_listed() {
             return None;
         }
         let paths: Vec<_> = paths.iter().copied().cloned().collect();
         let index = self.context.index(&paths)?;
-        index.paths().nth(LARGE - 1)?;
+        if index.paths().take(self.large.files).count() < self.large.files {
+            return None;
+        }
         let tracked = index.paths().filter(|path| has_only_declarations(path));
         let mut files: BTreeSet<_> = tracked.flat_map(ProjectPath::new).collect();
         let root = self.context.root();
@@ -583,6 +651,7 @@ impl<'q> Check<'q> {
         config: Option<&str>,
         is_part: bool,
         retry: bool,
+        is_exact: bool,
     ) -> Result<Reach<'q>, Refusal> {
         let belongs = |file: &ProjectPath| match config {
             Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
@@ -612,7 +681,7 @@ impl<'q> Check<'q> {
                 .cloned()
                 .collect(),
         };
-        Reach::scan(self.context, self.disk, self.ways, about, files)
+        Reach::scan(self.context, self.disk, self.ways, about, files, is_exact)
     }
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {
@@ -625,25 +694,21 @@ impl<'q> Check<'q> {
     }
 
     /// Does one of these paths in a file lead to one that should not be in the project? The compiler can say so at
-    /// another file that comes with this one, when the imports of both go in a circle. `root`: the folder in which
-    /// all files have to lie.
-    fn leads_out(&self, config: &str, root: Option<&str>, file: &str, leads: &[String]) -> bool {
-        let about = self.configs.read(config);
-        let is_composite = about.options().get("composite") == Some(&Value::Bool(true));
+    /// another file that comes with this one, when the imports of both go in a circle.
+    fn leads_out(
+        &self,
+        about: &Config,
+        file: &str,
+        leads: &[String],
+        is_strange: impl Fn(&str) -> bool,
+    ) -> bool {
         // What another package brings is all right, also when that is a link to a folder of the repository.
         let module = |path: &String| match path.starts_with(['.', '#']) {
             true => self.ways.module(file, path),
-            false => self.ways.by_paths(&about, path),
+            false => self.ways.by_paths(about, path),
         };
-        let is_out = |file: String| {
-            let is_listed = |config: &str| self.configs.contains(config, &file);
-            let is_outside = root.is_some_and(|root| !is_below(&file, root));
-            let can_be_written = !has_only_declarations(&file)
-                && (about.has_scripts() || !is_script(&file))
-                && !about.references().iter().any(|config| is_listed(config));
-            can_be_written && (is_outside || is_composite && !is_listed(config))
-        };
-        leads.iter().filter_map(module).any(is_out)
+        let mut leads = leads.iter().filter_map(module);
+        leads.any(|file| is_strange(&file))
     }
 
     /// The same project with all files that its config lists, and with nothing else. One with another text can be a new file.
@@ -689,17 +754,35 @@ fn can_change(finding: &Finding) -> bool {
     !matches!(finding.code, 1000..=1199 | NOT_UNDER_ROOT | NOT_LISTED)
 }
 
+/// Is this file one that should not be in the project of a config? `root`: the folder in which all files have to lie.
+fn is_strange(
+    configs: &Configs,
+    config: &str,
+    about: &Config,
+    root: Option<&str>,
+    file: &str,
+) -> bool {
+    let is_composite = about.options().get("composite") == Some(&Value::Bool(true));
+    let is_listed = |config: &str| configs.contains(config, file);
+    let is_outside = root.is_some_and(|root| !is_below(file, root));
+    let can_be_written = !has_only_declarations(file)
+        && (about.has_scripts() || !is_script(file))
+        && !about.references().iter().any(|config| is_listed(config));
+    can_be_written && (is_outside || is_composite && !is_listed(config))
+}
+
 /// Does this say that a file is not one of the project, only because the compiler was not told of it?
 fn is_listed(configs: &Configs, config: Option<&str>, finding: &Finding) -> bool {
-    let file = unlisted_file(&finding.message.text);
+    let file = misplaced(&finding.message.text);
     let has = |config| file.is_some_and(|file| configs.contains(config, file));
     config.is_some_and(has)
 }
 
-fn unlisted_file(message: &str) -> Option<&str> {
+/// The file about which the compiler says this, see [`OUT_OF_PLACE`].
+fn misplaced(message: &str) -> Option<&str> {
     let rest = message.strip_prefix("File '")?;
-    let (file, _) = rest.rsplit_once("' is not listed")?;
-    Some(file)
+    let mut ends = ["' is not listed", "' is not under"].iter();
+    ends.find_map(|end| Some(rest.rsplit_once(end)?.0))
 }
 
 /// Of what the whole project says about some files, only that counts which `is_out` means.
@@ -773,18 +856,6 @@ fn by_place(one: &Diagnostic, other: &Diagnostic) -> Ordering {
     key(one).cmp(&key(other)).then_with(by_text)
 }
 
-/// What the compiler says about these files of a project.
-fn ask(
-    compiler: &mut Compiler,
-    project: &Project,
-    files: &[&ProjectPath],
-    is_declared: bool,
-) -> Result<Each<Vec<Finding>>, Failure> {
-    compiler.load(Level::Errors, vec![project.clone()])?;
-    let checker = Checker::new(compiler, &compiler.programs()[0]);
-    Ok(checker.decide(files, |file| checker.findings(file, is_declared))?)
-}
-
 /// The files that are not loaded and declare for everyone something with a name that is missing.
 fn explaining(
     context: &Context,
@@ -808,17 +879,15 @@ fn explaining(
         let text = context.read_outside(Path::new(file.as_str()));
         text.is_ok_and(|text| words.iter().any(|word| word.is_in(text.as_str())))
     };
-    let files: Vec<_> = reach.speaking()[known..].iter().filter(has_one).collect();
     let checker = Checker::new(compiler, &compiler.programs()[0]);
-    let loaded = checker.decide(&files, |file| checker.has(file))?;
-    let files = files.into_iter().zip(loaded);
-    let files = files.filter(|(_, loaded)| *loaded != Ok(true));
-    Ok(files.map(|(file, _)| file.clone()).collect())
+    let files = reach.speaking()[known..].iter().filter(has_one);
+    let files = files.filter(|file| !checker.knows(file));
+    Ok(files.cloned().collect())
 }
 
 /// What it says, without what nobody can know here.
-fn message(checker: Checker, finding: &Finding) -> String {
-    let message = checker.message(finding);
+fn message(finding: &Finding) -> String {
+    let message = finding.message.whole();
     match EXPLAINED.contains(&finding.code) {
         true => message.lines().next().unwrap_or_default().to_owned(),
         false => message,

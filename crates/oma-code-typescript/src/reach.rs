@@ -14,6 +14,7 @@ pub use tour::Tour;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, parallel_while};
 use rustc_hash::FxHashSet as HashSet;
@@ -34,11 +35,14 @@ pub struct Reach<'q> {
     /// their types were asked for.
     asked: HashSet<(Rc<str>, String, bool)>,
     /// Files of packages that were read, and nobody has looked yet where they lead.
-    edge: Vec<(String, Part)>,
+    edge: Vec<(String, Arc<Part>)>,
     /// Those that declare something for everyone.
     speaking: Vec<String>,
     /// Files that add something to a module, each with the import path of that.
     adding: Vec<(String, String)>,
+    /// Perhaps somebody goes the way of the compiler afterwards. So all that is found out on the way stays, with what is
+    /// [`Exact`](crate::graph::Exact) of it.
+    is_exact: bool,
 }
 
 impl<'q> Reach<'q> {
@@ -52,8 +56,10 @@ impl<'q> Reach<'q> {
         ways: &'q Ways<'q>,
         config: Option<Rc<Config>>,
         files: Vec<String>,
+        is_exact: bool,
     ) -> Result<Self, Refusal> {
         let mut reach = Self::empty(context, disk, ways, config);
+        reach.is_exact = is_exact;
         for file in &files {
             reach.is_new(file);
         }
@@ -76,6 +82,7 @@ impl<'q> Reach<'q> {
             edge: Vec::new(),
             speaking: Vec::new(),
             adding: Vec::new(),
+            is_exact: false,
         }
     }
 
@@ -87,17 +94,21 @@ impl<'q> Reach<'q> {
         ways: &'q Ways<'q>,
         config: Option<Rc<Config>>,
         files: Vec<ProjectPath>,
+        is_exact: bool,
     ) -> Result<Self, Refusal> {
         let mut reach = Self::empty(context, disk, ways, config);
+        reach.is_exact = is_exact;
+        let look = reach.look();
         for file in &files {
             reach.is_new(&disk.full(file));
         }
         let found = context.scan_files(
             files,
-            |path, text| Some(Part::new(path.as_str(), text.as_str())),
+            |path, text| Some(look(path.as_str(), text.as_str())),
             |part| part.for_everyone,
         )?;
         let (mut own, mut packed) = (Vec::new(), Vec::new());
+        let mut scanned = Vec::new();
         for (path, part) in parts(found).0 {
             let file = disk.full(&path);
             if part.for_everyone {
@@ -105,9 +116,21 @@ impl<'q> Reach<'q> {
                 reach.remember(&file, &part);
             }
             reach.collect(&file, &part, &mut own, &mut packed);
+            if is_exact {
+                scanned.push((file, part));
+            }
         }
+        ways.keep(scanned);
         reach.follow_files(own, packed)?;
         Ok(reach)
+    }
+
+    /// How somebody looks at a text here.
+    fn look(&self) -> fn(&str, &str) -> Part {
+        match self.is_exact {
+            true => Part::exact,
+            false => Part::new,
+        }
     }
 
     fn collect(
@@ -185,7 +208,7 @@ impl<'q> Reach<'q> {
     pub fn finish(&mut self) -> Result<(), Refusal> {
         while !self.edge.is_empty() {
             let edge = std::mem::take(&mut self.edge);
-            let follow = |(file, part): &(String, Part)| self.follow(file, part);
+            let follow = |(file, part): &(String, Arc<Part>)| self.follow(file, part);
             let files: Vec<_> = edge.iter().flat_map(follow).collect();
             self.step(&files)?;
         }
@@ -204,26 +227,37 @@ impl<'q> Reach<'q> {
     fn read(
         &mut self,
         files: &[String],
-        mut take: impl FnMut(&mut Self, &str, Part),
+        mut take: impl FnMut(&mut Self, &str, Arc<Part>),
     ) -> Result<(), Refusal> {
-        let context = self.context;
+        let (context, ways, look, is_exact) = (self.context, self.ways, self.look(), self.is_exact);
+        let mut parts = ways.parts().borrow_mut();
+        let known = &*parts;
         let read = |file: &String| {
             context.check()?;
+            if let Some(part) = known.get(file) {
+                return Ok(part.clone());
+            }
             // Whoever needs a file that nobody can read says so.
             let text = context.read_outside(Path::new(file)).ok();
-            Ok(text.map_or_else(Part::default, |text| Part::new(file, text.as_str())))
+            let part = text.map(|text| look(file, text.as_str()));
+            Ok(Arc::new(part.unwrap_or_default()))
         };
         let mut over = Ok(());
+        let mut new = Vec::new();
         parallel_while(files, read, |file, part| match part {
             Ok(part) => {
                 if part.for_everyone {
                     self.speaking.push(file.clone());
                     self.remember(file, &part);
                 }
+                if is_exact {
+                    new.push((file.clone(), part.clone()));
+                }
                 take(self, file, part);
             }
             Err(refusal) => over = Err(refusal),
         });
+        parts.extend(new);
         over
     }
 

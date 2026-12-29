@@ -282,7 +282,7 @@ fn each(count: usize, look: impl Fn(usize) -> [Vec<String>; 2] + Sync) -> [Vec<S
 
 /// A small repository at random. Its files have types with the same names: they declare them, pass them on, add to those of
 /// each other and to those that everyone knows. Packages add to that what nobody else declares.
-fn at_random(random: &mut Random) -> String {
+pub fn at_random(random: &mut Random) -> String {
     const FILES: usize = 7;
     let one = |random: &mut Random, of: &[&str]| of[random.below(of.len())].to_owned();
     // The compiler follows no import to `f1.tsx` without this option.
