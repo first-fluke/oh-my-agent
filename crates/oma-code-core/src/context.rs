@@ -718,21 +718,6 @@ impl Context {
         listed.as_ref().map_err(Clone::clone)
     }
 
-    /// The same files as [`files`](Self::files) under a project folder, including declarations
-    /// and configs that Git ignores. A compiler may need them even in generated folders.
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn project_files_in(&self, folder: &ProjectPath) -> Answer<Vec<ProjectPath>> {
-        if folder.is_root() || self.is_listed() {
-            return Ok(self.files()?.map(|mut files| {
-                files.retain(|file| file.is_within(folder));
-                files
-            }));
-        }
-        self.files_of(self.list(std::slice::from_ref(folder), false)?)
-    }
-
     /// Those of [`files`](Self::files) that lie at these places, and some that lie on the way there. A place is a file, or a
     /// folder with everything in it, and nothing has to be there. Nobody looks into the rest of the project.
     ///

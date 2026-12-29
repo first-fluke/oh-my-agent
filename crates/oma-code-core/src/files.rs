@@ -1472,14 +1472,18 @@ mod tests {
         let context = project.context();
         let reader = context.reader();
         let folder = |path| ProjectPath::new(path).unwrap();
-        let files = context.project_files_in(&folder("part")).unwrap();
-        assert_eq!(files.map(|files| files.len()), Found::new(2, vec![]));
+        let files = context.files_at(&[folder("part")]).unwrap().unwrap();
+        assert_eq!(files.map(|files| files.len()), Found::new(3, vec![]));
         assert_eq!(
             reader.names_in(&folder("part/in")),
             Some(vec![("a.ts".to_owned(), false)])
         );
-        // Git ignores a file in the first one, and nobody has looked into the others.
-        for path in ["part", "other", ""] {
+        // The way there begins at the root.
+        let top = reader.names_in(&folder("")).unwrap().into_iter();
+        let top: Vec<_> = top.map(|(name, _)| name).collect();
+        assert_eq!(top, [".git", ".gitignore", "other", "part"]);
+        // Git ignores a file in the first one, and nobody has looked into the other.
+        for path in ["part", "other"] {
             assert_eq!(reader.names_in(&folder(path)), None, "{path}");
         }
         assert!(!context.is_listed());
