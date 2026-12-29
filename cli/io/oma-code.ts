@@ -87,6 +87,8 @@ interface Options {
   seconds?: number;
   /** Ends the program at once, without a reply. */
   signal?: AbortSignal;
+  /** Keep a background hook's compiler in the host's process tree. */
+  foregroundChild?: boolean;
   /** The Dart SDK to take, and no other one. */
   dart?: string;
 }
@@ -98,7 +100,7 @@ interface Options {
 export async function askOmaCode<Q extends Question>(
   root: string,
   question: Q,
-  { seconds, signal, dart }: Options = {},
+  { seconds, signal, dart, foregroundChild }: Options = {},
 ): Promise<CodeReply<Results[Q["operation"]]>> {
   const program = findOmaCode();
   if (!program) throw new Error("oma-code is not installed");
@@ -108,7 +110,7 @@ export async function askOmaCode<Q extends Question>(
     signal,
     windowsHide: true,
     // Windows would end it together with us.
-    detached: process.platform === "win32",
+    detached: !foregroundChild && process.platform === "win32",
     env: dart ? { ...process.env, OMA_CODE_DART: dart } : process.env,
   });
   // It can end before it has read everything. What it says tells, not the pipe.
@@ -137,7 +139,7 @@ export async function askOmaCode<Q extends Question>(
   });
   // After its reply it can go on by itself, until Dart's server has written its
   // cache. Nobody has to wait for that.
-  child.unref();
+  if (!foregroundChild) child.unref();
   for (const pipe of child.stdio) pipe?.destroy();
   return JSON.parse(reply);
 }

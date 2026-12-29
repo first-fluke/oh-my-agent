@@ -49,6 +49,7 @@ export interface HookCall {
   event: string;
   /** Print the handler result as JSON, for the bridges. */
   raw?: boolean;
+  background?: boolean;
 }
 
 function bridgeOf(vendor: string): StandaloneHookVendor | undefined {
@@ -125,6 +126,7 @@ export async function runHook(call: HookCall): Promise<void> {
     rawStdin,
     cwd,
     sid,
+    ...(call.background ? { background: true } : {}),
     ...(cliVersionGap ? { cliVersionGap, cliUpdateStarted } : {}),
   };
 
@@ -167,7 +169,7 @@ export async function runHookScript(call: {
 
 /** The words behind `oma hook` as the installed hooks and the bridges write them. */
 const RUN_CALL =
-  /^run --vendor (\w+) --event (\w+)(?: --matcher [!-~]+)?( --raw)?$/;
+  /^run --vendor (\w+) --event (\w+)(?: --matcher [!-~]+)?( --raw| --background)?$/;
 const SCRIPT_CALL = /^script --vendor (\w+) --script ([\w-]+\.ts)$/;
 
 /**
@@ -178,11 +180,17 @@ export async function runInstalledHook(
   words: readonly string[],
 ): Promise<boolean> {
   const call = words.join(" ");
-  const [, vendor = "", event, raw] = RUN_CALL.exec(call) ?? [];
+  const [, vendor = "", event, mode] = RUN_CALL.exec(call) ?? [];
   const [, bridge = "", script] = SCRIPT_CALL.exec(call) ?? [];
   let run: () => Promise<void>;
-  if (event && (isVendor(vendor) || (raw && bridgeOf(vendor))))
-    run = () => runHook({ vendor, event, raw: raw !== undefined });
+  if (event && (isVendor(vendor) || (mode === " --raw" && bridgeOf(vendor))))
+    run = () =>
+      runHook({
+        vendor,
+        event,
+        raw: mode === " --raw",
+        background: mode === " --background",
+      });
   else if (script && bridgeOf(bridge))
     run = () => runHookScript({ vendor: bridge, script });
   else return false;

@@ -8,6 +8,11 @@ import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { SERENA_SEARCH_TOOLS } from "../vendors/serena.js";
+import {
+  backgroundHost,
+  foregroundMatcher,
+  shellHookGroups,
+} from "./hooks-composer/background-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
 import {
   buildCodexWindowsHookCmd,
@@ -76,7 +81,7 @@ export function chainTimeoutSeconds(
  * ### Event hook strategy (design 019 §T6)
  *
  * For each event in `variant.events`:
- *   Emit ONE settings entry whose command is `<oma-hook.sh> --vendor <v>
+ *   Except for background shell checks, emit one settings entry whose command is `<oma-hook.sh> --vendor <v>
  *   --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain in-process
  *   — no longer one entry per handler script.
  *
@@ -137,8 +142,9 @@ export function installHooksFromVariant(
   if (!globalHome && isDefinition(sourceDir, wrapperPath)) return;
   removeHookCopies(join(hooksDest, "oma"), sourceDir);
   // Without the wrapper, every hook that is registered would fail.
-  const events =
-    !globalHome && linkTextInTheWay(wrapperPath) ? {} : variant.events;
+  const blocked = !globalHome && linkTextInTheWay(wrapperPath);
+  const events = blocked ? {} : variant.events;
+  const background = blocked ? undefined : backgroundHost(variant.vendor);
 
   // 1. Write the oma-hook wrapper: one shared copy in OMA_HOME for global
   //    installs, or one self-contained copy per vendor hookDir for projects.
@@ -175,7 +181,12 @@ export function installHooksFromVariant(
     // every tool any handler in the chain wants to see: union the distinct
     // per-handler matchers (`Bash` + `Grep|Glob` → `Bash|Grep|Glob`). Each
     // handler still filters on toolName itself, so widening is safe.
-    const matcher = mergeMatchers(configs.map((c) => c.matcher));
+    const matcher = foregroundMatcher(
+      background,
+      eventName,
+      mergeMatchers(configs.map((c) => c.matcher)),
+    );
+    if (matcher === "") continue;
 
     // Handler event — route through oma hook (one entry for the whole chain).
     const handlerTimeout = chainTimeoutSeconds(configs);
@@ -213,6 +224,22 @@ export function installHooksFromVariant(
     }
 
     hookEntries[eventName] = [entry];
+  }
+
+  if (background) {
+    for (const [event, group] of Object.entries(
+      shellHookGroups(commandVariant, background),
+    )) {
+      hookEntries[event] ??= [];
+      hookEntries[event].push(group);
+    }
+  } else if (
+    !blocked &&
+    (variant.vendor === "codex" || variant.vendor === "claude")
+  ) {
+    // A downgrade also retires the extra lifecycle entries.
+    hookEntries.SessionStart ??= [];
+    hookEntries.SessionEnd ??= [];
   }
 
   // 3. Build extra settings (statusLine, permissions, etc.).

@@ -64,6 +64,7 @@ import { migrateSerenaToOmaCode } from "./046-oma-code-replaces-serena.js";
 import { migrateAskBeforeScripts } from "./047-ask-before-scripts.js";
 import { migrateJudgeRole } from "./048-judge-role.js";
 import { migrateLoginServiceRestart } from "./049-login-service-restart.js";
+import { migrateBackgroundHooks } from "./050-background-hooks.js";
 
 const migrations: Migration[] = [
   migrateRemoveRetiredFiles,
@@ -73,6 +74,7 @@ const migrations: Migration[] = [
   migrateAskBeforeScripts,
   migrateJudgeRole,
   migrateLoginServiceRestart,
+  migrateBackgroundHooks,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

@@ -83,6 +83,7 @@ export function registerHook(program: Command): void {
       "--matcher <m>",
       "Optional tool name / matcher forwarded from the hook registration",
     )
+    .option("--background", "Run the host's background shell check")
     .option(
       "--raw",
       "Print the handler result as JSON, for the pi, opencode, kilo and commandcode bridges",
@@ -93,6 +94,7 @@ export function registerHook(program: Command): void {
           vendor: options.vendor as string,
           event: options.event as string,
           raw: options.raw === true,
+          background: options.background === true,
         });
       }),
     );

@@ -1,6 +1,7 @@
 // Hook router + merge — design 019, Section 2.
 // This module owns routing (vendor × event → handler chain) and merge rules.
 
+import { realpathSync } from "node:fs";
 import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
 import { isOpencodeFamily } from "../../constants/opencode-family.js";
@@ -20,8 +21,18 @@ import {
   extractCwd,
   nativeEventToKind,
   normalizeInput,
+  parsePayload,
 } from "./adapters.js";
 import { deliversPromptContext, takeCliVersionNotice } from "./cli-version.js";
+import {
+  LEASE_MS,
+  MAIN,
+  pending,
+  readWork,
+  sessionDir,
+  takeAnswer,
+  thread,
+} from "./diagnostic-state.js";
 import { passHeldContext } from "./held-context.js";
 import { type ResolvedHookConfig, resolveHookConfig } from "./hook-config.js";
 import type {
@@ -324,7 +335,31 @@ function withCliNotice(
 
 export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
   const { vendor, nativeEvent, rawStdin, cwd, sid } = req;
+  const shellHost = vendor === "claude" || vendor === "codex";
   if (isLifecycleHookEvent(vendor, nativeEvent)) {
+    if (shellHost && sid && nativeEvent === "SubagentStop") {
+      const root = resolveProjectRoot(extractCwd(vendor, rawStdin) || cwd);
+      const reason = await stopFeedback(
+        root,
+        vendor,
+        sid,
+        rawStdin,
+        true,
+      ).catch(() => undefined);
+      if (reason)
+        return {
+          // A blocking reason is repeated as two messages in Claude Code.
+          output:
+            vendor === "claude"
+              ? JSON.stringify({
+                  hookSpecificOutput: {
+                    hookEventName: nativeEvent,
+                    additionalContext: reason,
+                  },
+                })
+              : HOST_OUTPUT[vendor].stop(reason),
+        };
+    }
     const { recordLifecycleHook } = await import("./lifecycle.js");
     recordLifecycleHook(req);
     return { output: "" };
@@ -332,6 +367,31 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
   // Copilot's PascalCase compatibility payloads use the canonical Claude
   // tool names. Core handlers stay shared; output is rendered below for Copilot.
   const handlerVendor = coreHookVendor(vendor);
+
+  const projectRoot = resolveProjectRoot(extractCwd(vendor, rawStdin) || cwd);
+  if (shellHost && nativeEvent === "SessionEnd") {
+    if (sid) {
+      const { DiagnosticSession } = await import("./diagnostic-session.js");
+      new DiagnosticSession(realpathSync(projectRoot), vendor, sid).end();
+    }
+    return { output: "" };
+  }
+  // An independent SessionStart entry must not repeat the synchronous primer
+  // or consume the once-per-session update notice.
+  if (shellHost && req.background && nativeEvent === "SessionStart") {
+    const { run } = await import("./diagnostic-feedback.js");
+    await run(
+      { kind: "prompt", prompt: "", cwd: projectRoot },
+      {
+        vendor,
+        cwd: projectRoot,
+        sid,
+        config: resolveHookConfig(projectRoot).config,
+      },
+      true,
+    );
+    return { output: "" };
+  }
 
   // Per-vendor normalization of the raw stdin payload into a canonical HookInput.
   // Warn early if the event has no mapped kind so drift is visible in logs.
@@ -346,12 +406,6 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
   // Null for a malformed payload, and for an event that no handler is there for.
   const input = normalizeInput(vendor, nativeEvent, rawStdin);
 
-  // Resolve the project root from the payload-provided cwd (authoritative —
-  // the vendor reports where the session runs), falling back to the wrapper's
-  // process cwd. Same resolver as the CLI, so state written by `oma goal:set`
-  // and read here agree. State files and config resolve under this root.
-  const projectRoot = resolveProjectRoot(extractCwd(vendor, rawStdin) || cwd);
-
   // A CLI older than the project: tell the agent once per session, through
   // the same context channel the prompt handlers use.
   const cliNotice =
@@ -365,7 +419,30 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
       : null;
 
   const chain = resolveChain(loadVariant(vendor)?.events, nativeEvent);
-  const chainResult =
+  const background = shellHost && req.background && kind === "post_tool";
+  const agent =
+    input && shellHost
+      ? thread((parsePayload(rawStdin) as Record<string, unknown>)?.agent_id)
+      : MAIN;
+  if (background) {
+    const diagnostic = chain.find(
+      (handler) => handler.id === "diagnostic-feedback",
+    );
+    if (diagnostic) {
+      diagnostic.timeoutMs = 2 * LEASE_MS + 1_000;
+      const { run } = await import("./diagnostic-feedback.js");
+      diagnostic.run = (value, ctx) => run(value, ctx, true, agent);
+    }
+  }
+  // Run alongside the existing Stop gates. Neither a block there nor a
+  // diagnostic should be able to short-circuit the other.
+  const pending =
+    vendor === "codex" && input?.kind === "stop" && sid
+      ? stopFeedback(projectRoot, vendor, sid, rawStdin, false).catch(
+          () => undefined,
+        )
+      : undefined;
+  let chainResult =
     input && chain.length > 0
       ? await runConfiguredHookChain(chain, input, {
           vendor: handlerVendor,
@@ -374,6 +451,36 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
           sid,
         })
       : null;
+  if (
+    shellHost &&
+    sid &&
+    !background &&
+    input &&
+    (kind === "pre_tool" || kind === "post_tool") &&
+    chainResult?.type !== "block"
+  ) {
+    const held = await toolFeedback(projectRoot, vendor, sid, agent).catch(
+      () => undefined,
+    );
+    if (held)
+      chainResult = {
+        ...(chainResult ?? { type: "context", quiet: true }),
+        additionalContext: [chainResult?.additionalContext, held]
+          .filter(Boolean)
+          .join("\n\n"),
+      };
+  }
+  const reason = await pending;
+  if (reason)
+    chainResult = {
+      type: "block",
+      reason:
+        chainResult?.type === "block"
+          ? `${chainResult.reason}\n\n${reason}`
+          : reason,
+    };
+  if (background && vendor === "claude" && chainResult?.type === "context")
+    return { output: chainResult.additionalContext };
   return renderHookResult(
     passHeldContext(withCliNotice(chainResult, cliNotice), {
       vendor,
@@ -385,6 +492,52 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     vendor,
     kind,
     kind === "post_tool" ? nativeEvent : promptHookEventName(nativeEvent),
+  );
+}
+
+/** Empty inboxes cost one small read. Only a claim needs the locking code. */
+async function toolFeedback(
+  root: string,
+  vendor: string,
+  sid: string,
+  agent: string,
+) {
+  const project = realpathSync(root);
+  const work = readWork(sessionDir(project, vendor, sid));
+  const delivery = work.mail?.[agent];
+  if (!delivery?.answer && !delivery?.parent) return;
+  const { DiagnosticSession } = await import("./diagnostic-session.js");
+  return new DiagnosticSession(project, vendor, sid).update((state) => {
+    // A new tool call from a stopped child means its thread has resumed.
+    if (state.mail?.[agent]?.parent) delete state.mail[agent];
+    return takeAnswer(state, agent);
+  });
+}
+
+async function stopFeedback(
+  root: string,
+  vendor: string,
+  sid: string,
+  raw: string,
+  child: boolean,
+) {
+  const payload = parsePayload(raw) as Record<string, unknown>;
+  const agent = thread(payload?.agent_id);
+  if (child && agent === MAIN) return;
+  const project = realpathSync(root);
+  // Even an empty SubagentStop records where a late answer should go.
+  if (!child) {
+    const work = readWork(sessionDir(project, vendor, sid));
+    if (!work.mail?.[agent] && !pending(work, agent)) return;
+  }
+  const transcript = child
+    ? payload.agent_transcript_path
+    : payload.transcript_path;
+  const { DiagnosticSession } = await import("./diagnostic-session.js");
+  return new DiagnosticSession(project, vendor, sid).stop(
+    agent,
+    thread(payload.parent_agent_id),
+    typeof transcript === "string" ? transcript : undefined,
   );
 }
 

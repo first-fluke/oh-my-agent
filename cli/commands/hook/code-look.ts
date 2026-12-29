@@ -4,7 +4,7 @@
  * then, as the agent knows it. So one look costs one `git status`, and nothing in
  * the repository changes.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -31,6 +31,8 @@ const LATE_MS = 60_000;
 const HIDDEN_FOLDER = /(?:^|\/)\.[^/]*\//;
 /** A new file, a changed one with its blob, or one in a merge: their lines in `git status`. */
 const CHANGED = /^(?:\? |1 .[^.] (?:\S+ ){5}(\S+) |u .. (?:\S+ ){8})(.+)$/s;
+const INDEX = ["rev-parse", "--show-prefix", "--git-path", "index"];
+const CAT = ["cat-file", "--batch"];
 const STATUS = [
   // A split index would write a part of ours into the repository.
   "-c",
@@ -56,6 +58,12 @@ export interface ChangedFile {
   /** Its text at the last look. Null for a file that is new. */
   before: string | null;
 }
+
+export interface Snapshot extends ChangedFile {
+  now: string;
+}
+
+type Blobs = Map<string, string | undefined>;
 
 /** The state of a file without its text. Null when there is no file. */
 type Stamp = string | null;
@@ -98,13 +106,18 @@ export class CodeLook {
     return hasBegun(this.folder);
   }
 
+  get firstWaitMs(): number {
+    return this.timeoutMs / 3;
+  }
+
   /**
    * The first look. What nobody has committed yet is no change for the next one.
    * When Git is too slow, another call goes on here.
    */
   begin(): void {
-    if (this.hasBegun || !existsSync(this.place)) this.start();
-    const blobs = this.find(this.timeoutMs / 3);
+    if (this.hasBegun || !existsSync(this.place))
+      this.start(this.git(INDEX, { env: process.env }));
+    const blobs = this.find(this.firstWaitMs);
     if (blobs) this.note([...blobs.keys()]);
   }
 
@@ -113,8 +126,71 @@ export class CodeLook {
    * When Git is too slow, that is nothing, and the next one names it.
    */
   changes(): ChangedFile[] {
+    return this.snapshots().map(({ path, before }) => ({ path, before }));
+  }
+
+  snapshots(): Snapshot[] {
     const blobs = this.find(this.timeoutMs / 6);
     if (!blobs) return [];
+    const { snapshots, changed, input } = this.compare(blobs);
+    const files = snapshots(input ? this.git(CAT, { input }) : undefined);
+    // After a checkout the index of the repository knows them all already.
+    if (changed.length > MAX_TEXTS) this.begin();
+    else if (changed.length) this.note(changed);
+    return files;
+  }
+
+  /** A host-owned background hook spends its remaining budget on Git.
+   * It never starts a detached retry. The caller acknowledges the snapshots
+   * only after the compiler replies, so a stale file stays dirty. */
+  async scan(
+    signal: AbortSignal,
+    locked: <T>(action: () => T) => T,
+  ): Promise<Snapshot[]> {
+    const started = Date.now();
+    const status = async () => {
+      const { args, place } = this.statusArgs();
+      const output = await this.backgroundGit(args, signal);
+      return this.parseStatus(output.toString(), place);
+    };
+    const reset = async (asked?: Set<string>) => {
+      const index = await this.backgroundGit(INDEX, signal, "", process.env);
+      locked(() => {
+        this.start(index);
+        // An edit during a checkout can still record its own result.
+        if (asked) this.note([]);
+      });
+      const blobs = await status();
+      const paths = [...blobs.keys()].filter((path) => !asked?.has(path));
+      locked(() => this.note(paths, undefined, started));
+    };
+    if (!this.hasBegun) {
+      await reset();
+      return [];
+    }
+    const blobs = await status();
+    const { snapshots, changed, input } = this.compare(blobs);
+    const files = snapshots(
+      input ? await this.backgroundGit(CAT, signal, input) : undefined,
+    );
+    const asked = new Set(files.map(({ path }) => path));
+    // As in snapshots(), take the new index once after a large checkout.
+    // Leave the sampled files to be acknowledged after the compiler replies.
+    if (changed.length > MAX_TEXTS) await reset(asked);
+    else {
+      const others = changed.filter((path) => !asked.has(path));
+      if (others.length) locked(() => this.note(others));
+    }
+    return files;
+  }
+
+  /** An edit that completed during the look has already accounted for its file. */
+  unreported(files: Snapshot[]): Snapshot[] {
+    const known = this.readKnown();
+    return files.filter(({ path }) => this.stamp(path) !== known.get(path));
+  }
+
+  private compare(blobs: Blobs) {
     const known = this.readKnown();
     // Git does not name a file that is again as it was at the beginning.
     const paths = new Set([...blobs.keys(), ...known.keys()]);
@@ -122,39 +198,44 @@ export class CodeLook {
       const stamp = this.stamp(path);
       return stamp !== undefined && stamp !== known.get(path);
     });
-    if (changed.length === 0) return [];
-
     const some = changed.slice(0, MAX_TEXTS);
-    const inGit = this.textsInGit(
-      some.flatMap((path) => (known.has(path) ? [] : (blobs.get(path) ?? []))),
+    const ids = some.flatMap((path) =>
+      known.has(path) ? [] : (blobs.get(path) ?? []),
     );
-    const files = some.flatMap((path): ChangedFile[] => {
-      const blob = blobs.get(path);
-      const before = known.has(path)
-        ? known.get(path) && readText(this.copy(path))
-        : blob
-          ? inGit.get(blob)
-          : null;
-      const now = readText(join(this.project, path));
-      // Nobody has kept its text, it is gone, or only its time is new.
-      return before === undefined || now === undefined || now === before
-        ? []
-        : [{ path, before }];
-    });
-    // After a `git checkout` the index of the repository knows them all already.
-    if (changed.length > MAX_TEXTS) this.begin();
-    else this.note(changed);
-    return files;
+    const input = ids.length ? `${ids.join("\n")}\n` : undefined;
+    const snapshots = (output?: Buffer) => {
+      const inGit = this.textsInGit(ids, output);
+      return some.flatMap((path): Snapshot[] => {
+        const blob = blobs.get(path);
+        const before = known.has(path)
+          ? known.get(path) && readText(this.copy(path))
+          : blob
+            ? inGit.get(blob)
+            : null;
+        const now = readText(join(this.project, path));
+        // Nobody has kept its text, it is gone, or only its time is new.
+        return before === undefined || now === undefined || now === before
+          ? []
+          : [{ path, before, now }];
+      });
+    };
+    return { input, snapshots, changed };
   }
 
   /** The next look has nothing to say about these files as they are now. */
-  note(paths: string[]): void {
+  note(
+    paths: string[],
+    expected?: Map<string, string>,
+    baselineAt?: number,
+  ): void {
     const known = this.readKnown();
     for (const [i, path] of paths.entries()) {
-      const stamp = this.stamp(path);
+      const stamp = this.stamp(path, baselineAt);
       if (stamp === undefined) continue;
+      const text =
+        i < MAX_TEXTS && stamp !== null && readText(join(this.project, path));
+      if (expected && expected.get(path) !== text) continue;
       known.set(path, stamp);
-      const text = i < MAX_TEXTS && readText(join(this.project, path));
       if (typeof text === "string") writeFileSync(this.copy(path), text);
       else rmSync(this.copy(path), { force: true });
     }
@@ -162,14 +243,9 @@ export class CodeLook {
   }
 
   /** Makes our folder anew. */
-  private start(): void {
+  private start(output: Buffer): void {
     rmSync(this.folder, { recursive: true, force: true });
-    const [place = "", index = ""] = this.git(
-      ["rev-parse", "--show-prefix", "--git-path", "index"],
-      { env: process.env },
-    )
-      .toString()
-      .split("\n");
+    const [place = "", index = ""] = output.toString().split("\n");
     mkdirSync(this.texts, { recursive: true, mode: 0o700 });
     // Nobody has written one before the first `git add`.
     const theirs = resolve(this.project, index);
@@ -188,23 +264,10 @@ export class CodeLook {
       : undefined;
     if (late && Date.now() - late.at < LATE_MS && isProcessAlive(late.pid))
       return undefined;
-    // Left behind by a call that took too long. Nobody else writes our index.
-    rmSync(`${this.index}.lock`, { force: true });
-    const place = readFileSync(this.place, "utf8");
-    // Without the patterns of our files: Git would compare every path with them.
-    const args = place ? [...STATUS, "--", "."] : STATUS;
-    const found = new Map<string, string | undefined>();
+    const { args, place } = this.statusArgs();
+    let found: Blobs;
     try {
-      for (const line of this.git(args, { limit }).toString().split("\0")) {
-        const [, blob, name = ""] = CHANGED.exec(line) ?? [];
-        const path = name.slice(place.length);
-        if (
-          COMPILED_FILE.test(path) &&
-          !HIDDEN_FOLDER.test(path) &&
-          isRefactorableFile(path)
-        )
-          found.set(path, blob);
-      }
+      found = this.parseStatus(this.git(args, { limit }).toString(), place);
     } catch (error) {
       // Twice in a row, and Git is too slow for this repository.
       if (late || (error as NodeJS.ErrnoException).code !== "ETIMEDOUT")
@@ -213,6 +276,28 @@ export class CodeLook {
       return undefined;
     }
     rmSync(this.late, { force: true });
+    return found;
+  }
+
+  private statusArgs() {
+    // Left behind by a call that took too long. Nobody else writes our index.
+    rmSync(`${this.index}.lock`, { force: true });
+    const place = readFileSync(this.place, "utf8");
+    return { args: place ? [...STATUS, "--", "."] : STATUS, place };
+  }
+
+  private parseStatus(output: string, place: string): Blobs {
+    const found: Blobs = new Map();
+    for (const line of output.split("\0")) {
+      const [, blob, name = ""] = CHANGED.exec(line) ?? [];
+      const path = name.slice(place.length);
+      if (
+        COMPILED_FILE.test(path) &&
+        !HIDDEN_FOLDER.test(path) &&
+        isRefactorableFile(path)
+      )
+        found.set(path, blob);
+    }
     return found;
   }
 
@@ -232,10 +317,12 @@ export class CodeLook {
   }
 
   /** Undefined when nobody looks at such a file. */
-  private stamp(path: string): Stamp | undefined {
+  private stamp(path: string, baselineAt?: number): Stamp | undefined {
     const stat = ifThere(() => lstatSync(join(this.project, path)));
     if (!stat) return null;
     if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return undefined;
+    // The first command can start before a slow baseline has finished.
+    if (baselineAt !== undefined && stat.mtimeMs > baselineAt) return undefined;
     return `${stat.size} ${stat.mtimeMs} ${stat.ctimeMs}`;
   }
 
@@ -252,12 +339,9 @@ export class CodeLook {
   }
 
   /** The texts of these blobs, without those that the repository does not have. */
-  private textsInGit(blobs: string[]): Map<string, string> {
+  private textsInGit(blobs: string[], all?: Buffer): Map<string, string> {
     const texts = new Map<string, string>();
-    if (blobs.length === 0) return texts;
-    const all = this.git(["cat-file", "--batch"], {
-      input: `${blobs.join("\n")}\n`,
-    });
+    if (!all) return texts;
     let at = 0;
     for (const blob of blobs) {
       // "BLOB blob SIZE" and the text, or only "BLOB missing".
@@ -278,6 +362,33 @@ export class CodeLook {
       // What is missing in a partial clone is not worth a call to a server.
       GIT_NO_LAZY_FETCH: "1",
     };
+  }
+
+  /** All three Git calls share the hook's deadline and session cancellation. */
+  private backgroundGit(
+    args: string[],
+    signal: AbortSignal,
+    input = "",
+    env = this.env,
+  ): Promise<Buffer> {
+    signal.throwIfAborted();
+    return new Promise((resolve, reject) => {
+      const git = execFile(
+        "git",
+        args,
+        {
+          cwd: this.project,
+          env,
+          signal,
+          windowsHide: true,
+          encoding: "buffer",
+          maxBuffer: 64 * 1024 * 1024,
+        },
+        (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      );
+      git.stdin?.on("error", () => {});
+      git.stdin?.end(input);
+    });
   }
 
   /** Throws when Git fails or takes too long. */

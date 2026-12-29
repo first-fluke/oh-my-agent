@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   existsSync,
   readdirSync,
@@ -12,19 +11,31 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
 import { onlyReads } from "../../../.agents/hooks/core/reading-command.js";
 import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
-import { profileDir } from "../../../.agents/hooks/core/session-storage.js";
 import { SHELL_TOOLS } from "../../../.agents/hooks/core/skill-route.js";
-import { askOmaCode, COMPILED_FILE } from "../../io/oma-code.js";
+import {
+  askOmaCode,
+  COMPILED_FILE,
+  type CodeDiagnostic,
+  type CodeReply,
+} from "../../io/oma-code.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
-import { acquireOwnedDirectoryLock } from "../../utils/owned-directory-lock.js";
 import { readProviders } from "../../utils/provider-choices.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import {
-  type ChangedFile,
   CodeLook,
   hasBegun,
   MAX_FILE_BYTES,
+  type Snapshot,
 } from "./code-look.js";
+import { DiagnosticSession } from "./diagnostic-session.js";
+import {
+  BACKGROUND_MS,
+  capture,
+  finishLook,
+  hash,
+  MAIN,
+  statesDir,
+} from "./diagnostic-state.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
 
 /**
@@ -98,13 +109,9 @@ const MAX_MESSAGES = 8;
 /** Each question starts a compiler. One about Flutter takes up to 2.3 s on Windows. */
 const DEFAULT_TIMEOUT_MS = 3_000;
 /** After a question or a look that failed, there is none for a while. */
-const COOLDOWN_MS = { question: 60_000, look: 600_000 };
+const COOLDOWN_MS = { question: 60_000, refusal: 60_000, look: 600_000 };
 const BASELINE_TTL_MS = 120_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function hash(value: string): string {
-  return createHash("sha256").update(value).digest("hex");
-}
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -232,20 +239,18 @@ function feedback(
   introduction: string,
   messages: string[],
   omitted: number,
-): HandlerResult | null {
-  if (messages.length === 0) return null;
-  return {
-    type: "context",
-    additionalContext:
-      `[OMA diagnostic feedback] ${introduction}\n` +
-      messages.join("\n") +
-      (omitted > 0 ? `\n${omitted} more diagnostic(s) omitted.` : ""),
-  };
+): string {
+  if (messages.length === 0) return "";
+  return (
+    `[OMA diagnostic feedback] ${introduction}\n` +
+    messages.join("\n") +
+    (omitted > 0 ? `\n${omitted} more diagnostic(s) omitted.` : "")
+  );
 }
 
 type ToolInput = HookInput & { kind: "pre_tool" | "post_tool" };
 
-/** One call of the hook, around an edit or a shell command. It holds a lock until `release`. */
+/** One call of the hook, around an edit or a shell command. */
 interface HookCall {
   isBefore: boolean;
   root: string;
@@ -261,69 +266,84 @@ interface HookCall {
   look?: CodeLook;
   /** None of these for a while, because one failed or took too long. */
   coolDown(what: keyof typeof COOLDOWN_MS): void;
-  release(): void;
+  session: DiagnosticSession;
+  background: boolean;
+  controller: AbortController;
+  limit: number;
 }
-
-/** The state of all sessions. It has texts of the code, so it is not in the project. */
-const statesDir = () => join(profileDir(), "diagnostic-feedback");
 
 async function beginCall(
   input: HookInput,
   ctx: HandlerCtx,
+  background: boolean,
 ): Promise<HookCall | null> {
-  if (input.kind !== "pre_tool" && input.kind !== "post_tool") return null;
-  const isBefore = input.kind === "pre_tool";
-  const tool = input.toolName.toLowerCase();
+  const warm = input.kind === "prompt";
+  if (warm && !background) return null;
+  if (!warm && input.kind !== "pre_tool" && input.kind !== "post_tool")
+    return null;
+  const isBefore = warm || input.kind === "pre_tool";
+  const tool = warm ? "bash" : input.toolName.toLowerCase();
   const isEdit = EDIT_TOOLS.has(tool);
   if (!isEdit && !SHELL_TOOLS.has(tool)) return null;
   if (!ctx.sid) return null;
   const options = await diagnosticFeedbackOptions(ctx);
   if (!options.enabled || !findOmaCode()) return null;
   const root = realpathSync(ctx.cwd);
-  const paths = isEdit ? editedFiles(root, input) : undefined;
+  const paths = !warm && isEdit ? editedFiles(root, input) : undefined;
   if (paths?.length === 0) return null;
-  const stateDir = join(
-    statesDir(),
-    hash([root, ctx.vendor, ctx.sid].join("\0")),
-  );
+  const session = new DiagnosticSession(root, ctx.vendor, ctx.sid);
+  const stateDir = session.dir;
+  if (warm)
+    session.update((work) => {
+      delete work.ended;
+    });
   const lookDir = join(stateDir, "look");
   // Before a command there is only the first look to do, and after one that
   // only reads as well. Most calls end here.
-  if (!isEdit && (isBefore || changesNoFile(input, ctx)) && hasBegun(lookDir))
+  if (
+    !isEdit &&
+    (isBefore || (!warm && changesNoFile(input, ctx))) &&
+    hasBegun(lookDir)
+  )
     return null;
-  const signal = AbortSignal.timeout(options.timeoutMs);
-  const lock = acquireOwnedDirectoryLock(`${stateDir}.lock`);
-  if (!lock.ok) return null;
-  const statePath = (path: string) => join(stateDir, `${hash(path)}.json`);
-  // The text kept for an earlier edit is out of date, also while nothing is
-  // asked.
-  if (isBefore) for (const path of paths ?? []) remove(statePath(path));
+  const timeout = background ? BACKGROUND_MS : options.timeoutMs;
+  const controller = new AbortController();
+  // Time in the queue is separate from this command's own budget.
+  const signal = background ? controller.signal : AbortSignal.timeout(timeout);
+  const statePath = (path: string) =>
+    join(stateDir, `${hash(toPosixPath(path))}.json`);
   const cooldownPath = (what: string) => join(stateDir, `no-${what}.json`);
   const isCooling = (what: string) => {
     const until = readJson(cooldownPath(what));
     return typeof until === "number" && until > Date.now();
   };
-  if (isCooling("question")) {
-    lock.release();
+  if (isCooling("question") || (!background && isCooling("refusal"))) {
+    if (isBefore && paths)
+      session.locked(() => {
+        for (const path of paths) remove(statePath(path));
+      });
     return null;
   }
   return {
     isBefore,
     root,
     paths,
-    operation: hash(JSON.stringify([input.toolName, input.toolInput])),
+    operation: warm
+      ? ""
+      : hash(JSON.stringify([input.toolName, input.toolInput])),
     signal,
     statePath,
-    look: isCooling("look")
-      ? undefined
-      : new CodeLook(root, lookDir, options.timeoutMs),
+    look: isCooling("look") ? undefined : new CodeLook(root, lookDir, timeout),
     coolDown(what) {
       atomicWriteFileSync(
         cooldownPath(what),
         JSON.stringify(Date.now() + COOLDOWN_MS[what]),
       );
     },
-    release: lock.release,
+    session,
+    background,
+    controller,
+    limit: MAX_MESSAGES,
   };
 }
 
@@ -357,6 +377,7 @@ interface Before {
   operation: string;
   at: number;
   text: string | null;
+  checking?: number;
 }
 
 function readBefore(path: string): Before | null {
@@ -369,13 +390,8 @@ function readBefore(path: string): Before | null {
     : null;
 }
 
-interface Change extends ChangedFile {
-  /** What an edit has made of it. */
-  now?: string;
-}
-
 /** What an edit has changed. Before it, the texts of its files are kept. */
-function changedByEdit(call: HookCall, paths: string[]): Change[] {
+function changedByEdit(call: HookCall, paths: string[]): Snapshot[] {
   const { isBefore, root, operation, statePath } = call;
   if (isBefore) {
     for (const path of paths) {
@@ -387,49 +403,30 @@ function changedByEdit(call: HookCall, paths: string[]): Change[] {
     }
     return [];
   }
-  const changes = paths.flatMap((path): Change[] => {
-    const before = readBefore(statePath(path));
-    remove(statePath(path));
+  return paths.flatMap((path): Snapshot[] => {
+    const file = statePath(path);
+    const before = readBefore(file);
+    if (before?.checking) return [];
     if (
       before?.operation !== operation ||
       Date.now() - before.at > BASELINE_TTL_MS
-    )
+    ) {
+      remove(file);
       return [];
+    }
     const now = readText(join(root, path));
-    return now === null || now === before.text
-      ? []
-      : [{ path: toPosixPath(path), before: before.text, now }];
+    if (now === null || now === before.text) {
+      remove(file);
+      return [];
+    }
+    // Reserve this version for the foreground edit while the compiler runs.
+    atomicWriteFileSync(
+      file,
+      JSON.stringify({ ...before, checking: process.pid }),
+      { mode: 0o600 },
+    );
+    return [{ path: toPosixPath(path), before: before.text, now }];
   });
-  // After the next command, nobody has to hear it again.
-  if (changes.length > 0)
-    tryLook(call, (look) => {
-      if (look.hasBegun) look.note(changes.map(({ path }) => path));
-    });
-  return changes;
-}
-
-/** What has changed since the last command, by this one or by somebody else. */
-function changedByCommand(call: HookCall): Change[] {
-  const changes = tryLook(call, (look) => {
-    if (look.hasBegun) return call.isBefore ? [] : look.changes();
-    look.begin();
-    removeOldStates();
-    return [];
-  });
-  return changes ?? [];
-}
-
-function tryLook<T>(
-  { look, coolDown }: HookCall,
-  use: (look: CodeLook) => T,
-): T | undefined {
-  if (!look) return undefined;
-  try {
-    return use(look);
-  } catch {
-    coolDown("look");
-    return undefined;
-  }
 }
 
 /** Remove what sessions have left behind that did nothing for a day. */
@@ -452,49 +449,244 @@ function removeOldStates(): void {
   }
 }
 
-/**
- * Tell the agent which errors its edit or its shell command has brought. Nothing
- * is asked before it. One question after it has the texts from before, and the
- * answer is what is new. A failure stays silent.
- */
-export async function run(
-  input: HookInput,
-  ctx: HandlerCtx,
-): Promise<HandlerResult | null> {
-  let call: HookCall | null = null;
-  try {
-    call = await beginCall(input, ctx);
-    if (!call) return null;
-    const { root, paths, signal } = call;
-    const changes = paths ? changedByEdit(call, paths) : changedByCommand(call);
-    if (changes.length === 0) return null;
-    const reply = await askOmaCode(
-      root,
+interface Answer {
+  files: Snapshot[];
+  diagnostics: CodeDiagnostic[];
+  omitted: number;
+  refused: Snapshot[];
+}
+
+/** A refusal (for example, the compiler's memory limit) may belong to just
+ * one file. Retry each file once, sequentially, under the original deadline. */
+export async function askFiles(
+  files: Snapshot[],
+  signal: AbortSignal,
+  question: (group: Snapshot[]) => Promise<CodeReply<CodeDiagnostic[]> | null>,
+): Promise<Answer> {
+  const answer: Answer = {
+    files: [],
+    diagnostics: [],
+    omitted: 0,
+    refused: [],
+  };
+  const groups = [files];
+  for (const group of groups) {
+    if (signal.aborted) break;
+    const reply = await question(group);
+    if (!reply) break;
+    if (reply.status === "refused") {
+      if (group.length > 1) groups.push(...group.map((file) => [file]));
+      else answer.refused.push(...group);
+      continue;
+    }
+    answer.files.push(...group);
+    if (reply.status === "complete") answer.diagnostics.push(...reply.result);
+    else {
+      answer.diagnostics.push(...reply.partial);
+      answer.omitted += reply.omitted;
+    }
+  }
+  return answer;
+}
+
+async function ask(
+  call: HookCall,
+  files: Snapshot[],
+): Promise<Answer | undefined> {
+  if (!files.length || call.signal.aborted) return;
+  const answer = await askFiles(files, call.signal, (group) =>
+    askOmaCode(
+      call.root,
       {
         operation: "diagnostics",
-        paths: changes.map(({ path }) => path),
-        baseline: changes.flatMap(({ path, before }) =>
+        paths: group.map(({ path }) => path),
+        baseline: group.flatMap(({ path, before }) =>
           before === null ? [] : [{ path, text: before }],
         ),
         severity: "warning",
-        limit: MAX_MESSAGES,
+        limit: call.limit,
       },
-      { signal },
-    ).catch(() => null);
-    if (!reply || reply.status === "refused") {
-      call.coolDown("question");
-      return null;
+      { signal: call.signal, foregroundChild: call.background },
+    ).catch(() => null),
+  );
+  const failed = answer.files.length + answer.refused.length < files.length;
+  if (!call.controller.signal.aborted) {
+    if (failed) call.coolDown("question");
+    else if (!call.background && !answer.files.length) call.coolDown("refusal");
+  }
+  return answer;
+}
+
+/** Only describe files that still have the text the compiler was asked about. */
+export function stalePaths(
+  files: Snapshot[],
+  read: (path: string) => string | null,
+) {
+  const stale = new Set<string>();
+  for (const { path, now } of files) {
+    try {
+      if (read(path) !== now) stale.add(path);
+    } catch {
+      // A directory or a file over budget may have replaced this file.
+      stale.add(path);
     }
-    // Another edit came in between: the findings are about a text that is gone.
-    for (const { path, now } of changes)
-      if (now !== undefined && readText(join(root, path)) !== now) return null;
-    const introduction = INTRODUCTIONS[paths ? "edit" : "command"];
-    return reply.status === "complete"
-      ? feedback(introduction, reply.result.map(describe), 0)
-      : feedback(introduction, reply.partial.map(describe), reply.omitted);
+  }
+  return stale;
+}
+
+function render(
+  call: HookCall,
+  { files, diagnostics, omitted }: Answer,
+): string {
+  if (!diagnostics.length) return "";
+  const messages = new Set<string>();
+  const stale = stalePaths(files, (path) => readText(join(call.root, path)));
+  for (const entry of diagnostics)
+    if (!stale.has(entry.path)) messages.add(describe(entry));
+  return feedback(
+    INTRODUCTIONS[call.paths ? "edit" : "command"],
+    [...messages].slice(0, call.limit),
+    omitted + Math.max(0, messages.size - call.limit),
+  );
+}
+
+async function changedByCommand(call: HookCall): Promise<Snapshot[]> {
+  const { look, session, background } = call;
+  if (!look) return [];
+  const first = !look.hasBegun;
+  if (call.isBefore && !first) return [];
+  try {
+    if (background) {
+      const files = await look.scan(call.signal, (action) =>
+        session.locked(action),
+      );
+      // Keep the last good baseline. Only the exact refused text is skipped.
+      return files.filter(({ path, now }) => {
+        const refused = readJson(refusalPath(call, path));
+        return typeof refused !== "string" || refused !== hash(now);
+      });
+    }
+    if (!first) return look.snapshots();
+    look.begin();
+    return [];
+  } catch {
+    if (!call.controller.signal.aborted) call.coolDown("look");
+    return [];
+  } finally {
+    if (first) removeOldStates();
+  }
+}
+
+function refusalPath(call: HookCall, path: string) {
+  return join(call.session.dir, "look", `refused-${hash(path)}.json`);
+}
+
+/** Only advance a baseline to text the compiler actually saw. The edit owns
+ * its file from PreToolUse until it commits or discards the reply. */
+function acknowledge(call: HookCall, files: Snapshot[], answer?: Answer) {
+  const { look, paths, session, statePath } = call;
+  session.locked(() => {
+    if (paths) {
+      for (const { path } of files) {
+        const file = statePath(path);
+        if (readBefore(file)?.checking === process.pid) remove(file);
+      }
+    }
+    if (!answer || !look?.hasBegun) return;
+    for (const { path, now } of answer.refused)
+      atomicWriteFileSync(refusalPath(call, path), JSON.stringify(hash(now)));
+    const current = paths
+      ? answer.files
+      : look.unreported(answer.files).filter(({ path, now }) => {
+          const edit = readBefore(statePath(path));
+          return (
+            !edit || edit.text === now || Date.now() - edit.at > BASELINE_TTL_MS
+          );
+        });
+    const expected = new Map(current.map(({ path, now }) => [path, now]));
+    for (const path of expected.keys()) remove(refusalPath(call, path));
+    if (expected.size) look.note([...expected.keys()], expected);
+    if (!paths)
+      answer.diagnostics = answer.diagnostics.filter((entry) =>
+        expected.has(entry.path),
+      );
+  });
+}
+
+async function commands(
+  call: HookCall,
+  codex: boolean,
+  agent: string,
+): Promise<string> {
+  const { session, look, isBefore, background } = call;
+  if (!look) return "";
+  const acquired = await session.acquire(
+    isBefore ? undefined : agent,
+    background ? undefined : look.firstWaitMs,
+  );
+  if (!acquired) return "";
+  let disconnect: (() => void) | undefined;
+  let text = "";
+  try {
+    if (background) {
+      call.signal = AbortSignal.any([
+        call.controller.signal,
+        AbortSignal.timeout(BACKGROUND_MS),
+      ]);
+      disconnect = session.cancellation(call.controller);
+    }
+    const files = await changedByCommand(call);
+    if (background && files.length) {
+      const count = session.update((work) => capture(work, process.pid));
+      if (!count) return "";
+      call.limit = MAX_MESSAGES * count;
+    }
+    const answer = await ask(call, files);
+    if (answer) {
+      if (background) acknowledge(call, files, answer);
+      text = render(call, answer);
+    }
+  } finally {
+    disconnect?.();
+    // Claude wakes its main conversation even when a child ran the command.
+    const native = background && !codex ? MAIN : agent;
+    text = session.update((work) =>
+      finishLook(
+        work,
+        process.pid,
+        text,
+        native,
+        background && codex,
+        Date.now(),
+      ),
+    );
+  }
+  return text;
+}
+
+/** The lock protects only state transitions, never Git or the compiler. */
+export async function run(
+  input: HookInput,
+  ctx: HandlerCtx,
+  background = false,
+  agent = MAIN,
+): Promise<HandlerResult | null> {
+  try {
+    const call = await beginCall(input, ctx, background);
+    if (!call) return null;
+    const { paths } = call;
+    let text: string;
+    if (paths) {
+      const changes = call.session.locked(() => changedByEdit(call, paths));
+      if (!changes.length) return null;
+      const answer = await ask(call, changes);
+      acknowledge(call, changes, answer);
+      text = answer ? render(call, answer) : "";
+    } else {
+      text = await commands(call, ctx.vendor === "codex", agent);
+    }
+    return text ? { type: "context", additionalContext: text } : null;
   } catch {
     return null;
-  } finally {
-    call?.release();
   }
 }
