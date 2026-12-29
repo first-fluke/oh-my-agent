@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.12.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.0...web-v20.12.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** install on Windows where a folder is a link in Git ([#1943](https://github.com/first-fluke/oh-my-agent/issues/1943)) ([0648806](https://github.com/first-fluke/oh-my-agent/commit/06488064270a837b0d0a205faf893287568e26f4))
+
 ## [20.12.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.11.1...web-v20.12.0) (2026-12-28)
 
 
