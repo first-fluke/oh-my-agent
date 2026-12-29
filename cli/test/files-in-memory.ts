@@ -30,6 +30,7 @@ const existsSync = (path: string) =>
 
 /** For `vi.mock("node:fs", …)`: the `files`, without links. */
 export const fsInMemory = {
+  constants: { COPYFILE_EXCL: 1 },
   lstatSync: stat,
   statSync: stat,
   existsSync,

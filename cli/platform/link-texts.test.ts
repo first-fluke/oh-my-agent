@@ -1,5 +1,6 @@
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { migrateBackgroundHooks } from "../commands/migrations/050-background-hooks.js";
 import { tryGit } from "../io/git.js";
 import { ensureCoAuthorGuardHook } from "../io/git-hooks.js";
 import { ensureOmaProjectGitignore } from "../io/gitignore.js";
@@ -161,6 +162,32 @@ describe("what OMA writes for a host", () => {
     linkTexts({ [folder]: "../shared" });
     register();
     expect(named()).toBe(false);
+  });
+
+  it.each(["claude", "codex"] as const)(
+    "leaves what the hooks of %s have for a session when the wrapper cannot be there",
+    (host) => {
+      const { hookDir, settingsFile } = HOOK_VARIANTS[host];
+      const ours = [{ hooks: [{ command: `${hookDir}/oma-hook.sh` }] }];
+      const hooks = { SessionStart: ours, SessionEnd: ours };
+      files.set(at(settingsFile), JSON.stringify({ hooks }));
+      linkTexts({ [hookDir]: "../shared" });
+      installHooksFromVariant(root, root, HOOK_VARIANTS[host]);
+      const texts = written.mock.calls.map(([, text]) => String(text));
+      const saved = texts.find((text) => text.includes('"hooks"')) ?? "{}";
+      expect(JSON.parse(saved).hooks).toEqual(hooks);
+    },
+  );
+
+  it("asks for no newer hooks where the wrapper cannot be there", () => {
+    const { hookDir, settingsFile } = HOOK_VARIANTS.claude;
+    const PostToolUse = [{ hooks: [{ command: `${hookDir}/oma-hook.sh` }] }];
+    files.set(at(settingsFile), JSON.stringify({ hooks: { PostToolUse } }));
+    const asked = () =>
+      migrateBackgroundHooks.up(root, { vendors: ["claude"] });
+    expect(asked()).toHaveLength(1);
+    linkTexts({ [hookDir]: "../shared" });
+    expect(asked()).toEqual([]);
   });
 });
 
