@@ -60,7 +60,7 @@ A language fills the trait `Engine` with `references`, `definition`, `diagnostic
 | `named(names, near)` | The files with one of these names, like every `pyproject.toml`, for a question about the files `near`. Nobody looks into every folder for them: Git's index has what somebody has added, and the others are looked for where they can matter |
 | `files_in(folder)`, `lists(path)` | The files in one folder, and whether a single file belongs to the project. Nobody looks into the other folders for that |
 | `files_that(is_it)` | Those of `unignored_files()` for which something holds |
-| `project_files_in(folder)` | Like `files_in(folder)` with the declaration files and configs that Git ignores |
+| `files_at(places)` | Those of `files()` that lie at some places, which are files or folders, and a few more beside the way there. Nobody looks into the rest of the project. Nothing when most files lie there, because `files()` costs hardly more then |
 | `index(near)` | The paths in Git's index, for a small part of what a list of all files costs. Some of them can be gone from the disk |
 | `scan(language, look)` | One pass over the texts of a language, several at once. Those in which `look` finds nothing do not stay in memory |
 | `scan_files(files, look, keeps)` | A pass over selected files. Only texts whose result passes `keeps` are saved for later reads |
@@ -197,6 +197,11 @@ An index of 1 MB and more is read in parts by several threads. From then on a te
 file shows that nobody has changed it (`oma-code-core/src/states.rs`). The same look into a folder says which modules lie there,
 and serves whoever lists the project afterwards. Other questions that go from file to file, and those on a Mac, begin with the
 packs when files come slowly.
+
+When a missing declaration can explain an error, every file counts that the config lists, imported or not, also one that nobody
+has added to Git yet. With more than about a thousand files in the repository, only the folders are listed for that which the
+config names in `include` and `files`, unless most files lie there. One list serves all configs that take these from the same
+one.
 
 In a larger project the compiler begins with the files of the question, the declaration files nearest behind their imports,
 and all that declare something for everyone. Its checker gets each other file when it asks for it. Only what a module with more

@@ -151,6 +151,8 @@ pub struct Config {
     home: String,
     /// Files that belong to it whatever the patterns say, each with its place in the list.
     files: HashMap<String, usize>,
+    /// The same as somebody has written them.
+    named: Vec<String>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
     /// What these say about the folder for which somebody has asked last.
@@ -186,19 +188,6 @@ impl Config {
     /// The folder it lies in.
     pub fn home(&self) -> &str {
         &self.home
-    }
-
-    /// Can all files that this config lists be found below its folder? A pattern that
-    /// it inherits can start elsewhere, as can an entry in `files`.
-    pub fn lists_only_below_home(&self) -> bool {
-        let home = self.home.trim_start_matches('/');
-        self.files
-            .keys()
-            .all(|file| disk::is_below(file, &self.home))
-            && self
-                .include
-                .iter()
-                .all(|pattern| pattern.base == home || disk::is_below(&pattern.base, home))
     }
 
     /// Where `paths` and `baseUrl` lead.
@@ -557,7 +546,7 @@ struct Choice {
 }
 
 /// Where the files of a config can lie: below these folders, or they have one of these paths. All of them begin at the root
-/// of the repository and are in lower case.
+/// of the repository, and their names are written as in the config.
 #[derive(Debug, Default)]
 pub struct Area {
     pub folders: Vec<String>,
@@ -1012,24 +1001,28 @@ impl<'d> Configs<'d> {
     /// Where to look for the files that belong to a config: nowhere else is one.
     pub fn area(&self, config: &str) -> Area {
         let config = self.read(config);
-        let root = self.disk.root().trim_matches('/').to_lowercase();
+        let root: Vec<_> = names(self.disk.root()).collect();
+        // What leads from the root to this path. For a folder around the project, which has fewer names, that is nothing.
         let inside = |path: &str| {
-            let path = path.trim_start_matches('/').to_lowercase();
-            let rest = path.strip_prefix(&root)?;
-            let is_inside = rest.is_empty() || root.is_empty() || rest.starts_with('/');
-            is_inside.then(|| rest.trim_start_matches('/').to_owned())
+            let mut names = names(path);
+            let is_on_the_way = root.iter().all(|folder| {
+                let name = names.next();
+                name.is_none_or(|name| fits_name(name, folder, self.exact))
+            });
+            is_on_the_way.then(|| names.collect::<Vec<_>>().join("/"))
         };
         let mut area = Area::default();
         for Pattern { base, parts, .. } in &config.include {
-            let is_around = || base.is_empty() || disk::is_below(&root, &base.to_lowercase());
-            match inside(base) {
-                Some(file) if parts.is_empty() => area.files.push(file),
-                Some(folder) => area.folders.push(folder),
-                None if is_around() => area.folders.push(String::new()),
-                None => {}
+            let is_plain = |part: &&String| !part.contains(['*', '?']);
+            let plain = parts.iter().take_while(is_plain).count();
+            let front = parts[..plain].iter();
+            let front = front.fold(base.clone(), |front, part| front + "/" + part);
+            match plain == parts.len() {
+                true => area.files.extend(inside(&front)),
+                false => area.folders.extend(inside(&front)),
             }
         }
-        let named = config.files.keys().filter_map(|file| inside(file));
+        let named = config.named.iter().filter_map(|file| inside(file));
         area.files.extend(named);
         area
     }
@@ -1205,6 +1198,7 @@ impl<'d> Configs<'d> {
         Config {
             home: home.to_owned(),
             files,
+            named: choice.files.clone(),
             include: patterns(&choice.include, true),
             exclude: patterns(&choice.exclude, false),
             here: RefCell::default(),
@@ -1637,6 +1631,11 @@ impl Pattern {
     }
 }
 
+/// Those of the folders on a path, and of what lies at its end.
+fn names(path: &str) -> impl Iterator<Item = &str> {
+    path.split('/').filter(|name| !name.is_empty())
+}
+
 /// Is it the same path? The front of a pattern has only letters of ASCII.
 fn same_path(one: &str, other: &str, exact: bool) -> bool {
     one == other || !exact && one.eq_ignore_ascii_case(other)
@@ -1798,6 +1797,7 @@ fn plain(text: &str) -> String {
 mod tests {
     use std::cmp::Reverse;
 
+    use oma_code_core::Root;
     use oma_code_core::testing::Project;
     use serde_json::json;
 
@@ -1955,6 +1955,43 @@ mod tests {
         have_the_same(&configs, &FILES);
     }
 
+    #[test]
+    fn where_the_files_of_a_config_lie() {
+        let project = Project::new(&[
+            (
+                "Größe/shop/app/tsconfig.json",
+                r#"{"include": ["Src/**/*", "../Types", "../../SHOP/a.ts", "Maß/in", "../../bank"],
+                    "files": ["Main.ts", "../Maß/b.ts", "../../bank/c.ts"]}"#,
+            ),
+            (
+                "Größe/shop/app/all.json",
+                r#"{"include": ["../../*/a.ts"]}"#,
+            ),
+        ]);
+        let root = Root::open(&project.root().path().join("Größe/shop")).unwrap();
+        let context = project.context_in(root);
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        for is_exact in [false, true] {
+            let configs = Configs::new(&disk, &own, is_exact);
+            let area = |name: &str| {
+                let mut area = configs.area(&join(disk.root(), name));
+                area.folders.sort_unstable();
+                area.files.sort_unstable();
+                (area.folders.join(" "), area.files.join(" "))
+            };
+            let expected = match is_exact {
+                true => "Maß/b.ts app/Main.ts",
+                false => "Maß/b.ts a.ts app/Main.ts",
+            };
+            let (folders, files) = area("app/tsconfig.json");
+            assert_eq!(folders, "Types app/Maß/in app/Src");
+            assert_eq!(files, expected);
+            let all = configs.area(&join(disk.root(), "app/all.json"));
+            assert_eq!((all.folders, all.files), (vec![String::new()], Vec::new()));
+        }
+    }
+
     /// `cart.tsx` is not in the project when `cart.ts` is, too.
     #[test]
     fn of_files_with_one_name_the_compiler_takes_the_first() {
@@ -2016,7 +2053,16 @@ mod tests {
             expected.retain(|path| seen.insert(path.clone()));
             let all = paths.iter().map(|path| ProjectPath::new(path).unwrap());
             let all: Vec<_> = all.collect();
+            let area = read.area(&config);
+            let lies_in = |path: &str| {
+                let path = read.spelling(path);
+                let is_below = |folder: String| folder.is_empty() || disk::is_below(&path, &folder);
+                let folders = area.folders.iter().map(|folder| read.spelling(folder));
+                let mut files = area.files.iter().map(|file| read.spelling(file));
+                files.any(|file| file == path) || folders.into_iter().any(is_below)
+            };
             let mut found = read.listed(&config, all.iter().map(|path| (path.as_str(), path)));
+            assert!(found.iter().all(|path| lies_in(path)), "{config}: {area:?}");
             // What has only data comes after all others.
             found.sort_by_key(|path| path.ends_with(".json"));
             assert_eq!(found, expected, "{config}: {text}");

@@ -22,6 +22,7 @@ mod everyone;
 mod guess;
 mod projects;
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem::{self, replace};
@@ -29,8 +30,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{
-    Answer, Checked, Context, Diagnostic, Found, Language, Look, Next, Open, ProjectPath, Refusal,
-    Severity, SourceText, Why,
+    Answer, Checked, Context, Diagnostic, Found, Index, Language, Look, Next, Open, ProjectPath,
+    Refusal, Severity, SourceText, Why,
 };
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::Value;
@@ -116,6 +117,7 @@ fn find(context: &Context, first: Look, next: &mut Next, large: Large) -> Answer
         known: HashMap::default(),
         moves: 0,
         elsewhere: BTreeMap::new(),
+        parts: RefCell::default(),
         texts: BTreeMap::new(),
         files: Vec::new(),
         sources: HashMap::default(),
@@ -163,6 +165,9 @@ struct Check<'q> {
     moves: usize,
     /// The projects of the files that no config above them lists, see [`projects::having`].
     elsewhere: BTreeMap<ProjectPath, Vec<Rc<str>>>,
+    /// By what a config says about its files, see [`Config::choice`] and [`files_around`](Self::files_around). In a large
+    /// repository most packages can take that from the same one.
+    parts: RefCell<HashMap<usize, Rc<[ProjectPath]>>>,
     /// These count in place of the texts on the disk. A file with none is not there.
     texts: BTreeMap<ProjectPath, Option<Arc<SourceText>>>,
     /// The files at which the compiler looks now, and the texts of those that somebody can read, by their numbers.
@@ -440,7 +445,6 @@ impl<'q> Check<'q> {
             .as_deref()
             .filter(|_| !everyone.is_all && is_part && ordinary && self.texts.is_empty())
             .and_then(|config| self.declarations(config, &paths));
-        let is_first = first.is_some();
         let mut answer = None;
         if let Some(files) = first {
             everyone.begin(files, false);
@@ -461,7 +465,7 @@ impl<'q> Check<'q> {
             Some(said) if done => said,
             first => {
                 if !everyone.is_all {
-                    let files = self.can_speak(config.as_deref(), is_part, is_first)?;
+                    let files = self.can_speak(config.as_deref(), is_part, &paths)?;
                     everyone.begin(files, true);
                 }
                 let count = |project: &Project| project.others.len() + project.outside.len();
@@ -493,7 +497,7 @@ impl<'q> Check<'q> {
         };
         if is_any_out {
             // Only the whole project knows which import comes first.
-            let whole = self.whole(&project);
+            let whole = self.whole(&project, &paths)?;
             let trail = &mut everyone.trail;
             let all =
                 self.out_of_place(compiler, &whole, &paths, is_declared, is_strange, trail)?;
@@ -636,11 +640,7 @@ impl<'q> Check<'q> {
         if self.context.is_listed() {
             return None;
         }
-        let paths: Vec<_> = paths.iter().copied().cloned().collect();
-        let index = self.context.index(&paths)?;
-        if index.paths().take(self.large.files).count() < self.large.files {
-            return None;
-        }
+        let index = self.large_index(paths)?;
         let tracked = index.paths().filter(|path| has_only_declarations(path));
         let mut files: BTreeSet<_> = tracked.flat_map(ProjectPath::new).collect();
         let root = self.context.root();
@@ -669,6 +669,14 @@ impl<'q> Check<'q> {
         Some(files.into_iter().collect())
     }
 
+    /// What Git tracks in the repository around these files, when that is large.
+    fn large_index(&self, near: &[&ProjectPath]) -> Option<Arc<Index>> {
+        let near: Vec<_> = near.iter().copied().cloned().collect();
+        let index = self.context.index(&near)?;
+        let count = index.paths().take(self.large.files).count();
+        (count == self.large.files).then_some(index)
+    }
+
     /// The files that can say what holds for everyone in the project with this config. For a file that is no part of it, others
     /// that are none either count, too, when the same config is the nearest: a test knows what the setup of the tests
     /// brings. Without a config nobody knows what belongs together.
@@ -676,36 +684,49 @@ impl<'q> Check<'q> {
         &self,
         config: Option<&str>,
         is_part: bool,
-        retry: bool,
+        near: &[&ProjectPath],
     ) -> Result<Vec<ProjectPath>, Refusal> {
-        let belongs = |file: &ProjectPath| match config {
-            Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
-            Some(config) if is_part => self.configs.contains(config, &self.disk.full(file)),
-            Some(_) => self.configs.has(config, file),
-            None => false,
+        let Some(config) = config else {
+            return Ok(Vec::new());
         };
-        let about = config.map(|config| self.configs.read(config));
-        // The second look needs the other texts in this project, even when they have
-        // not been added to Git yet. Often the project is only one package.
-        let home = about
-            .as_ref()
-            .filter(|about| retry && !self.context.is_listed() && about.lists_only_below_home())
-            .and_then(|about| self.disk.inside(about.home()))
-            .filter(|home| !home.is_root());
-        Ok(match home {
-            Some(home) => {
-                let (mut files, _) = crate::parts(self.context.project_files_in(&home)?);
-                files.retain(belongs);
-                files
-            }
-            None => self
-                .disk
-                .files()
-                .iter()
-                .filter(|file| belongs(file))
-                .cloned()
-                .collect(),
-        })
+        let belongs = |file: &&ProjectPath| {
+            let is_it = || match is_part {
+                true => self.configs.contains(config, &self.disk.full(file)),
+                false => self.configs.has(Some(config), file),
+            };
+            Language::of(file) == Some(Language::TypeScript) && is_it()
+        };
+        // Somebody has listed all files to know that no project has this one.
+        let part = is_part.then(|| self.files_around(config, near));
+        let part = part.transpose()?.flatten();
+        let files = part.as_deref().unwrap_or_else(|| self.disk.files());
+        Ok(files.iter().filter(belongs).cloned().collect())
+    }
+
+    /// The files among which are all that a config lists, also when nobody has added them to Git yet. Nothing when these can be
+    /// all files, or most of them.
+    ///
+    /// In a large repository nobody looks into folders of which the config says nothing. Often the project is only one package.
+    fn files_around(
+        &self,
+        config: &str,
+        near: &[&ProjectPath],
+    ) -> Result<Option<Rc<[ProjectPath]>>, Refusal> {
+        if self.context.is_listed() || self.large_index(near).is_none() {
+            return Ok(None);
+        }
+        let choice = self.configs.read(config).choice();
+        if let Some(known) = self.parts.borrow().get(&choice) {
+            return Ok(Some(known.clone()));
+        }
+        let area = self.configs.area(config);
+        let places = area.folders.iter().chain(&area.files);
+        let places: Vec<_> = places.flat_map(|path| ProjectPath::new(path)).collect();
+        let found = self.context.files_at(&places)?;
+        let found = found.map(|found| Rc::<[_]>::from(crate::parts(found).0));
+        let mut parts = self.parts.borrow_mut();
+        parts.extend(found.clone().map(|found| (choice, found)));
+        Ok(found)
     }
 
     /// Adds files to a project by their absolute paths.
@@ -737,21 +758,24 @@ impl<'q> Check<'q> {
     }
 
     /// The same project with all files that its config lists, and with nothing else. One with another text can be a new file.
-    fn whole(&self, project: &Project) -> Project {
-        let files: BTreeSet<_> = self.disk.files().iter().chain(self.texts.keys()).collect();
+    fn whole(&self, project: &Project, near: &[&ProjectPath]) -> Result<Project, Refusal> {
+        let config = project.config.as_deref();
+        let part = config.map(|config| self.files_around(config, near));
+        let part = part.transpose()?.flatten();
+        let files = part.as_deref().unwrap_or_else(|| self.disk.files());
+        let files: BTreeSet<_> = files.iter().chain(self.texts.keys()).collect();
         let is_there = |file: &&ProjectPath| !matches!(self.texts.get(*file), Some(None));
         let files = files.into_iter().filter(is_there);
         let files = files.map(|file| (file.clone(), file));
-        let config = project.config.as_deref();
         let listed = config.map(|config| self.configs.listed(config, files));
         let order = listed.unwrap_or_default();
-        Project {
+        Ok(Project {
             files: BTreeSet::new(),
             others: order.iter().cloned().collect(),
             order,
             outside: BTreeSet::new(),
             ..project.clone()
-        }
+        })
     }
 }
 

@@ -73,7 +73,25 @@ impl Paths {
 
     /// The number of the first one for which this is not true. They have the order of their paths.
     pub(crate) fn find(&self, is_before: impl Fn(&str) -> bool) -> usize {
-        let (mut from, mut to) = (0, self.len());
+        self.find_between(0, self.len(), is_before)
+    }
+
+    /// The same for whoever knows that it does not stand before `from`, and as a rule not far behind it.
+    pub(crate) fn find_from(&self, mut from: usize, is_before: impl Fn(&str) -> bool) -> usize {
+        let mut step = 1;
+        while self.get(from + step - 1).is_some_and(&is_before) {
+            from += step;
+            step *= 2;
+        }
+        self.find_between(from, self.len().min(from + step - 1), is_before)
+    }
+
+    fn find_between(
+        &self,
+        mut from: usize,
+        mut to: usize,
+        is_before: impl Fn(&str) -> bool,
+    ) -> usize {
         while from < to {
             let middle = usize::midpoint(from, to);
             if is_before(&self[middle]) {

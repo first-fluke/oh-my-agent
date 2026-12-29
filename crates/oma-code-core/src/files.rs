@@ -34,6 +34,8 @@ pub(crate) struct Listed {
     ignored: Vec<ProjectPath>,
     /// The folders that Git ignores, into which nobody has looked yet. Their paths begin at the top.
     closed: Vec<String>,
+    /// Where somebody has asked for files.
+    places: Places,
     /// What the walk can tell a compiler about the folders it has already listed.
     contents: Vec<Contents>,
     /// Folders and files that could not be looked at.
@@ -48,6 +50,51 @@ struct Contents {
     path: ProjectPath,
     folders: Vec<String>,
     count: usize,
+}
+
+/// Where somebody asks for files: at the path of one, or in a folder, whose path has a slash at the end. The paths begin at the
+/// top and have their order, and none of them lies in another one.
+#[derive(Debug, Default)]
+struct Places(Vec<String>);
+
+impl Places {
+    fn new(mut all: Vec<String>) -> Self {
+        all.sort_unstable();
+        // Everything in a folder stands right behind it.
+        all.dedup_by(|next, last| is_at(next, last));
+        Self(all)
+    }
+
+    /// Does this file or folder lie at one of them?
+    fn have(&self, path: &str) -> bool {
+        let next = self.0.partition_point(|place| **place <= *path);
+        next > 0 && is_at(path, &self.0[next - 1])
+    }
+
+    /// Does this folder lie at one of them, or does it lead to one? Here its path has no slash at the end.
+    fn lead_into(&self, folder: &str) -> bool {
+        self.have(folder) || {
+            let inside = format!("{folder}/");
+            let next = self.0.partition_point(|place| *place < inside);
+            let next = self.0.get(next);
+            next.is_some_and(|place| folder.is_empty() || place.starts_with(&inside))
+        }
+    }
+
+    /// The numbers of those of these files that lie there.
+    fn among(&self, files: &Paths) -> Vec<Range<usize>> {
+        let numbers = |place: &String| {
+            let first = files.find(|file| file < place.as_str());
+            first..files.find_from(first, |file| is_at(file, place))
+        };
+        self.0.iter().map(numbers).collect()
+    }
+}
+
+/// Is it this one of the [`Places`], or does it lie in it?
+fn is_at(path: &str, place: &str) -> bool {
+    let is_folder = place.is_empty() || place.ends_with('/');
+    path == place || is_folder && path.starts_with(place)
 }
 
 impl Listed {
@@ -110,20 +157,58 @@ pub(crate) fn list(
             ..Listed::default()
         });
     }
-    Walk::new(context, everything).list(within, next)
+    let (files, mut folders): (Vec<_>, Vec<_>) = within.iter().cloned().partition(is_file);
+    if within.is_empty() {
+        folders.push(ProjectPath::root());
+    }
+    let walk = Walk::new(context, everything);
+    let places = folders.iter().map(|folder| walk.begin(folder)).collect();
+    walk.list(&folders, Places::new(places), files, next)
 }
 
-/// What Git ignores in the whole project and a compiler reads all the same, see [`speaks_for_the_project`].
+/// What the list of the whole project has at these places, which are files or folders. Nobody goes into another folder for that,
+/// unless it leads there, so the list has a few more files that lie beside the way.
+///
+/// To begin in a folder itself is not the same: what lies above it can say that nothing in there counts, like a rule of Git
+/// or another worktree.
+///
+/// Nothing when most files that Git tracks lie there. The list of all costs little more then, and whoever needs that later does
+/// not look into the same folders twice.
+pub(crate) fn list_at(
+    context: &Context,
+    places: &[ProjectPath],
+) -> Result<Option<Listed>, Refusal> {
+    let walk = Walk::new(context, false);
+    let place = |place: &ProjectPath| match context.root().absolute(place).is_file() {
+        true => format!("{}{}", walk.prefix, place.as_str()),
+        false => walk.begin(place),
+    };
+    let places = Places::new(places.iter().map(place).collect());
+    let count = |places: &Places| {
+        let numbers = walk.index().map(|tracked| places.among(&tracked.files));
+        let numbers = numbers.unwrap_or_default().into_iter();
+        numbers.map(|some| some.len()).sum::<usize>()
+    };
+    if 2 * count(&places) > count(&Places::new(vec![walk.prefix.clone()])) {
+        return Ok(None);
+    }
+    let listed = walk.list(&[ProjectPath::root()], places, Vec::new(), None);
+    listed.map(Some)
+}
+
+/// What Git ignores there and a compiler reads all the same, see [`speaks_for_the_project`].
 ///
 /// What was built can have more folders than all the rest. So nobody looks into them before somebody asks for this.
 pub(crate) fn ignored(context: &Context, listed: &Listed) -> Result<Vec<ProjectPath>, Refusal> {
-    let folders = listed.closed.iter().map(|path| Folder {
+    let goes_into = |folder: &str| listed.places.lead_into(folder);
+    let folders = listed.closed.iter().filter(|path| goes_into(path));
+    let folders = folders.map(|path| Folder {
         path: path.clone(),
         rules: None,
         ignored: true,
         entries: None,
     });
-    let seen = Walk::new(context, false).walk(folders.collect(), |_| true)?;
+    let seen = Walk::new(context, false).walk(folders.collect(), goes_into)?;
     let mut all = [listed.ignored.as_slice(), &seen.listed.ignored].concat();
     // Git tracks some of them all the same.
     all.retain(|path| listed.files.binary_search(path).is_err());
@@ -366,24 +451,27 @@ impl<'a> Walk<'a> {
         is_asked.then(|| self.context.tracked())?.map(Arc::as_ref)
     }
 
-    fn list(mut self, within: &[ProjectPath], next: Option<Language>) -> Result<Listed, Refusal> {
-        let whole = [ProjectPath::root()];
-        let within = if within.is_empty() { &whole } else { within };
-        let is_file = |path: &ProjectPath| self.context.root().absolute(path).is_file();
-        let (mut more, folders): (Vec<_>, Vec<_>) = within.iter().cloned().partition(is_file);
-        let starts: Vec<_> = folders.iter().map(|folder| self.begin(folder)).collect();
-        let folders = folders.iter().map(|folder| self.start(folder)).collect();
+    /// Goes from these folders on to the `places`. `more`: files that somebody has named.
+    fn list(
+        mut self,
+        from: &[ProjectPath],
+        places: Places,
+        mut more: Vec<ProjectPath>,
+        next: Option<Language>,
+    ) -> Result<Listed, Refusal> {
+        let folders = from.iter().map(|folder| self.start(folder)).collect();
+        let goes_into = |folder: &str| places.lead_into(folder);
         let has_much = |repository: &Repository| repository.index_size() > LONG;
         let seen = if !self.everything
             && !COUNTS_ENTRIES
             && self.repository.as_ref().is_some_and(has_much)
         {
-            let (index, seen) = both(|| self.index(), || self.walk(folders, |_| true));
+            let (index, seen) = both(|| self.index(), || self.walk(folders, goes_into));
             self.tracked = index;
             seen
         } else {
             self.read_index();
-            self.walk(folders, |_| true)
+            self.walk(folders, goes_into)
         };
         let Seen {
             way,
@@ -399,13 +487,13 @@ impl<'a> Walk<'a> {
         let tracked = self.tracked.unwrap_or(&nothing);
         let repository = self.repository.take().filter(|_| !tracked.blobs.is_empty());
         let packs = repository
-            .filter(|_| self.finds_attributes(tracked, within, &all.closed, &mut attributes))
+            .filter(|_| self.finds_attributes(tracked, &places, &all.closed, &mut attributes))
             .map(|repository| {
                 let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
                 Packs::new(repository, top, prefix, attributes)
             });
         let mut texts = Vec::new();
-        let put = || texts = self.put_together(way, tracked, &starts, &mut all, &mut more);
+        let put = || texts = self.put_together(way, tracked, &places, &mut all, &mut more);
         if let (Some(packs), Some(next)) = (&packs, next) {
             // Nobody has to wait for them then.
             let is_next = |file: &&str| {
@@ -421,7 +509,7 @@ impl<'a> Walk<'a> {
         for (at, repository) in repositories.iter().filter(|_| !self.everything) {
             match repository.tracked(None) {
                 Some(tracked) => {
-                    self.add_missing(at, &tracked.files, &starts, &all.files, &mut more);
+                    self.add_missing(at, &tracked.files, &places, &all.files, &mut more);
                 }
                 None => all.open.push(self.without_index(at)),
             }
@@ -436,6 +524,7 @@ impl<'a> Walk<'a> {
         add(&mut all.files, more);
         all.contents.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         all.open.sort_by(|one, other| one.path.cmp(&other.path));
+        all.places = places;
         Ok(all)
     }
 
@@ -448,18 +537,23 @@ impl<'a> Walk<'a> {
     }
 
     /// Puts together what lies in the folders: what Git `tracked`, and of the others what no rule ignores. `missing` gets what
-    /// Git tracks behind one of these `starts` and the walk has not come by.
+    /// Git tracks at one of these `places` and the walk has not come by.
     ///
     /// For files that are still in the state that Git knows this gives back which texts they have, and their size.
     fn put_together(
         &self,
         way: Way,
         Tracked { files, blobs, .. }: &Tracked,
-        starts: &[String],
+        places: &Places,
         all: &mut Listed,
         missing: &mut Vec<ProjectPath>,
     ) -> Vec<(ProjectPath, Id, u32)> {
-        let is_asked = |file: &&str| starts.iter().any(|start| file.starts_with(start));
+        let asked = places.among(files);
+        let mut has_passed = |from: usize, to: usize| {
+            let numbers = |some: &Range<usize>| some.start.max(from)..some.end.min(to);
+            let numbers = asked.iter().flat_map(numbers);
+            missing.extend(numbers.map(|number| self.project_path(&files[number])));
+        };
         let mut next = files.find(|file| *file < *self.prefix);
         // The number that an unchanged file has among all, and that of its text. They get a list of their own when what the walk
         // has seen is gone, because this is where most memory is needed.
@@ -469,13 +563,10 @@ impl<'a> Walk<'a> {
         way.in_order(|visits, name, state| {
             path.clear();
             path.extend([&visits[0].path, name]);
-            while let Some(file) = files.get(next).filter(|file| **file < *path) {
-                missing.extend(
-                    Some(file)
-                        .filter(is_asked)
-                        .map(|file| self.project_path(file)),
-                );
-                next += 1;
+            let here = files.find_from(next, |file| *file < *path);
+            if here > next {
+                has_passed(next, here);
+                next = here;
             }
             if files.get(next) == Some(&path) {
                 while blobs
@@ -498,9 +589,7 @@ impl<'a> Walk<'a> {
                 all.ignored.push(self.project_path(&path));
             }
         });
-        let rest = (next..files.len()).map(|number| &files[number]);
-        let rest = rest.take_while(|file| file.starts_with(&self.prefix));
-        missing.extend(rest.filter(is_asked).map(|file| self.project_path(file)));
+        has_passed(next, files.len());
         let texts = unchanged.iter().map(|&(file, blob)| {
             let (_, blob) = blobs[blob as usize];
             (all.files[file as usize].clone(), blob.id, blob.state.size)
@@ -709,7 +798,7 @@ impl<'a> Walk<'a> {
         &self,
         folder: &str,
         tracked: &Paths,
-        starts: &[String],
+        places: &Places,
         files: &[ProjectPath],
         missing: &mut Vec<ProjectPath>,
     ) {
@@ -718,7 +807,7 @@ impl<'a> Walk<'a> {
         let mut files = files[first..].iter().peekable();
         for file in tracked.iter() {
             let file = format!("{folder}{file}");
-            if starts.iter().any(|start| file.starts_with(start)) {
+            if places.have(&file) {
                 let path = self.project_path(&file);
                 while files.next_if(|found| **found < path).is_some() {}
                 if files.peek() != Some(&&path) {
@@ -734,26 +823,24 @@ impl<'a> Walk<'a> {
     fn finds_attributes(
         &self,
         tracked: &Tracked,
-        within: &[ProjectPath],
+        places: &Places,
         closed: &[String],
         folders: &mut Vec<String>,
     ) -> bool {
-        let starts: Vec<_> = within.iter().map(|path| self.begin(path)).collect();
-        for start in &starts {
-            let above = start.match_indices('/').map(|(at, _)| &start[..=at]);
-            let above = std::iter::once("").chain(above);
-            let has = |folder: &&str| self.top.join(folder).join(ATTRIBUTES).exists();
-            folders.extend(above.filter(has).map(str::to_owned));
+        let mut above = vec![""];
+        for place in &places.0 {
+            above.extend(place.match_indices('/').map(|(at, _)| &place[..=at]));
         }
+        sort(&mut above);
+        above.retain(|folder| self.top.join(folder).join(ATTRIBUTES).exists());
+        folders.extend(above.into_iter().map(str::to_owned));
         sort(folders);
         let mut counting = tracked.attributes.iter().filter(|folder| {
-            let is_there =
-                |start: &String| folder.starts_with(start) || start.starts_with(folder.as_str());
             let is_closed = |closed: &String| {
                 let inside = folder.strip_prefix(closed.as_str());
                 inside.is_some_and(|inside| inside.starts_with('/'))
             };
-            starts.iter().any(is_there) && !closed.iter().any(is_closed)
+            places.lead_into(folder.trim_end_matches('/')) && !closed.iter().any(is_closed)
         });
         counting.all(|folder| folders.binary_search(folder).is_ok())
     }
@@ -1179,13 +1266,33 @@ mod tests {
         let context = project.context();
         let mut slow = Walk::new(&context, false);
         slow.disk = None;
+        let whole = Places::new(vec![String::new()]);
         let (slow, quick) = (
-            slow.list(&[], None).unwrap(),
+            slow.list(&[ProjectPath::root()], whole, Vec::new(), None)
+                .unwrap(),
             list(&context, &[], false, None).unwrap(),
         );
         assert_eq!(names(&quick.files), names(&slow.files));
         let ignored = |listed: &Listed| names(&ignored(&context, listed).unwrap());
         assert_eq!(ignored(&quick), ignored(&slow));
+        // Whoever asks for some places gets the same there.
+        for count in 1..20 {
+            let mut places = Vec::new();
+            for _ in 0..count {
+                let place = ["", "/e", "/g/h", "/a.ts", "/node_modules"][pick(5)];
+                places.push(ProjectPath::of_disk(&format!("{}{place}", pick(150))));
+            }
+            let there = |files: Vec<String>| {
+                let is_there = |file: &String| {
+                    let file = ProjectPath::of_disk(file);
+                    places.iter().any(|place| file.is_within(place))
+                };
+                files.into_iter().filter(is_there).collect::<Vec<_>>()
+            };
+            let part = list_at(&context, &places).unwrap().unwrap();
+            assert_eq!(there(names(&part.files)), there(names(&quick.files)));
+            assert_eq!(there(ignored(&part)), there(ignored(&quick)));
+        }
         assert_eq!(quick.open, slow.open);
         assert_eq!(names(&quick.files), known_to_git_and_there(&project));
         assert!(all_known_folders(&project, &quick).len() > 100);
@@ -1264,6 +1371,95 @@ mod tests {
         }
     }
 
+    /// Whoever looks at each place says the same about files, and about folders that lead there.
+    #[test]
+    fn places_in_a_project() {
+        const NAMES: [&str; 5] = ["a", "a-", "a.b", "ab", "b"];
+        let mut pick = dice(1);
+        for _ in 0..500 {
+            let mut path = |end: &str| {
+                let names = (0..=pick(3)).map(|_| NAMES[pick(NAMES.len())]);
+                names.collect::<Vec<_>>().join("/") + end
+            };
+            let mut asked: Vec<_> = (0..3).map(|_| path("/")).collect();
+            asked.push(path("/f.ts"));
+            let mut files: Vec<_> = (0..12).map(|_| path("/f.ts")).collect();
+            sort(&mut files);
+            let places = Places::new(asked.clone());
+            let is_asked = |path: &str| asked.iter().any(|place| is_at(path, place));
+            for file in &files {
+                assert_eq!(places.have(file), is_asked(file), "{asked:?} {file}");
+                for (at, _) in file.match_indices('/') {
+                    let folder = &file[..=at];
+                    let leads = asked.iter().any(|place| place.starts_with(folder));
+                    let expected = leads || is_asked(folder);
+                    assert_eq!(
+                        places.lead_into(&file[..at]),
+                        expected,
+                        "{asked:?} {folder}"
+                    );
+                }
+            }
+            assert!(places.lead_into(""));
+            let paths: Paths = files.iter().map(String::as_str).collect();
+            let among = places.among(&paths).into_iter().flatten();
+            let among: Vec<_> = among.map(|number| files[number].clone()).collect();
+            files.retain(|file| is_asked(file));
+            assert_eq!(among, files, "{asked:?}");
+        }
+        assert!(Places::new(vec![String::new()]).have("a/f.ts"));
+    }
+
+    #[test]
+    fn places_that_somebody_asks_for() {
+        let project = Project::new(&[
+            (".gitignore", "/gen/\n"),
+            ("a.ts", ""),
+            ("gen/types/b.d.ts", ""),
+            ("gen/types/c.ts", ""),
+            ("gen/other/d.d.ts", ""),
+            ("lib/e.ts", ""),
+            ("lib/in/f.ts", ""),
+            ("lib/other/g.ts", ""),
+            ("other/h.ts", ""),
+        ]);
+        git(&project, "", "init -q");
+        let at = |places: &[&str]| {
+            let context = project.context();
+            let places = places.iter().map(|place| ProjectPath::new(place).unwrap());
+            let found = context.files_at(&places.collect::<Vec<_>>()).unwrap();
+            assert!(!context.is_listed());
+            let Found::Complete(files) = found? else {
+                panic!("everything can be read");
+            };
+            Some(names(files.items()))
+        };
+        let top = [".gitignore", "a.ts"].map(str::to_owned).to_vec();
+        let with = |more: &[&str]| {
+            let mut all = [
+                &top[..],
+                &more.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ];
+            all.sort_unstable();
+            Some(all.concat())
+        };
+        // What lies beside the way comes along, and nobody has looked into `other`.
+        assert_eq!(at(&["a.ts"]), with(&[]));
+        assert_eq!(at(&["lib/in", "gone"]), with(&["lib/e.ts", "lib/in/f.ts"]));
+        assert_eq!(at(&["lib/e.ts"]), with(&["lib/e.ts"]));
+        assert_eq!(at(&["gen/types"]), with(&["gen/types/b.d.ts"]));
+        assert_eq!(at(&["gone", "gone/too"]), Some(Vec::new()));
+        // Somebody should list everything then.
+        assert_eq!(at(&["lib", ""]), None);
+        let many: Vec<_> = (0..=100).map(|number| format!("{number}")).collect();
+        let many: Vec<_> = many.iter().map(String::as_str).collect();
+        assert_eq!(at(&many), None);
+        // Of six files that Git tracks three lie in `lib`, and one in `other`.
+        git(&project, "", "add -A");
+        assert!(at(&["lib"]).is_some());
+        assert_eq!(at(&["lib", "other"]), None);
+    }
+
     #[test]
     fn folders_of_a_part_that_is_listed() {
         let project = Project::new(&[
@@ -1276,14 +1472,18 @@ mod tests {
         let context = project.context();
         let reader = context.reader();
         let folder = |path| ProjectPath::new(path).unwrap();
-        let files = context.project_files_in(&folder("part")).unwrap();
-        assert_eq!(files.map(|files| files.len()), Found::new(2, vec![]));
+        let files = context.files_at(&[folder("part")]).unwrap().unwrap();
+        assert_eq!(files.map(|files| files.len()), Found::new(3, vec![]));
         assert_eq!(
             reader.names_in(&folder("part/in")),
             Some(vec![("a.ts".to_owned(), false)])
         );
-        // Git ignores a file in the first one, and nobody has looked into the others.
-        for path in ["part", "other", ""] {
+        // The way there begins at the root.
+        let top = reader.names_in(&folder("")).unwrap().into_iter();
+        let top: Vec<_> = top.map(|(name, _)| name).collect();
+        assert_eq!(top, [".git", ".gitignore", "other", "part"]);
+        // Git ignores a file in the first one, and nobody has looked into the other.
+        for path in ["part", "other"] {
             assert_eq!(reader.names_in(&folder(path)), None, "{path}");
         }
         assert!(!context.is_listed());
@@ -1369,7 +1569,7 @@ mod tests {
         let texts = walk.put_together(
             way,
             &tracked,
-            &[String::new()],
+            &Places::new(vec![String::new()]),
             &mut Listed::default(),
             &mut Vec::new(),
         );
