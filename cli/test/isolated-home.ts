@@ -112,9 +112,10 @@ export function isolateHome(repositoryRoot: string): void {
   // The guard sees calls inside a test, not those of the programs it starts.
   const bin = join(root, "bin");
   mkdirSync(bin);
-  // `agentmemory stop` would end the developer's own memory server, and
-  // migration 046 changes the Serena that it finds.
-  for (const name of [...SCHEDULER_COMMANDS, "agentmemory", "serena"])
+  // `agentmemory stop` would end the developer's own memory server, migration
+  // 046 changes the Serena that it finds, and Codex writes into its home even
+  // when it is only asked for its version.
+  for (const name of [...SCHEDULER_COMMANDS, "agentmemory", "serena", "codex"])
     stubCommand(bin, name);
   env.PATH = `${bin}${delimiter}${env.PATH ?? ""}`;
   env.OMA_TEST_SCHEDULER_STUBS = bin;
