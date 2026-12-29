@@ -476,12 +476,14 @@ fn files_that_no_config_contains() {
             "const { join } = require('path');\nconst x = 1;\n",
         ),
         ("scripts/two.js", "const x = 2;\n"),
-        ("scripts/part.js", "export const size = 1;\n"),
-        // Only a script gets the types of another one.
-        ("scripts/first.ts", "import { size } from './part.js';\n"),
+        // Only a script knows what another one brings from elsewhere.
+        ("other/tsconfig.json", "{}"),
+        ("other/names.js", "var basket = 1;\n"),
+        ("scripts/setup.js", "import '../other/names.js';\n"),
+        ("scripts/first.ts", "export const a = basket;\n"),
         (
             "scripts/then.js",
-            "// @ts-check\nimport { size } from './part.js';\n/** @type {string} */\nexport const text = size;\n",
+            "// @ts-check\nexport const b = basket;\n",
         ),
         ("src/a.ts", "expect(shop);\n"),
     ]);
@@ -494,7 +496,7 @@ fn files_that_no_config_contains() {
         "src/a.ts",
     ];
     let (said, open) = say(&project, &asked.map(|file| (file, None)));
-    assert_eq!(said, ["3 7006?", "", "", "1 7016?", "4 2322", "1 2304"]);
+    assert_eq!(said, ["3 7006?", "", "", "1 2304?", "", "1 2304"]);
     assert_eq!(open, [""; 0]);
 
     let project = Folder::new(&[
