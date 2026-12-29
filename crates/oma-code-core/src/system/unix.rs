@@ -1,8 +1,8 @@
 //! macOS and Linux.
 
-use std::fs::DirBuilder;
+use std::fs::{DirBuilder, File};
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -192,6 +192,16 @@ pub(crate) fn nobody_reads() -> bool {
     // SAFETY: the pointer leads to one entry, as we say. The last argument is the time to wait.
     let found = unsafe { libc::poll(&raw mut output, 1, 0) };
     found == 1 && output.revents & (libc::POLLHUP | libc::POLLERR) != 0
+}
+
+/// The same file for another thread, also when another one has its name by now.
+pub(crate) fn reopen(file: &File) -> io::Result<File> {
+    file.try_clone()
+}
+
+/// Fills `room` with what a file has from this place on.
+pub(crate) fn read_at(file: &File, at: u64, room: &mut [u8]) -> io::Result<()> {
+    file.read_exact_at(room, at)
 }
 
 /// The memory of the computer in bytes, or of the container when that has less.
