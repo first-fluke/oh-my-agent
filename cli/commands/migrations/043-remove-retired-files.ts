@@ -11,6 +11,7 @@
  * Only released contents are removed: a project file that reuses the path does
  * not match `shipped` and stays.
  */
+
 import {
   lstatSync,
   readdirSync,
@@ -21,6 +22,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
+import { isDefinition } from "../../utils/definition-link.js";
 import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 import olderReleases from "./043-retired-files.json";
 import type { Migration } from "./index.js";
@@ -121,6 +123,7 @@ export const migrateRemoveRetiredFiles: Migration = {
       if (file.vendor && !allowsVendor(ctx, file.vendor)) continue;
       const path = join(file.home ? homedir() : cwd, file.path);
       try {
+        if (file.vendor && isDefinition(cwd, path)) continue;
         if (!isShipped(file, path)) continue;
         rmSync(file.folder ? dirname(path) : path, { recursive: true });
       } catch {

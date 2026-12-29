@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { isDefinition } from "../utils/definition-link.js";
 import { throughLinkText } from "../utils/link-text.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 
@@ -63,9 +64,13 @@ export function claudeMdShadowsAgentsMd(targetDir: string): boolean {
  * Ensure an existing `./CLAUDE.md` imports AGENTS.md. Never creates the file.
  * Returns true when the import line was appended.
  */
-export function ensureAgentsMdImport(targetDir: string): boolean {
+export function ensureAgentsMdImport(
+  targetDir: string,
+  sourceDir = targetDir,
+): boolean {
   const path = throughLinkText(join(targetDir, "CLAUDE.md"));
   if (!existsSync(path) || leadsToAgentsMd(targetDir)) return false;
+  if (isDefinition(sourceDir, path)) return false;
   let content: string;
   try {
     content = readFileSync(path, "utf-8");

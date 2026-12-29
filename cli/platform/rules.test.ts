@@ -20,7 +20,7 @@ vi.mock("node:fs", () => ({
   lstatSync: vi.fn(),
   statSync: vi.fn(),
   readlinkSync: vi.fn(),
-  realpathSync: vi.fn(),
+  realpathSync: vi.fn((path: string) => path),
   renameSync: vi.fn(),
   copyFileSync: vi.fn(),
   unlinkSync: vi.fn(),

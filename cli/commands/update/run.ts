@@ -117,6 +117,7 @@ async function finishUpdate(
   ui: UpdateUI,
   assetStatus: string,
   updatedHosts: readonly string[] = [],
+  definitionLinks: readonly string[] = [],
 ) {
   const configProblems = collectConfigProblems(cwd);
   if (configProblems.length > 0) ui.note(configProblems.join("\n"), "Config");
@@ -128,6 +129,7 @@ async function finishUpdate(
     updatedHosts,
   );
   warnLinkTexts(ui, cwd);
+  for (const note of definitionLinks) ui.warn(note);
   // Reconcile the assets before replacing the executable for the next run.
   const cli = await maybeSelfUpdate({
     currentVersion: pkg.version,
@@ -508,8 +510,9 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       if (localVersion === targetVersion && !needsReconcile && !reapply) {
         const codeReady = await refreshCodeProvider(cwd, ui);
         await refreshSharedMemory(cwd, ui);
-        if (mode === "global") link({ root: cwd, quiet: true });
-        else
+        const linked =
+          mode === "global" ? link({ root: cwd, quiet: true }) : undefined;
+        if (mode !== "global")
           for (const dir of AGENT_OUTPUT_DIRS) ensureDirectory(join(cwd, dir));
         spinner.stop(
           migrationsDeferred || !codeReady
@@ -522,6 +525,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           cwd,
           ui,
           `OMA assets at version ${pc.cyan(localVersion)}`,
+          [],
+          linked?.definitionLinks,
         );
         return;
       }
@@ -652,7 +657,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         const updateVendors = migrationVendors;
         // The copy and post-copy migrations may have retired more workflows.
         noteOldEntries(ui, cwd, moveToSharedFolder(cwd).removed);
-        link({
+        const linked = link({
           root: cwd,
           vendorFilter: updateVendors,
           quiet: true,
@@ -821,6 +826,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
             ? `Reconciled OMA assets at version ${pc.cyan(targetVersion)}`
             : `Updated OMA assets to version ${pc.cyan(targetVersion)}`,
           updateVendors,
+          linked?.definitionLinks,
         );
       } finally {
         cleanup();

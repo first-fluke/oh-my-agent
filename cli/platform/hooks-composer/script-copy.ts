@@ -8,8 +8,10 @@ import {
   unlinkSync,
 } from "node:fs";
 import { basename, join } from "node:path";
+import { isDefinition } from "../../utils/definition-link.js";
 import { contentMatchesHash } from "../../utils/hash.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
+import { safeGetInstallRoot } from "../install-context.js";
 
 /** Ownership record earlier versions wrote next to the scripts they copied. */
 const HOOK_FILES_MANIFEST = ".oma-hook-files.json";
@@ -71,12 +73,16 @@ export function isOwnedScriptDir(
  *
  * @returns whether `dir` held a record.
  */
-export function removeHookCopies(dir: string): boolean {
+export function removeHookCopies(
+  dir: string,
+  root = safeGetInstallRoot(),
+): boolean {
   const record = readRecord(dir);
-  if (!record) return false;
+  if (!record || isDefinition(root, join(dir, HOOK_FILES_MANIFEST)))
+    return false;
   for (const [name, hash] of record) {
     const path = join(dir, name);
-    if (isUnchanged(path, hash)) unlinkSync(path);
+    if (isUnchanged(path, hash) && !isDefinition(root, path)) unlinkSync(path);
   }
   rmSync(join(dir, HOOK_FILES_MANIFEST), { force: true });
   try {
@@ -92,11 +98,12 @@ export function removeHookCopies(dir: string): boolean {
  * home, which the host process does not know.
  */
 export function installBridge(
+  root: string,
   source: string,
   dest: string,
   omaHome?: string,
 ): void {
-  if (!existsSync(source)) return;
+  if (!existsSync(source) || isDefinition(root, dest)) return;
   const text = readFileSync(source, "utf8");
   atomicWriteFileSync(
     dest,

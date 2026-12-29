@@ -8,6 +8,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { OPENCODE_FAMILY_VENDORS } from "../constants/opencode-family.js";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
+import { isDefinition } from "../utils/definition-link.js";
 import { type HostFolders, hostPath } from "../utils/host-folder.js";
 import { throughLinkText } from "../utils/link-text.js";
 import { isRecord } from "../utils/type-guards.js";
@@ -177,7 +178,7 @@ export function findHostWiring(
     if (!documents.has(path)) {
       let doc: ConfigDocument | undefined;
       try {
-        if (stat(path)?.isFile())
+        if (stat(path)?.isFile() && !isDefinition(root, path))
           doc = browserMcpDocument({ path, keys: [], format });
       } catch {
         // Not valid: nothing here is provably oma's.
@@ -187,11 +188,12 @@ export function findHostWiring(
     return documents.get(path);
   };
   const addFile = (path: string, reason: string): void => {
+    if (isDefinition(root, path)) return;
     found.push({ path, kind: "file", reason });
     containers.add(dirname(path));
   };
   const addFolder = (path: string, reason: string, owned: boolean): void => {
-    if (!stat(path)) return;
+    if (!stat(path) || isDefinition(root, path)) return;
     if (!owned) {
       kept.push(path);
       return;
@@ -331,7 +333,7 @@ export function findHostWiring(
   }
 
   const guide = throughLinkText(join(nativeRoot, "AGENTS.md"));
-  if (existsSync(guide)) {
+  if (existsSync(guide) && !isDefinition(root, guide)) {
     const before = readFileSync(guide, "utf-8");
     const after = stripOmaBlock(before);
     if (after !== before)

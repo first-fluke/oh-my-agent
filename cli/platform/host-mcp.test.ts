@@ -154,6 +154,15 @@ describe("servers copied from .agents/mcp.json", () => {
     ]);
   });
 
+  it("never replaces the template through a linked parent", () => {
+    template(shipped);
+    const file = join(root, ".agents", "mcp.json");
+    const before = readFileSync(file, "utf8");
+    symlinkSync(dirname(file), join(root, ".cursor"), "junction");
+    expect(seedHostMcp(root, ["cursor"], { home })).toEqual([]);
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
   // File symlinks need admin or Developer Mode on Windows.
   it("replace a link to the template, not one of the user's", {
     skip: process.platform === "win32",
