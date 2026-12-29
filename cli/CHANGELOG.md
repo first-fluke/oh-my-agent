@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.21.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.2...cli-v29.21.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** give agents the Serena tools that OMA names ([#1937](https://github.com/first-fluke/oh-my-agent/issues/1937)) ([5032228](https://github.com/first-fluke/oh-my-agent/commit/5032228f9a9e5893ba75b7b9ffa894fcf9846668))
+
 ## [29.21.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.1...cli-v29.21.2) (2026-12-29)
 
 
