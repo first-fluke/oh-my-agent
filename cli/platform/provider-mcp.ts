@@ -21,7 +21,11 @@ import {
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
-import { isOmaSerenaEntry, SERENA_MCP } from "../vendors/serena.js";
+import {
+  FORMER_SERENA_MCP,
+  isOmaSerenaEntry,
+  SERENA_MCP,
+} from "../vendors/serena.js";
 import { unlinkFromTemplate } from "./host-mcp.js";
 import { otherHostFolders } from "./other-host-folders.js";
 
@@ -172,9 +176,11 @@ export function syncProviderMcp(
     const serena =
       current ?? (provider === "gortex" ? undefined : saved?.serena);
     const isReplaced =
-      saved?.provider !== "serena" &&
       isRecord(serena) &&
-      isOmaSerenaEntry(serena);
+      ((saved?.provider !== "serena" && isOmaSerenaEntry(serena)) ||
+        // A file that OMA only cleans up keeps it, as it keeps SERENA_MCP.
+        (!target.cleanupOnly &&
+          matchesEntry(serena, nativeEntry(target, FORMER_SERENA_MCP))));
     const code = doc.get(codeKey);
     const defaultEntry = {
       ...nativeEntry(target, omaCodeMcpEntry()),

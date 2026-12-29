@@ -24,6 +24,7 @@ import { browserMcpDocument } from "../../../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpTarget,
   browserMcpTargets,
+  nativeEntry,
 } from "../../../vendors/browser-mcp-targets.js";
 import { link } from "../run.js";
 
@@ -148,6 +149,13 @@ const LAUNCHERS: Record<string, string[]> = {
     "--open-web-dashboard",
     "false",
   ],
+  "the command that opened the dashboard page": [
+    "serena",
+    "start-mcp-server",
+    "--context",
+    "ide",
+    "--project-from-cwd",
+  ],
 };
 const VENDORS = [
   "antigravity",
@@ -175,13 +183,8 @@ function targets(): BrowserMcpTarget[] {
 
 function seed(target: BrowserMcpTarget, argv: string[]): void {
   const doc = browserMcpDocument(target);
-  const [command, ...args] = argv;
-  doc.set(
-    [...target.keys, "serena"],
-    target.entry === "opencode"
-      ? { type: "local", command: argv, enabled: true }
-      : { command, args },
-  );
+  const [command = "", ...args] = argv;
+  doc.set([...target.keys, "serena"], nativeEntry(target, { command, args }));
   const change = doc.result();
   if (!change) throw new Error(`nothing seeded in ${target.path}`);
   mkdirSync(dirname(target.path), { recursive: true });

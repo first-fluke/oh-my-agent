@@ -1,7 +1,24 @@
 import { isDeepStrictEqual } from "node:util";
+import { isRecord } from "../utils/type-guards.js";
 
-/** The host starts this separately installed server over stdio. */
+/**
+ * The host starts this separately installed server over stdio. Without the last
+ * option Serena opens its dashboard page in the browser at every start.
+ */
 export const SERENA_MCP = {
+  command: "serena",
+  args: [
+    "start-mcp-server",
+    "--context",
+    "ide",
+    "--project-from-cwd",
+    "--open-web-dashboard",
+    "false",
+  ],
+};
+
+/** What v29.17.0 to v29.21.1 wrote. Provider sync replaces it. */
+export const FORMER_SERENA_MCP = {
   command: "serena",
   args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
 };
@@ -26,7 +43,7 @@ const OPTIONS: Record<string, (value: string) => boolean> = {
   "--project": () => true,
   "--agent-interface": () => true,
   "--add-mode": (value) => value === "no-memories",
-  "--open-web-dashboard": () => true,
+  "--open-web-dashboard": (value) => value === "false",
   "--oma-home": () => true,
   "--oma-state-home": () => true,
 };
@@ -77,14 +94,20 @@ function launcherOptions(argv: string[]): string[] | undefined {
 }
 
 /**
- * Match launchers from before v29. The current stdio command can also live in
- * another project's global settings. Only provider sync owns its removal.
+ * Match launchers from before v29. The stdio commands since v29.17 can also
+ * live in another project's global settings. Only provider sync owns their
+ * removal.
  */
 export function isOmaSerenaEntry(entry: Record<string, unknown>): boolean {
   // The opencode family keeps the whole command line in `command`.
   const argv = [entry.command, entry.args ?? []].flat();
-  if (isDeepStrictEqual(argv, [SERENA_MCP.command, ...SERENA_MCP.args]))
-    return false;
+  const starts = ({ command, args }: typeof SERENA_MCP) =>
+    isDeepStrictEqual(argv, [command, ...args]);
+  if (starts(FORMER_SERENA_MCP)) return false;
+  // From v10.5 to v10.25 Cursor, Kimi and Qwen Code got today's command, too,
+  // with a variable that Serena does not read. OMA has written none since v29.
+  if (starts(SERENA_MCP))
+    return isRecord(entry.env) && entry.env.SERENA_LOG_LEVEL === "info";
   if (!argv.every((arg) => typeof arg === "string")) return false;
   const options = launcherOptions(argv);
   if (!options) return false;
