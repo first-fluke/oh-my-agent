@@ -1,103 +1,109 @@
 # Large public repositories on Windows
 
-Dated comparison (28 December 2026) of matched local release-profile builds of `oma-code` from the
+Dated comparison (29 December 2026) of matched local release-profile builds of `oma-code` from the
 [`0.3.3` source](https://github.com/first-fluke/oh-my-agent/commit/55765d4d36838b82c575312942d931067fc9fab1) (`55765d4d3`)
-and commit [`965d67a84`](https://github.com/first-fluke/oh-my-agent/commit/965d67a84fa273d131651a0c27b33e76b3e40ce8).
-These numbers measure matched local builds at those two commits; they do not measure an npm package, a published release
-binary, or a moving `main` branch. See [oma-code README](README.md#benchmark) for the separate comparison with other
-tools.
+and the [`0.3.5` source](https://github.com/first-fluke/oh-my-agent/commit/0dc9dcba0ecf8ca7bff8011fa1b2f1b22ad848f4)
+(`0dc9dcba0`). The `0.3.5` build was made from the same code just before its version number was raised, so its crates
+differ from that commit only in the version number. These numbers measure matched local builds at those two commits;
+they do not measure an npm package, a published release binary, or a moving `main` branch. See
+[oma-code README](README.md#benchmark) for the separate comparison with other tools.
 
 Each question started a new process. The first section covers warmed checkouts; fresh worktree observations appear
 separately below.
 
 ## Warmed checkouts
 
-All cells in the `0.3.3 → 965d67a84` columns compare the local release-profile build of `0.3.3` (`55765d4d3`) against
-the local release-profile build of commit `965d67a84`.
+All cells in the `0.3.3 → 0.3.5` columns compare the local release-profile build of `0.3.3` (`55765d4d3`) against the
+local release-profile build of `0.3.5`.
 
-| Repository / language | Question | Wall s (`0.3.3 → 965d67a84`) | Median wall ratio | CPU s (`0.3.3 → 965d67a84`) | Peak commit MB (`0.3.3 → 965d67a84`) | Complete matches |
+| Repository / language | Question | Wall s (`0.3.3 → 0.3.5`) | Median wall ratio | CPU s (`0.3.3 → 0.3.5`) | Peak commit MB (`0.3.3 → 0.3.5`) | Complete matches |
 |---|---|---:|---:|---:|---:|---:|
-| PostHog / TypeScript | Definition | 0.142 → 0.060 | 0.456 | 0.508 → 0.078 | 77 → 69 | 3/3 |
+| PostHog / TypeScript | Definition | 0.134 → 0.036 | 0.302 | 0.490 → 0.055 | 82 → 66 | 3/3 |
 | PostHog / TypeScript | Diagnostics | — | — | — | — | 0/3 |
-| PostHog / TypeScript | References | 0.015 → 0.016 | 0.946 | 0.016 → 0.039 | 45 → 45 | 3/3 |
-| Home Assistant Core / Python | Definition | 0.070 → 0.043 | 0.625 | 0.223 → 0.039 | 33 → 24 | 2/3 |
-| Home Assistant Core / Python | Diagnostics | 0.109 → 0.080 | 0.727 | 0.250 → 0.094 | 48 → 38 | 3/3 |
-| Home Assistant Core / Python | References | 0.228 → 0.105 | 0.461 | 1.059 → 0.461 | 36 → 36 | 2/3 |
-| Flutter / Dart | Definition | 0.055 → 0.029 | 0.550 | 0.234 → 0.031 | 27 → 23 | 3/3 |
+| PostHog / TypeScript | References | 0.014 → 0.014 | 0.999 | 0.015 → 0.013 | 45 → 45 | 3/3 |
+| Home Assistant Core / Python | Definition | 0.064 → 0.020 | 0.313 | 0.217 → 0.021 | 32 → 24 | 2/3 |
+| Home Assistant Core / Python | Diagnostics | 0.106 → 0.055 | 0.525 | 0.260 → 0.062 | 48 → 37 | 3/3 |
+| Home Assistant Core / Python | References | 0.224 → 0.070 | 0.311 | 1.088 → 0.505 | 35 → 34 | 2/3 |
+| Flutter / Dart | Definition | 0.051 → 0.022 | 0.432 | 0.202 → 0.025 | 27 → 22 | 3/3 |
 | Flutter / Dart | Diagnostics | — | — | — | — | 0/3 |
-| Flutter / Dart | References | 0.137 → 0.103 | 0.813 | 0.609 → 0.492 | 32 → 34 | 3/3 |
+| Flutter / Dart | References | 0.118 → 0.076 | 0.647 | 0.543 → 0.533 | 32 → 34 | 3/3 |
 
-- **Sampling and aggregation**: Each operation used three fixed questions, one priming pass, and two timed passes per
-  build, with the build order reversed on each pass. Only stable, identical, complete JSON answers with successful exits
-  qualify (19/27 pairs across the nine rows, including 0/3 for PostHog diagnostics and 0/3 for Flutter diagnostics). An
-  identical complete answer across the two builds shows output parity between those builds and does not prove the answer
-  is correct.
-- **Median of paired ratios vs. ratio of rounded medians**: For each qualifying question, the two timed passes were
+- **Sampling and aggregation**: Each operation used three fixed questions, one priming pass, and 24 timed passes per
+  build, with the build order reversed on each pass (only PostHog diagnostics and Flutter diagnostics, which do not
+  qualify, used two timed passes). Only stable, identical, complete JSON answers with successful exits qualify (19/27
+  pairs across the nine rows, including 0/3 for PostHog diagnostics and 0/3 for Flutter diagnostics). An identical
+  complete answer across the two builds shows output parity between those builds and does not prove the answer is
+  correct.
+- **Median of paired ratios vs. ratio of rounded medians**: For each qualifying question, the timed passes were
   averaged, and each column shows the median across qualifying questions. `Median wall ratio` is the median of the
-  per-question `965d67a84 / 0.3.3` wall-time ratios calculated before rounding — not the ratio of the rounded medians
-  shown in `Wall s` (for example, PostHog Definition has rounded medians `0.142 → 0.060` with median wall ratio `0.456`,
-  and PostHog References has rounded medians `0.015 → 0.016` with median wall ratio `0.946`).
+  per-question `0.3.5 / 0.3.3` wall-time ratios calculated before rounding — not the ratio of the rounded medians shown
+  in `Wall s` (for example, PostHog Definition has rounded medians `0.134 → 0.036` with median wall ratio `0.302`, and
+  PostHog References has rounded medians `0.014 → 0.014` with median wall ratio `0.999`).
 - **Counters**: Wall time includes process startup, reading the reply, and exit. CPU is process user plus kernel time.
   Memory is process `PeakPagefileUsage` in decimal MB. All counters exclude child processes. Short CPU times reflect
   Windows timer resolution.
 
 ## References by question
 
-| Repository / language | Sample | Wall s (`0.3.3 → 965d67a84`) | Ratio | CPU s (`0.3.3 → 965d67a84`) | Peak MB (`0.3.3 → 965d67a84`) |
+| Repository / language | Sample | Wall s (`0.3.3 → 0.3.5`) | Ratio | CPU s (`0.3.3 → 0.3.5`) | Peak MB (`0.3.3 → 0.3.5`) |
 |---|---:|---:|---:|---:|---:|
-| PostHog / TypeScript | 1 | 2.378 → 0.950 | 0.399 | 4.391 → 2.289 | 281 → 289 |
-| PostHog / TypeScript | 2 | 0.015 → 0.014 | 0.946 | 0.016 → 0.039 | 45 → 45 |
-| PostHog / TypeScript | 3 | 0.015 → 0.016 | 1.045 | 0.016 → 0.016 | 45 → 45 |
-| Home Assistant Core / Python | 2 | 0.228 → 0.104 | 0.455 | 1.008 → 0.461 | 36 → 36 |
-| Home Assistant Core / Python | 3 | 0.228 → 0.106 | 0.466 | 1.109 → 0.461 | 36 → 36 |
-| Flutter / Dart | 1 | 0.123 → 0.100 | 0.813 | 0.609 → 0.445 | 32 → 34 |
-| Flutter / Dart | 2 | 0.145 → 0.128 | 0.880 | 0.562 → 0.562 | 41 → 41 |
-| Flutter / Dart | 3 | 0.137 → 0.103 | 0.750 | 0.656 → 0.492 | 32 → 33 |
+| PostHog / TypeScript | 1 | 2.385 → 0.728 | 0.305 | 4.354 → 2.382 | 281 → 296 |
+| PostHog / TypeScript | 2 | 0.014 → 0.014 | 0.999 | 0.014 → 0.013 | 45 → 45 |
+| PostHog / TypeScript | 3 | 0.014 → 0.014 | 1.005 | 0.015 → 0.012 | 45 → 45 |
+| Home Assistant Core / Python | 2 | 0.226 → 0.070 | 0.309 | 1.100 → 0.495 | 35 → 34 |
+| Home Assistant Core / Python | 3 | 0.222 → 0.070 | 0.313 | 1.077 → 0.515 | 35 → 34 |
+| Flutter / Dart | 1 | 0.116 → 0.075 | 0.646 | 0.542 → 0.508 | 32 → 34 |
+| Flutter / Dart | 2 | 0.137 → 0.095 | 0.691 | 0.559 → 0.533 | 41 → 38 |
+| Flutter / Dart | 3 | 0.118 → 0.076 | 0.647 | 0.543 → 0.539 | 32 → 34 |
 
-Of the three PostHog reference searches, only sample 1 took half as long or less (`0.399`), while its peak commit memory
-rose from 281 to 289 MB. The two local PostHog searches each took about 15 ms on both builds, with sample 3 slightly
-slower on `965d67a84` (`0.015 → 0.016 s`, ratio `1.045`) and sample 2 showing `0.016 → 0.039 s` CPU time (within Windows
-timer resolution effects). Both qualifying Home Assistant Core searches met the 0.50 ratio threshold (`0.455` and
-`0.466`). None of the three Flutter searches did (`0.750`–`0.880`), and Flutter peak commit memory increased slightly on
-samples 1 (`32 → 34 MB`) and 3 (`32 → 33 MB`).
+Of the three PostHog reference searches, sample 1 took `0.305` of the time, while its peak commit memory rose from 281
+to 296 MB. The two local PostHog searches (samples 2 and 3) each took 14 ms on both builds (`0.014 → 0.014 s`, ratios
+`0.999` and `1.005`). Both qualifying Home Assistant Core searches were below `0.32` (`0.309` and `0.313`). None of the
+three Flutter searches reached `0.50` (`0.646`–`0.691`); Flutter peak commit memory rose on samples 1 and 3
+(`32 → 34 MB`) and fell on sample 2 (`41 → 38 MB`).
 
 ## Excluded and nonqualifying cases
 
 - **PostHog diagnostics (`0/3`)**: Sample 1 hit the 1,250 MB memory limit on both builds and took longer to reach
-  refusal on `965d67a84` (`1.097 → 1.504 s`). Samples 2 and 3 were incomplete on both builds.
-- **Home Assistant Core definition (`2/3`)**: Sample 3 was incomplete on both builds.
+  refusal on `0.3.5` (`0.963 → 1.576 s`, 2 passes). Samples 2 (`0.241 → 0.166 s`, 2 passes) and 3 (`0.208 → 0.119 s`, 2
+  passes) returned the same incomplete JSON on both builds.
+- **Home Assistant Core definition (`2/3`)**: Sample 3 returned the same incomplete JSON on both builds
+  (`0.182 → 0.142 s`).
 - **Home Assistant Core references (`2/3`)**: Sample 1 was the only question whose JSON changed between builds. Both
   builds reported zero confirmed uses and marked the answer incomplete. The number of unresolved positions fell from 528
-  to 2, and the two remaining positions were in the original set. Its `2.593 → 0.965 s` timing stays excluded from the
-  speed comparison, with no claim that the removed candidates were safe or that either incomplete answer is correct.
-- **Flutter diagnostics (`0/3`)**: Required packages were absent from the shallow checkout, so both builds refused all
-  three requests. A refusal does not measure analysis speed.
+  to 2, and the two remaining positions were in the original set. Its `2.449 → 0.404 s` and `483 → 142 MB` figures stay
+  excluded from the speed comparison, with no claim that the removed candidates were safe or that either incomplete
+  answer is correct.
+- **Flutter diagnostics (`0/3`)**: Required packages were absent from the shallow checkout, so both builds returned the
+  same refusal for all three requests (`0.094 → 0.078 s`, `0.095 → 0.079 s`, `0.095 → 0.079 s`, 2 passes). A refusal
+  does not measure analysis speed.
 
-## Full repository versus nested app root at commit `965d67a84`
+## Full repository versus nested app root with `0.3.5`
 
-The same definitions and diagnostics were repeated at commit `965d67a84` using the nearest nested `tsconfig.json`,
+The same definitions and diagnostics were repeated with `0.3.5` using the nearest nested `tsconfig.json`,
 `pyproject.toml`, or `pubspec.yaml` directory as the project root, normalizing only the root prefix of JSON path fields.
 
-- **PostHog**: For complete identical answers, definition 2 took `2.214×` as long in the full repository as in
-  `products/desktop/packages/ui`, and definition 3 took `0.989×` as long as in `nodejs`. Definition 1 changed with scope
+- **PostHog**: For complete identical answers, definition 2 took `1.507×` as long in the full repository as in
+  `products/desktop/packages/ui`, and definition 3 took `1.026×` as long as in `nodejs`. Definition 1 changed with scope
   and did not qualify.
-- **Flutter**: For complete identical answers, definitions 1, 2, and 3 took `1.625×`, `1.781×`, and `1.673×` as long in
+- **Flutter**: For complete identical answers, definitions 1, 2, and 3 took `1.524×`, `1.562×`, and `1.489×` as long in
   the full repository as in `packages/flutter_tools`.
 - **Home Assistant Core**: No nested app root existed for these questions.
-- **Diagnostics**: No diagnostics pair qualified.
+- **Diagnostics**: No diagnostics pair qualified. With `products/workflows` as the root, PostHog diagnostics 1 was not
+  refused, but its answer was incomplete (`1.457 s`).
 
 ## First reference question in a new worktree
 
-| Repository / language | Sample | First wall s (`0.3.3 → 965d67a84`) | Repeat wall s (`0.3.3 → 965d67a84`) | First CPU s (`0.3.3 → 965d67a84`) | First peak MB (`0.3.3 → 965d67a84`) | Status (`0.3.3 → 965d67a84`) |
+| Repository / language | Sample | First wall s (`0.3.3 → 0.3.5`) | Repeat wall s (`0.3.3 → 0.3.5`) | First CPU s (`0.3.3 → 0.3.5`) | First peak MB (`0.3.3 → 0.3.5`) | Status (`0.3.3 → 0.3.5`) |
 |---|---:|---:|---:|---:|---:|---|
-| PostHog / TypeScript | 1 | 41.273 → 1.680 | 2.425 → 0.948 | 6.84 → 2.34 | 283 → 290 | complete → complete |
-| Home Assistant Core / Python | 2 | 19.411 → 0.165 | 0.364 → 0.118 | 2.52 → 0.62 | 36 → 35 | complete → complete |
-| Flutter / Dart | 1 | 6.609 → 0.274 | 0.121 → 0.092 | 1.23 → 0.33 | 31 → 34 | complete → complete |
+| PostHog / TypeScript | 1 | 35.825 → 1.451 | 2.367 → 0.720 | 6.66 → 2.42 | 285 → 297 | complete → complete |
+| Home Assistant Core / Python | 2 | 17.786 → 0.122 | 0.218 → 0.067 | 1.97 → 0.48 | 36 → 34 | complete → complete |
+| Flutter / Dart | 1 | 5.956 → 0.241 | 0.118 → 0.076 | 1.05 → 0.50 | 32 → 34 | complete → complete |
 
 Each first call ran immediately after `git worktree add --detach` in a separate new worktree for each build; the repeat
-used the same path. Checkout time is excluded, and the OS file cache was not flushed. Commit `965d67a84` ran first for
-PostHog and Flutter, and second for Home Assistant Core. First-call peak commit memory was slightly higher on
-`965d67a84` for PostHog (`283 → 290 MB`) and Flutter (`31 → 34 MB`). Each row is a single pair with identical complete
+used the same path. Checkout time is excluded, and the OS file cache was not flushed. `0.3.5` ran first for PostHog
+and Flutter, and second for Home Assistant Core. First-call peak commit memory was `285 → 297 MB` for PostHog,
+`36 → 34 MB` for Home Assistant Core, and `32 → 34 MB` for Flutter. Each row is a single pair with identical complete
 answers across builds and repeats (which does not prove correctness). Three single fresh pairs do not estimate a typical
 first-call speedup and do not establish a general 2× speedup.
 
@@ -109,9 +115,10 @@ first-call speedup and do not establish a general 2× speedup.
   process priority. The fixed sample takes the first three recorded declaration draws per language (Python random seed
   `20261227`).
 - **Local release-profile builds**: Rust 1.101.0 (`4fe83d837`), target `x86_64-pc-windows-gnullvm`. Run
-  `cargo build --locked --release -p oma-code` in `crates/` at each revision (`55765d4d3` and `965d67a84`) with
-  `CARGO_PROFILE_RELEASE_LTO=off`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, `CARGO_BUILD_JOBS=4`, default features, and
-  no added Rust flags. These timings apply to matched local builds, not published npm or release binaries.
+  `cargo build --locked --release -p oma-code` in `crates/` at each revision (`55765d4d3` for `0.3.3` and `0dc9dcba0`
+  for `0.3.5`) with `CARGO_PROFILE_RELEASE_LTO=off`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, `CARGO_BUILD_JOBS=4`,
+  default features, and no added Rust flags. These timings apply to matched local builds, not published npm or release
+  binaries.
 - **Invocation**: Run `oma-code ask --project .` with one JSON request on stdin from the repository root, using default
   limits. Use the first location below for `references` (`path`, `line`, `name`) and `diagnostics` (`paths` containing
   just that file). Use the second location and the same name for `definition` ("Same" repeats the first location). For
