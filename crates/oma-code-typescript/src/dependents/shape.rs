@@ -616,8 +616,11 @@ impl<'t> Drawing<'t> {
         inner.modifiers(node);
         for clause in heritage(node) {
             let clause = clause.as_heritage_clause();
-            let is_base = clause.token == K::ExtendsKeyword;
-            inner.say(if is_base { "extends" } else { "implements" });
+            // The compiler only compares a class with what it implements. The class has nothing from there that others see.
+            if clause.token != K::ExtendsKeyword {
+                continue;
+            }
+            inner.say("extends");
             for type_ in clause.types.get().nodes() {
                 inner.value(
                     type_.as_expression_with_type_arguments().expression,

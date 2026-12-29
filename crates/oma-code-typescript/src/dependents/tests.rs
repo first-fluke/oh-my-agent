@@ -40,6 +40,7 @@ fn a_body_only_counts_when_the_result_depends_on_it() {
         "export function get() { log(old); return 3 }",
         "export function log() { console.log(old) }",
         "export class Cart { get(): number { return old } }",
+        "export class Cart extends Base implements Old, Shop.Cart<old> { get(): number { return old } }",
         "export function get() { const f = () => old; return <div/> }",
         "const hidden = old; export const total = 1",
     ] {
@@ -95,6 +96,31 @@ fn a_type_travels_through_an_alias_a_result_and_a_star() {
     assert_eq!(
         reached(old, Some("export interface Cart { total: string }"), &files),
         ["make.ts", "page.ts"]
+    );
+}
+
+/// Such a class can be wrong itself. But its users only have a change of what stands in the class.
+#[test]
+fn a_change_goes_through_a_class_that_implements_something() {
+    let files = [
+        (
+            "list.ts",
+            "import {Cart} from './cart'; export declare class List implements Page<Cart> { first(): Cart }",
+        ),
+        (
+            "sum.ts",
+            "import {List} from './list'; new List().first().total",
+        ),
+        (
+            "row.ts",
+            "import {Cart} from './cart'; export class Row implements Cart { total = 1 }",
+        ),
+        ("page.ts", "import {Row} from './row'; new Row().total"),
+    ];
+    let old = "export interface Cart { total: number }";
+    assert_eq!(
+        reached(old, Some("export interface Cart { total: string }"), &files),
+        ["row.ts", "list.ts", "sum.ts"]
     );
 }
 
