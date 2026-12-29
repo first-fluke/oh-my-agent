@@ -65,6 +65,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("checks Bun's global bin symlink alongside npm's Unix layouts", () => {
+  expect(generateOmaHookWrapper()).toContain(
+    '"$__oma_dir/../install/global/node_modules/oh-my-agent/bin/cli.js"',
+  );
+});
+
 it("leaves the 0.3.5 script and Codex commands byte-for-byte unchanged", () => {
   state.active = false;
   const hooks = install("codex");

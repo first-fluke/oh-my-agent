@@ -44,8 +44,8 @@ export function foregroundGroups(
   return [{ matcher, front: false }];
 }
 
-// No process substitutions or external commands in Git Bash. npm on Unix
-// links the bin entry instead of writing a shim. Check the link's identity
+// No process substitutions or external commands in Git Bash. npm and Bun on
+// Unix link the bin entry directly. Check the link's identity
 // before bypassing it. The marker is data, never an executable path.
 const patterns = ROUTES.map(
   ({ vendor, event, front }) => `'${vendor} ${event} ${front}'`,
@@ -61,7 +61,10 @@ export const shellFront = `  __oma_try_hook() {
     __oma_runtime="$__oma_node"
     if [ -z "$__oma_runtime" ]; then
       [ -L "$__oma_bin" ] && [ -x "$__oma_bin" ] || return 1
-      for __oma_cli in "$__oma_dir/../lib/node_modules/oh-my-agent/bin/cli.js" "$__oma_dir/../oh-my-agent/bin/cli.js"; do
+      for __oma_cli in \\
+        "$__oma_dir/../lib/node_modules/oh-my-agent/bin/cli.js" \\
+        "$__oma_dir/../install/global/node_modules/oh-my-agent/bin/cli.js" \\
+        "$__oma_dir/../oh-my-agent/bin/cli.js"; do
         [ "$__oma_bin" -ef "$__oma_cli" ] && break
       done
       [ "$__oma_bin" -ef "$__oma_cli" ] || return 1
