@@ -1,7 +1,11 @@
-//! The part of an installed hook that can prove there is nothing to do.
+//! Answer installed foreground hooks with no state changes.
 //! Keep this ahead of compiler setup: the CLI must get the host's environment.
 
+mod config;
+mod edit;
+mod guards;
 mod quiet;
+mod session;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Read, Write};
@@ -84,7 +88,8 @@ fn inspect(mut command: Command, call: quiet::Call) -> io::Result<ExitCode> {
             break;
         };
         if chunk.is_empty() {
-            if call.quiet(&bytes) {
+            if let Some(output) = call.answer(&bytes) {
+                io::stdout().write_all(output.as_bytes())?;
                 return Ok(ExitCode::SUCCESS);
             }
             finished = true;

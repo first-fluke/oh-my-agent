@@ -1,10 +1,11 @@
-// Run with bun parity.mjs <path-to-oma-code> [workers].
+// Run with bun parity.mjs <path-to-oma-code> [workers] [--foreground].
 // Every call runs twice with the same stdin, cwd, environment and previous
 // events. The Rust child gets a stand-in for the CLI that only echoes its
 // arguments and stdin. The real hook runs next, even if Rust said to skip it.
 // Thus only the TypeScript handler advances the state of each scenario.
 import assert from "node:assert/strict";
 import { execFileSync, execSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { onlyReads } from "../../../../.agents/hooks/core/reading-command.ts";
 import { CONFIGS, scenarios, shell } from "./scenarios.mjs";
 import { writes } from "./writes.mjs";
+import { foreground } from "./foreground.mjs";
 
 assert(process.argv[2], "Expected the path to oma-code");
 const binary = fs.realpathSync(process.argv[2]);
@@ -20,6 +22,10 @@ const node = execSync("node -p process.execPath", { encoding: "utf8" }).trim();
 const workers = Number(process.argv[3] ?? 4);
 assert(Number.isInteger(workers) && workers > 0);
 const repo = resolve(import.meta.dir, "../../../..");
+const pin = JSON.parse(fs.readFileSync(join(repo, ".agents/hooks/core/oma-code.json"))).versions[
+  "oma-code"
+];
+const pinned = execFileSync(binary, ["--version"], { encoding: "utf8" }).trim() === "oma-code " + pin;
 const work = fs.mkdtempSync(join(fs.realpathSync.native(tmpdir()), "oma-hook-parity-"));
 const template = join(work, "template");
 const cli = join(work, "bin", "cli.js");
@@ -28,7 +34,7 @@ const answers = join(work, process.platform === "win32" ? "answers.exe" : "answe
 const clean = Object.fromEntries(
   Object.entries(process.env).filter(
     ([name]) =>
-      !/^(?:CLAUDE|ORCA|OMA|NODE_|AGENTMEMORY|CODEX|CURSOR|GROK|QWEN|QODER|KIRO|GEMINI|AGY|ANTIGRAVITY|MINIMAX|KIMI|GIT_)/i.test(
+      !/^(?:CLAUDE|ORCA|OMA|NODE_|AGENTMEMORY|MCP|CODEX|COPILOT|CURSOR|GROK|QWEN|QODER|KIRO|GEMINI|AGY|ANTIGRAVITY|MINIMAX|KIMI|GIT_)/i.test(
         name,
       ),
   ),
@@ -43,7 +49,12 @@ async function fixtures() {
   execFileSync("rustc", ["--edition=2024", join(import.meta.dir, "answers.rs"), "-o", answers]);
   write(
     join(work, "package.json"),
-    JSON.stringify({ name: "oh-my-agent", version: "29.16.3", omaHookProtocol: 1 }),
+    JSON.stringify({
+      name: "oh-my-agent",
+      version: JSON.parse(fs.readFileSync(join(repo, "cli/package.json"))).version,
+      omaHookProtocol: 2,
+      omaHookCodeVersion: pin,
+    }),
   );
   write(
     cli,
@@ -68,6 +79,7 @@ async function fixtures() {
   put("README.md", "# Shop\n");
   put(".gitignore", ".agents/state/\n.agents/results/\n.env\n");
   put(".env", "KEY=1\n");
+  put(".agents/hooks/core/filter-test-output.sh", "#!/bin/sh\ncat\n");
   put("package.json", '{ "scripts": { "test": "node test.js" } }\n');
   for (const name of [
     "skills/oma-frontend/SKILL.md",
@@ -184,14 +196,20 @@ const controls = [
   claude("PostToolUse", { tool_name: "Read", tool_input: { file_path: "<project>/README.md" } }),
 ];
 
-const all = [...scenarios()];
+const original = [...scenarios()];
+assert.equal(original.length, 711);
+assert.equal(
+  original.reduce((n, item) => n + item.steps.filter((step) => !step.change).length, 0),
+  1334,
+);
+const all = [...foreground(pinned)];
+if (process.argv[4] !== "--foreground") all.push(...original);
 const cases = all.length;
 const calls = all.reduce((sum, item) => sum + item.steps.filter((step) => !step.change).length, 0);
-assert.equal(cases, 711);
-assert.equal(calls, 1334);
 all.push({ name: "controls", steps: controls }, adversarial());
 let taken = 0,
   skips = 0,
+  blocks = 0,
   completed = 0;
 async function lane(index) {
   const root = join(work, String(index));
@@ -210,6 +228,7 @@ async function lane(index) {
     APPDATA: join(home, "AppData"),
     LOCALAPPDATA: join(home, "Local"),
     OMA_HOME: join(home, ".oma"),
+    OMA_STATE_HOME: join(home, "state"),
     OMA_SKIP_VERSION_CHECK: "1",
     OMA_DIAGNOSTIC_FEEDBACK_TIMEOUT_MS: "10000",
     NODE_COMPILE_CACHE: join(work, "cache"),
@@ -221,13 +240,15 @@ async function lane(index) {
   };
   try {
     while (taken < all.length) {
-      const { name, config = "code", workflow, steps } = all[taken++];
-      const env = { ...defaults };
-      if (name === "controls") delete env.OMA_SKIP_VERSION_CHECK;
+      const { name, config = "code", workflow, steps, shipped, layers = [] } = all[taken++];
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
       fs.mkdirSync(home, { recursive: true });
       fs.cpSync(template, project, { recursive: true });
-      if (CONFIGS[config]) write(join(project, ".agents/oma-config.yaml"), CONFIGS[config]);
+      if (shipped)
+        fs.copyFileSync(join(repo, ".agents/oma-config.yaml"), join(project, ".agents/oma-config.yaml"));
+      else if (CONFIGS[config]) write(join(project, ".agents/oma-config.yaml"), CONFIGS[config]);
+      for (const [scope, file, text] of layers)
+        write(join(scope === "global" ? defaults.OMA_HOME : project, ".agents", file), text);
       if (workflow)
         write(
           join(project, ".agents/state/ultrawork-state-one.json"),
@@ -248,17 +269,55 @@ async function lane(index) {
           JSON.stringify(step.payload).replaceAll("<project>", project.replaceAll("\\", "/"));
         const cwd = join(project, step.cwd ?? "");
         const args = ["hook", ...step.args];
+        const env = { ...defaults, OMA_PROFILE: step.profile ?? "0", ...step.env };
+        if (step.installed) {
+          delete env.OMA_CODE_BIN;
+          write(
+            join(
+              env.OMA_HOME,
+              "tools/oma-code",
+              pin,
+              process.platform === "win32" ? "oma-code.exe" : "oma-code",
+            ),
+            "",
+          );
+        }
+        if (name === "controls" || shipped) delete env.OMA_SKIP_VERSION_CHECK;
+        if (step.work) {
+          const { sessionId, session_id, conversation_id } = step.payload;
+          const key = createHash("sha256")
+            .update(
+              [fs.realpathSync(project), step.args[2], sessionId ?? session_id ?? conversation_id].join(
+                "\0",
+              ),
+            )
+            .digest("hex");
+          write(
+            join(env.OMA_STATE_HOME, "u", env.OMA_PROFILE, "diagnostic-feedback", key, "work.json"),
+            typeof step.work === "string" ? step.work : JSON.stringify(step.work),
+          );
+        }
+        if (step.warning)
+          write(join(step.global ? env.OMA_HOME : project, ".agents", step.warning), "broken: [");
         const before = snapshot(root);
         const count = requests;
         const front = await run(binary, ["hook", node, cli, ...args], cwd, env, input);
-        const skip = front.stdout === "";
+        const skip = !front.stdout.startsWith("[");
         const actual = await run(node, [entry, ...args], cwd, env, input);
-        const label = name + " step " + at;
+        const label = name + " step " + at + " " + (step.expect ? input : "");
         assert.equal(front.code, 0, label + " " + front.stderr);
         assert.equal(front.stderr, "", label);
         assert.equal(actual.code, 0, label + " " + actual.stderr);
         if (!skip)
-          assert.deepEqual(JSON.parse(front.stdout), [args, Buffer.from(input).toString("base64")], label);
+          assert.deepEqual(
+            JSON.parse(front.stdout),
+            [args, Buffer.from(input).toString("base64")],
+            label,
+          );
+        if (step.expect)
+          assert.equal(skip ? (front.stdout ? "deny" : "quiet") : "node", step.expect, label);
+        if (step.delivered) assert.match(actual.stdout, /diagnostic feedback.*delivered/, label);
+        if (step.warning) assert.match(actual.stderr, /warn|CUE/, label);
         if (name === "controls") assert.equal(skip, at > 0, label);
         if (name === "adversarial") {
           assert(!skip, label + " " + input);
@@ -268,7 +327,8 @@ async function lane(index) {
               "missing diagnostic baseline",
             );
         } else if (skip) {
-          assert.equal(actual.stdout, "", label);
+          assert.equal(front.stdout, actual.stdout, label);
+          if (front.stdout) blocks++;
           assert.equal(actual.stderr, "", label);
           assert.equal(requests, count, label + " sent a memory request");
           assert.deepEqual(snapshot(root), before, label + " changed files");
@@ -302,7 +362,9 @@ try {
       calls +
       " calls, " +
       skips +
-      " skips with no missed effects, " +
+      " handled (" +
+      blocks +
+      " denials) with no missed effects, " +
       controls.length +
       " controls, " +
       writes.length +
