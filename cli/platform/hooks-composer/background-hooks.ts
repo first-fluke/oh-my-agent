@@ -101,8 +101,10 @@ export function shellHookGroups(variant: HookVariant, host: Host) {
           type: "command",
           // The shared wrapper deliberately swallows nonzero exits. Only a
           // diagnostic on stdout should wake Claude, never a failed CLI start.
+          // The wrapper comes first: on Windows Claude puts `bash ` in front
+          // of a command that starts a .sh file.
           command: wake
-            ? `oma_result=$(${command}); case "$oma_result" in '[OMA diagnostic feedback]'*) printf '%s\\n' "$oma_result" >&2; exit 2;; esac`
+            ? `${command} | { IFS= read -r oma_line; case "$oma_line" in '[OMA diagnostic feedback]'*) { printf '%s\\n' "$oma_line"; cat; } >&2; exit 2;; esac; }`
             : command,
           ...(host === "codex" && {
             commandWindows:

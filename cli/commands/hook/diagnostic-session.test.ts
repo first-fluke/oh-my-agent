@@ -308,6 +308,14 @@ describe("installed shell hooks", () => {
     expect(groups.SessionEnd.hooks[0]).not.toHaveProperty("async");
   });
 
+  it("starts Claude's shell check with the wrapper, as Windows gets `bash ` in front", () => {
+    const groups = shellHookGroups(HOOK_VARIANTS.claude, "claude");
+    for (const group of [groups.PostToolUse, groups.PostToolUseFailure])
+      expect(group?.hooks[0]?.command).toMatch(
+        /^"\$CLAUDE_PROJECT_DIR\/\.claude\/hooks\/oma-hook\.sh" /,
+      );
+  });
+
   it("preserves user handlers in a mixed group and hashes only the new Codex handler", () => {
     const user = { type: "command", command: "my-check" };
     const old = {
