@@ -53,7 +53,7 @@ oma doctor --json
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT`가 1부터 65535 사이의 정수가 아님 | 유효한 포트를 설정하거나, 설정을 해제해 9847을 사용하세요 |
 | `Removed option <old>. Use <new>.` | 명령이 제거된 플래그 표기를 사용함 | 메시지에 나온 플래그를 사용하세요 |
 | `Unknown command: ... Use oma --help.` | 명령 경로가 제거되었거나 이름이 바뀜 | 현재 경로는 `oma --help` 또는 `oma describe`로 확인하세요 |
-| `Git wrote <path> as a text file instead of a link ...` | 개발자 모드가 꺼져 있으면 Git for Windows는 링크를 만들지 않음(`core.symlinks`가 꺼져 있음). 대신 경로만 담은 작은 텍스트 파일을 쓰므로 벤더는 그 자리에서 아무것도 찾지 못함. 다른 것을 놓으면 링크 대신 커밋되므로 OMA는 그 파일을 그대로 둠 | Windows 설정에서 개발자 모드를 켠 다음 메시지에 나온 명령을 실행하세요. Git이 `unable to create symlink`를 출력하면 개발자 모드가 아직 꺼져 있는 것입니다. `git config core.symlinks false`를 실행하고 없어진 파일을 다시 체크아웃하세요. 이전 OMA가 그런 `CLAUDE.md`에 `@AGENTS.md`를 추가했다면 `git checkout -- CLAUDE.md`로 되돌리세요 |
+| `Git wrote <path> as a text file instead of a link ...` | 개발자 모드가 꺼져 있으면 Git for Windows는 링크를 만들지 않음(`core.symlinks`가 꺼져 있음). 대신 경로만 담은 작은 텍스트 파일을 쓰므로 벤더는 그 자리에서 아무것도 찾지 못함. 다른 것을 놓으면 링크 대신 커밋되므로 OMA는 그 파일을 그대로 둠 | Windows 설정에서 개발자 모드를 켠 다음 메시지에 나온 명령을 실행하세요. 두 번째 명령은 그 파일에 직접 쓴 내용도 되돌리므로, 필요한 내용은 먼저 다른 곳에 옮겨 두세요. Git이 `unable to create symlink`를 출력하면 개발자 모드가 아직 꺼져 있는 것입니다. `git config core.symlinks false`를 실행하고 없어진 파일을 다시 체크아웃하세요. 이전 OMA가 그런 `CLAUDE.md`에 `@AGENTS.md`를 추가했다면 `git checkout -- CLAUDE.md`로 되돌리세요 |
 | `oma agent spawn`이 종료 코드 3으로 끝남 | 벤더는 0으로 종료했지만 실행이 `completed`로 끝나지 않음 | 실행 기록의 `unresolved`를 확인하세요. [에이전트 결과 및 재개](./agent-results-and-resume.md)를 참고하세요 |
 
 ## CLI 또는 설치가 잘못된 파일을 사용함 {#the-cli-or-install-is-using-the-wrong-files}

@@ -53,7 +53,7 @@ oma doctor --json
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` 不是 1 到 65535 之间的整数 | 设置有效端口，或取消设置以使用 9847 |
 | `Removed option <old>. Use <new>.` | 命令使用了已被移除的标志写法 | 使用消息中指出的标志 |
 | `Unknown command: ... Use oma --help.` | 命令路径已被移除或改名 | 运行 `oma --help` 或 `oma describe` 查看当前路径 |
-| `Git wrote <path> as a text file instead of a link ...` | 未开启开发者模式时，Git for Windows 不创建链接（`core.symlinks` 处于关闭状态），而是写入一个只含路径的小文本文件，供应商在那里什么也找不到。OMA 会原样保留该文件，因为放在那里的任何其他内容都会代替链接被提交 | 先在 Windows 设置中开启开发者模式，再运行消息中的命令。如果 Git 提示 `unable to create symlink`，说明开发者模式仍未开启：运行 `git config core.symlinks false`，然后重新检出缺失的文件。如果旧版 OMA 曾向这样的 `CLAUDE.md` 添加过 `@AGENTS.md`，用 `git checkout -- CLAUDE.md` 恢复该文件 |
+| `Git wrote <path> as a text file instead of a link ...` | 未开启开发者模式时，Git for Windows 不创建链接（`core.symlinks` 处于关闭状态），而是写入一个只含路径的小文本文件，供应商在那里什么也找不到。OMA 会原样保留该文件，因为放在那里的任何其他内容都会代替链接被提交 | 先在 Windows 设置中开启开发者模式，再运行消息中的命令。第二条命令也会撤销写入这些文件的内容，因此请先把需要的内容保存到别处。如果 Git 提示 `unable to create symlink`，说明开发者模式仍未开启：运行 `git config core.symlinks false`，然后重新检出缺失的文件。如果旧版 OMA 曾向这样的 `CLAUDE.md` 添加过 `@AGENTS.md`，用 `git checkout -- CLAUDE.md` 恢复该文件 |
 | `oma agent spawn` 以退出码 3 退出 | 供应商以 0 退出，但运行没有以 `completed` 结束 | 阅读运行记录中的 `unresolved`；请参阅[智能体结果与恢复](./agent-results-and-resume.md) |
 
 ## CLI 或安装使用了错误的文件 {#the-cli-or-install-is-using-the-wrong-files}

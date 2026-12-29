@@ -216,22 +216,25 @@ describe("the message at the end", () => {
     onSystem("win32");
   });
 
-  const help = `To get real links, first turn on Developer Mode in the settings of Windows. Then run in the repository:
+  const help = (
+    then = "",
+  ) => `To get real links, first turn on Developer Mode in the settings of Windows. Then run in the repository:
   git config core.symlinks true
-  git diff --name-only --relative --diff-filter=T | git checkout --pathspec-from-file=-`;
+  git diff --name-only --relative --diff-filter=T | git checkout --pathspec-from-file=-${then}
+The second command also undoes what somebody has written into these files, so save that first.`;
 
   it("says what a host does not see, and that OMA fills it anyway", () => {
     linkTexts({ ".claude/skills": "../.agents/skills" });
     expect(message("claude", "codex")).toBe(
       `Git wrote .claude/skills as a text file instead of a link, so claude does not see what it leads to. OMA left it as it is.
 It leads to .agents/skills, which OMA fills: only the real link is missing.
-${help}`,
+${help()}`,
     );
     linkTexts({ "CLAUDE.md": "AGENTS.md" });
     expect(message("claude", "codex")).toBe(
       `Git wrote .claude/skills and CLAUDE.md as text files instead of links, so claude does not see what they lead to. OMA left them as they are.
 They lead to .agents/skills and AGENTS.md, which OMA fills: only the real links are missing.
-${help}`,
+${help()}`,
     );
   });
 
@@ -244,8 +247,7 @@ ${help}`,
       linkTexts({ [path]: target });
       expect(message("claude")).toBe(
         `Git wrote ${path} as a text file instead of a link, so ${reader} does not see what it leads to. OMA left it as it is.
-${help}
-  ${command}`,
+${help(`\n  ${command}`)}`,
       );
     },
   );
@@ -291,8 +293,12 @@ describe("a link that OMA needs", () => {
     expect(neededLinkProblem(root)).toBeUndefined();
     files.clear();
     linkTexts({ [path]: "../team" });
-    expect(neededLinkProblem(root)).toContain(
+    const problem = neededLinkProblem(root);
+    expect(problem).toContain(
       `Git wrote ${path} as a text file instead of a link, and OMA does not work without this link. Nothing was changed.\n`,
+    );
+    expect(problem).toContain(
+      "so save that first.\nThen run this command again.",
     );
   });
 });
