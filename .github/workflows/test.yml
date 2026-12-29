@@ -198,7 +198,8 @@ jobs:
           platform/workflow-symlinks.test platform/old-host-entries.test
           platform/workflow-dependencies.test
           platform/serena-retirement.test io/self-update.test
-          io/backup.test utils/safe-write.test io/owned-process.test
+          io/backup.test utils/safe-write.test utils/safe-write-win32.test
+          io/owned-process.test
           schedule/persistence.test schedule/adapters/native.test
           utils/persistent-path.test
           link/__tests__/link-persistence.test

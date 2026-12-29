@@ -41,6 +41,31 @@ function resolveWriteTarget(targetPath: string): string {
   }
 }
 
+/** What Windows answers while another process has one of the files open. */
+const IN_USE_ON_WINDOWS = ["EPERM", "EACCES", "EBUSY"];
+const IN_USE_MS = 500;
+const sleeper = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * Windows does not replace a file at the moment another process reads it, such
+ * as a hook that polls it or a virus scanner. That is over in milliseconds.
+ */
+function replaceFile(tmpPath: string, finalPath: string): void {
+  const deadline = performance.now() + IN_USE_MS;
+  for (;;) {
+    try {
+      fs.renameSync(tmpPath, finalPath);
+      return;
+    } catch (err) {
+      const inUse =
+        process.platform === "win32" &&
+        IN_USE_ON_WINDOWS.includes((err as NodeJS.ErrnoException).code ?? "");
+      if (!inUse || performance.now() >= deadline) throw err;
+      Atomics.wait(sleeper, 0, 0, 10);
+    }
+  }
+}
+
 /**
  * Atomically write a file through a sibling temp file and a rename, without a
  * backup. For files oma can regenerate; use `safeWriteFile` for config that a
@@ -77,7 +102,7 @@ export function atomicWriteFileSync(
     fs.writeFileSync(tmpPath, content, { encoding: "utf-8", mode });
     // A restrictive umask would drop the executable bit off hook wrappers.
     if (mode !== undefined) fs.chmodSync(tmpPath, mode);
-    fs.renameSync(tmpPath, finalPath);
+    replaceFile(tmpPath, finalPath);
   } catch (err) {
     fs.rmSync(tmpPath, { force: true });
     throw err;
