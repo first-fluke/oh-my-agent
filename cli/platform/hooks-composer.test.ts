@@ -34,15 +34,9 @@ describe("oma-hook wrapper duplicate handling", () => {
     expect(wrapper).not.toContain("/tmp/oma-hook-");
     expect(wrapper).not.toContain("__oma_dedup_lock");
     expect(wrapper).not.toContain("OMA_SESSION_ID");
-    // An installed oma-code can finish an event itself, and only there may the
-    // script end early. Otherwise the only fail-open exit is the final one; the
-    // sole other one is the exit-2 deny for declared merge invariants when oma
-    // is missing.
-    const rest = wrapper.replace(
-      / {4}__oma_try_hook\(\) \{\n[\s\S]*?\n {4}\}\n/,
-      "",
-    );
-    expect(rest.match(/\bexit 0\b/g)).toHaveLength(1);
+    // The only fail-open exit is the final one; the sole early exit is the
+    // exit-2 deny for declared merge invariants when oma is missing.
+    expect(wrapper.match(/\bexit 0\b/g)).toHaveLength(1);
   });
 
   it("marks only a global install, so its hooks can yield to the project's", () => {

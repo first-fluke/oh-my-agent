@@ -236,8 +236,9 @@ has the answer, at most as long as its time allows.
 
 `oma-code hook <node> <cli.js> hook run --vendor <vendor> --event <event> [--matcher <pattern>]`
 is for the installed wrapper. Both paths are absolute. Standard input is the original host payload.
-Only a CLI with `omaHookProtocol: 1` in its package can use the shortcut. Change that number if a
-new handler, state path or routing rule invalidates any early return in `src/hook/quiet.rs`.
+Only a CLI with `omaHookProtocol: 1` in its package can use the shortcut. The last one is 29.21.1, because
+most events still need Node and became slower. Change the protocol if a new handler, state path or routing
+rule invalidates any early return in `src/hook/quiet.rs`.
 
 For Claude and Codex a plain Read or a simple Bash command at a Git root can end silently before
 Node starts. The first diagnostic look still runs. After Bash only a subset of read-only commands
