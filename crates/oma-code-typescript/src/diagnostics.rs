@@ -99,6 +99,7 @@ pub fn diagnostics(context: &Context, first: Look, next: &mut Next) -> Answer<()
 }
 
 fn find(context: &Context, first: Look, next: &mut Next, large: Large) -> Answer<()> {
+    context.expect_a_walk();
     let disk = Disk::new(context);
     let mut compiler = Compiler::start(context, &disk)?;
     let own = Own::new(&disk).near(first.files.clone());

@@ -1,10 +1,12 @@
 //! What Git knows about a worktree, read from its files. Git itself is not started.
 
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::ops::Index;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use memchr::memmem;
@@ -23,7 +25,7 @@ pub(crate) struct Repository {
 }
 
 /// Many paths. One text for all of them takes less time and memory than a text for each.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Paths {
     text: String,
     /// Where each of them ends.
@@ -103,7 +105,7 @@ impl<'p> FromIterator<&'p str> for Paths {
 #[derive(Debug, Default)]
 pub(crate) struct Tracked {
     /// The files in the order of their paths, which begin at the top of the worktree.
-    pub(crate) files: Paths,
+    pub(crate) files: Arc<Paths>,
     /// What texts some of them have, with the number of the file, in the same order.
     pub(crate) blobs: Vec<(u32, Blob)>,
     /// The folders with [`ATTRIBUTES`], with a slash behind.
@@ -220,15 +222,16 @@ impl Repository {
             .filter(|_| hash == 20)
             .map(|inside| (inside, written));
         let mut tracked = Tracked::default();
-        if let Some(shared) = read_index(&bytes, hash, texts, &mut tracked)? {
+        let (shared, mut is_sorted) = read_index(&bytes, hash, texts, &mut tracked)?;
+        if let Some(shared) = shared {
             let bytes = std::fs::read(self.own.join(format!("sharedindex.{shared}"))).ok()?;
-            read_index(&bytes, hash, None, &mut tracked)?;
+            is_sorted &= read_index(&bytes, hash, None, &mut tracked)?.1;
         }
-        if !tracked.files.iter().is_sorted() {
+        if !is_sorted {
             // Two parts are mixed here, and the numbers of the files are others now.
             tracked.blobs.clear();
             let all: BTreeSet<_> = tracked.files.iter().collect();
-            tracked.files = all.into_iter().collect();
+            tracked.files = Arc::new(all.into_iter().collect());
         }
         tracked.submodules.sort_unstable();
         tracked.submodules.dedup();
@@ -238,13 +241,13 @@ impl Repository {
 
 /// Reads an index of version 2, 3 or 4 as `gitformat-index` describes it. Adds the files, and their texts when `texts` says
 /// how the paths begin for which somebody wants them, and when the index was written. Gives the name of the shared part when
-/// the index is split.
+/// the index is split, and whether all files that are there by now have the order of their paths.
 fn read_index(
     bytes: &[u8],
     hash: usize,
     texts: Option<(&str, [u32; 2])>,
     tracked: &mut Tracked,
-) -> Option<Option<String>> {
+) -> Option<(Option<String>, bool)> {
     let long = |at: usize| Some(u32::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
     let short = |at: usize| Some(u16::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
     let version = long(4)?;
@@ -252,16 +255,21 @@ fn read_index(
         return None;
     }
     let count = long(8)?;
+    let Tracked {
+        files,
+        blobs,
+        attributes,
+        submodules,
+    } = tracked;
+    let files = Arc::make_mut(files);
     // Lists that grow leave their smaller ones behind. No entry takes less than this, whatever stands there.
     let most = (count as usize).min(bytes.len() / 48);
-    tracked.files.ends.reserve(most);
-    tracked
-        .files
-        .text
-        .reserve(bytes.len().saturating_sub(62 * most));
+    files.ends.reserve(most);
+    files.text.reserve(bytes.len().saturating_sub(62 * most));
     if texts.is_some_and(|(inside, _)| inside.is_empty()) {
-        tracked.blobs.reserve(most);
+        blobs.reserve(most);
     }
+    let mut is_sorted = true;
     let mut at = 12;
     let mut path = Vec::new();
     for _ in 0..count {
@@ -297,17 +305,19 @@ fn read_index(
             continue;
         };
         if kind == 0o16 {
-            tracked.submodules.push(file.to_owned());
+            submodules.push(file.to_owned());
             continue;
         }
         // It only says something else about one of the shared part, which has the path.
         if file.is_empty() {
             continue;
         }
-        // In a conflict it stands there up to three times.
-        let last = tracked.files.len().checked_sub(1);
-        if last.is_some_and(|last| tracked.files[last] == *file) {
-            continue;
+        let last = files.len().checked_sub(1);
+        match last.map(|last| files[last].cmp(file)) {
+            None | Some(Ordering::Less) => {}
+            // In a conflict it stands there up to three times.
+            Some(Ordering::Equal) => continue,
+            Some(Ordering::Greater) => is_sorted = false,
         }
         if let Some((_, index)) = texts.filter(|(inside, _)| file.starts_with(inside)) {
             let state = State {
@@ -321,25 +331,24 @@ fn read_index(
             let is_sure = state.changed < index && state.written < index;
             if is_sure && state.size < LARGEST && flags & 0x3000 == 0 {
                 let id = *bytes.get(begin + 40..)?.first_chunk()?;
-                let number = u32::try_from(tracked.files.len()).ok()?;
-                tracked.blobs.push((number, Blob { id, state }));
+                let number = u32::try_from(files.len()).ok()?;
+                blobs.push((number, Blob { id, state }));
             }
         }
-        tracked.files.push(file);
+        files.push(file);
         let folder = folder.and_then(|_| file.strip_suffix(ATTRIBUTES));
-        tracked.attributes.extend(folder.map(str::to_owned));
+        attributes.extend(folder.map(str::to_owned));
     }
     // Extensions follow, each with a name and a length, and at the end a hash of everything.
     while at + 8 + hash <= bytes.len() {
         if bytes[at..].starts_with(b"link") {
-            let shared = bytes.get(at + 8..at + 8 + hash)?;
-            return Some(Some(
-                shared.iter().map(|byte| format!("{byte:02x}")).collect(),
-            ));
+            let shared = bytes.get(at + 8..at + 8 + hash)?.iter();
+            let shared = shared.map(|byte| format!("{byte:02x}")).collect();
+            return Some((Some(shared), is_sorted));
         }
         at += 8 + long(at + 4)? as usize;
     }
-    Some(None)
+    Some((None, is_sorted))
 }
 
 /// A number in the form of Git's packs, and where it ends.

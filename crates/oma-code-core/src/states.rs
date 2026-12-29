@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::ProjectPath;
 use crate::attributes::ATTRIBUTES;
-use crate::git::{Blob, Id, Repository, Tracked};
+use crate::git::{Blob, Id, Tracked};
 use crate::system::{self, Kind, There, exact_disk};
 
 #[derive(Debug)]
@@ -20,13 +20,12 @@ pub(crate) struct States {
     prefix: String,
     /// The number of its disk.
     disk: u32,
-    /// Without the names of the folders with attributes.
-    tracked: Tracked,
+    tracked: Arc<Tracked>,
     folders: Mutex<HashMap<String, Arc<OnceLock<Inside>>>>,
 }
 
 /// What lies in a folder, in the order of the names. Nothing when it is not sure what Git would write there.
-type Inside = Option<Vec<(String, There)>>;
+pub(crate) type Inside = Option<Vec<(String, There)>>;
 
 impl States {
     /// With the folders in which attributes stand that can count for files of the project. Nothing when only the files
@@ -34,14 +33,13 @@ impl States {
     pub(crate) fn new(
         top: &Path,
         prefix: &str,
-        repository: &Repository,
+        tracked: Arc<Tracked>,
     ) -> Option<(Self, Vec<String>)> {
         let disk = exact_disk(top)?;
-        let mut tracked = repository.tracked(Some(prefix))?;
         if tracked.blobs.is_empty() {
             return None;
         }
-        let mut attributes = std::mem::take(&mut tracked.attributes);
+        let mut attributes = tracked.attributes.clone();
         attributes
             .retain(|folder| folder.starts_with(prefix) || prefix.starts_with(folder.as_str()));
         // For one that is not on the disk, Git takes what it has itself.
@@ -73,6 +71,29 @@ impl States {
         let files = &self.tracked.files;
         let number = files.find(|file| file < path);
         (files.get(number) == Some(path)).then_some(number)
+    }
+
+    /// What lies in a folder, by its path from the top on, when somebody has listed it here.
+    pub(crate) fn seen_in(&self, folder: &str) -> Inside {
+        let folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = folders.get(folder)?.clone();
+        drop(folders);
+        known.get()?.clone()
+    }
+
+    /// The names in a folder of the project, and which of them are folders. Nothing when a link is among them.
+    pub(crate) fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(String, bool)>> {
+        let path = format!("{}{}", self.prefix, folder.as_str());
+        let path = path.trim_end_matches('/');
+        let known = self.folder(path);
+        let list = || self.inside(path, system::inside);
+        let inside = known.get_or_init(list).as_ref()?.iter();
+        let names = inside.map(|(name, there)| match there.kind {
+            Kind::Folder => Some((name.clone(), true)),
+            Kind::File => Some((name.clone(), false)),
+            Kind::Other => None,
+        });
+        names.collect()
     }
 
     /// What stands under a path from the top on.
@@ -130,7 +151,7 @@ mod tests {
             state: STATE,
         };
         let tracked = Tracked {
-            files: files.iter().copied().collect(),
+            files: Arc::new(files.iter().copied().collect()),
             blobs: (0..).zip((0..).map(blob)).take(files.len()).collect(),
             ..Tracked::default()
         };
@@ -138,7 +159,7 @@ mod tests {
             top: PathBuf::new(),
             prefix: "app/".to_owned(),
             disk: 7,
-            tracked,
+            tracked: Arc::new(tracked),
             folders: Mutex::default(),
         }
     }
@@ -152,8 +173,8 @@ mod tests {
         }
     }
 
-    /// The numbers of the files whose texts come out of Git, when the folders show this. None of them lies on a disk.
-    fn same(states: &States, folders: &[(&str, &[(&str, There)])], files: &[&str]) -> Vec<u8> {
+    /// This lies in the folders, each after the one around it. None of them is on a disk.
+    fn show(states: &States, folders: &[(&str, &[(&str, There)])]) {
         for (folder, names) in folders {
             let names = names
                 .iter()
@@ -161,6 +182,11 @@ mod tests {
             let inside = states.inside(folder, |_| Some(names.collect()));
             states.folder(folder).set(inside).unwrap();
         }
+    }
+
+    /// The numbers of the files whose texts come out of Git, when the folders show this.
+    fn same(states: &States, folders: &[(&str, &[(&str, There)])], files: &[&str]) -> Vec<u8> {
+        show(states, folders);
         let texts = files.iter().filter_map(|file| {
             let text = states.text_of(&ProjectPath::new(file).unwrap());
             text.map(|(id, size)| {
@@ -189,6 +215,44 @@ mod tests {
         let folders: [(_, &[_]); 2] = [("", &[("app", there(Kind::Folder, None))]), ("app", &app)];
         let files = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"];
         assert_eq!(same(&states, &folders, &files), [0]);
+    }
+
+    #[test]
+    fn names_that_somebody_has_seen_on_the_way() {
+        let states = known(&["app/a.ts"]);
+        let (folder, file) = (there(Kind::Folder, None), there(Kind::File, None));
+        let link = there(Kind::Other, None);
+        let app = [
+            ("b", folder),
+            ("new.ts", file),
+            ("c", folder),
+            ("a.ts", file),
+        ];
+        show(
+            &states,
+            &[
+                ("", &[("app", folder)]),
+                ("app", &app),
+                ("app/b", &[("d", link), ("e.ts", file)]),
+                // Whoever wants to know what lies here has to ask the disk.
+                ("app/c", &[(ATTRIBUTES, file)]),
+            ],
+        );
+        let names = |folder: &str| {
+            let names = states.names_in(&ProjectPath::new(folder).unwrap())?;
+            let shown = names.into_iter().map(|(name, is_folder)| match is_folder {
+                true => name + "/",
+                false => name,
+            });
+            Some(shown.collect::<Vec<_>>().join(" "))
+        };
+        assert_eq!(names("").as_deref(), Some("a.ts b/ c/ new.ts"));
+        for folder in ["b", "c", "gone"] {
+            assert_eq!(names(folder), None, "{folder}");
+        }
+        let count = |folder| states.seen_in(folder).map(|inside| inside.len());
+        let counts = ["app", "app/b", "app/c", "app/gone", "nobody/was/here"].map(count);
+        assert_eq!(counts, [Some(4), Some(2), None, None, None]);
     }
 
     #[test]

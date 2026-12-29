@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::attributes::ATTRIBUTES;
-use crate::git::{Blob, Id, Paths, Repository, Tracked};
+use crate::git::{Id, Paths, Repository, Tracked};
 use crate::gitignore::Gitignore;
 use crate::packs::Packs;
 use crate::system::{COUNTS_ENTRIES, Kind, State, There, exact_disk, inside, there};
@@ -51,14 +51,14 @@ struct Contents {
 }
 
 impl Listed {
-    pub(crate) fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+    pub(crate) fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(String, bool)>> {
         let at = self
             .contents
             .binary_search_by(|known| known.path.cmp(folder))
             .ok()?;
         let known = &self.contents[at];
         let mut names = Vec::with_capacity(known.count);
-        names.extend(known.folders.iter().map(|name| (name.as_str(), true)));
+        names.extend(known.folders.iter().map(|name| (name.clone(), true)));
         let begin = match folder.as_str() {
             "" => String::new(),
             path => format!("{path}/"),
@@ -75,7 +75,7 @@ impl Listed {
                 let child = &file.as_str()[..begin.len() + end + 1];
                 rest = &rest[rest.partition_point(|file| file.as_str().starts_with(child))..];
             } else {
-                names.push((name, false));
+                names.push((name.to_owned(), false));
                 rest = &rest[1..];
             }
         }
@@ -332,7 +332,7 @@ struct Walk<'a> {
     /// The repository that it begins with.
     repository: Option<Repository>,
     /// What Git tracks in it. Nothing when nobody needs it or can read it.
-    tracked: Option<Tracked>,
+    tracked: Option<&'a Tracked>,
     /// The number of the disk on which it begins. Only of one that says without opening them what lies in folders and
     /// what state the files have, see [`exact_disk`].
     disk: Option<u32>,
@@ -361,10 +361,9 @@ impl<'a> Walk<'a> {
         self.tracked = self.index();
     }
 
-    fn index(&self) -> Option<Tracked> {
-        let repository = self.repository.as_ref().filter(|_| !self.everything);
-        let inside = self.disk.map(|_| self.prefix.as_str());
-        repository?.tracked(inside)
+    fn index(&self) -> Option<&'a Tracked> {
+        let is_asked = self.repository.is_some() && !self.everything;
+        is_asked.then(|| self.context.tracked())?.map(Arc::as_ref)
     }
 
     fn list(mut self, within: &[ProjectPath], next: Option<Language>) -> Result<Listed, Refusal> {
@@ -396,25 +395,25 @@ impl<'a> Walk<'a> {
         if is_tracked && self.tracked.is_none() {
             all.open.push(self.without_index(""));
         }
-        let mut tracked = self.tracked.take().unwrap_or_default();
+        let nothing = Tracked::default();
+        let tracked = self.tracked.unwrap_or(&nothing);
         let repository = self.repository.take().filter(|_| !tracked.blobs.is_empty());
         let packs = repository
-            .filter(|_| self.finds_attributes(&tracked, within, &all.closed, &mut attributes))
+            .filter(|_| self.finds_attributes(tracked, within, &all.closed, &mut attributes))
             .map(|repository| {
                 let (top, prefix) = (self.top.to_owned(), self.prefix.clone());
                 Packs::new(repository, top, prefix, attributes)
             });
-        let Tracked { files, blobs, .. } = &mut tracked;
-        let files = &*files;
         let mut texts = Vec::new();
-        let put = || texts = self.put_together(way, (files, blobs), &starts, &mut all, &mut more);
+        let put = || texts = self.put_together(way, tracked, &starts, &mut all, &mut more);
         if let (Some(packs), Some(next)) = (&packs, next) {
             // Nobody has to wait for them then.
             let is_next = |file: &&str| {
                 let ending = file.rsplit_once('.').map(|(_, ending)| ending);
                 ending.is_some_and(|ending| next.extensions().contains(&ending))
             };
-            both(|| packs.open_for(files.iter().filter(is_next).count()), put);
+            let count = || tracked.files.iter().filter(is_next).count();
+            both(|| packs.open_for(count()), put);
         } else {
             put();
         }
@@ -455,16 +454,16 @@ impl<'a> Walk<'a> {
     fn put_together(
         &self,
         way: Way,
-        (files, blobs): (&Paths, &mut [(u32, Blob)]),
+        Tracked { files, blobs, .. }: &Tracked,
         starts: &[String],
         all: &mut Listed,
         missing: &mut Vec<ProjectPath>,
     ) -> Vec<(ProjectPath, Id, u32)> {
         let is_asked = |file: &&str| starts.iter().any(|start| file.starts_with(start));
         let mut next = files.find(|file| *file < *self.prefix);
-        // Those of unchanged files come to the front, each with the number that its file has among all. They get a list of
-        // their own when what the walk has seen is gone, because this is where most memory is needed.
-        let (mut next_blob, mut unchanged) = (0, 0);
+        // The number that an unchanged file has among all, and that of its text. They get a list of their own when what the walk
+        // has seen is gone, because this is where most memory is needed.
+        let (mut next_blob, mut unchanged) = (0, Vec::with_capacity(blobs.len()));
         let mut path = String::new();
         all.files.reserve(way.names.len());
         way.in_order(|visits, name, state| {
@@ -489,10 +488,7 @@ impl<'a> Walk<'a> {
                     && of as usize == next
                     && Some(blob.state) == state
                 {
-                    blobs[unchanged] = (all.files.len() as u32, blob);
-                    unchanged += 1;
-                    // The slot can now hold the number of a later file. Never read it again.
-                    next_blob += 1;
+                    unchanged.push((all.files.len() as u32, next_blob as u32));
                 }
                 all.files.push(self.project_path(&path));
                 next += 1;
@@ -505,9 +501,9 @@ impl<'a> Walk<'a> {
         let rest = (next..files.len()).map(|number| &files[number]);
         let rest = rest.take_while(|file| file.starts_with(&self.prefix));
         missing.extend(rest.filter(is_asked).map(|file| self.project_path(file)));
-        let texts = blobs[..unchanged].iter().map(|(number, blob)| {
-            let file = all.files[*number as usize].clone();
-            (file, blob.id, blob.state.size)
+        let texts = unchanged.iter().map(|&(file, blob)| {
+            let (_, blob) = blobs[blob as usize];
+            (all.files[file as usize].clone(), blob.id, blob.state.size)
         });
         texts.collect()
     }
@@ -598,7 +594,7 @@ impl<'a> Walk<'a> {
         } else {
             self.only_tracked(folder, &full, &begin)
         };
-        let entries = match known.map_or_else(|| self.all_in(&full), Ok) {
+        let entries = match known.map_or_else(|| self.all_in(&full, &folder.path), Ok) {
             Ok(entries) => entries,
             // What was there a moment ago and is gone now belongs to nobody.
             Err(error) if error.kind() == ErrorKind::NotFound => return inner,
@@ -765,8 +761,8 @@ impl<'a> Walk<'a> {
     /// What lies in a folder, when that is only what Git tracks. To open a folder costs more than to ask how many
     /// entries it has, and whether these few are there.
     fn only_tracked(&self, folder: &Folder, full: &Path, begin: &str) -> Option<Vec<Entry>> {
-        let tracked = self.tracked.as_ref();
-        let tracked = tracked.filter(|_| COUNTS_ENTRIES && self.disk.is_some())?;
+        let is_exact = |_: &&Tracked| COUNTS_ENTRIES && self.disk.is_some();
+        let tracked = self.tracked.filter(is_exact)?;
         let mut entries = tracked_in(&tracked.files, begin)?;
         let count = match folder.entries {
             Some(count) => count,
@@ -790,9 +786,10 @@ impl<'a> Walk<'a> {
         Some(entries)
     }
 
-    /// Everything that lies in a folder.
-    fn all_in(&self, folder: &Path) -> std::io::Result<Vec<Entry>> {
-        let all = self.disk.and_then(|_| inside(folder));
+    /// Everything that lies in a folder, which has this path from the top on.
+    fn all_in(&self, folder: &Path, path: &str) -> std::io::Result<Vec<Entry>> {
+        let seen = || self.context.seen_in(path);
+        let all = self.disk.and_then(|_| seen().or_else(|| inside(folder)));
         all.map_or_else(
             || read_folder(folder),
             |all| {
@@ -925,6 +922,7 @@ impl<'a> ShortWalk<'a> {
 mod tests {
     use super::*;
     use crate::Root;
+    use crate::git::Blob;
     use crate::testing::{Project, dice, git};
 
     /// What Git says about the files of a worktree.
@@ -1213,10 +1211,7 @@ mod tests {
             }
             names.sort_unstable();
             if let Some(said) = listed.names_in(&ProjectPath::new(&folder).unwrap()) {
-                let said = said
-                    .iter()
-                    .map(|&(name, is_folder)| (name.to_owned(), is_folder));
-                assert_eq!(said.collect::<Vec<_>>(), names, "{folder}");
+                assert_eq!(said, names, "{folder}");
                 known.push(folder);
             }
         }
@@ -1263,6 +1258,8 @@ mod tests {
             ("gone", None),
         ] {
             let folder = ProjectPath::new(folder).unwrap();
+            let owned = |(name, is_folder): (&str, bool)| (name.to_owned(), is_folder);
+            let names = names.map(|names| names.into_iter().map(owned).collect());
             assert_eq!(reader.names_in(&folder), names, "{folder}");
         }
     }
@@ -1283,7 +1280,7 @@ mod tests {
         assert_eq!(files.map(|files| files.len()), Found::new(2, vec![]));
         assert_eq!(
             reader.names_in(&folder("part/in")),
-            Some(vec![("a.ts", false)])
+            Some(vec![("a.ts".to_owned(), false)])
         );
         // Git ignores a file in the first one, and nobody has looked into the others.
         for path in ["part", "other", ""] {
@@ -1358,17 +1355,20 @@ mod tests {
             number: 0,
             size: 4,
         };
-        let tracked: Paths = ["b", "c"].into_iter().collect();
-        let mut blobs = [
-            (0, Blob { id: [1; 20], state }),
-            (1, Blob { id: [2; 20], state }),
-        ];
+        let tracked = Tracked {
+            files: Arc::new(["b", "c"].into_iter().collect()),
+            blobs: vec![
+                (0, Blob { id: [1; 20], state }),
+                (1, Blob { id: [2; 20], state }),
+            ],
+            ..Tracked::default()
+        };
         let mut way = Way::default();
         let files = ["a", "b", "c"].map(|name| (name.to_owned(), Some(state)));
         way.add(String::new(), None, files.into());
         let texts = walk.put_together(
             way,
-            (&tracked, &mut blobs),
+            &tracked,
             &[String::new()],
             &mut Listed::default(),
             &mut Vec::new(),
