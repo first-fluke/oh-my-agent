@@ -1,5 +1,17 @@
 # Changelog
 
+## [29.22.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.4...cli-v29.22.0) (2026-12-29)
+
+
+### Features
+
+* **code:** use oma-code 0.3.5 ([#1948](https://github.com/first-fluke/oh-my-agent/issues/1948)) ([0e89281](https://github.com/first-fluke/oh-my-agent/commit/0e89281566bfa57751e04a8f434b5eb1eae616f1))
+
+
+### Bug Fixes
+
+* **cli:** keep host links from overwriting OMA definitions ([#1947](https://github.com/first-fluke/oh-my-agent/issues/1947)) ([e91872d](https://github.com/first-fluke/oh-my-agent/commit/e91872ded16b802f053d52e48c052f6a3ac4d3d7))
+
 ## [29.21.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.3...cli-v29.21.4) (2026-12-29)
 
 
