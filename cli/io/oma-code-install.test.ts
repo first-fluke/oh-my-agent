@@ -98,23 +98,6 @@ describe("installOmaCode", () => {
     expect(readdirSync(versions)).toEqual(["0.2.0"]);
   });
 
-  it("publishes the hook version only after installing a capable release", async () => {
-    const marker = join(versions, "hook-v1");
-    release.versions["oma-code"] = "0.3.3";
-    await install();
-    expect(existsSync(marker)).toBe(false);
-    release.versions["oma-code"] = "0.3.4";
-    program.sha256 = "0".repeat(64);
-    await expect(install()).rejects.toThrow("Refused");
-    expect(existsSync(marker)).toBe(false);
-    program.sha256 = sha256Hex(PACKED);
-    await install();
-    expect(readFileSync(marker, "utf8")).toBe("0.3.4\n");
-    rmSync(marker);
-    await install();
-    expect(readFileSync(marker, "utf8")).toBe("0.3.4\n");
-  });
-
   it("fetches a version again that lost its program", async () => {
     await install();
     const file = join(versions, "0.2.0", OMA_CODE_PROGRAM);

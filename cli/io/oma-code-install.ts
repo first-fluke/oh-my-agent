@@ -21,8 +21,6 @@ import {
 } from "../../.agents/hooks/core/oma-code.js";
 import pinned from "../../.agents/hooks/core/oma-code.json";
 import { sha256Hex } from "../utils/hash.js";
-import { hasHookCommand } from "../utils/oma-code-hook.js";
-import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { listProcesses } from "./process-list.js";
 import { isOutdated } from "./self-update.js";
 import { describeError, fetchBinary } from "./tarball.js";
@@ -157,18 +155,11 @@ export async function installOmaCode(
       rmSync(made, { recursive: true, force: true, maxRetries: 10 });
     }
   }
-  // A wrapper can outlive this CLI. Keep the selected version in the
-  // user's tools folder, never in the project's copy of the wrapper.
-  if (hasHookCommand(version)) {
-    try {
-      atomicWriteFileSync(join(versions, "hook-v1"), `${version}\n`);
-    } catch {
-      // A read-only installation still works through Node.
-    }
-  }
   try {
+    // With it, a hook script of 29.21.1 starts oma-code before Node.
+    rmSync(join(versions, "hook-v1"), { force: true });
     removeOlder(versions, version);
   } catch {
-    // They only take space.
+    // The next update tries again.
   }
 }
