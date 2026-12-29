@@ -185,7 +185,10 @@ impl Checker<'_> {
     /// What is asked of the objects in a value, by what is expected of it.
     pub(super) fn asks_of(&self, file: &File, entry: Node, value: Node) -> Reply<Rc<Asks>> {
         self.asks_at((file, value), About::Value, &name_of(entry), || {
-            let expected = Vec::from_iter(self.expected_at(file, value)?);
+            let expected = match self.has_everything() {
+                true => self.each_expected_at(file, value)?,
+                false => Vec::from_iter(self.expected_at(file, value)?),
+            };
             self.fitting(file, entry, value, expected, false)
         })
     }

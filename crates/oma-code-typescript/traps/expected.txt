@@ -146,9 +146,15 @@ export const free: Kind<"cart", object> | Kind<"large", Large> = { kind: "cart",
 export const whole: { [name: string]: Cart; } | { [id: number]: Paid; } = { [name]: { total: 1 } }; // use:Cart/total other:Paid/total
 // And it stays where there is another type.
 export const sized: { [name: string]: Cart | Large; [id: number]: Cart; } = { [name]: { total: 1 } }; // use:Cart/total use:Large/total
+// One part takes a cart and the other one a cart or something large. So nothing asks for something large.
+export const lesser: { [name: string]: Cart; } | { [id: number]: Cart | Large; } = { [name]: { total: 1 } }; // use:Cart/total other:Large/total
 // Here it speaks only of the part that does not take the object.
 export const part: { [name: string]: Paid; } | { [id: number]: Cart; } = { [name]: { total: 1 } }; // more:Cart/total use:Paid/total
 export const gives: { [name: string]: () => Paid; } | { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total use:Paid/total
+// The first type takes this object, but only because the second one has a `tax`.
+export const taxed: { [name: string]: Kind<string, Cart> | Kind<number, Paid>; } = { [name]: { kind: "cart", of: { total: 1, tax: 1 } } }; // use:Cart/total use:Paid/total
+// Somebody is still writing this one: for the second type its `tax` is missing.
+export const unready: { [name: string]: Cart; } & { [id: number]: Paid | void; } = { [name]: { total: 1 } }; // use:Cart/total more:Paid/total
 // This function says itself what it gives back.
 export const says: (() => Cart)[] = [...[(): Large => ({ total: 1 })]]; // use:Large/total other:Cart/total
 // The compiler knows these names only as names, and a search for uses does not find them.

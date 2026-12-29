@@ -23,7 +23,7 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 31] = [
+const BETTER: [&str; 36] = [
     // The server knows only one of two signatures.
     "export const both: Both = { [name]: { total: 1, tax: 1 } };",
     "export const byId: Both = { [id]: { total: 1, tax: 1 } };",
@@ -42,6 +42,11 @@ const BETTER: [&str; 31] = [
     "export const yields: Yields = { *[name]() { yield { total: 1, tax: 1 }; } };",
     "export const already: Both = { [name]: (() => ({ total: 1, tax: 1 }))() };",
     "export const later: Later = { [name]: (async () => ({ total: 1, tax: 1 }))() };",
+    "export const rather: Rather = { [name]: () => ({ total: 1, tax: 1 }) };",
+    "export const apart: Apart = { [name]: same({ total: 1 }) };",
+    "export const spoken: Spoken = { [name]: same({ total: 1 }) };",
+    "export const unasked: Unasked = { [name]: same({ total: 1 }) };",
+    "export const unready: { [name: string]: Cart; } & { [id: number]: Paid | void; } = { [name]: { total: 1 } };",
     // A name in a type.
     r#"const picked: Cart["price" | "total"] = 1;"#,
     r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,
