@@ -1,6 +1,7 @@
 //! The files as the compiler finds them: those on the disk, and in front of them what the question knows better.
 
 use std::mem;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::SystemTime;
 
@@ -12,7 +13,12 @@ use tsrs_vfs::{Entries, FS, FileInfo, osvfs};
 use crate::config::{Leads, Options};
 use crate::disk::{folder, inside, is_below, join, name};
 use crate::folders::{Folders, Kind};
+use crate::graph::{has_code, has_only_declarations};
 use crate::program::key_of;
+
+/// So much text of the repository stays when somebody looks into it. In a small project the compiler reads the same files next, and a
+/// generated part of it can have thousands of tiny ones.
+const MOST_KEPT: usize = 4 << 20;
 
 /// The files of a question. The compiler asks for them from several threads.
 pub struct Files {
@@ -20,7 +26,11 @@ pub struct Files {
     /// The same for everybody in this question, and so are the texts: an edit in the meantime moves no place.
     folders: Arc<Folders>,
     texts: Reader,
+    /// So much text stays only because somebody has looked into it.
+    kept: AtomicUsize,
     given: RwLock<Given>,
+    /// See [`Files::moves`].
+    moves: AtomicUsize,
     /// The files of packages that counted as empty since somebody has asked.
     emptied: Mutex<Vec<String>>,
 }
@@ -73,7 +83,9 @@ impl Files {
             disk: osvfs::fs(),
             folders: folders.clone(),
             texts: context.reader(),
+            kept: AtomicUsize::default(),
             given: RwLock::default(),
+            moves: AtomicUsize::default(),
             emptied: Mutex::default(),
         }
     }
@@ -90,22 +102,34 @@ impl Files {
     /// From the next load on, this file has another text than on the disk. It need not be there.
     pub fn write(&self, path: &str, text: &str) {
         let mut given = self.change();
-        if self.folders.kind(path) == Kind::File {
+        let is_new = if self.folders.kind(path) == Kind::File {
             let key = key_of(path, self.is_exact());
-            given.hidden.remove(&key);
-            given.texts.insert(key, text.to_owned());
+            given.texts.insert(key.clone(), text.to_owned());
+            given.hidden.remove(&key)
         } else {
-            given.made.insert(path.to_owned(), text.to_owned());
-        }
+            let known = given.made.insert(path.to_owned(), text.to_owned());
+            known.is_none()
+        };
+        // Where the imports of others lead stands in a `package.json` or a config, whatever that is called, but never in code.
+        let is_move = is_new || !has_code(path) && !has_only_declarations(path);
+        self.moves
+            .fetch_add(usize::from(is_move), Ordering::Relaxed);
     }
 
     /// From the next load on, this file is not there.
     pub fn hide(&self, path: &str) {
         let mut given = self.change();
-        given.made.remove(path);
-        if self.folders.kind(path) == Kind::File {
-            given.hidden.insert(key_of(path, self.is_exact()));
-        }
+        let was_made = given.made.remove(path).is_some();
+        let is_there = self.folders.kind(path) == Kind::File;
+        let is_gone = is_there && given.hidden.insert(key_of(path, self.is_exact()));
+        self.moves
+            .fetch_add(usize::from(was_made || is_gone), Ordering::Relaxed);
+    }
+
+    /// As long as this stays the same, every import leads where it did: since then no file has come or gone, and none that says where
+    /// imports lead has another text.
+    pub fn moves(&self) -> usize {
+        self.moves.load(Ordering::Relaxed)
     }
 
     fn is_hidden(&self, path: &str) -> bool {
@@ -145,6 +169,29 @@ impl Files {
         given.only_here(path).is_some()
             || !given.texts.is_empty() && given.texts.contains_key(&key())
             || !given.hidden.is_empty() && given.hidden.contains(&key())
+    }
+
+    /// Somebody is going to look into so many files.
+    pub fn expect(&self, files: usize) {
+        self.texts.expect(files);
+    }
+
+    /// What `look` finds in the text of a file. Only the first ones stay: a large project has more text than there is memory. For
+    /// `room` see [`Reader::look`].
+    pub fn look<T>(&self, path: &str, room: &mut Vec<u8>, look: impl Fn(&str) -> T) -> Option<T> {
+        let is_ours = !path.contains("/node_modules/") && !self.is_told(path);
+        let ours = inside(self.root(), path).filter(|_| is_ours);
+        let found = ours.map(|path| {
+            if self.kept.load(Ordering::Relaxed) >= MOST_KEPT {
+                return self.texts.look(&path, room, |text| look(text.as_str()));
+            }
+            let text = self.texts.read(&path)?;
+            let text = text.as_str();
+            self.kept.fetch_add(text.len(), Ordering::Relaxed);
+            Ok(look(text))
+        });
+        let found = found.and_then(Result::ok);
+        found.or_else(|| self.read_file(path).map(|text| look(&text)))
     }
 
     /// Our text for a file. Nothing when the compiler shall read it by itself.
@@ -320,6 +367,24 @@ mod tests {
         files.prepare(Written::default(), false);
         assert_eq!(read(code), "export {};");
         assert!(files.emptied().is_empty());
+    }
+
+    #[test]
+    fn only_the_first_texts_stay() {
+        let project = Project::new(&[("a.ts", "old"), ("b.ts", "old")]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Files::new(&context, disk.folders());
+        let at = |path: &str| join(disk.root(), path);
+        let look = |path: &str| files.look(&at(path), &mut Vec::new(), str::to_owned);
+        assert_eq!(look("a.ts").as_deref(), Some("old"));
+        assert_eq!(files.kept.swap(MOST_KEPT, Ordering::Relaxed), 3);
+        assert_eq!(look("b.ts").as_deref(), Some("old"));
+        for path in ["a.ts", "b.ts"] {
+            project.write(path, "new");
+        }
+        let read = |path: &str| files.read_file(&at(path)).unwrap();
+        assert_eq!(["a.ts", "b.ts"].map(read), ["old", "new"]);
     }
 
     #[test]

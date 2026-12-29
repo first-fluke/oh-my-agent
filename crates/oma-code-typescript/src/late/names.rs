@@ -62,8 +62,7 @@ impl Late {
                     continue;
                 }
                 let resolver = &self.leads.resolver;
-                let led =
-                    resolver.resolve_package_directory(name, &package, ModuleKind::COMMON_JS, None);
+                let led = resolver.folder_of(name, &package, ModuleKind::COMMON_JS);
                 if let Some(led) = led.filter(|led| led.is_resolved())
                     && !led.original_path.is_empty()
                 {

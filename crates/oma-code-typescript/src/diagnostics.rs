@@ -1,7 +1,7 @@
 //! What is wrong in some files, by the config of their project.
 //!
 //! The compiler gets a config that extends the real one and names only the files of the question. It reads what
-//! they import by itself. What holds in the project without an import comes with them, see `reach.rs`. Nothing
+//! they import by itself. What holds in the project without an import comes with them, see `everyone.rs`. Nothing
 //! else in the project can change what is wrong in a file. In a large repository the first look takes only
 //! declaration files alongside the imports. When a missing declaration can explain an error, a pass over the
 //! other texts looks for scripts, declarations and imports of packages that make names available to everyone.
@@ -18,35 +18,35 @@
 //! which settings somebody looks at it, see `guess.rs`.
 
 mod demand;
+mod everyone;
 mod guess;
 mod projects;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use std::mem;
-use std::path::Path;
+use std::mem::{self, replace};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use oma_code_core::{
     Answer, Checked, Context, Diagnostic, Found, Language, Look, Next, Open, ProjectPath, Refusal,
-    Severity, SourceText, Why, Word,
+    Severity, SourceText, Why,
 };
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::Value;
 
 use crate::config::{Config, Configs, Options, Told};
 use crate::defaults;
 use crate::disk::{Disk, folder, inside, is_below, join, upward};
 use crate::engine::{Each, Failure};
-use crate::graph::{Part, has_code, has_only_declarations, is_script};
+use crate::graph::{Part, has_only_declarations, is_script};
 use crate::names::Texts;
 use crate::own::Own;
-use crate::program::{Checker, Compiler, Finding, Project};
-use crate::reach::Reach;
+use crate::program::{Compiler, Finding, Project};
+use crate::trail::{Tools, Trail};
 use crate::ways::Ways;
 
-use demand::Way;
+use everyone::Everyone;
 
 /// `File '/shop/cart.ts' is not under 'rootDir'`
 const NOT_UNDER_ROOT: u32 = 6059;
@@ -68,18 +68,26 @@ struct Large {
     /// So many files are in the repository. With fewer it costs less to read the project once than to risk asking the
     /// compiler twice.
     files: usize,
-    /// So many of them have code. With fewer all files of a project are loaded in the time that `demand.rs` needs for some.
+    /// When the question is about one file, a project with more files with code than this is large. With fewer the compiler has
+    /// loaded all of them as soon as those that `demand.rs` needs.
     code: usize,
-    /// More of them than this come next at some moment while the compiler loads the project, see
-    /// [`Most::ahead`](crate::engine::Most::ahead). A file that leads to a large part of the repository shows that soon.
-    ahead: usize,
+}
+
+impl Large {
+    /// The same when it is about so many files. Each needs other parts of a project, so a few of them need most of a small one.
+    fn code_for(self, asked: usize) -> usize {
+        self.code * asked.min(3)
+    }
 }
 
 const LARGE: Large = Large {
     files: 1_000,
-    code: 4_000,
-    ahead: 75,
+    code: 400,
 };
+
+/// So many files are remembered with what they import. Each needs about 500 bytes, and those of a question can lie in many projects,
+/// which all have the same files.
+const MOST_KNOWN: usize = 60_000;
 
 /// When no config above a file has it, so many others are asked at most.
 const MOST: usize = 4;
@@ -104,7 +112,8 @@ fn find(context: &Context, first: Look, next: &mut Next, large: Large) -> Answer
         configs: &configs,
         ways: &ways,
         large,
-        reaches: HashMap::default(),
+        known: HashMap::default(),
+        moves: 0,
         elsewhere: BTreeMap::new(),
         texts: BTreeMap::new(),
         files: Vec::new(),
@@ -147,8 +156,10 @@ struct Check<'q> {
     configs: &'q Configs<'q>,
     ways: &'q Ways<'q>,
     large: Large,
-    /// What holds for everyone in a project, by its config, and whether that is for files that the project has.
-    reaches: HashMap<(Rc<str>, bool), Reach<'q>>,
+    /// Who says what holds for everyone in a project, by its config, and whether that is for files that the project has.
+    known: HashMap<(Rc<str>, bool), Everyone<'q>>,
+    /// What [`Compiler::moves`] says since the last look has new texts.
+    moves: usize,
     /// The projects of the files that no config above them lists, see [`projects::having`].
     elsewhere: BTreeMap<ProjectPath, Vec<Rc<str>>>,
     /// These count in place of the texts on the disk. A file with none is not there.
@@ -170,7 +181,7 @@ impl<'q> Check<'q> {
                 None => compiler.hide(path),
             }
         }
-        self.texts.extend(texts);
+        self.told(compiler.moves(), texts);
         self.sources.clear();
         self.all = files.iter().map(|_| Checked::Analysed(vec![])).collect();
         for (number, path) in files.iter().enumerate() {
@@ -222,6 +233,19 @@ impl<'q> Check<'q> {
             mem::take(&mut self.all),
             mem::take(&mut self.open),
         ))
+    }
+
+    /// These texts count from now on. `moves`: do the imports of others still lead where they did?
+    fn told(&mut self, moves: usize, texts: BTreeMap<ProjectPath, Option<Arc<SourceText>>>) {
+        let changed: Vec<_> = texts.keys().map(|path| self.disk.full(path)).collect();
+        self.texts.extend(texts);
+        let is_same = replace(&mut self.moves, moves) == moves;
+        for everyone in self.known.values_mut() {
+            match is_same {
+                true => everyone.trail.forget(&changed),
+                false => everyone.start_again(),
+            }
+        }
     }
 
     /// By which settings the compiler looks at a file. What nobody can know about them is open.
@@ -363,7 +387,8 @@ impl<'q> Check<'q> {
         let paths = numbers.iter().map(|number| &self.files[*number]);
         let paths: Vec<_> = paths.collect();
         let key = config.clone().map(|config| (config, is_part));
-        let known = key.as_ref().and_then(|key| self.reaches.remove(key));
+        let known = key.as_ref().and_then(|key| self.known.remove(key));
+        let mut everyone = known.unwrap_or_default();
         let near = self.texts.iter().filter(|(_, text)| text.is_some());
         let near = near.map(|(file, _)| file);
         let near = near.filter(|file| self.configs.has(config.as_deref(), file));
@@ -412,16 +437,16 @@ impl<'q> Check<'q> {
         let ordinary = parts.iter().all(|(_, part)| !part.for_everyone);
         let first = config
             .as_deref()
-            .filter(|_| known.is_none() && is_part && ordinary && self.texts.is_empty())
+            .filter(|_| !everyone.is_all && is_part && ordinary && self.texts.is_empty())
             .and_then(|config| self.declarations(config, &paths));
-        let (mut answer, mut way) = (None, self.way(&paths));
+        let is_first = first.is_some();
+        let mut answer = None;
         if let Some(files) = first {
-            let (about, is_exact) = (about.clone(), way.can_change(false));
-            let mut reach = Reach::new(self.context, self.disk, self.ways, about, files, is_exact)?;
-            self.add(&mut project, &reach.added_to()?);
-            self.add(&mut project, reach.speaking());
-            let said = self.ask(compiler, &project, &paths, is_declared, &mut way)?;
-            answer = Some(said);
+            everyone.begin(files, false);
+            let files = everyone.files(self, compiler, &project, &parts)?;
+            self.add(&mut project, &files);
+            let trail = &mut everyone.trail;
+            answer = Some(self.ask(compiler, &project, &paths, is_declared, trail)?);
         }
         let needs_more =
             |one: &Finding| one.severity() == Severity::Error && holds(one) && can_change(one);
@@ -434,51 +459,47 @@ impl<'q> Check<'q> {
         let mut said = match answer {
             Some(said) if done => said,
             first => {
-                let mut reach = match known {
-                    Some(known) => known,
-                    None => {
-                        let has_answer = first.is_some();
-                        let is_exact = way.can_change(has_answer);
-                        self.reach(config.as_deref(), is_part, has_answer, is_exact)?
-                    }
-                };
-                for (full, part) in parts {
-                    reach.remember(&full, &part);
+                if !everyone.is_all {
+                    let files = self.can_speak(config.as_deref(), is_part, is_first)?;
+                    everyone.begin(files, true);
                 }
                 let count = |project: &Project| project.others.len() + project.outside.len();
                 let before = count(&project);
-                self.add(&mut project, &reach.added_to()?);
-                self.add(&mut project, reach.speaking());
+                let files = everyone.files(self, compiler, &project, &parts)?;
+                self.add(&mut project, &files);
+                let trail = &mut everyone.trail;
                 let mut said = match first.filter(|_| before == count(&project)) {
                     Some(said) => said,
-                    None => self.ask(compiler, &project, &paths, is_declared, &mut way)?,
+                    None => self.ask(compiler, &project, &paths, is_declared, trail)?,
                 };
-                let more = explaining(self.context, compiler, &said, &mut reach)?;
+                let more = everyone.explaining(self, compiler, &project, &said)?;
                 if !more.is_empty() {
                     self.add(&mut project, &more);
-                    said = self.ask(compiler, &project, &paths, is_declared, &mut way)?;
-                }
-                if let Some(key) = key {
-                    self.reaches.insert(key, reach);
+                    let trail = &mut everyone.trail;
+                    said = self.ask(compiler, &project, &paths, is_declared, trail)?;
                 }
                 said
             }
         };
         let is_out = |one: &Finding| OUT_OF_PLACE.contains(&one.code) && holds(one);
-        let is_any_out = match &way {
-            Way::AtOnce(_) => is_one_out || said.iter().flatten().flatten().any(is_out),
-            // The compiler has not gone where these files lead, so it says nothing about it.
-            Way::OnDemand(trail) => {
+        let is_any_out = match everyone.is_special() {
+            true => is_one_out || said.iter().flatten().flatten().any(is_out),
+            // The compiler says nothing about it when it has not gone where these files lead.
+            false => {
                 let mut leads = paths.iter().map(|path| self.disk.full(path));
-                leads.any(|file| trail.leads(&file).any(is_strange))
+                leads.any(|file| everyone.trail.leads(&file).any(is_strange))
             }
         };
         if is_any_out {
             // Only the whole project knows which import comes first.
             let whole = self.whole(&project);
+            let trail = &mut everyone.trail;
             let all =
-                self.out_of_place(compiler, &whole, &paths, is_declared, is_strange, &mut way)?;
+                self.out_of_place(compiler, &whole, &paths, is_declared, is_strange, trail)?;
             take_over(&mut said, all, is_out);
+        }
+        if let Some(key) = key {
+            keep_known(&mut self.known, key, everyone);
         }
         let said = numbers.iter().zip(paths).zip(said);
         let said = said.map(|((number, path), said)| {
@@ -554,8 +575,8 @@ impl<'q> Check<'q> {
             let mild = guess::mild(self.disk, guessed, about.as_deref(), has_runtime, &files);
             project.options.others = mild;
             project.config = config;
-            let mut way = self.way(&paths);
-            let said = self.ask(compiler, &project, &paths, false, &mut way)?;
+            let trail = &mut Trail::default();
+            let said = self.ask(compiler, &project, &paths, false, trail)?;
             for (number, said) in numbers.into_iter().zip(said) {
                 // When the compiler fails at it, nothing is sure.
                 let said = said.unwrap_or_default().into_iter();
@@ -576,34 +597,39 @@ impl<'q> Check<'q> {
         format!("no config has this file, and with the settings of {whose} this is an error")
     }
 
-    /// How the compiler begins with the project of these files.
-    fn way(&self, paths: &[&ProjectPath]) -> Way {
-        let Large { code, ahead, .. } = self.large;
-        let is_enough = |files: &mut dyn Iterator<Item = &str>| {
-            let files = files.filter(|path| has_code(path));
-            files.take(code).count() == code
-        };
-        let has_large_ones = match self.disk.listing(self.disk.root()) {
-            Some(files) => is_enough(&mut files.iter().map(ProjectPath::as_str)),
-            None => {
-                let paths: Vec<_> = paths.iter().copied().cloned().collect();
-                let index = self.context.index(&paths);
-                index.is_none_or(|index| is_enough(&mut index.paths()))
-            }
-        };
-        Way::AtOnce(Some(if has_large_ones { ahead } else { usize::MAX }))
+    /// All files that are named in a project, by their absolute paths.
+    fn roots(&self, project: &Project) -> Vec<String> {
+        let files = project.files.iter().chain(&project.others);
+        let files = files.map(|file| self.disk.full(file));
+        files.chain(project.outside.iter().cloned()).collect()
+    }
+
+    /// Those that the question is about.
+    fn asked(&self, project: &Project) -> HashSet<String> {
+        let files = project.files.iter();
+        files.map(|file| self.disk.full(file)).collect()
+    }
+
+    /// Lets somebody go through files with the options of a project, see [`Trail`]. `asked`: those that the question is about.
+    fn walk(
+        &self,
+        compiler: &mut Compiler,
+        project: &Project,
+        asked: &HashSet<String>,
+        go: impl FnOnce(&mut Tools) -> Result<bool, Refusal>,
+    ) -> Result<bool, Failure> {
+        compiler.walk(project, asked, &mut self.ways.parts().borrow_mut(), go)
     }
 
     /// The declarations in Git, plus new and generated declarations along the way to the files.
     /// For small projects reading everything costs less than checking twice.
-    fn declarations(&self, config: &str, paths: &[&ProjectPath]) -> Option<Vec<String>> {
+    fn declarations(&self, config: &str, paths: &[&ProjectPath]) -> Option<Vec<ProjectPath>> {
+        let contains = |file: &ProjectPath| self.configs.contains(config, &self.disk.full(file));
         if let Some(files) = self.disk.listing(self.disk.root()) {
             let declarations = files
                 .iter()
                 .filter(|path| has_only_declarations(path.as_str()));
-            let files_in_project = declarations
-                .map(|path| self.disk.full(path))
-                .filter(|path| self.configs.contains(config, path));
+            let files_in_project = declarations.filter(|path| contains(path)).cloned();
             return (files.len() >= self.large.files).then(|| files_in_project.collect());
         }
         if self.context.is_listed() {
@@ -637,22 +663,20 @@ impl<'q> Check<'q> {
                 folder = folder.folder();
             }
         }
-        let files = files.iter().map(|file| self.disk.full(file));
-        let belongs =
-            |file: &String| self.configs.contains(config, file) && self.disk.is_file(file);
-        Some(files.filter(belongs).collect())
+        let is_there = |file: &ProjectPath| self.disk.is_file(&self.disk.full(file));
+        files.retain(|file| contains(file) && is_there(file));
+        Some(files.into_iter().collect())
     }
 
-    /// What holds for everyone in the project with this config. For a file that is no part of it, others that are
-    /// none either count, too, when the same config is the nearest: a test knows what the setup of the tests
+    /// The files that can say what holds for everyone in the project with this config. For a file that is no part of it, others
+    /// that are none either count, too, when the same config is the nearest: a test knows what the setup of the tests
     /// brings. Without a config nobody knows what belongs together.
-    fn reach(
+    fn can_speak(
         &self,
         config: Option<&str>,
         is_part: bool,
         retry: bool,
-        is_exact: bool,
-    ) -> Result<Reach<'q>, Refusal> {
+    ) -> Result<Vec<ProjectPath>, Refusal> {
         let belongs = |file: &ProjectPath| match config {
             Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
             Some(config) if is_part => self.configs.contains(config, &self.disk.full(file)),
@@ -667,7 +691,7 @@ impl<'q> Check<'q> {
             .filter(|about| retry && !self.context.is_listed() && about.lists_only_below_home())
             .and_then(|about| self.disk.inside(about.home()))
             .filter(|home| !home.is_root());
-        let files = match home {
+        Ok(match home {
             Some(home) => {
                 let (mut files, _) = crate::parts(self.context.project_files_in(&home)?);
                 files.retain(belongs);
@@ -680,9 +704,9 @@ impl<'q> Check<'q> {
                 .filter(|file| belongs(file))
                 .cloned()
                 .collect(),
-        };
-        Reach::scan(self.context, self.disk, self.ways, about, files, is_exact)
+        })
     }
+
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {
         for file in files {
@@ -728,6 +752,22 @@ impl<'q> Check<'q> {
             ..project.clone()
         }
     }
+}
+
+/// The next look can ask about the same project.
+fn keep_known<'q>(
+    known: &mut HashMap<(Rc<str>, bool), Everyone<'q>>,
+    key: (Rc<str>, bool),
+    everyone: Everyone<'q>,
+) {
+    let mut count = everyone.trail.count();
+    for other in known.values_mut() {
+        match count + other.trail.count() {
+            more if more > MOST_KNOWN => other.start_again(),
+            more => count = more,
+        }
+    }
+    known.insert(key, everyone);
 }
 
 /// Report the outermost package that asks for dependencies inside the project. A manifest
@@ -854,35 +894,6 @@ fn by_place(one: &Diagnostic, other: &Diagnostic) -> Ordering {
     let texts = |one: &Diagnostic| (one.code.clone(), one.message.clone());
     let by_text = || texts(one).cmp(&texts(other));
     key(one).cmp(&key(other)).then_with(by_text)
-}
-
-/// The files that are not loaded and declare for everyone something with a name that is missing.
-fn explaining(
-    context: &Context,
-    compiler: &Compiler,
-    said: &Each<Vec<Finding>>,
-    reach: &mut Reach,
-) -> Result<Vec<String>, Refusal> {
-    let said = said.iter().flatten().flatten();
-    let missing = said.flat_map(|one| one.message.missing());
-    let missing: BTreeSet<_> = missing.collect();
-    if missing.is_empty() {
-        return Ok(Vec::new());
-    }
-    let known = reach.speaking().len();
-    reach.finish()?;
-    let words = missing
-        .iter()
-        .map(|name| Word::new(name, Language::TypeScript));
-    let words: Vec<_> = words.collect();
-    let has_one = |file: &&String| {
-        let text = context.read_outside(Path::new(file.as_str()));
-        text.is_ok_and(|text| words.iter().any(|word| word.is_in(text.as_str())))
-    };
-    let checker = Checker::new(compiler, &compiler.programs()[0]);
-    let files = reach.speaking()[known..].iter().filter(has_one);
-    let files = files.filter(|file| !checker.knows(file));
-    Ok(files.cloned().collect())
 }
 
 /// What it says, without what nobody can know here.

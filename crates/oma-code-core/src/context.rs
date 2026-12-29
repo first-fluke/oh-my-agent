@@ -90,6 +90,8 @@ pub struct Context {
     programs: Arc<Programs>,
     later: Later,
     listed: Arc<OnceLock<Result<Listed, Refusal>>>,
+    /// The list of a part of the project, when nobody has needed all of it before.
+    part: Arc<OnceLock<Listed>>,
     ignored: OnceLock<Result<Vec<ProjectPath>, Refusal>>,
     index: OnceLock<Option<Arc<Index>>>,
     texts: Arc<Texts>,
@@ -179,6 +181,7 @@ pub struct Reader {
     root: Root,
     texts: Arc<Texts>,
     listed: Arc<OnceLock<Result<Listed, Refusal>>>,
+    part: Arc<OnceLock<Listed>>,
 }
 
 impl Reader {
@@ -190,10 +193,46 @@ impl Reader {
         self.texts.read(&self.root, path)
     }
 
-    /// The names directly in a folder and which of them are folders. Only available after the project was listed,
-    /// and only when the walk can account for every entry. For a link or an omitted file the caller must ask the disk.
+    /// Somebody is going to look into so many files.
+    pub fn expect(&self, files: usize) {
+        self.texts.expect(files);
+    }
+
+    /// What `look` finds in a text that nobody needs afterwards. In `room` is memory for it, and for the next one.
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read.
+    pub fn look<T>(
+        &self,
+        path: &ProjectPath,
+        room: &mut Vec<u8>,
+        look: impl FnOnce(&SourceText) -> T,
+    ) -> Result<T, Unread> {
+        if let Some(text) = self.texts.known(path) {
+            return text.map(|text| look(&text));
+        }
+        let bytes = self.texts.bytes(&self.root, path, std::mem::take(room))?;
+        let text = SourceText::from_bytes(bytes);
+        let found = look(&text);
+        give_back(text, room);
+        Ok(found)
+    }
+
+    /// The names directly in a folder and which of them are folders. Only available after the project was listed, or the part
+    /// with this folder, and only when the walk can account for every entry. For a link or an omitted file the caller must ask
+    /// the disk.
     pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
-        self.listed.get()?.as_ref().ok()?.names_in(folder)
+        let whole = self.listed.get().and_then(|listed| listed.as_ref().ok());
+        let mut lists = whole.into_iter().chain(self.part.get());
+        lists.find_map(|listed| listed.names_in(folder))
+    }
+}
+
+/// Leaves the memory of a text for the next one. Not that of an unusually large file: every thread would have one at the end.
+fn give_back(text: SourceText, room: &mut Vec<u8>) {
+    let bytes = text.into_bytes();
+    if bytes.capacity() <= 64 * 1024 {
+        *room = bytes;
     }
 }
 
@@ -231,6 +270,7 @@ impl Context {
             programs: Arc::default(),
             later: Later::default(),
             listed: Arc::default(),
+            part: Arc::default(),
             ignored: OnceLock::new(),
             index: OnceLock::new(),
             texts: Arc::new(Texts {
@@ -349,6 +389,7 @@ impl Context {
             root: self.root.clone(),
             texts: self.texts.clone(),
             listed: self.listed.clone(),
+            part: self.part.clone(),
         }
     }
 
@@ -546,10 +587,13 @@ impl Context {
                 files
             }));
         }
-        let mut listed = self.list(std::slice::from_ref(folder), false)?;
-        let ignored = files::ignored(self, &listed)?;
-        files::add(&mut listed.files, ignored);
-        Ok(Found::new(listed.files, listed.open))
+        let listed = self.list(std::slice::from_ref(folder), false)?;
+        let mut files = listed.files.clone();
+        files::add(&mut files, files::ignored(self, &listed)?);
+        let found = Found::new(files, listed.open.clone());
+        // Hardly any question has two of these.
+        let _ = self.part.set(listed);
+        Ok(found)
     }
 
     /// See [`files::list`].
@@ -679,11 +723,7 @@ impl Context {
         let mut text = SourceText::from_bytes(bytes);
         let found = look(path, &text);
         if !found.as_ref().is_some_and(keeps) {
-            // Do not hold on to an unusually large file for the rest of the pass. Every thread would have one at the end.
-            let bytes = text.into_bytes();
-            if bytes.capacity() <= 64 * 1024 {
-                *room = bytes;
-            }
+            give_back(text, room);
             // A concurrent read may already have saved another version of this file.
             if found.is_some()
                 && let Some(first) = self.texts.known(path)
@@ -1134,6 +1174,26 @@ mod tests {
         assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "one, two");
         project.write("c.md", "four");
         assert_eq!(context.read(&path("c.md")).unwrap().as_str(), "four");
+    }
+
+    #[test]
+    fn a_text_that_nobody_needs_afterwards() {
+        let project = Project::new(&[("a.ts", "one"), ("b.ts", "more than one")]);
+        let context = project.context();
+        let (reader, mut room) = (context.reader(), Vec::new());
+        let mut look = |file| {
+            let text = reader.look(&path(file), &mut room, |text| text.as_str().to_owned());
+            text.map_err(|unread| unread.reason)
+        };
+        assert_eq!(look("b.ts").unwrap(), "more than one");
+        // Each text is whole, whatever the memory held before.
+        assert_eq!(look("a.ts").unwrap(), "one");
+        assert_eq!(look("gone.ts"), Err(Reason::NoSuchFile));
+        assert!(context.texts.known(&path("a.ts")).is_none());
+        // One that somebody has read stays as it was.
+        context.read(&path("a.ts")).unwrap();
+        project.write("a.ts", "new");
+        assert_eq!(look("a.ts").unwrap(), "one");
     }
 
     #[test]

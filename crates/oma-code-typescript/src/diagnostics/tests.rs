@@ -18,14 +18,7 @@ fn answer(context: &Context, texts: &[(&str, Option<&str>)]) -> (Vec<Checked>, V
     let ask = |large| parts(looks(texts, |first, next| find(context, first, next, large)).unwrap());
     let found = ask(LARGE);
     // In a large project most files come only when the compiler needs them, and it has to say the same.
-    assert_eq!(
-        ask(Large {
-            files: 0,
-            code: 0,
-            ahead: 0
-        }),
-        found
-    );
+    assert_eq!(ask(Large { files: 0, code: 0 }), found);
     found
 }
 
@@ -140,6 +133,39 @@ fn earlier_texts_belong_together() {
     assert_eq!(open, [""; 0]);
 }
 
+/// The lines with an error in `user.ts`: with the texts on the disk, and then after each of these changes. A file without a text is not
+/// there.
+fn lines(project: &Folder, changes: &[&[(&str, Option<&str>)]]) -> Vec<Vec<u32>> {
+    let path = |path: &str| ProjectPath::new(path).unwrap();
+    let text = |text: &str| Arc::new(SourceText::new(text));
+    let look = |texts: &[(&str, Option<&str>)]| Look {
+        files: vec![path("user.ts")],
+        texts: texts
+            .iter()
+            .map(|(file, now)| (path(file), now.map(text)))
+            .collect(),
+        is_compared: true,
+    };
+    let ask = |large| {
+        let (mut changes, mut said) = (changes.iter(), Vec::new());
+        let mut next = |found: Found<Vec<Checked>>| {
+            let (checked, open) = parts(found);
+            assert_eq!(open, []);
+            let [Checked::Analysed(found)] = checked.as_slice() else {
+                panic!("{checked:?}");
+            };
+            let lines = found.iter().map(|found| found.span.from.line());
+            said.push(lines.collect());
+            Ok(changes.next().map(|texts| look(texts)))
+        };
+        assert!(find(&project.context(), look(&[]), &mut next, large).is_ok());
+        said
+    };
+    let said = ask(LARGE);
+    assert_eq!(ask(Large { files: 0, code: 0 }), said);
+    said
+}
+
 /// Of the two modules, `cart.ts` is new and `price.ts` is gone. The one with the same name in a folder counts in its place.
 #[test]
 fn files_that_were_not_there() {
@@ -153,39 +179,60 @@ fn files_that_were_not_there() {
         ("price/index.ts", "export const price = '';\n"),
         ("user.ts", user),
     ]);
-    let context = project.context();
-    let path = |path: &str| ProjectPath::new(path).unwrap();
-    let text = |text: &str| Some(Arc::new(SourceText::new(text)));
     let now = [
-        ("cart.ts", text("export const total = 1;\n")),
+        ("cart.ts", Some("export const total = 1;\n")),
         ("price.ts", None),
     ];
     let before = [
         ("cart.ts", None),
-        ("price.ts", text("export const price = 1;\n")),
+        ("price.ts", Some("export const price = 1;\n")),
     ];
-    let mut looks = vec![now, before];
-    let look = |texts: Vec<_>| Look {
-        files: vec![path("user.ts")],
-        texts: texts
-            .into_iter()
-            .map(|(file, text)| (path(file), text))
-            .collect(),
-        is_compared: true,
-    };
-    let mut said = Vec::new();
-    let end = diagnostics(&context, look(vec![]), &mut |found| {
-        let (checked, open) = parts(found);
-        assert_eq!(open, []);
-        let [Checked::Analysed(found)] = checked.as_slice() else {
-            panic!("{checked:?}");
-        };
-        let lines = found.iter().map(|found| found.span.from.line());
-        said.push(lines.collect::<Vec<_>>());
-        Ok(looks.pop().map(|texts| look(texts.into())))
-    });
-    assert!(end.is_ok());
+    let said = lines(&project, &[&before, &now]);
     assert_eq!(said, [[3], [4], [3]]);
+}
+
+/// Both say where imports lead, so another file can have an error without any change of its own. Nobody asks where `more.ts` leads, but
+/// `total` comes from there. With a depth in today's config nobody knows the way of the compiler, but with the earlier ones somebody does.
+#[test]
+fn a_package_and_a_config_with_another_text() {
+    let user = "import { kit } from 'near';\nexport const near: string = kit;\nexport const sum = total;\n";
+    let old_kit = "export declare const kit: string;\ndeclare global { const total: 1 }\n";
+    let package = |kit: &str| json!({ "types": format!("{kit}.d.ts") }).to_string();
+    let config = |kit: &str, depth: u32| {
+        let options = json!({
+            "module": "esnext",
+            "moduleResolution": "bundler",
+            "maxNodeModuleJsDepth": depth,
+            "paths": { "near": [format!("./kit/{kit}.d.ts")] },
+        });
+        json!({ "compilerOptions": options, "files": ["user.ts", "more.ts"] }).to_string()
+    };
+    let [new_package, old_package] = ["new", "old"].map(package);
+    let [new_config, old_config] = ["new", "old"].map(|kit| config(kit, 0));
+    for depth in [0, 1] {
+        let today = config("new", depth);
+        let project = Folder::new(&[
+            ("tsconfig.json", &today),
+            ("kit/package.json", &new_package),
+            ("kit/new.d.ts", "export declare const kit: number;\n"),
+            ("kit/old.d.ts", old_kit),
+            ("more.ts", "import './kit';\n"),
+            ("user.ts", user),
+        ]);
+        let looks: [&[_]; 3] = [
+            &[
+                ("kit/package.json", Some(old_package.as_str())),
+                ("tsconfig.json", Some(new_config.as_str())),
+            ],
+            &[
+                ("kit/package.json", Some(new_package.as_str())),
+                ("tsconfig.json", Some(old_config.as_str())),
+            ],
+            &[("tsconfig.json", Some(today.as_str()))],
+        ];
+        let expected = [vec![2, 3], vec![2], vec![], vec![2, 3]];
+        assert_eq!(lines(&project, &looks), expected, "{depth}");
+    }
 }
 
 /// Only another file imports the module, and nothing on the disk adds anything to it.
@@ -211,6 +258,44 @@ fn what_a_new_text_adds_to_a_module() {
     ];
     let (said, open) = say(&project, &texts);
     assert_eq!(said, ["2 2345", "", "", "3 2345", ""]);
+    assert_eq!(open, [""; 0]);
+}
+
+/// In the whole project only one package leads to the other, and nobody looks there before somebody adds something to it. When the
+/// compiler does not have the module, it says that nobody can find it.
+#[test]
+fn what_a_module_adds_deep_in_a_package() {
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"include": ["src"]}"#),
+        ("node_modules/kit/index.d.ts", "export * from 'inner';\n"),
+        ("node_modules/inner/index.d.ts", "export interface Box {}\n"),
+        (
+            "src/a.ts",
+            "export {};\ndeclare module 'inner' { interface Box { size: Gone } }\n",
+        ),
+        ("src/b.ts", "import 'kit';\n"),
+    ]);
+    assert_eq!(say(&project, &[("src/a.ts", None)]).0, ["2 2304"]);
+}
+
+/// On the disk `a.ts` imports the script with `total`. With a slash at the end it would be a folder.
+#[test]
+fn a_script_that_a_new_text_does_not_import() {
+    let user = "import './names';\nexport const a = total;\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"files": ["a.ts"]}"#),
+        ("names.ts", "declare var total: number;\n"),
+        ("a.ts", user),
+    ]);
+    let slash = user.replace("./names", "./names/");
+    let texts = [
+        ("a.ts", None),
+        ("a.ts", Some("export const a = total;\n")),
+        ("a.ts", Some(&slash)),
+        ("a.ts", Some(user)),
+    ];
+    let (said, open) = say(&project, &texts);
+    assert_eq!(said, ["", "1 2304", "1 2882, 2 2304", ""]);
     assert_eq!(open, [""; 0]);
 }
 
@@ -391,16 +476,27 @@ fn files_that_no_config_contains() {
             "const { join } = require('path');\nconst x = 1;\n",
         ),
         ("scripts/two.js", "const x = 2;\n"),
+        // Only a script knows what another one brings from elsewhere.
+        ("other/tsconfig.json", "{}"),
+        ("other/names.js", "var basket = 1;\n"),
+        ("scripts/setup.js", "import '../other/names.js';\n"),
+        ("scripts/first.ts", "export const a = basket;\n"),
+        (
+            "scripts/then.js",
+            "// @ts-check\nexport const b = basket;\n",
+        ),
         ("src/a.ts", "expect(shop);\n"),
     ]);
     let asked = [
         "test/one.ts",
         "scripts/one.js",
         "scripts/two.js",
+        "scripts/first.ts",
+        "scripts/then.js",
         "src/a.ts",
     ];
     let (said, open) = say(&project, &asked.map(|file| (file, None)));
-    assert_eq!(said, ["3 7006?", "", "", "1 2304"]);
+    assert_eq!(said, ["3 7006?", "", "", "1 2304?", "", "1 2304"]);
     assert_eq!(open, [""; 0]);
 
     let project = Folder::new(&[
@@ -1138,20 +1234,23 @@ fn a_project_that_grows_from_look_to_look() {
     ]);
     oma_code_core::testing::git(&project, "", "init -q");
     oma_code_core::testing::git(&project, "", "add .");
-    for ahead in [0, 1, 2] {
-        let large = Large {
-            files: 0,
-            code: 0,
-            ahead,
-        };
+    for code in [0, 1, 2, 3] {
+        let large = Large { files: 0, code };
         let ask = |first, next: &mut Next| find(&project.context(), first, next, large);
         let (checked, open) = parts(looks(&[("a.ts", None)], ask).unwrap());
         let [Checked::Analysed(found)] = &checked[..] else {
             panic!("{checked:?}");
         };
         let codes: Vec<_> = found.iter().flat_map(|one| one.code.as_deref()).collect();
-        assert_eq!((codes, open.len()), (vec!["2322"], 0), "{ahead}");
+        assert_eq!((codes, open.len()), (vec!["2322"], 0), "{code}");
     }
+}
+
+/// So it is loaded at once up to a larger size.
+#[test]
+fn several_files_need_more_of_a_project() {
+    let limits = [1, 2, 3, 40].map(|asked| LARGE.code_for(asked));
+    assert_eq!(limits, [400, 800, 1_200, 1_200]);
 }
 
 /// The checker asks by its path for each module that this one passes on.

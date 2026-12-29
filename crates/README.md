@@ -175,21 +175,26 @@ configs.
 
 What is wrong in a file can depend on any other one in its project. Each can declare something for everyone, and where two
 declare the same, the one counts that the compiler has read first. But a large project has thousands of files, and one question
-needs the types of a few of them. Nobody knows how large a project is before it is loaded. So the compiler begins with all of
-it, and gives up when it knows of more than 75 files with code that it has not read yet. A file that leads to a large part of
-a repository shows that within 30 ms, and what was parsed until then is used once more. Files that only declare something do
-not count, because the compiler has soon read them. Of all files to which a single one leads, 10 count at most: a generated
-module can pass on thousands of small ones that lead nowhere else. In a repository with fewer than 4,000 files of code it
-takes no longer to load all of a project than to choose a part of it. So there everything is loaded, up to about 40 MB of
-text.
+needs the types of a few of them. So `oma-code` first goes through the files itself, on the way of the compiler
+(`oma-code-typescript/src/trail.rs`). The text of a file says what it imports, and the resolver of the compiler says where that
+leads. Only a file whose text leaves a doubt is parsed for it, and nobody keeps the tree: one with a call like
+`import("./cart")`, with code in front of an import, or with an import that somebody has not finished. The compiler asks the
+same resolver afterwards, which remembers what it has found (`lookups.rs`), and the library is parsed in the meantime. A
+question can look at a project several times, with the texts from before an edit and with those of now. The walk and the resolver
+stay for that, except for files with another text. Both begin again when an import can lead elsewhere (`Files::moves`): when a
+file comes or goes, or when a `package.json` or a config has another text.
 
-In a large project `oma-code` first goes through all files itself, on the way of the compiler (`oma-code-typescript/src/trail.rs`).
-The text of a file says what it imports, and the resolver of the compiler says where that leads. Only a file whose text leaves
-a doubt is parsed for it, and nobody keeps the tree: one with a call like `import("./cart")`, with code in front of an import, or
-with an import that somebody has not finished. Then the compiler begins with the files of the question, the declaration files
-nearest behind their imports, and all that declare something for everyone. Its checker gets each other file when it asks for
-it, and the compiler begins again with all that came, until no other one comes. So it says the same as about the whole project.
-A project with `references` is always loaded as a whole, because there the compiler finds files in other ways.
+The same walk says who declares something for everyone, and how large the project is. When it has at most 400 files with code
+in the repository, all of it is loaded at once, up to about 40 MB of text, because that takes no longer than to choose a part of
+it. For a question about two of its files that goes up to 800, and for more of them to 1,200, because each file needs other parts.
+Files that only declare something do not count, because the compiler has soon read them. Of all files to which a single one leads,
+10 count at most: a generated module can pass on thousands of small ones that lead nowhere else.
+
+In a larger project the compiler begins with the files of the question, the declaration files nearest behind their imports,
+and all that declare something for everyone. Its checker gets each other file when it asks for it. Only what a module with more
+than 32 imports passes on by `export * from "./cart"` is parsed ahead, by several threads, because whoever looks for one name
+there needs all of it. The compiler begins again with all that came, until no other one comes. So it says the same as about the
+whole project. A project with `references` is always loaded as a whole, because there the compiler finds files in other ways.
 
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and
