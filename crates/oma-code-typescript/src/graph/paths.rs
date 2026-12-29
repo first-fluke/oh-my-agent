@@ -106,10 +106,11 @@ impl Paths {
         self.all.iter().map(|(written, files)| (&**written, files))
     }
 
-    /// Those without a dot in front.
-    pub fn free(&self) -> impl Iterator<Item = (&str, &Importers)> {
-        self.all().filter_map(|(written, files)| match written {
-            Written::Other(spec) => Some((spec.as_str(), files)),
+    /// Those without a dot in front, each with its number.
+    pub fn free(&self) -> impl Iterator<Item = (usize, &str, &Importers)> {
+        let all = self.all().enumerate();
+        all.filter_map(|(number, (written, files))| match written {
+            Written::Other(spec) => Some((number, spec.as_str(), files)),
             _ => None,
         })
     }

@@ -1046,7 +1046,7 @@ impl<'q> Search<'q> {
             if let Some(ambient) = ambient {
                 others.extend(ambient.files.iter().cloned());
                 // Those that hold for everyone, although none of these files imports them.
-                packages = packages::speaking(self.disk, configs, graph, config.as_deref());
+                packages = packages::speaking(graph, config.as_deref());
             }
             if let Some(Turn { rivals, .. }) = turn {
                 for file in &files {

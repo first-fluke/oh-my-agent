@@ -17,12 +17,12 @@ use crate::doubt::MOVED;
 use crate::engine::Failure;
 use crate::judge::{Judge, Places, Verdict, members};
 use crate::names::Names;
+use crate::pinned;
 use crate::program::{Checker, Compiler, Handle, Level, Project};
 use crate::references::{Around, Asked, Known, Search};
 use crate::subject::Subject;
 use crate::walk::{Behind, Lack, Walk};
 use crate::ways::Followed;
-use crate::{packages, pinned};
 
 /// When more files than these have the name, or the way is longer, the whole project costs less.
 const MOST_FILES: usize = 200;
@@ -555,7 +555,7 @@ impl<'q> Narrow<'_, 'q> {
         } = part;
         let packages = packages.get_or_insert_with(|| {
             let config = project.config.as_deref();
-            let found = packages::imported(self.search.disk, configs, graph, config).into_iter();
+            let found = graph.speaking(config).into_iter();
             let files = found.filter_map(|(path, file)| ways.module(&self.search.full(file), path));
             let mut files: BTreeSet<_> = files.collect();
             if let Some(config) = config {

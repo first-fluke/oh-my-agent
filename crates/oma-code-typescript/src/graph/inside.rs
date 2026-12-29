@@ -15,23 +15,29 @@ use std::rc::Rc;
 use oma_code_core::{ProjectPath, Refusal};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{Graph, Sort, Written, can_have_tags, is_mixed, is_script};
+use super::{Graph, Sort, Written, is_mixed, is_script};
 use crate::config::Config;
 use crate::disk::join;
 use crate::own::without_file_ending;
+use crate::packages::large;
 use crate::program::{Came, Project};
 use crate::statements::{Reader, Statements, Token};
 use crate::ways::Followed;
 
 mod census;
+mod foreign;
 mod listing;
+mod order;
 mod resolver;
 mod rivals;
 mod runs;
 
 pub use census::Census;
 use census::FEW;
+pub use foreign::{Abroad, Foreign};
 pub use listing::Listing;
+use order::Order;
+pub use order::Orders;
 pub use resolver::Shared;
 use resolver::{Import, Resolver};
 pub use rivals::{Rivals, can_count};
@@ -40,90 +46,6 @@ pub use runs::Runs;
 /// A project by its config, and by whether only its own files count.
 type Home = (Option<String>, bool);
 pub type Projects<T> = RefCell<HashMap<Home, T>>;
-
-/// So many files are kept in the orders of all projects together. In a large repository the orders of all projects would
-/// take more memory than a question has, and it costs little to make one again.
-const MOST_STOPS: usize = 1 << 20;
-
-/// How the compiler goes through the projects about which somebody has asked last.
-#[derive(Default)]
-pub struct Orders {
-    /// With each comes when that was, by the number of the question.
-    known: HashMap<Home, (Rc<Order>, u64)>,
-    asked: u64,
-    /// So many times somebody has gone through a project with only its own files.
-    alone: usize,
-}
-
-impl Orders {
-    fn get(&mut self, project: &Home) -> Option<Rc<Order>> {
-        self.asked += 1;
-        let (order, asked) = self.known.get_mut(project)?;
-        *asked = self.asked;
-        Some(order.clone())
-    }
-
-    fn add(&mut self, project: Home, order: Rc<Order>) {
-        let most = (MOST_STOPS / order.stops.len().max(1)).max(2);
-        while self.known.len() >= most {
-            let oldest = self.known.iter().min_by_key(|(_, (_, asked))| *asked);
-            let Some(oldest) = oldest.map(|(project, _)| project.clone()) else {
-                break;
-            };
-            self.known.remove(&oldest);
-        }
-        self.alone += usize::from(project.1);
-        self.known.insert(project, (order, self.asked));
-    }
-
-    /// Is this one more than somebody should go through alone?
-    fn is_enough_without(&self, project: &Home) -> bool {
-        self.alone >= FEW && !self.known.contains_key(project)
-    }
-}
-
-/// How the compiler goes through the files of a project. It comes to a file, goes on to all that this one imports,
-/// and takes the file itself only then. Where it has been already, it does not go again.
-#[derive(Debug, Default)]
-pub struct Order {
-    /// By the numbers of the files.
-    stops: Vec<Stop>,
-    /// So many files it has come to, and so many it has taken.
-    met: u32,
-    taken: u32,
-    /// So many of the first ones are certain. The others are there because nobody can say what an import means. Nothing
-    /// when there are none of these.
-    certain: Option<u32>,
-    /// The files whose imports it follows by other configs than that of the project, by these.
-    guests: BTreeMap<Rc<str>, BTreeSet<usize>>,
-    /// The import that it adds to files with tags.
-    runtime: Option<String>,
-}
-
-/// One file on this way.
-#[derive(Debug, Clone, Default)]
-struct Stop {
-    /// So many files it has come to before this one. Nothing for a file that the project does not have.
-    met: Option<u32>,
-    /// So many files it has taken before this one.
-    taken: Option<u32>,
-    /// The file from which it comes to this one, or nothing when it begins here.
-    from: Option<usize>,
-    /// Where the imports in it lead.
-    next: Vec<usize>,
-}
-
-/// An import path of a file that leads out of the repository.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Foreign<'g> {
-    pub file: &'g ProjectPath,
-    /// Without the ending of a file.
-    pub path: &'g str,
-    /// It is the name in `/// <reference types="node" />`.
-    pub is_types: bool,
-    /// It only looks like an import, see [`Graph::is_import`].
-    is_unsure: bool,
-}
 
 /// Some of the files asked about, and where to begin to read them.
 pub struct Group {
@@ -145,74 +67,6 @@ fn balance<T>(files: &mut [T], size: usize, extra: impl Fn(&T) -> bool) {
         if (first + fourth).abs_diff(third + second) < (first + second).abs_diff(third + fourth) {
             b.swap_with_slice(d);
         }
-    }
-}
-
-impl Order {
-    /// Who reaches any of these files, through any number of imports, including cycles?
-    fn leading(&self, files: &[usize]) -> Vec<bool> {
-        let mut before = vec![Vec::new(); self.stops.len()];
-        for (file, stop) in self.stops.iter().enumerate() {
-            for next in &stop.next {
-                before[*next].push(file);
-            }
-        }
-        let mut leads = vec![false; self.stops.len()];
-        let mut queue = files.to_vec();
-        while let Some(file) = queue.pop() {
-            if !std::mem::replace(&mut leads[file], true) {
-                queue.extend(&before[file]);
-            }
-        }
-        leads
-    }
-
-    fn has(&self, file: usize) -> bool {
-        self.stops[file].met.is_some()
-    }
-
-    fn surely_has(&self, file: usize) -> bool {
-        let is_certain = |met| self.certain.is_none_or(|certain| met < certain);
-        self.stops[file].met.is_some_and(is_certain)
-    }
-
-    fn meet(&mut self, file: usize, from: Option<usize>) {
-        let stop = &mut self.stops[file];
-        (stop.met, stop.from) = (Some(self.met), from);
-        self.met += 1;
-    }
-
-    fn take(&mut self, file: usize) {
-        self.stops[file].taken = Some(self.taken);
-        self.taken += 1;
-    }
-
-    /// Does the compiler come to a file when it begins with these?
-    fn behind(&self, files: &[usize]) -> Vec<bool> {
-        let mut is_needed = vec![false; self.stops.len()];
-        let mut queue = files.to_vec();
-        while let Some(file) = queue.pop() {
-            if !std::mem::replace(&mut is_needed[file], true) {
-                queue.extend(&self.stops[file].next);
-            }
-        }
-        is_needed
-    }
-
-    /// Where the compiler has to begin to read these files, and all that they import, in the same order as in the
-    /// whole project.
-    ///
-    /// To some of them it comes there from a file that is not needed here. So it has to begin with each of these, at
-    /// its turn. From there on it goes the same way, because whatever it leaves out here is imported by nothing that is
-    /// needed.
-    fn starts(&self, files: &[usize]) -> Vec<usize> {
-        let is_needed = self.behind(files);
-        let comes_from = |file: &usize| self.stops[*file].from.is_some_and(|from| is_needed[from]);
-        let all = (0..is_needed.len()).filter(|file| is_needed[*file]);
-        let mut starts: Vec<_> = all.filter(|file| !comes_from(file)).collect();
-        starts.extend(files.iter().filter(|file| comes_from(file)));
-        starts.sort_by_key(|file| self.stops[*file].met);
-        starts
     }
 }
 
@@ -302,7 +156,11 @@ impl Graph<'_> {
     fn having(&self, config: Option<&str>, is_part: bool) -> Result<Having, Refusal> {
         if let Some(config) = config.filter(|_| is_part) {
             let project = (Some(config.to_owned()), true);
-            if self.orders.borrow().is_enough_without(&project) {
+            let orders = self.orders.borrow();
+            // One more is too many to go through each alone.
+            let is_enough = orders.alone >= FEW && !orders.has(&project);
+            drop(orders);
+            if is_enough {
                 self.take_census()?;
             }
             if let Some(census) = &*self.census.borrow()
@@ -370,7 +228,7 @@ impl Graph<'_> {
     #[cfg(test)]
     pub fn read_by(&self, config: Option<&str>) -> Result<Vec<ProjectPath>, Refusal> {
         let order = self.order(config, true)?;
-        let taken = |file: &usize| order.stops[*file].taken;
+        let taken = |file: &usize| order.taken(*file);
         let mut files: Vec<_> = (0..self.files.len()).collect();
         files.retain(|file| taken(file).is_some());
         files.sort_by_key(taken);
@@ -417,7 +275,7 @@ impl Graph<'_> {
             if follows {
                 numbers = order.starts(&numbers);
             } else {
-                numbers.sort_by_key(|file| order.stops[*file].taken);
+                numbers.sort_by_key(|file| order.taken(*file));
             }
             for file in numbers.into_iter().map(|file| &self.files[file]) {
                 left.remove(file);
@@ -450,7 +308,7 @@ impl Graph<'_> {
         let place = |file: &ProjectPath| {
             let file = self.files.binary_search(file).ok()?;
             let mut orders = orders.iter().enumerate();
-            orders.find_map(|(number, order)| Some((number, order.stops[file].taken?)))
+            orders.find_map(|(number, order)| Some((number, order.taken(file)?)))
         };
         let known: Vec<_> = came.iter().map(|one| place(one.path.as_ref()?)).collect();
         let own = came.iter().zip(&known).filter(|(_, at)| at.is_some());
@@ -515,18 +373,12 @@ impl Graph<'_> {
             return Ok(Vec::new());
         }
         let importers = self.large.get_or_init(|| {
-            let big = |(spec, users): &(&str, Vec<&ProjectPath>)| {
-                users
-                    .first()
-                    .is_some_and(|from| crate::packages::large(self.disk, from, spec, memory_mb))
-            };
-            let files = self
-                .foreign_paths()
-                .filter(big)
-                .flat_map(|(_, users)| users);
-            files
-                .filter_map(|file| self.files.binary_search(file).ok())
-                .collect()
+            let big = self.foreign().filter_map(|(_, spec, users)| {
+                let users: Vec<_> = users.map(|(file, _)| file).collect();
+                let place = self.place(*users.first()?);
+                large(self.disk, &place, spec, memory_mb).then_some(users)
+            });
+            big.flatten().collect()
         });
         if importers.is_empty() {
             return Ok(Vec::new());
@@ -546,7 +398,7 @@ impl Graph<'_> {
         }
         // In the compiler's traversal, files with common imports tend to be neighbours. Restore the
         // starting points of that same traversal for each part.
-        let taken = |file: &&ProjectPath| order.stops[number(file)?].taken;
+        let taken = |file: &&ProjectPath| order.taken(number(file)?);
         heavy.sort_by_key(taken);
         rest.sort_by_key(taken);
         let group = |part: &[&ProjectPath], large| {
@@ -590,32 +442,6 @@ impl Graph<'_> {
         orders.collect()
     }
 
-    /// The import paths that lead out of the repository from the projects of these files. They come in the order in which
-    /// the compiler comes to the files with them.
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn foreign_in(&self, files: &BTreeSet<ProjectPath>) -> Result<Vec<Foreign<'_>>, Refusal> {
-        let mut all = Vec::new();
-        for order in self.orders_of(None, files)? {
-            all.extend(self.foreign_of(&order, |file| order.surely_has(file)));
-        }
-        Ok(all)
-    }
-
-    /// The same for those files only to which the compiler comes when it begins with what this project gives it.
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn foreign_behind(&self, project: &Project) -> Result<Vec<Foreign<'_>>, Refusal> {
-        let mut all = Vec::new();
-        for order in self.orders_of(project.elsewhere(), &project.files)? {
-            let is_needed = self.needed(&order, project);
-            all.extend(self.foreign_of(&order, |file| is_needed[file]));
-        }
-        Ok(all)
-    }
-
     /// How long the text of a file is.
     pub fn length(&self, file: &ProjectPath) -> usize {
         let number = self.files.binary_search(file);
@@ -630,64 +456,18 @@ impl Graph<'_> {
         let mut length = 0;
         for order in self.orders_of(project.elsewhere(), &project.files)? {
             let is_needed = self.needed(&order, project);
-            let files = self.lengths.iter().zip(is_needed);
-            length += files
-                .filter_map(|(length, is_needed)| is_needed.then_some(length))
-                .sum::<usize>();
+            let files = order.files().filter(|(stop, _)| is_needed[*stop]);
+            length += files.map(|(_, file)| self.lengths[file]).sum::<usize>();
         }
         Ok(length)
     }
 
-    /// To which files does the compiler come when it begins with what a project gives it?
+    /// Which stops of an order are needed for what a project gives to the compiler?
     fn needed(&self, order: &Order, project: &Project) -> Vec<bool> {
         let files = project.files.iter().chain(&project.others);
         let files = files.filter_map(|file| self.files.binary_search(file).ok());
         let files: Vec<_> = files.filter(|file| order.has(*file)).collect();
         order.behind(&files)
-    }
-
-    fn foreign_of(&self, order: &Order, is_read: impl Fn(usize) -> bool) -> Vec<Foreign<'_>> {
-        let is_read = |file: usize| is_read(file) && !is_mixed(&self.files[file]);
-        let mut found = Vec::new();
-        for (path, users) in self.foreign() {
-            for (number, sort) in users.filter(|(file, _)| is_read(*file)) {
-                let file = &self.files[number];
-                let is_added = order.runtime.as_deref() == Some(path) && can_have_tags(file);
-                let foreign = Foreign {
-                    file,
-                    path,
-                    is_types: false,
-                    is_unsure: sort < Sort::Import && !is_added,
-                };
-                found.push((order.stops[number].met, foreign));
-            }
-        }
-        for (number, imports) in self.imports.iter().enumerate() {
-            let names = imports
-                .iter()
-                .filter_map(|(at, _)| match &**self.paths.at(*at) {
-                    Written::Types(name) => Some(name),
-                    _ => None,
-                });
-            for path in names.filter(|_| is_read(number)) {
-                let foreign = Foreign {
-                    file: &self.files[number],
-                    path,
-                    is_types: true,
-                    is_unsure: false,
-                };
-                found.push((order.stops[number].met, foreign));
-            }
-        }
-        found.sort_by_key(|(met, _)| *met);
-        found.into_iter().map(|(_, foreign)| foreign).collect()
-    }
-
-    /// Does the compiler find this import in its file, too?
-    pub fn is_import(&self, foreign: &Foreign) -> bool {
-        let written = || Written::Other(foreign.path.to_owned());
-        let number = self.files.binary_search(foreign.file);
-        !foreign.is_unsure || number.is_ok_and(|number| self.read(number).contains(&written()))
     }
 
     /// The files whose imports the compiler has to follow by other configs when it has the whole projects of these
@@ -835,7 +615,7 @@ impl Graph<'_> {
         let config = elsewhere.cloned().or_else(|| self.configs.of(at));
         let is_part = self.has(config.as_deref(), true, at)?;
         let order = self.order(config.as_deref(), is_part)?;
-        let taken = |file: &&ProjectPath| order.stops[self.files.binary_search(file).ok()?].taken;
+        let taken = |file: &&ProjectPath| order.taken(self.files.binary_search(file).ok()?);
         let taken: Option<Vec<_>> = files.iter().map(taken).collect();
         Ok(taken.is_some_and(|taken| taken.is_sorted()))
     }
@@ -1066,6 +846,8 @@ struct Follower<'f, 'q> {
     resolver: Resolver<'f, 'q>,
     /// Where imports lead by other configs, for the files about which these decide.
     others: HashMap<Rc<str>, Self>,
+    /// Can another config decide about the files of a folder? By the numbers of the folders.
+    can_decide: HashMap<usize, bool>,
 }
 
 impl<'f, 'q> Follower<'f, 'q> {
@@ -1078,17 +860,15 @@ impl<'f, 'q> Follower<'f, 'q> {
             resolver: Resolver::new(graph, config.clone()),
             config,
             others: HashMap::default(),
+            can_decide: HashMap::default(),
         }
     }
 
     /// Goes through all files of the project.
     fn follow(mut self) -> Result<Order, Refusal> {
         let graph = self.graph;
-        let mut order = Order {
-            stops: vec![Stop::default(); graph.files.len()],
-            runtime: self.resolver.runtime().map(str::to_owned),
-            ..Order::default()
-        };
+        let runtime = self.resolver.runtime().map(str::to_owned);
+        let mut order = Order::new(graph.files.len(), runtime);
         // Files that the compiler does not load. They come after all others and so change nothing in their order.
         let mut later = Vec::new();
         for start in self.listed().into_iter().chain(self.types()) {
@@ -1114,7 +894,7 @@ impl<'f, 'q> Follower<'f, 'q> {
             let Some(at) = unsure.iter().position(|(file, _)| has(file)) else {
                 return Ok(order);
             };
-            order.certain.get_or_insert(order.met);
+            order.doubt();
             let (_, keys) = unsure.swap_remove(at);
             later.extend(graph.meant_by(keys));
         }
@@ -1132,12 +912,15 @@ impl<'f, 'q> Follower<'f, 'q> {
             return Ok(());
         }
         order.meet(start, None);
-        // The files between the first one and this one, each with the imports that are left.
-        let mut way = vec![(start, self.imports(start, order).into_iter())];
-        while let Some((file, imports)) = way.last_mut() {
+        // Where the imports of the files on the way lead, as far as it has followed them.
+        let mut next = Vec::new();
+        // The files between the first one and this one, each with the imports that are left, and where its part of these
+        // begins.
+        let mut way = vec![(start, self.imports(start, order).into_iter(), 0)];
+        while let Some((file, imports, begin)) = way.last_mut() {
             let file = *file;
             let Some(import) = imports.next() else {
-                order.take(file);
+                order.take(file, next.drain(*begin..));
                 way.pop();
                 continue;
             };
@@ -1151,10 +934,11 @@ impl<'f, 'q> Follower<'f, 'q> {
                 }
             }
             if import.is_loaded {
-                order.stops[file].next.push(import.to);
+                next.push(import.to);
                 if is_new {
                     order.meet(import.to, Some(file));
-                    way.push((import.to, self.imports(import.to, order).into_iter()));
+                    let imports = self.imports(import.to, order).into_iter();
+                    way.push((import.to, imports, next.len()));
                 }
             } else if is_new && (!self.is_part || is_mixed(&graph.files[import.to])) {
                 later.push(import.to);
@@ -1168,6 +952,15 @@ impl<'f, 'q> Follower<'f, 'q> {
         let graph = self.graph;
         let here = self.resolver.imports(file);
         let path = self.path.as_deref();
+        let can_decide = self.can_decide.entry(graph.folder_of(file));
+        let can_decide = can_decide.or_insert_with(|| {
+            let folder = graph.disk.full(&graph.files[file].folder());
+            let home = graph.own.around(&folder);
+            graph.configs.can_decide(path, home.as_ref())
+        });
+        if !*can_decide {
+            return here;
+        }
         let Some(own) = graph.configs.deciding(path, &graph.files[file]) else {
             return here;
         };

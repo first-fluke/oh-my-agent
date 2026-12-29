@@ -102,12 +102,9 @@ struct Outside {
 }
 
 impl Graph<'_> {
-    /// Does the import path with this number mean such a package in a file? See [`Own::is_elsewhere`].
-    ///
-    /// [`Own::is_elsewhere`]: crate::own::Own::is_elsewhere
-    fn is_outside(&self, at: usize, file: usize) -> bool {
-        let outside = &self.shared.outside;
-        let folders = outside.folders.get_or_init(|| {
+    /// The number of the folder of a file.
+    pub fn folder_of(&self, file: usize) -> usize {
+        let folders = self.shared.outside.folders.get_or_init(|| {
             let mut numbers = HashMap::default();
             let folders = self.files.iter().map(|file| {
                 let new = numbers.len();
@@ -116,7 +113,15 @@ impl Graph<'_> {
             });
             folders.collect()
         });
-        let key = (at, folders[file]);
+        folders[file]
+    }
+
+    /// Does the import path with this number mean such a package in a file? See [`Own::is_elsewhere`].
+    ///
+    /// [`Own::is_elsewhere`]: crate::own::Own::is_elsewhere
+    fn is_outside(&self, at: usize, file: usize) -> bool {
+        let outside = &self.shared.outside;
+        let key = (at, self.folder_of(file));
         if let Some(known) = outside.known.borrow().get(&key) {
             return *known;
         }

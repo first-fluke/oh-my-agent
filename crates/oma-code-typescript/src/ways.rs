@@ -16,9 +16,10 @@ use serde_json::Value;
 
 use crate::config::{Built, Config, Configs, Options, Told};
 use crate::disk::{Disk, bare, folder, is_in_output, join, upward};
-use crate::graph::{is_mixed, modules_in, paths_in, tags_from};
+use crate::graph::{Part, is_mixed, modules_in, paths_in, tags_from};
 use crate::names::Texts;
 use crate::own::{Own, is_usual, package, without_file_ending};
+use crate::packages::Places;
 use crate::program::{Guests, Project};
 use crate::statements::{ALL, DEFAULT, Passed, Reader, Statements, Token};
 
@@ -76,6 +77,9 @@ pub struct Way {
     pub foreign: BTreeSet<Import>,
 }
 
+/// Where import paths lead, by the place in which files find their packages.
+pub type Known = RefCell<HashMap<Rc<str>, HashMap<String, Option<String>>>>;
+
 pub struct Ways<'q> {
     disk: &'q Disk<'q>,
     own: &'q Own<'q>,
@@ -92,6 +96,11 @@ pub struct Ways<'q> {
     /// Files with an import of what a build makes.
     built: RefCell<BTreeMap<ProjectPath, BTreeSet<Rc<Built>>>>,
     ways: RefCell<HashMap<Import, Rc<Way>>>,
+    places: Places,
+    /// What is known about imports of packages, by the [`meaning`](Config::meaning) of the configs for which it holds.
+    known: RefCell<HashMap<String, Rc<Known>>>,
+    /// What files of packages mean for a project that has them.
+    parts: RefCell<HashMap<String, Arc<Part>>>,
 }
 
 impl<'q> Ways<'q> {
@@ -112,7 +121,27 @@ impl<'q> Ways<'q> {
             told: RefCell::default(),
             built: RefCell::default(),
             ways: RefCell::default(),
+            places: Places::default(),
+            known: RefCell::default(),
+            parts: RefCell::default(),
         }
+    }
+
+    /// Where the files in a folder find their packages.
+    pub fn place(&self, home: &str) -> Rc<str> {
+        self.places.of(self.disk, home)
+    }
+
+    /// What is known about imports of packages in all projects whose configs say the same about them as this one.
+    pub fn known_by(&self, config: Option<&Config>) -> Rc<Known> {
+        let meaning = config.map_or("", Config::meaning);
+        let mut known = self.known.borrow_mut();
+        known.entry(meaning.to_owned()).or_default().clone()
+    }
+
+    /// The files of packages that somebody has read, and what they mean for a project that has them.
+    pub fn parts(&self) -> &RefCell<HashMap<String, Arc<Part>>> {
+        &self.parts
     }
 
     /// Adds import paths that begin with a package of the repository, without their endings, and the folders with files that

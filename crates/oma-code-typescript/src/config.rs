@@ -714,18 +714,26 @@ impl<'d> Configs<'d> {
     /// config has said what its imports mean, although nothing is built here and the compiler sees the source. The
     /// same holds for a project to which another one refers.
     pub fn deciding(&self, project: Option<&str>, file: &ProjectPath) -> Option<Rc<str>> {
-        let referred = project.map(|project| self.referred(project));
-        let referred = referred.unwrap_or_default();
         let home = self.own.around(&self.disk.full(&file.folder()));
-        let is_built =
-            home.is_some_and(|home| self.own.is_built(&home) && !self.has_source(project, &home));
-        if referred.is_empty() && !is_built {
+        if !self.can_decide(project, home.as_ref()) {
             return None;
         }
+        let referred = project.map(|project| self.referred(project));
+        let referred = referred.unwrap_or_default();
+        let is_built =
+            home.is_some_and(|home| self.own.is_built(&home) && !self.has_source(project, &home));
         let own = self.of(file).filter(|own| Some(&**own) != project)?;
         let is_listed = |project| self.contains(project, &self.disk.full(file));
         let is_guest = is_built && !project.is_some_and(is_listed);
         (is_guest || referred.contains(&*own)).then_some(own)
+    }
+
+    /// Can another config than that of the project decide about files of the package in this folder, see
+    /// [`deciding`](Self::deciding)?
+    pub fn can_decide(&self, project: Option<&str>, home: Option<&Rc<str>>) -> bool {
+        let refers = project.is_some_and(|project| !self.referred(project).is_empty());
+        refers
+            || home.is_some_and(|home| self.own.is_built(home) && !self.has_source(project, home))
     }
 
     /// Does a project get the source of the package in this folder, also when a build makes something else of it for
