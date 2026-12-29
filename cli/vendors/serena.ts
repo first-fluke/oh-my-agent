@@ -1,27 +1,29 @@
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../utils/type-guards.js";
 
+/** How each command begins that OMA has written since v29.17.0. */
+const START = ["start-mcp-server", "--context", "ide", "--project-from-cwd"];
+const PAGE_CLOSED = [...START, "--open-web-dashboard", "false"];
+
 /**
- * The host starts this separately installed server over stdio. Without the last
- * option Serena opens its dashboard page in the browser at every start.
+ * The host starts this separately installed server over stdio. Without
+ * `--open-web-dashboard false` Serena opens its page in the browser at every
+ * start. Without `--agent-interface tools` a new installation of it offers
+ * `serena_repl`, which runs Python code, and none of the tools that OMA names.
  */
 export const SERENA_MCP = {
   command: "serena",
-  args: [
-    "start-mcp-server",
-    "--context",
-    "ide",
-    "--project-from-cwd",
-    "--open-web-dashboard",
-    "false",
-  ],
+  args: [...PAGE_CLOSED, "--agent-interface", "tools"],
 };
 
-/** What v29.17.0 to v29.21.1 wrote. Provider sync replaces it. */
-export const FORMER_SERENA_MCP = {
+/** An older Serena does not know `--agent-interface` and does not start. */
+export const SERENA_MIN_VERSION = "2.0.0";
+
+/** What OMA wrote from v29.17.0 and from v29.21.2. Provider sync replaces it. */
+export const FORMER_SERENA_MCPS = [START, PAGE_CLOSED].map((args) => ({
   command: "serena",
-  args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
-};
+  args,
+}));
 
 /** Limit automatic approvals to discovery. Serena also offers editing tools. */
 export const SERENA_SEARCH_TOOLS = [
@@ -41,7 +43,7 @@ const CONTEXT =
 const OPTIONS: Record<string, (value: string) => boolean> = {
   "--context": (value) => CONTEXT.test(value),
   "--project": () => true,
-  "--agent-interface": () => true,
+  "--agent-interface": (value) => value === "repl",
   "--add-mode": (value) => value === "no-memories",
   "--open-web-dashboard": (value) => value === "false",
   "--oma-home": () => true,
@@ -95,19 +97,19 @@ function launcherOptions(argv: string[]): string[] | undefined {
 
 /**
  * Match launchers from before v29. The stdio commands since v29.17 can also
- * live in another project's global settings. Only provider sync owns their
- * removal.
+ * live in another project's global settings, and a user can have added options
+ * to them. Only provider sync owns their removal.
  */
 export function isOmaSerenaEntry(entry: Record<string, unknown>): boolean {
   // The opencode family keeps the whole command line in `command`.
   const argv = [entry.command, entry.args ?? []].flat();
-  const starts = ({ command, args }: typeof SERENA_MCP) =>
-    isDeepStrictEqual(argv, [command, ...args]);
-  if (starts(FORMER_SERENA_MCP)) return false;
-  // From v10.5 to v10.25 Cursor, Kimi and Qwen Code got today's command, too,
-  // with a variable that Serena does not read. OMA has written none since v29.
-  if (starts(SERENA_MCP))
-    return isRecord(entry.env) && entry.env.SERENA_LOG_LEVEL === "info";
+  // Launchers of v10.5 to v12.7 can begin like those, but have a variable that
+  // Serena does not read. OMA has written none since v29.
+  if (
+    isDeepStrictEqual(argv.slice(0, START.length + 1), ["serena", ...START]) &&
+    !(isRecord(entry.env) && entry.env.SERENA_LOG_LEVEL === "info")
+  )
+    return false;
   if (!argv.every((arg) => typeof arg === "string")) return false;
   const options = launcherOptions(argv);
   if (!options) return false;

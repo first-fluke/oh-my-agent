@@ -156,6 +156,15 @@ const LAUNCHERS: Record<string, string[]> = {
     "ide",
     "--project-from-cwd",
   ],
+  "the command that offered only the REPL": [
+    "serena",
+    "start-mcp-server",
+    "--context",
+    "ide",
+    "--project-from-cwd",
+    "--open-web-dashboard",
+    "false",
+  ],
 };
 const VENDORS = [
   "antigravity",

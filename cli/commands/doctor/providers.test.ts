@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { checkCLI } from "./environment-checks.js";
 import { collectProviderCheck } from "./providers.js";
+
+vi.mock("./environment-checks.js", async (original) => ({
+  ...(await original<typeof import("./environment-checks.js")>()),
+  checkCLI: vi.fn(),
+}));
 
 let root: string;
 
@@ -63,24 +69,39 @@ describe("Serena", () => {
   const check = () =>
     collectProviderCheck(root, { provider: "agentmemory", reachable: true });
 
-  it("checks the PATH and host MCP entry without running Serena", async () => {
-    writeFileSync(join(root, "serena"), "", { mode: 0o755 });
-    mkdirSync(join(root, ".codex"));
-    writeFileSync(
-      join(root, ".codex/config.toml"),
-      '[mcp_servers.serena]\ncommand = "serena"\nargs = ["start-mcp-server", "--context", "ide", "--project-from-cwd"]\n',
-    );
+  const tooOld = "OMA's MCP entry needs Serena 2.0.0 or later, but";
+  it.each([
+    ["Serena 2.1.0", []],
+    ["Serena 1.7.0", [`${tooOld} \`serena --version\` says "Serena 1.7.0".`]],
+    // Serena before 1.2.0 has no `--version`.
+    [undefined, [`${tooOld} \`serena --version\` gives no answer.`]],
+  ])(
+    "checks the PATH, the version (%s) and the host MCP entry",
+    async (version, issues) => {
+      vi.mocked(checkCLI).mockResolvedValue({
+        name: "serena",
+        installed: version !== undefined,
+        version,
+        installCmd: "",
+      });
+      writeFileSync(join(root, "serena"), "", { mode: 0o755 });
+      mkdirSync(join(root, ".codex"));
+      writeFileSync(
+        join(root, ".codex/config.toml"),
+        '[mcp_servers.serena]\ncommand = "serena"\nargs = ["start-mcp-server", "--context", "ide", "--project-from-cwd"]\n',
+      );
 
-    const report = await check();
-    expect(report.codeIntelligence).toEqual({
-      provider: "serena",
-      experimental: false,
-      binaryAvailable: true,
-      mcpConfigured: true,
-      fallback: expect.any(String),
-    });
-    expect(report.issues).toEqual([]);
-  });
+      const report = await check();
+      expect(report.codeIntelligence).toEqual({
+        provider: "serena",
+        experimental: false,
+        binaryAvailable: true,
+        mcpConfigured: true,
+        fallback: expect.any(String),
+      });
+      expect(report.issues).toEqual(issues);
+    },
+  );
 
   it("ignores the template and unrelated servers when reporting missing setup", async () => {
     writeFileSync(

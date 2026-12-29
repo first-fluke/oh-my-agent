@@ -8,7 +8,9 @@ import { readVendorsFromConfig } from "../../platform/skills-installer.js";
 import { createMemoryProvider } from "../../state/semantic-memory.js";
 import type { MemoryProviderStatus } from "../../types/memory.js";
 import type { SearchProviderInspection } from "../../types/search-provider.js";
+import { isVersionAtLeast } from "../../utils/claude-version.js";
 import { type CodeProviderName, loadProviders } from "../../utils/providers.js";
+import { SERENA_MIN_VERSION } from "../../vendors/serena.js";
 import { checkCLI, checkMCPConfig } from "./environment-checks.js";
 
 export interface ProviderDoctorCheck {
@@ -100,6 +102,13 @@ async function checkCodeIntelligence(
       issues.push(
         "Serena is missing from PATH. Install Serena separately. Native search is available in the meantime.",
       );
+    else {
+      const { version } = await checkCLI("serena", "serena", "");
+      if (!isVersionAtLeast(version, SERENA_MIN_VERSION))
+        issues.push(
+          `OMA's MCP entry needs Serena ${SERENA_MIN_VERSION} or later, but \`serena --version\` ${version ? `says "${version}"` : "gives no answer"}.`,
+        );
+    }
     if (!mcpConfigured)
       issues.push(
         "No selected host has Serena MCP enabled. Check the host settings or run `oma link`.",

@@ -42,14 +42,18 @@ const VENDORS = [
   "qoder",
 ];
 const GORTEX = { command: "gortex", args: ["mcp", "--tools", "compact"] };
-/** What v29.17.0 to v29.21.1 wrote, and what comes in its place. */
-const FORMER_SERENA = {
+/** What came from v29.17.0 and from v29.21.2, and what comes in their place. */
+const OPEN_PAGE = {
   command: "serena",
   args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
 };
+const ONLY_REPL = {
+  command: "serena",
+  args: [...OPEN_PAGE.args, "--open-web-dashboard", "false"],
+};
 const SERENA = {
   command: "serena",
-  args: [...FORMER_SERENA.args, "--open-web-dashboard", "false"],
+  args: [...ONLY_REPL.args, "--agent-interface", "tools"],
 };
 /** What an older release wrote, and what a user did. */
 const OMA_SERENA = {
@@ -175,11 +179,16 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
       ["gortex"],
       ["oma-code"],
       // The files are older than the installed release.
-      ["serena", FORMER_SERENA],
-      ["serena", FORMER_SERENA],
-      ["gortex", FORMER_SERENA],
+      ["serena", OPEN_PAGE],
+      ["serena", OPEN_PAGE],
+      ["gortex", OPEN_PAGE],
       ["serena"],
-      ["oma-code", FORMER_SERENA],
+      ["oma-code", OPEN_PAGE],
+      ["serena", ONLY_REPL],
+      ["serena", ONLY_REPL],
+      ["gortex", ONLY_REPL],
+      ["serena"],
+      ["oma-code", ONLY_REPL],
     ] as const) {
       if (found) for (const target of targets) putSerena(target, found);
       select(provider);
@@ -203,7 +212,8 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
 describe("what the user has set up", () => {
   it.each([
     ["today's", SERENA],
-    ["the former", FORMER_SERENA],
+    ["v29.21.2's", ONLY_REPL],
+    ["v29.17.0's", OPEN_PAGE],
   ])(
     "replaces a bridge with direct stdio and preserves a shared user-level Serena (%s)",
     (_, serena) => {
@@ -220,7 +230,8 @@ describe("what the user has set up", () => {
 
   it.each([
     ["serena", SERENA],
-    ["serena", FORMER_SERENA],
+    ["serena", ONLY_REPL],
+    ["serena", OPEN_PAGE],
     ["gortex", GORTEX],
     ["oma-code", omaCodeMcpEntry()],
   ])("preserves user edits made after selecting %s (%j)", (provider, entry) => {
@@ -418,7 +429,7 @@ describe("the project's files of hosts that are not selected", () => {
     expect(sync(SELECTED)).toEqual([]);
     expect(readdirSync(root).sort()).toEqual([".agents", "home"]);
 
-    for (const serena of [MY_SERENA, FORMER_SERENA, SERENA]) {
+    for (const serena of [MY_SERENA, OPEN_PAGE, ONLY_REPL, SERENA]) {
       fill(serena);
       expect(sync(SELECTED)).toEqual([]);
     }

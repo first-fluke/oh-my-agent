@@ -22,7 +22,7 @@ import {
 } from "../vendors/browser-mcp-targets.js";
 import { OMA_CODE_SERVER, omaCodeMcpEntry } from "../vendors/oma-code.js";
 import {
-  FORMER_SERENA_MCP,
+  FORMER_SERENA_MCPS,
   isOmaSerenaEntry,
   SERENA_MCP,
 } from "../vendors/serena.js";
@@ -180,7 +180,9 @@ export function syncProviderMcp(
       ((saved?.provider !== "serena" && isOmaSerenaEntry(serena)) ||
         // A file that OMA only cleans up keeps it, as it keeps SERENA_MCP.
         (!target.cleanupOnly &&
-          matchesEntry(serena, nativeEntry(target, FORMER_SERENA_MCP))));
+          FORMER_SERENA_MCPS.some((former) =>
+            matchesEntry(serena, nativeEntry(target, former)),
+          )));
     const code = doc.get(codeKey);
     const defaultEntry = {
       ...nativeEntry(target, omaCodeMcpEntry()),
