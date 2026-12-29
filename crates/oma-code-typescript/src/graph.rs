@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use memchr::memmem::Finder;
+use memchr::memmem::{self, Finder};
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
 use oma_code_core::{
     Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel,
@@ -39,6 +39,7 @@ mod made;
 mod page;
 mod paths;
 mod routes;
+mod sure;
 
 use climb::{Above, Around, Climb, Guesses};
 use inside::{Abroad, Census, Listing, Orders, Projects, Runs, Shared};
@@ -2647,6 +2648,13 @@ pub fn has_only_declarations(path: &str) -> bool {
         || name.ends_with(".ts") && name.contains(".d.")
 }
 
+/// Does it have code?
+pub fn has_code(path: &str) -> bool {
+    let mut endings = [".ts", ".tsx", ".mts", ".cts"].iter();
+    let is_source = endings.any(|ending| path.ends_with(ending)) || is_script(path);
+    is_source && !has_only_declarations(path)
+}
+
 /// The comments at the beginning of a file.
 enum Comment<'t> {
     /// `// one line`
@@ -2729,6 +2737,11 @@ fn told(tag: &str) -> Vec<Told<'_>> {
 pub struct Part {
     /// The import paths of the files that come with it.
     pub leads: Vec<String>,
+    /// So many of these, the first ones, are beyond doubt all that the compiler finds in it. The others only look like it. Nothing
+    /// when its text leaves a doubt, or when it declares something for everyone.
+    pub sure: Option<usize>,
+    /// So long is its text.
+    pub length: usize,
     /// The packages whose types it asks for with `/// <reference types="node" />`.
     pub types: Vec<String>,
     /// It declares something for files that do not import it, or asks for others that do.
@@ -2738,6 +2751,8 @@ pub struct Part {
     pub adds_to: Vec<String>,
     /// The import paths of which it says what they mean, see [`described`].
     pub describes: Vec<String>,
+    /// It can export what it has from another file.
+    pub passes_on: bool,
 }
 
 impl Part {
@@ -2754,7 +2769,11 @@ impl Part {
     }
 
     pub fn new(path: &str, text: &str) -> Self {
-        let mut part = Self::default();
+        let mut part = Self {
+            length: text.len(),
+            passes_on: passes_on(path, text),
+            ..Self::default()
+        };
         let mut before = Before::new(path, text);
         for (spec, front) in quoted(text) {
             part.for_everyone |= front == Front::Module;
@@ -2776,6 +2795,9 @@ impl Part {
             }
         }
         part.for_everyone |= is_for_everyone(path, text);
+        if !part.for_everyone {
+            part.sure = sure::imports(path, text, &part.leads);
+        }
         if !part.adds_to.is_empty() && !is_module(path, text) {
             part.describes = std::mem::take(&mut part.adds_to);
         }
@@ -2783,6 +2805,26 @@ impl Part {
         part.adds_to.retain(|path| !leads.contains(path));
         part
     }
+}
+
+/// Can a file export something that it has from another one, as `export * from "./cart"` does? Not with
+/// `export default function`, and not with `export const`.
+fn passes_on(path: &str, text: &str) -> bool {
+    let mut places = memmem::find_iter(text.as_bytes(), "export");
+    let passes = |at| {
+        let at = at + "export".len();
+        let mut read = Reader { text, at };
+        match read.token() {
+            Token::Sign('*' | '{' | '=') | Token::Word("import") => true,
+            Token::Word("type") => matches!(read.token(), Token::Sign('*' | '{')),
+            Token::Word("default") => {
+                const OWN: [&str; 4] = ["abstract", "async", "class", "function"];
+                matches!(read.token(), Token::Word(word) if !OWN.contains(&word))
+            }
+            _ => false,
+        }
+    };
+    places.any(passes) || is_script(path) && text.contains("exports")
 }
 
 /// Is there an `import` or `export` outside of everything? What a file without one declares, everyone sees.
@@ -3132,6 +3174,104 @@ mod tests {
         assert!(speaks("/// <reference types='node' />\nexport {};\n"));
         assert!(speaks("export {};\ndeclare global {}\n") && speaks("declare module '*.svg';\n"));
         assert!(speaks("var a = 1;\n") && !speaks("export const a = 1;\n"));
+    }
+
+    #[test]
+    fn when_a_text_says_beyond_doubt_what_comes_with_it() {
+        let is_sure = |text| Part::new("a.ts", text).sure.is_some();
+        for text in [
+            "import a, { type B } from './a';",
+            "import type {\n  A,\n} from './a'\nimport './b'\n",
+            "export * from './a';\nexport type { B } from './b';",
+            "'use client'\nimport * as a from './a'\nimport b, * as c from './b'",
+            "import {\n  // import './b';\n  a, // }\n} from './a';",
+            "// import './a';\n/**\n * import './b';\n */\nexport {}",
+            "import { a } from './a';\n// The last import.\nexport { a };",
+            "import './a';\nconst hot = import.meta.hot;\nimport A = B.C;",
+            "export type A =\n  | '@import'\n  | '@layer';",
+            "export declare const a: 1;",
+            "export type A = 1;",
+            "export = a;",
+        ] {
+            assert!(is_sure(text), "{text}");
+        }
+        for text in [
+            // Something else stands in front of it.
+            "export function a() {}\nimport './a';",
+            "const a = 1;\nexport { a };",
+            "export const a = <pre>\nb;\nimport './a';\n</pre>;",
+            "<<<<<<< a\nimport './a';\n=======\nimport './b';\n>>>>>>> b",
+            // A call can stand anywhere.
+            "import './a';\nexport const b = () => import('./b');",
+            "export type A = import('./a').A;",
+            "import './a';\nconst b = import.defer('./b');",
+            "/** {@link import('./a').A} */\nimport './b';",
+            // The compiler takes it for something else.
+            "export {};\nkit.import('./a');",
+            "import a from `./a`;",
+            "export {};\nnamespace A {\n  import './a';\n}",
+            "export {};\n/*\nimport './a';\n*/",
+            "export const a = `\nimport './a';\n`;",
+            // The compiler needs its syntax tree anyway.
+            "const a = 1;",
+            "/// <reference types='a' />\nimport './a';",
+            "import './a';\ndeclare global { var a: 1 }",
+            "import './a';\ndeclare module './b' {}",
+            "import './a';\ndeclare module // Why?\n  './b' {}",
+            // It looks for the file in another way.
+            "import a = require('./a');",
+            "import source a from './a';",
+            "import defer * as a from './a';",
+            "import './\\x61';",
+            "import a from './a' with { 'resolution-mode': 'import' };",
+            // Somebody is in the middle of writing it.
+            "import { A, from './a';",
+            "import { A } './a';",
+            "import * a from './a';",
+            "import*/ { A } from './a';",
+            "// Why?\rimport './a';\nimport './b';",
+            "// Why?\r/// <reference types='a' />\nexport const b = 1;",
+            "import new from './a';",
+            "import a from './a",
+            "import { A }\nimport './a';",
+            "import './a';\nimport { B } './b';",
+            "import './a';\nimport b require('./b');",
+            "export type A = '@charset | '@import' | '@layer';",
+            "import './a';\nexport { b } './b';",
+            "export => 1;",
+            "export type in = 1;",
+        ] {
+            assert!(!is_sure(text), "{text}");
+        }
+        let tags = "/** @jsxImportSource kit */\nexport const a = 1;";
+        assert!(is_sure(tags) && Part::new("a.tsx", tags).sure.is_none());
+        assert_eq!(Part::new("a.js", "import './a';").sure, None);
+        let named = "import './a';\nexport as Shop;";
+        assert_eq!(Part::new("a.d.ts", named).sure, None);
+        // Not every path behind a `from` is imported.
+        for text in ["Buffer.from('./b');", "export default from './b';"] {
+            let part = Part::new("a.ts", &format!("import './a';\n{text}"));
+            assert_eq!((part.leads.len(), part.sure), (2, Some(1)), "{text}");
+        }
+    }
+
+    #[test]
+    fn who_can_pass_something_on() {
+        for (file, text, expected) in [
+            ("a.ts", "export * from './a';", true),
+            ("a.ts", "export type { A } from './a';", true),
+            ("a.ts", "import { a } from './a';\nexport { a };", true),
+            ("a.ts", "import a from './a';\nexport default a;", true),
+            ("a.ts", "export import A = B.C;", true),
+            ("a.d.ts", "import a = require('./a');\nexport = a;", true),
+            ("a.js", "module.exports = require('./a');", true),
+            ("a.ts", "export const a = 1;\nexport type A = 1;", false),
+            ("a.ts", "export default async function () {}", false),
+            ("a.ts", "export default class {}", false),
+            ("a.ts", "const exports = 1;", false),
+        ] {
+            assert_eq!(Part::new(file, text).passes_on, expected, "{text}");
+        }
     }
 
     #[test]

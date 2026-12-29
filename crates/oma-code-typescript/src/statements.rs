@@ -992,7 +992,7 @@ impl<'t> Reader<'t> {
         token
     }
 
-    fn peek(&self) -> Token<'t> {
+    pub fn peek(&self) -> Token<'t> {
         self.clone().token()
     }
 
@@ -1034,7 +1034,7 @@ impl<'t> Reader<'t> {
     }
 
     /// Does a word like `type` say something about what follows, or is it a name itself?
-    fn is_modifier(&self) -> bool {
+    pub fn is_modifier(&self) -> bool {
         match self.peek() {
             Token::Word("from") => {
                 let mut ahead = self.clone();
@@ -1056,6 +1056,24 @@ impl<'t> Reader<'t> {
                 Token::Sign(')' | ']' | '}') => depth -= 1,
                 Token::End => return,
                 _ => {}
+            }
+        }
+    }
+
+    /// Goes over the names behind a `{`, up to the `}`. `false`: something else stands there.
+    pub fn has_names(&mut self) -> bool {
+        let mut words = 0;
+        loop {
+            match self.token() {
+                // `type Cart as Own`
+                Token::Word(word)
+                    if words < 4 && !word.starts_with(|sign: char| sign.is_ascii_digit()) =>
+                {
+                    words += 1;
+                }
+                Token::Sign(',') if words > 0 => words = 0,
+                Token::Sign('}') => return true,
+                _ => return false,
             }
         }
     }

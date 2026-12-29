@@ -441,4 +441,4 @@ fn declares(text: &str, names: &HashSet<String>) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

@@ -16,28 +16,37 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use oma_code_core::{Context, OwnWork, Reason, Refusal};
+use oma_code_core::{Context, OwnWork, Reason, Refusal, with_room};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
-use tsrs_ast::{ExternalModuleIndicatorOptions, Kind, SourceFile, SourceFileParseOptions};
+use tsrs_ast::{
+    ExternalModuleIndicatorOptions, FileReference, Kind, SourceFile, SourceFileParseOptions,
+};
 use tsrs_compiler::{
     CheckerHandle, CheckerPool, CompilerHost, PooledChecker, Program, ProgramOptions,
     ProgramRegions, free_unshared_program, new_compiler_host, new_program,
 };
 use tsrs_contentmapper::{self as contentmapper, Mapper};
-use tsrs_core::arena::Region;
+use tsrs_core::arena::{Region, escape_scratch};
 use tsrs_core::tspath::Path;
 use tsrs_core::{
-    CheckerLifetime, CompilerOptions, P, ensure_script_kind_from_file_name, get_checker_lifetime,
+    CheckerLifetime, CompilerOptions, P, ResolutionMode, ensure_script_kind_from_file_name,
+    get_checker_lifetime,
 };
 use tsrs_diagnostics::Message;
-use tsrs_module::{DefaultResolver, ResolverOptions, new_resolver};
+use tsrs_module::{
+    DefaultResolver, DiagAndArgs, ResolutionData, ResolutionHost, ResolvedModule,
+    ResolvedProjectReference, ResolvedTypeReferenceDirective, Resolver, ResolverOptions,
+    new_resolver,
+};
 use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
 use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
 use tsrs_vfs::{FS, bundled};
 
 use crate::disk::folder;
 use crate::given::Files;
-use crate::late::{Late, Leads};
+use crate::graph::{has_code, is_script};
+use crate::late::{Demand, Late, Leads};
+use crate::trail::{Parts, Trail};
 
 /// Why a step has no result.
 #[derive(Debug)]
@@ -83,10 +92,12 @@ fn said(panic: &(dyn Any + Send)) -> &str {
 pub enum Load {
     /// All from the beginning.
     Whole,
-    /// The same with every option of the user, because somebody asks what is wrong in a file.
-    ForErrors,
     /// The same, but there is no program when they have more text than this.
     Small(usize),
+    /// All of them with every option of the user, because somebody asks what is wrong in a file.
+    ForErrors(Most),
+    /// For the same question, but most of them come only when the checker asks for them.
+    Demanded(Arc<Demand>),
     /// Most of them come only when the checker asks for them. These are files of packages for which one has asked before,
     /// see [`Leads`].
     Late(HashSet<String>),
@@ -190,6 +201,22 @@ impl<'q> Engine<'q> {
             .map_err(|why| Failure::Unexpected(format!("tsrs, {config}: {why}")))
     }
 
+    /// Goes from the files of a config to all others, see [`Trail::follow`].
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn follow(
+        &self,
+        config: &str,
+        asked: &HashSet<String>,
+        trail: &mut Trail,
+        parts: &mut Parts,
+    ) -> Result<bool, Failure> {
+        let follow = || trail.follow(self.context, &self.sources, config, asked, parts);
+        let is_known = tried("follow", follow).map_err(Failure::Unexpected)?;
+        Ok(is_known?)
+    }
+
     /// Asks a question about a program that is loaded.
     pub fn ask<T>(
         &self,
@@ -213,6 +240,8 @@ impl Drop for Engine<'_> {
 /// A file as the compiler has parsed it.
 pub struct Parsed {
     pub file: P<SourceFile>,
+    /// What stands in `/// <reference path="./cart.ts" />`. The file itself has as many of them as the compiler shall follow.
+    pub paths: &'static [P<FileReference>],
     /// Its text, its nodes and what they declare.
     _region: Region,
 }
@@ -242,13 +271,19 @@ impl Parsed {
 
     /// It has room for what follows from a text of this length. The compiler counts on ten times as much, too.
     /// `is_bound`: does it have to say what the names mean?
-    fn new(
+    pub fn new(
         length: usize,
         is_bound: bool,
-        parse: impl FnOnce() -> Option<P<SourceFile>>,
+        parse: impl FnOnce() -> Option<P<SourceFile>> + Send,
     ) -> Option<Self> {
         let region = Region::new((10 * length + 4096).min(64 << 20));
         let scope = region.enter();
+        if escape_scratch().is_some() {
+            // The checker has memory for a moment, and then the parser puts all that has to stay beside what the checker has made.
+            // A thread of its own knows nothing of this.
+            drop(scope);
+            return with_room(|| Self::new(length, is_bound, parse));
+        }
         let file = parse()?;
         if is_bound {
             tsrs_binder::bind_source_file(file);
@@ -257,6 +292,7 @@ impl Parsed {
         region.trim();
         Some(Self {
             file,
+            paths: file.referenced_files.get(),
             _region: region,
         })
     }
@@ -309,20 +345,27 @@ fn with_paths(
 
 impl Loaded {
     fn new(sources: &Arc<Sources>, config: &str, how: Load) -> Result<Option<Self>, &'static str> {
-        let is_for_errors = matches!(how, Load::ForErrors);
+        let is_for_errors = matches!(how, Load::ForErrors(_) | Load::Demanded(_));
+        let any = Most::ANY;
         let (most, late) = match how {
-            Load::Whole | Load::ForErrors => (usize::MAX, None),
-            Load::Small(most) => (most, None),
-            Load::Late(brought) => (usize::MAX, Some(brought)),
+            Load::Whole => (any, None),
+            Load::Small(text) => (Most { text, ..any }, None),
+            Load::ForErrors(most) => (most, None),
+            Load::Late(brought) => (any, Some((brought, None))),
+            Load::Demanded(demand) => (any, Some((HashSet::default(), Some(demand)))),
         };
         *sources.given() = Given {
             most,
+            demand: late.as_ref().and_then(|(_, demand)| demand.clone()),
             ..Given::default()
         };
         let region = Region::new(64 << 10);
         let scope = region.enter();
         let line = sources.line(config, is_for_errors);
         let (line, full) = line.ok_or("the config is not there")?;
+        for name in line.file_names() {
+            sources.given().expect(name);
+        }
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
         options.use_source_of_project_reference = true;
@@ -330,13 +373,15 @@ impl Loaded {
         options.regions = Some(regions.clone());
         // The compiler makes its resolver first, and then the pool, once it has read all files.
         let made = Arc::<OnceLock<&'static Late>>::default();
-        if let Some(alone) = late.map(Arc::new) {
+        if let Some((alone, demand)) = late {
+            let alone = Arc::new(alone);
             let leads = Arc::<OnceLock<Leads>>::default();
             let known = leads.clone();
             options.create_module_resolver = Some(Arc::new(move |options| {
                 let leads = known.get_or_init(|| Leads {
                     resolver: Arc::new(with_paths(options, full)),
                     alone: alone.clone(),
+                    demand: demand.clone(),
                 });
                 Box::new(leads.clone())
             }));
@@ -349,16 +394,26 @@ impl Loaded {
                 Box::new(Checkers::new(*late))
             }));
         } else {
-            options.create_module_resolver =
-                Some(Arc::new(move |options| Box::new(with_paths(options, full))));
+            let sources = sources.clone();
+            options.create_module_resolver = Some(Arc::new(move |options| {
+                let has_scripts = options.compiler_options.get_allow_js();
+                let resolver = with_paths(options, full);
+                if most.ahead == usize::MAX {
+                    return Box::new(resolver);
+                }
+                Box::new(Ahead {
+                    resolver,
+                    sources: sources.clone(),
+                    has_scripts,
+                })
+            }));
             options.create_checker_pool =
                 Some(Arc::new(|program| Box::new(Checkers::new(program))));
         }
         let program = new_program(&tsrs_core::Context::background(), options);
         let program = program.map_err(|_| "it stopped")?;
         let given = take(&mut *sources.given());
-        let is_too_much = given.is_too_much();
-        if !is_too_much {
+        if !given.is_too_much {
             program.bind_source_files();
         }
         drop(scope);
@@ -371,7 +426,7 @@ impl Loaded {
             _region: region,
             _regions: regions,
         };
-        Ok((!is_too_much).then_some(loaded))
+        Ok((!given.is_too_much).then_some(loaded))
     }
 
     /// A file that belongs to it, with its memory.
@@ -458,8 +513,29 @@ impl CheckerPool for Checkers {
     }
 }
 
+/// How much a program can have. It needs all of its files, so there is none when they are more than that.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Most {
+    /// So much text.
+    pub text: usize,
+    /// So many files with code can come next: the compiler knows of them, and has not read them yet.
+    pub ahead: usize,
+}
+
+impl Most {
+    pub const ANY: Self = Self {
+        text: usize::MAX,
+        ahead: usize::MAX,
+    };
+}
+
 /// The ways in which programs wanted to have a file parsed, and what came of it.
 type Ways = Vec<(ExternalModuleIndicatorOptions, Arc<Parsed>)>;
+
+fn in_way(ways: &Ways, wanted: ExternalModuleIndicatorOptions) -> Option<Arc<Parsed>> {
+    let mut ways = ways.iter().filter(|(way, _)| *way == wanted);
+    ways.next().map(|(_, parsed)| parsed.clone())
+}
 
 /// The files of a question for all its programs.
 pub struct Sources {
@@ -475,15 +551,97 @@ pub struct Sources {
 #[derive(Default)]
 struct Given {
     files: Vec<Arc<Parsed>>,
-    /// So much text they have together, and so much they can have. The library does not count: all projects share it.
+    /// So much text they have together. The library does not count: all projects share it.
     length: usize,
-    most: usize,
+    most: Most,
+    /// The files with code that the compiler knows by now, and whether it has begun to read them. Only when they have a limit.
+    known: HashMap<String, bool>,
+    /// So many of them it has not begun to read.
+    ahead: usize,
+    /// Then nobody needs this program, and it gets no other file.
+    is_too_much: bool,
+    demand: Option<Arc<Demand>>,
 }
 
 impl Given {
-    /// Then nobody needs this program, and it gets no other file.
-    fn is_too_much(&self) -> bool {
-        self.length > self.most
+    fn counts(&self, name: &str) -> bool {
+        self.most.ahead < usize::MAX && has_code(name)
+    }
+
+    /// This file comes next, unless the compiler knows it already.
+    fn expect(&mut self, name: &str) {
+        if self.counts(name) && !self.known.contains_key(name) {
+            self.known.insert(name.to_owned(), false);
+            self.ahead += 1;
+            self.is_too_much |= self.ahead > self.most.ahead;
+        }
+    }
+
+    /// The compiler begins to read this one.
+    fn begin(&mut self, name: &str) {
+        if self.counts(name) && self.known.insert(name.to_owned(), true) == Some(false) {
+            self.ahead -= 1;
+        }
+    }
+
+    fn add(&mut self, parsed: Arc<Parsed>) {
+        let file = parsed.file;
+        if !file.file_name().starts_with("bundled:") {
+            self.length += file.text().len();
+            self.is_too_much |= self.length > self.most.text;
+        }
+        self.files.push(parsed);
+    }
+}
+
+/// The resolver of a program that gets all of its files at once. It says which ones come next.
+struct Ahead {
+    resolver: DefaultResolver<'static>,
+    sources: Arc<Sources>,
+    /// Does the compiler read JavaScript?
+    has_scripts: bool,
+}
+
+impl Resolver for Ahead {
+    fn resolve_module_name(
+        &self,
+        name: &str,
+        file: &str,
+        mode: ResolutionMode,
+        by: Option<&dyn ResolvedProjectReference>,
+    ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
+        let found = self.resolver.resolve_module_name(name, file, mode, by)?;
+        let led = &found.0;
+        let to = led.resolved_file_name;
+        // The compiler reads hardly any JavaScript of packages.
+        let is_ours = self.has_scripts && !led.is_external_library_import;
+        if led.is_resolved() && (is_ours || !is_script(to)) {
+            self.sources.given().expect(to);
+        }
+        Ok(found)
+    }
+
+    fn resolve_module_name_from_directory(
+        &self,
+        name: &str,
+        folder: &str,
+        mode: ResolutionMode,
+    ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
+        Resolver::resolve_module_name_from_directory(&self.resolver, name, folder, mode)
+    }
+
+    fn resolve_type_reference_directive(
+        &self,
+        name: &str,
+        file: &str,
+        mode: ResolutionMode,
+        by: Option<&dyn ResolvedProjectReference>,
+    ) -> (P<ResolvedTypeReferenceDirective>, Vec<DiagAndArgs>) {
+        Resolver::resolve_type_reference_directive(&self.resolver, name, file, mode, by)
+    }
+
+    fn get_resolution_data(&self) -> P<ResolutionData> {
+        self.resolver.get_resolution_data()
     }
 }
 
@@ -508,34 +666,41 @@ impl Sources {
         self.given.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// A file that is parsed already.
+    pub fn known(&self, options: &SourceFileParseOptions) -> Option<Arc<Parsed>> {
+        let all = self.parsed();
+        let ways = all.get(&options.path)?;
+        in_way(ways, options.external_module_indicator_options)
+    }
+
     pub fn file(&self, options: SourceFileParseOptions) -> Option<Arc<Parsed>> {
+        if let Some(known) = self.known(&options) {
+            return Some(known);
+        }
         let (path, wanted) = (
             options.path.clone(),
             options.external_module_indicator_options,
         );
-        let known = |ways: &Ways| {
-            let mut ways = ways.iter();
-            ways.find(|(way, _)| *way == wanted)
-                .map(|(_, parsed)| parsed.clone())
-        };
-        if let Some(known) = self.parsed().get(&path).and_then(known) {
-            return Some(known);
-        }
         // Others can parse it in the meantime. Then theirs counts for everybody.
         let parsed = Arc::new(self.parse(options)?);
         let mut all = self.parsed();
         let ways = all.entry(path).or_default();
-        Some(known(ways).unwrap_or_else(|| {
+        Some(in_way(ways, wanted).unwrap_or_else(|| {
             ways.push((wanted, parsed.clone()));
             parsed
         }))
+    }
+
+    /// Does the question know this file better than the disk?
+    pub fn is_told(&self, path: &str) -> bool {
+        self.files.is_told(path)
     }
 
     /// What a config says, with the `paths` that count more. Without `has_paths` they are left out, and all options come
     /// beside it, for the resolver. Nobody else needs them. The compiler goes over all of them for each project, to look for
     /// `${configDir}` and to check them, and the checker does it again for each message about something in another module,
     /// because that says how a user would import it. A large repository can have thousands.
-    fn line(
+    pub fn line(
         &self,
         config: &str,
         has_paths: bool,
@@ -588,6 +753,16 @@ impl ParseConfigHost for Sources {
     }
 }
 
+impl ResolutionHost for Sources {
+    fn fs(&self) -> &dyn FS {
+        self.theirs.fs()
+    }
+
+    fn get_current_directory(&self) -> &str {
+        &self.root
+    }
+}
+
 impl CompilerHost for Sources {
     fn fs(&self) -> &dyn FS {
         self.theirs.fs()
@@ -606,16 +781,22 @@ impl CompilerHost for Sources {
     }
 
     fn get_source_file(&self, options: SourceFileParseOptions) -> Option<P<SourceFile>> {
-        if self.given().is_too_much() {
+        let mut given = self.given();
+        if given.is_too_much {
             return None;
         }
+        given.begin(&options.file_name);
+        drop(given);
         let parsed = self.file(options)?;
         let file = parsed.file;
         let mut given = self.given();
-        if !file.file_name().starts_with("bundled:") {
-            given.length += file.text().len();
-        }
-        given.files.push(parsed);
+        // On demand each file has its place already, and in a circle it would get another one. Only in those that the question is
+        // about the compiler has to say when such a path leads nowhere.
+        let demand = given.demand.as_ref();
+        let is_followed = demand.is_none_or(|demand| demand.asked.contains(file.file_name()));
+        file.referenced_files
+            .set(if is_followed { parsed.paths } else { &[] });
+        given.add(parsed);
         Some(file)
     }
 
@@ -687,6 +868,17 @@ mod tests {
         assert!(matches!(gone, Err(Failure::Unexpected(why)) if why.contains("gone.json")));
     }
 
+    /// While the checker writes a declaration, it has memory only for that moment. A file that it needs then stays for longer.
+    #[test]
+    fn a_file_that_comes_at_such_a_moment() {
+        let moment = Region::new_scratch(4096);
+        let _scope = moment.enter_scratch();
+        let parsed = Parsed::of("a.ts", "export const a = 1;");
+        let mut chunks = parsed._region.chunks().into_iter();
+        let at = parsed.file.addr();
+        assert!(chunks.any(|(from, length)| (from..from + length).contains(&at)));
+    }
+
     /// Only the resolver gets the `paths` of a config, unless somebody asks what is wrong in a file. That holds for those that
     /// the config says and for those that count more.
     #[test]
@@ -729,7 +921,7 @@ mod tests {
                 (Load::Whole, true, false),
                 (Load::Small(usize::MAX), true, false),
                 (Load::Late(HashSet::default()), false, false),
-                (Load::ForErrors, true, true),
+                (Load::ForErrors(Most::ANY), true, true),
             ] {
                 files.prepare(written(), false);
                 let loaded = engine.load(&join(disk.root(), config), how);
@@ -748,10 +940,15 @@ mod tests {
     #[test]
     fn a_program_with_too_much_text() {
         let project = Project::new(&[
-            ("tsconfig.json", "{}"),
-            ("a.ts", "import \"./b\"; import \"kit\";"),
+            ("tsconfig.json", r#"{"files": ["a.ts"]}"#),
+            (
+                "a.ts",
+                "import \"./b\"; import \"./c\"; import \"kit\"; import \"old\";",
+            ),
             ("b.ts", "export const total = 1;"),
+            ("c.ts", "export {};"),
             ("node_modules/kit/index.d.ts", "export {};"),
+            ("node_modules/old/index.js", "exports.total = 1;"),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
@@ -768,8 +965,9 @@ mod tests {
         assert_eq!(
             length,
             [
-                "import \"./b\"; import \"kit\";",
+                "import \"./b\"; import \"./c\"; import \"kit\"; import \"old\";",
                 "export const total = 1;",
+                "export {};",
                 "export {};"
             ]
             .concat()
@@ -781,7 +979,20 @@ mod tests {
             (length, true),
             (usize::MAX, true),
         ] {
-            assert_eq!(count(Load::Small(most)), all.filter(|_| is_there), "{most}");
+            let expected = all.filter(|_| is_there);
+            assert_eq!(count(Load::Small(most)), expected, "{most}");
+        }
+        // The file of the config comes next, and then two of the four that it imports. The compiler has soon read the third one,
+        // which only declares something, and does not read the last one.
+        for (text, ahead, is_there) in [
+            (length, 0, false),
+            (length, 1, false),
+            (length, 2, true),
+            (length - 1, 2, false),
+        ] {
+            let most = Most { text, ahead };
+            let expected = all.filter(|_| is_there);
+            assert_eq!(count(Load::ForErrors(most)), expected, "{most:?}");
         }
     }
 

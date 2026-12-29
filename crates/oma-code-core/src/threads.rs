@@ -21,8 +21,8 @@ const STEP: usize = 16;
 /// generated files have thousands of them. Only what is used of it takes memory.
 const STACK: usize = 64 * 1024 * 1024;
 
-/// The same for the thread that answers a question, because a compiler can run in it. `tsrs` gives its own threads
-/// this much.
+/// The same for the thread that answers a question and for those that follow files, because a compiler can run in them. `tsrs`
+/// gives its own threads no more than this.
 const ROOM: usize = 512 * 1024 * 1024;
 
 /// How many threads can work at the same time. The system is asked only once: its answer takes about as long as to read a
@@ -79,7 +79,7 @@ fn in_order<T: Sync, R: Send, S: Default>(
         }
     };
     let most = most.min(items.len().div_ceil(STEP));
-    let done = on_threads(threads().min(most), run);
+    let done = on_threads(threads().min(most), STACK, run);
     let mut done: Vec<_> = done.into_iter().flatten().collect();
     done.sort_unstable_by_key(|(from, _)| *from);
     let mut results = Vec::with_capacity(done.iter().map(|(_, step)| step.len()).sum());
@@ -101,12 +101,12 @@ pub(crate) fn both<A: Send, B>(one: impl Fn() -> A + Sync, other: impl FnOnce() 
     })
 }
 
-/// Does the same on this thread and on others beside it, and gives what each of them has.
-fn on_threads<R: Send>(threads: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
+/// Does the same on this thread and on others beside it with this stack, and gives what each of them has.
+fn on_threads<R: Send>(threads: usize, stack: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
     thread::scope(|scope| {
         let start = |_| {
             thread::Builder::new()
-                .stack_size(STACK)
+                .stack_size(stack)
                 .spawn_scoped(scope, &run)
         };
         // With fewer threads it only takes longer.
@@ -121,9 +121,9 @@ fn on_threads<R: Send>(threads: usize, run: impl Fn() -> R + Sync) -> Vec<R> {
     })
 }
 
-/// Does `work` for these folders, and for those that it gives back, until there are no more, several at once.
+/// Does `work` for these items, and for those that it gives back, until there are no more, several at once.
 /// What they have in common is put together by each thread for itself, in no order.
-pub(crate) fn parallel_from<T: Send, R: Default + Send>(
+pub fn parallel_from<T: Send, R: Default + Send>(
     items: Vec<T>,
     work: impl Fn(T, &mut R) -> Vec<T> + Sync,
 ) -> Vec<R> {
@@ -140,7 +140,7 @@ pub(crate) fn parallel_from<T: Send, R: Default + Send>(
         waiting: Mutex::new((items.into(), 0)),
         news: Condvar::new(),
     };
-    let mut all = on_threads(threads().min(READERS), || {
+    let mut all = on_threads(threads().min(READERS), ROOM, || {
         let mut done = R::default();
         while let Some(item) = queue.next() {
             let mut busy = Busy {

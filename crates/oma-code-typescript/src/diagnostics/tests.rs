@@ -8,14 +8,25 @@ use serde_json::json;
 
 use super::*;
 use crate::config::object;
+use crate::demand::tests::at_random;
 use crate::editor::Editor;
 use crate::parts;
-use crate::random::Sample;
+use crate::random::{Random, Sample};
 use crate::testing::sources;
 
 fn answer(context: &Context, texts: &[(&str, Option<&str>)]) -> (Vec<Checked>, Vec<Open>) {
-    let found = looks(texts, |first, next| diagnostics(context, first, next));
-    parts(found.unwrap())
+    let ask = |large| parts(looks(texts, |first, next| find(context, first, next, large)).unwrap());
+    let found = ask(LARGE);
+    // In a large project most files come only when the compiler needs them, and it has to say the same.
+    assert_eq!(
+        ask(Large {
+            files: 0,
+            code: 0,
+            ahead: 0
+        }),
+        found
+    );
+    found
 }
 
 /// The errors in these texts, as `line code`, with a `?` behind those in doubt; and the files that are open.
@@ -67,12 +78,12 @@ fn is_listed_handles_apostrophes_in_paths() {
         Finding::of(NOT_LISTED, text)
     };
     assert_eq!(
-        unlisted_file(&finding(&listed).message.text),
+        misplaced(&finding(&listed).message.text),
         Some(listed.as_str())
     );
     assert!(is_listed(&configs, Some(&config), &finding(&listed)));
     assert!(!is_listed(&configs, Some(&config), &finding(&unlisted)));
-    assert_eq!(unlisted_file("unrelated message"), None);
+    assert_eq!(misplaced("unrelated message"), None);
 }
 
 #[test]
@@ -200,6 +211,40 @@ fn what_a_new_text_adds_to_a_module() {
     ];
     let (said, open) = say(&project, &texts);
     assert_eq!(said, ["2 2345", "", "", "3 2345", ""]);
+    assert_eq!(open, [""; 0]);
+}
+
+/// Once `passes.ts` made it possible to name what `inner` declares. On the disk nobody can see that any more. In the last look
+/// nobody asks about it, and it belongs to another project, but it still has its earlier text.
+#[test]
+fn what_an_earlier_text_passed_on() {
+    let options = r#""declaration": true, "module": "esnext", "moduleResolution": "bundler""#;
+    let config = format!(r#"{{"compilerOptions": {{{options}}}, "include": ["src"]}}"#);
+    let a = "import { inner } from '../kit';\nimport './leads';\nexport const a = inner();\n";
+    let project = Folder::new(&[
+        ("tsconfig.json", &config),
+        (
+            "kit/node_modules/inner/index.d.ts",
+            "export interface Inner { one: 1 }\n",
+        ),
+        (
+            "kit/index.ts",
+            "import type { Inner } from 'inner';\nexport declare function inner(): Inner;\n",
+        ),
+        ("lib/tsconfig.json", "{}"),
+        ("lib/passes.ts", "export type Other = 1;\n"),
+        ("src/leads.ts", "import '../lib/passes';\n"),
+        ("src/a.ts", a),
+    ]);
+    let earlier = "export type { Inner as Other } from '../kit/node_modules/inner';\n";
+    let texts = [
+        ("src/a.ts", None),
+        ("src/a.ts", Some(a)),
+        ("lib/passes.ts", Some(earlier)),
+        ("src/a.ts", Some(a)),
+    ];
+    let (said, open) = say(&project, &texts);
+    assert_eq!(said, ["3 2883", "", "", ""]);
     assert_eq!(open, [""; 0]);
 }
 
@@ -983,7 +1028,7 @@ fn words(text: &str) -> Vec<Range<usize>> {
 /// A repository large enough that the first look takes only declarations.
 fn repository(files: &[(&str, &str)]) -> Folder {
     let project = Folder::new(files);
-    for number in 0..LARGE {
+    for number in 0..LARGE.files {
         project.write(&format!("other/{number}.txt"), "");
     }
     oma_code_core::testing::git(&project, "", "init -q");
@@ -1076,4 +1121,60 @@ fn declarations_in_scripts_and_in_other_modules() {
         }
         assert_eq!(say(&project, &texts).0, [errors], "{path}");
     }
+}
+
+/// Only the second look finds out what `shop.ts` declares for everyone. With that the project can be too large to load all of it
+/// at once, although it was not at the first look.
+#[test]
+fn a_project_that_grows_from_look_to_look() {
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),
+        (
+            "a.ts",
+            "import { b } from './b';\nexport const a: Shop = b;\n",
+        ),
+        ("b.ts", "export const b = { name: 1 };\n"),
+        ("shop.ts", "interface Shop { name: string }\n"),
+    ]);
+    oma_code_core::testing::git(&project, "", "init -q");
+    oma_code_core::testing::git(&project, "", "add .");
+    for ahead in [0, 1, 2] {
+        let large = Large {
+            files: 0,
+            code: 0,
+            ahead,
+        };
+        let ask = |first, next: &mut Next| find(&project.context(), first, next, large);
+        let (checked, open) = parts(looks(&[("a.ts", None)], ask).unwrap());
+        let [Checked::Analysed(found)] = &checked[..] else {
+            panic!("{checked:?}");
+        };
+        let codes: Vec<_> = found.iter().flat_map(|one| one.code.as_deref()).collect();
+        assert_eq!((codes, open.len()), (vec!["2322"], 0), "{ahead}");
+    }
+}
+
+/// In a large project most files come only when the compiler needs them, and it has to say the same, see [`answer`]. All files
+/// at once, and each by itself.
+#[test]
+fn the_same_errors_with_files_on_demand() {
+    let traps = include_str!("../../traps/errors.txt").split("##### ");
+    let traps = traps.skip(1).map(str::to_owned);
+    let random = (0..20).map(|number| at_random(&mut Random(number)));
+    let texts: Vec<_> = traps.chain(random).collect();
+    std::thread::scope(|scope| {
+        for texts in texts.chunks(texts.len().div_ceil(4)) {
+            scope.spawn(move || {
+                for text in texts {
+                    let (project, _) = crate::traps::write(text);
+                    let files = sources(&project.context());
+                    let all: Vec<_> = files.iter().map(|file| (file.as_str(), None)).collect();
+                    answer(&project.context(), &all);
+                    for one in &all {
+                        answer(&project.context(), &[*one]);
+                    }
+                }
+            });
+        }
+    });
 }

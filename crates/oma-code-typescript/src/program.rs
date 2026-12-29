@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use oma_code_memory::free_mb;
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
@@ -31,12 +31,13 @@ use tsrs_vfs::bundled;
 
 use crate::config::Options;
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
-use crate::engine::{Each, Engine, Failure, Load, Loaded, Parsed};
+use crate::engine::{Each, Engine, Failure, Load, Loaded, Most, Parsed};
 use crate::given::{Files, Written};
 use crate::inferred::{About, Asks};
-use crate::late::Late;
+use crate::late::{Demand, Late};
 use crate::pinned::{Flags, Kind, checks, symbols, types};
 use crate::service::{Meaning, Service};
+use crate::trail::{Parts, Trail};
 use crate::tree::{self, At, Node, Tree};
 use crate::walk::guards::Guards;
 
@@ -137,6 +138,12 @@ pub struct Project {
     pub references: Vec<String>,
     /// Those of its files whose imports another config explains.
     pub guests: Vec<Guests>,
+    /// For [`Level::Errors`]: there is no program when more files than this come next, see [`Most::ahead`]. Nor when they have so
+    /// much text that nobody loads them at once, see [`Compiler::at_once`]. Without this it gets all of them in any case.
+    pub ahead: Option<usize>,
+    /// For the same: the compiler begins with these files, and not with all from above. Most of the others come only when its
+    /// checker asks for them.
+    pub demand: Option<Arc<Demand>>,
 }
 
 /// Files of other projects by the config that says what their imports mean, see
@@ -634,7 +641,17 @@ impl Message {
         own.chain(reasons).collect()
     }
 
-    fn whole(&self) -> String {
+    fn rename(&mut self, path: &str, name: &str) {
+        if self.text.contains(path) {
+            self.text = self.text.replace(path, name);
+        }
+        for reason in &mut self.message_chain {
+            reason.rename(path, name);
+        }
+    }
+
+    /// The whole message, with each reason in a line of its own.
+    pub fn whole(&self) -> String {
         let mut out = self.text.clone();
         let mut open: Vec<_> = self
             .message_chain
@@ -827,8 +844,8 @@ impl<'q> Compiler<'q> {
         left.saturating_add(project.worth()).min(self.at_once)
     }
 
-    /// Loads these projects in place of those that were loaded before. `false`: one is too large for [`Level::Small`], and none
-    /// is there.
+    /// Loads these projects in place of those that were loaded before. `false`: one is too large, and none is there. That can only
+    /// be with [`Level::Small`] and [`Project::ahead`].
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
@@ -866,16 +883,19 @@ impl<'q> Compiler<'q> {
             self.count += 1;
         }
         self.given.prepare(written, level == Level::Imports);
-        // The compiler has these files with another text.
-        let changed = std::mem::take(&mut self.hidden);
-        let changed: Vec<_> = changed.iter().map(|path| self.key_of(path)).collect();
-        self.engine.forget(&changed);
+        self.forget_changed();
         let mut is_there = true;
         for (path, project) in configs.into_iter().zip(projects) {
             let how = match level {
                 Level::Small => Load::Small(self.room(&project)),
                 Level::Late => Load::Late(project.brought.values().flatten().cloned().collect()),
-                Level::Errors => Load::ForErrors,
+                Level::Errors => match project.demand.clone() {
+                    Some(demand) => Load::Demanded(demand),
+                    None => Load::ForErrors(project.ahead.map_or(Most::ANY, |ahead| Most {
+                        text: self.at_once,
+                        ahead,
+                    })),
+                },
                 _ => Load::Whole,
             };
             let Some(loaded) = self.engine.load(&path, how)? else {
@@ -907,8 +927,37 @@ impl<'q> Compiler<'q> {
         self.files = RefCell::new(known);
         // The next load can have the texts of these.
         self.hidden = self.given.emptied();
-        self.engine.tidy();
+        if is_there || level != Level::Errors {
+            self.engine.tidy();
+        }
+        // Else somebody loads the same project in another way, and needs some of its files again.
         Ok(is_there)
+    }
+
+    /// The compiler has these files with another text.
+    fn forget_changed(&mut self) {
+        let changed = std::mem::take(&mut self.hidden);
+        let changed: Vec<_> = changed.iter().map(|path| self.key_of(path)).collect();
+        self.engine.forget(&changed);
+    }
+
+    /// Goes from the files of a project to all others that the compiler loads for [`Level::Errors`], see [`Trail::follow`].
+    ///
+    /// # Errors
+    /// The question is over, or the compiler fails.
+    pub fn follow(
+        &mut self,
+        project: &Project,
+        asked: &HashSet<String>,
+        trail: &mut Trail,
+        parts: &mut Parts,
+    ) -> Result<bool, Failure> {
+        let mut written = Written::default();
+        let path = self.config(Level::Errors, project, &mut written);
+        self.count += 1;
+        self.given.prepare(written, false);
+        self.forget_changed();
+        self.engine.follow(&path, asked, trail, parts)
     }
 
     /// Nobody asks about the projects any more that are loaded now.
@@ -1014,6 +1063,9 @@ impl<'q> Compiler<'q> {
         }
         files.extend(brought(None));
         files.extend(project.outside.iter().cloned());
+        if let Some(demand) = &project.demand {
+            files.clone_from(&demand.files);
+        }
         let small = match level {
             Level::Files => &LIBRARY[..],
             Level::Library => &LIBRARY[..1],
@@ -1274,6 +1326,40 @@ impl<'c> Checker<'c> {
                 known.is_some()
             }) || modules.any(|path| checker.try_find_ambient_module_exported(path).is_some())
         })
+    }
+
+    /// The files with which the compiler has begun, in its order and without those of the library.
+    pub fn first(&self) -> impl Iterator<Item = &'c str> {
+        let files = self.program.loaded.program.get_source_files().iter();
+        let names = files.map(|file| file.get().file_name());
+        names.filter(|name| !name.starts_with("bundled:"))
+    }
+
+    /// Are these exactly the files of its [`Demand`]?
+    pub fn begins_as_wanted(&self) -> bool {
+        let demand = self.project().demand.as_ref();
+        demand.is_some_and(|demand| demand.files.iter().eq(self.first()))
+    }
+
+    /// The files for which its checker has asked since then.
+    pub fn late(&self) -> Vec<String> {
+        let late = self.program.loaded.late.map(Late::files);
+        let late = late.unwrap_or_default().into_iter();
+        late.map(|file| file.file_name().to_owned()).collect()
+    }
+
+    /// See [`Late::named`].
+    pub fn named(&self) -> HashSet<Path> {
+        self.program
+            .loaded
+            .late
+            .map(Late::named)
+            .unwrap_or_default()
+    }
+
+    /// See [`Late::is_lost`].
+    pub fn is_lost(&self) -> bool {
+        self.program.loaded.late.is_some_and(Late::is_lost)
     }
 
     /// Is the real library there, and not only the small one?
@@ -1602,21 +1688,29 @@ impl<'c> Checker<'c> {
             if is_declared {
                 found.extend(program.get_declaration_diagnostics(&context, Some(file)));
             }
-            found
-                .into_iter()
-                .map(|one| Finding::new(file, one))
-                .collect()
+            self.all_findings(file, found)
         })
     }
 
-    /// The whole message, with each reason in a line of its own. It names the real config, and not the one that
-    /// was written for this conversation.
-    pub fn message(&self, finding: &Finding) -> String {
-        let message = finding.message.whole();
-        match self.program.project.config.as_deref() {
-            Some(config) => message.replace(&self.program.path, config),
-            None => message,
-        }
+    /// Files that should not be in the project, where this one imports them.
+    pub fn misplaced(&self, path: &ProjectPath) -> Reply<Vec<Finding>> {
+        let file = self.parsed(&self.compiler.key(path))?;
+        let program = self.program.loaded.program;
+        self.compiler.ask("misplaced", || {
+            self.all_findings(file, program.get_include_processor_diagnostics(file))
+        })
+    }
+
+    /// They name the real config, and not the one that was written for this conversation.
+    fn all_findings(&self, file: P<SourceFile>, found: Vec<P<Diagnostic>>) -> Vec<Finding> {
+        let found = found.into_iter().map(|one| {
+            let mut finding = Finding::new(file, one);
+            if let Some(config) = self.program.project.config.as_deref() {
+                finding.message.rename(&self.program.path, config);
+            }
+            finding
+        });
+        found.collect()
     }
 
     /// The function that a call calls.
@@ -2129,6 +2223,19 @@ impl<'c> Checker<'c> {
         }
         // From there on the compiler finds files by itself.
         Ok(self.files_before(&self.key(path)).is_some())
+    }
+
+    /// Has the compiler come to the file with this absolute path? One that it leaves out for another copy counts, too.
+    pub fn knows(&self, path: &str) -> bool {
+        let path = Path::new(self.key(path));
+        let demand = self.project().demand.as_ref();
+        match demand.and_then(|demand| demand.rest.as_ref()) {
+            Some(rest) => rest.files.contains_key(&path),
+            None => {
+                let program = self.program.loaded.program;
+                program.get_source_file_by_path(&path).is_some()
+            }
+        }
     }
 
     /// So many files the compiler has read before the one with this key. Nothing for one that it does not have, or that was not

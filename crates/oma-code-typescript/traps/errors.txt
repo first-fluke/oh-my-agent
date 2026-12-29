@@ -465,3 +465,465 @@ export const c: Missing; // error:2304
 export const f = (a) => a; // error:7006?
 === src/a.ts
 export const f = (a) => a; // error:7006
+##### what only a config and references bring in
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "types": ["tools"], "typeRoots": ["./types"]}, "include": ["src"]}
+=== types/tools/index.d.ts
+/// <reference path="deep.d.ts" />
+/// <reference types="more" />
+declare var tool: { name: string };
+=== types/tools/deep.d.ts
+interface Deep { depth: 1 }
+=== types/more/index.d.ts
+declare function more(count: number): void;
+=== src/a.ts
+tool.size; // error:2339
+more("1"); // error:2345
+export const deep: Deep = {}; // error:2741
+##### what a file adds to a module and for everyone, over several others
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/cart.ts
+export interface Cart { total: number }
+=== lib/adds.ts
+export {};
+declare module "./cart" { interface Cart { extra: string } }
+declare global { var wide: number; interface Array<T> { third(): T } }
+=== lib/brings.ts
+import "./adds";
+export const brings = 1;
+=== lib/far.ts
+export { brings } from "./brings";
+=== src/a.ts
+import type { Cart } from "../lib/cart";
+export const cart: Cart = { total: 1 }; // error:2741
+cart.extra.toFixed(); // error:2551
+wide.length; // error:2339
+[1].third().length; // error:2339
+=== src/b.ts
+export { brings as b } from "../lib/far";
+##### what several files declare together
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/merged/a.d.ts
+interface Shop { a: 1 }
+declare namespace Till { const a: 1; }
+declare enum Size { Small = 1 }
+=== lib/merged/b.d.ts
+interface Shop { b: 2 }
+declare namespace Till { const b: 2; }
+declare enum Size { Large = 2 }
+=== lib/merged/all.ts
+/// <reference path="a.d.ts" />
+/// <reference path="b.d.ts" />
+export const all = 1;
+=== lib/merges.ts
+export { all } from "./merged/all";
+=== src/a.ts
+export const shop: Shop = { a: 1 }; // error:2741
+Till.a + Till.b + Till.c; // error:2339
+export const size: Size.Large = Size.Small; // error:2322
+=== src/b.ts
+export { all as b } from "../lib/merges";
+##### the same name out of two modules, one of them behind three others
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/one.ts
+export const same = 1;
+=== lib/two.ts
+export const same = "2";
+=== lib/first.ts
+export * from "./one";
+=== lib/second.ts
+export * from "./first";
+=== lib/third.ts
+export * from "./second";
+=== src/same.ts
+export * from "../lib/third";
+export * from "../lib/two"; // error:2308
+=== src/takes.ts
+import { same } from "./same";
+same.toFixed();
+same.length; // error:2339
+##### members of the class of a class
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/base.ts
+export class Base { id = 1; protected run(count: number): void {} }
+=== lib/middle.ts
+import { Base } from "./base";
+export class Middle extends Base { called = ""; }
+=== lib/top.ts
+import { Middle } from "./middle";
+export class Top extends Middle {}
+=== src/a.ts
+import { Top } from "../lib/top";
+export class Own extends Top {
+  id = "1"; // error:2416
+  protected run(text: string): void {} // error:2416
+}
+new Own().called.toFixed(); // error:2551
+##### scripts that declare the same
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "include": ["src"]}
+=== lib/twice.ts
+let twice = 1; // error:2451
+class Twice {} // error:2300
+var other = 1;
+=== lib/brings.ts
+import "./twice";
+export const brings = 1;
+=== src/a.ts
+export { brings } from "../lib/brings";
+=== src/script.ts
+let twice = 2; // error:2451
+class Twice {} // error:2300
+var other = ""; // error:2403
+##### types without an import, and those in the comments of JavaScript
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "allowJs": true, "checkJs": true}, "include": ["src"]}
+=== lib/shape.ts
+export interface Shape { size: number }
+=== lib/holder.ts
+export type Held = import("./shape").Shape;
+=== src/a.ts
+export const held: import("../lib/holder").Held = { size: "1" }; // error:2322
+=== src/b.js
+/** @import { Held } from "../lib/holder" */
+/** @type {Held} */
+export const a = { size: "1" }; // error:2322
+/** @type {import("../lib/holder").Held} */
+export const b = { size: true }; // error:2322
+/** @param {import("../lib/holder").Held} held */
+export const c = (held) => held.depth; // error:2339
+##### circles over several files
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/two.ts
+import { three, type Three } from "../src/b";
+export const two = three + 1; // error:7022
+export type Two = Three; // error:2456
+=== src/a.ts
+import { two, type Two } from "../lib/two";
+export const one = two + 1; // error:7022
+export type One = Two; // error:2456
+export const call = () => two;
+=== src/b.ts
+import { one, type One } from "./a";
+export const three = one + 1; // error:7022
+export type Three = One; // error:2456
+export const back = () => back(); // error:7023
+##### a type that only an import far away makes possible to name
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/.store/kit/node_modules/kit/index.d.ts
+import type { Inner } from "inner";
+import type { Own } from "own";
+export declare function inner(): Inner;
+export declare function own(): Own;
+=== node_modules/.store/inner/node_modules/inner/index.d.ts
+export interface Inner { one: 1 }
+=== node_modules/.store/own/node_modules/own/index.d.ts
+export interface Own { one: 1 }
+=== node_modules/.store/kit/node_modules/inner -> ../../inner/node_modules/inner
+=== node_modules/.store/kit/node_modules/own -> ../../own/node_modules/own
+=== node_modules/inner -> .store/inner/node_modules/inner
+=== node_modules/kit -> .store/kit/node_modules/kit
+=== lib/far.ts
+import type { Inner } from "inner";
+export const far: Inner = { one: 1 };
+=== src/b.ts
+export { far } from "../lib/far";
+=== src/a.ts
+import { inner, own } from "kit";
+export { far } from "./b";
+export const a = inner();
+export const b = own(); // error:2883
+##### a type that only a module far away makes possible to name
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== kit/node_modules/inner/index.d.ts
+export interface Inner { one: 1 }
+export interface Own { one: 1 }
+=== kit/index.ts
+import type { Inner, Own } from "inner";
+export declare function inner(): Inner;
+export declare function own(): Own;
+=== lib/passes.ts
+export type { Inner as Other } from "../kit/node_modules/inner";
+=== src/b.ts
+import type { Other } from "../lib/passes";
+export interface B { other: Other }
+=== src/a.ts
+import { inner, own } from "../kit";
+import type { B } from "./b";
+export const a = inner();
+export const b = own(); // error:2883
+export type A = B;
+##### a type of a package that is there twice
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/kit/index.d.ts
+import type { Inner } from "inner";
+import type { Own } from "own";
+export declare function inner(): Inner;
+export declare function own(): Own;
+=== node_modules/kit/node_modules/inner/package.json
+{"name": "inner", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/kit/node_modules/inner/index.d.ts
+export interface Inner { one: 1 }
+=== node_modules/kit/node_modules/own/package.json
+{"name": "own", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/kit/node_modules/own/index.d.ts
+export interface Own { one: 1 }
+=== node_modules/inner/package.json
+{"name": "inner", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/inner/index.d.ts
+export interface Inner { one: 1 }
+=== lib/far.ts
+import type { Inner } from "inner";
+export const far: Inner = { one: 1 };
+=== src/b.ts
+export { far } from "../lib/far";
+=== src/a.ts
+import { inner, own } from "kit";
+export { far } from "./b";
+export const a = inner();
+export const b = own(); // error:2883
+##### an order that only the whole project has
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== lib/first.ts
+export const first = () => 1;
+=== lib/second.ts
+// Its import comes first.
+export const second = () => "2";
+=== lib/pick.ts
+import { second } from "./second";
+import { first } from "./first";
+export const pick = [first, second];
+=== src/a.ts
+import { pick } from "../lib/pick";
+export const a: string = pick; // error:2322
+##### a package with types that only a file far away imports
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/kit/index.d.ts
+export declare const kit: number;
+=== node_modules/kit/part.js
+exports.part = 1;
+=== lib/far.ts
+import { kit } from "kit";
+export interface Far { far: typeof kit }
+=== src/a.ts
+import type { Far } from "../lib/far";
+import { part } from "kit/part"; // error:7016
+export const a: Far = part;
+##### a type that only a package.json makes possible to name
+=== package.json
+{"name": "shop", "dependencies": {"inner": "1.0.0"}}
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/.store/kit/node_modules/kit/index.d.ts
+import type { Inner } from "inner";
+import type { Own } from "own";
+export declare function inner(): Inner;
+export declare function own(): Own;
+=== node_modules/.store/inner/node_modules/inner/index.d.ts
+export interface Inner { one: 1 }
+=== node_modules/.store/own/node_modules/own/index.d.ts
+export interface Own { one: 1 }
+=== node_modules/.store/kit/node_modules/inner -> ../../inner/node_modules/inner
+=== node_modules/.store/kit/node_modules/own -> ../../own/node_modules/own
+=== node_modules/inner -> .store/inner/node_modules/inner
+=== node_modules/kit -> .store/kit/node_modules/kit
+=== src/a.ts
+import { inner, own } from "kit";
+export const a = inner();
+export const b = own(); // error:2883
+##### a package that has another file for each way to import it
+=== package.json
+{"name": "shop", "type": "module"}
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "nodenext"}, "include": ["src"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0", "exports": {"import": "./new.d.mts", "require": "./old.d.cts"}}
+=== node_modules/kit/new.d.mts
+declare global { var way: "new" }
+export {};
+=== node_modules/kit/old.d.cts
+declare global { var way: "old" }
+export {};
+=== lib/far.ts
+import "kit";
+export const far = 1;
+=== src/b.ts
+export { far } from "../lib/far.js";
+=== src/a.ts
+import { far } from "./b.js";
+export const a: "old" = way; // error:2322
+export const b = far;
+##### what the helpers of the compiler bring in
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "importHelpers": true}, "include": ["src"]}
+=== node_modules/tslib/index.d.ts
+declare global { var helps: 1 }
+export {};
+=== src/a.ts
+export const a: 2 = helps; // error:2322
+##### a second copy of a package that nobody loads
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "types": ["kit"]}, "include": ["src"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0"}
+=== node_modules/kit/index.d.ts
+export { more } from "more";
+=== node_modules/more/index.d.ts
+import type { Kit } from "kit";
+export declare const more: Kit;
+declare global { interface Shop { a: 1 } }
+=== node_modules/more/node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0"}
+=== node_modules/more/node_modules/kit/index.d.ts
+export interface Kit { b: 1 }
+declare global { interface Till { a: 1 } }
+=== src/a.ts
+export const a: Shop["b"] = 1; // error:2339
+=== src/b.ts
+import "kit";
+##### both copies of a package, because a config wants that
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "deduplicatePackages": false}, "include": ["src"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0"}
+=== node_modules/kit/index.d.ts
+export declare class Kit { private own: 1 }
+=== node_modules/more/index.d.ts
+import type { Kit } from "kit";
+export declare const more: Kit;
+=== node_modules/more/node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0"}
+=== node_modules/more/node_modules/kit/index.d.ts
+export declare class Kit { private own: 1 }
+declare global { var second: 1 }
+=== src/a.ts
+import { Kit } from "kit";
+import { more } from "more";
+export const a: Kit = more; // error:2322
+second.length; // error:2339
+##### a config with which nobody follows an import
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "noResolve": true}, "files": ["src/a.ts"]}
+=== node_modules/kit/index.d.ts
+export declare const kit: number;
+=== src/a.ts
+import { kit } from "kit"; // error:2307
+export const a: string = kit;
+##### JavaScript of a package, because a config wants that
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "allowJs": true, "maxNodeModuleJsDepth": 1, "module": "esnext", "moduleResolution": "bundler"}, "files": ["src/a.ts"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0", "main": "index.js"}
+=== node_modules/kit/index.js
+exports.kit = 1;
+=== src/a.ts
+import { kit } from "kit";
+export const a: string = kit; // error:2322
+##### a file to which only a comment leads
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "files": ["src/a.ts"]}
+=== lib/noted.ts
+export interface Noted { a: 1 }
+declare global { var noted: 1 }
+=== src/a.ts
+/**
+ * @see Noted
+ * @type {import("../lib/noted").Noted}
+ */
+export const a = 1;
+noted; // error:2304
+##### a package with types to which only a file far away adds something
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/kit/package.json
+{"name": "kit", "version": "1.0.0", "types": "index.d.ts"}
+=== node_modules/kit/index.d.ts
+export interface Kit { a: 1 }
+=== node_modules/kit/part.js
+exports.part = 1;
+=== lib/far.ts
+export interface Far { a: 1 }
+declare module "kit" { interface Kit { b: 1 } } // error:2664
+=== src/a.ts
+import type { Far } from "../lib/far";
+import { part } from "kit/part"; // error:7016
+export const a: Far = part;
+##### a file out of place that tags bring in before anybody imports it
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "composite": true, "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx", "jsxImportSource": "kit", "paths": {"kit/*": ["./kit/*"]}}, "include": ["src"]}
+=== kit/jsx-runtime.ts
+export namespace JSX {
+  export interface Element { a: 1 }
+  export interface IntrinsicElements { a: {} }
+}
+=== src/a.tsx
+export const a = <a />;
+=== src/b.ts
+import type { JSX } from "kit/jsx-runtime"; // error:6307
+export type B = JSX.Element;
+##### declarations that refer to each other in a circle
+=== tsconfig.json
+{"compilerOptions": {"strict": true}, "files": ["lib/a.d.ts", "src/c.ts"]}
+=== lib/a.d.ts
+/// <reference path="b.d.ts" />
+declare var same: 1; // error:2403
+=== lib/b.d.ts
+/// <reference path="a.d.ts" />
+declare var same: 2;
+=== src/c.ts
+export const c: 1 = same; // error:2322
+##### a package.json that belongs only to a file of a package
+=== package.json
+{"name": "shop", "dependencies": {"own": "1.0.0"}}
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "declaration": true, "module": "esnext", "moduleResolution": "bundler"}, "include": ["src"]}
+=== node_modules/.store/kit/node_modules/kit/index.d.ts
+import type { Own } from "own";
+export declare function own(): Own;
+=== node_modules/.store/own/node_modules/own/index.d.ts
+export interface Own { one: 1 }
+=== node_modules/.store/kit/node_modules/own -> ../../own/node_modules/own
+=== node_modules/own -> .store/own/node_modules/own
+=== node_modules/kit -> .store/kit/node_modules/kit
+=== node_modules/far/index.ts
+export const far = 1;
+=== src/package.json
+{"name": "src"}
+=== src/a.ts
+import { own } from "kit";
+import { far } from "far";
+export const a = far;
+export const b = own(); // error:2883
+##### a package whose parts refer to each other in a circle
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "esModuleInterop": true}, "include": ["src"]}
+=== node_modules/low/index.d.ts
+/// <reference path="./array.d.ts" />
+/// <reference path="./date.d.ts" />
+export = low;
+export as namespace low;
+declare const low: low.Low;
+declare namespace low { interface Low {} }
+=== node_modules/low/array.d.ts
+import low = require("./index");
+declare module "./index" { interface Low { first: 1 } }
+=== node_modules/low/date.d.ts
+import low = require("./index");
+declare module "./index" { interface Low { now: 1 } }
+=== src/a.ts
+import low from "low";
+export const first: string = low.first; // error:2322
+export const now: 1 = low.now;
+low.nobody; // error:2339

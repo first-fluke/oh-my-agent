@@ -173,6 +173,22 @@ these files in their order, until no other one comes. So it looks at each place 
 `id`, they are looked at a few at a time, with about 10 MB of text, and so are the projects of a repository with hundreds of
 configs.
 
+What is wrong in a file can depend on any other one in its project. Each can declare something for everyone, and where two
+declare the same, the one counts that the compiler has read first. But a large project has thousands of files, and one question
+needs the types of a few of them. Nobody knows how large a project is before it is loaded. So the compiler begins with all of
+it, and gives up when it knows of more than 100 files with code that it has not read yet. A file that leads to a large part of
+a repository shows that within some 20 ms, and what was parsed until then is used once more. Files that only declare
+something do not count, because the compiler has soon read them. In a repository with fewer than 4,000 files of code it takes
+no longer to load all of a project than to choose a part of it. So there everything is loaded, up to about 40 MB of text.
+
+In a large project `oma-code` first goes through all files itself, on the way of the compiler (`oma-code-typescript/src/trail.rs`).
+The text of a file says what it imports, and the resolver of the compiler says where that leads. Only a file whose text leaves
+a doubt is parsed for it, and nobody keeps the tree: one with a call like `import("./cart")`, with code in front of an import, or
+with an import that somebody has not finished. Then the compiler begins with the files of the question, the declaration files
+nearest behind their imports, and all that declare something for everyone. Its checker gets each other file when it asks for
+it, and the compiler begins again with all that came, until no other one comes. So it says the same as about the whole project.
+A project with `references` is always loaded as a whole, because there the compiler finds files in other ways.
+
 The question has a stack of 512 MB, as much as `tsrs` gives its own threads, because a compiler goes some calls deeper for
 each level of the code. So have the threads that work with `ty`. When the stack is full all the same, the process ends, and
 `mcp` answers that and how. A panic of the compiler is the failure of one question to it, and the answer names the place.
