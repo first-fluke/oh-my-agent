@@ -7,9 +7,12 @@ use std::cell::OnceCell;
 use std::ops::Range;
 use std::rc::Rc;
 
+use rustc_hash::FxHashMap as HashMap;
+
 use super::super::{Graph, key};
 use super::runs;
-use crate::config::by_place;
+use crate::config::folders_as_found;
+use crate::disk::folder;
 
 /// The files that belong to all configs with the same [`choice`](crate::config::Config::choice).
 pub struct Listing {
@@ -17,8 +20,7 @@ pub struct Listing {
     files: Vec<usize>,
     /// The place of each, see [`found`](crate::config::Configs::found).
     places: Vec<usize>,
-    /// Both as the compiler finds them, the place in front. Most who ask do not need the order, and it takes longer than to
-    /// find them.
+    /// Both as the compiler finds them, the place in front. Most who ask do not need the order.
     found: OnceCell<Vec<(usize, usize)>>,
 }
 
@@ -88,16 +90,35 @@ impl Graph<'_> {
     /// The files that a config lists, in the order in which the compiler takes them.
     pub fn listed(&self, config: &str) -> Vec<usize> {
         let listing = self.listing(config);
-        let with_path = |(place, file): (&usize, &usize)| (*place, &self.files[*file], *file);
-        let found = listing.found.get_or_init(|| {
-            let found = listing.places.iter().zip(&listing.files);
-            let mut found: Vec<_> = found.map(with_path).collect();
-            found.sort_by(by_place);
-            let found = found.into_iter();
-            found.map(|(place, _, file)| (place, file)).collect()
-        });
-        let found = found.iter().map(|(place, file)| with_path((place, file)));
+        let found = listing.found.get_or_init(|| self.as_found(&listing));
+        let found = found.iter();
+        let found = found.map(|(place, file)| (*place, &self.files[*file], *file));
         self.configs.in_order(config, found)
+    }
+
+    /// The files of a listing as the compiler finds them, each behind its place. Those of a folder are in order already, so only
+    /// the folders have to be sorted.
+    fn as_found(&self, listing: &Listing) -> Vec<(usize, usize)> {
+        let mut numbers = HashMap::default();
+        let mut folders = Vec::new();
+        let files = listing.places.iter().zip(&listing.files);
+        let files = files.map(|(place, file)| {
+            let number = numbers.entry(self.folder_of(*file)).or_insert_with(|| {
+                folders.push(folder(self.files[*file].as_str()).unwrap_or_default());
+                folders.len() - 1
+            });
+            (*place, *number, *file)
+        });
+        let mut files: Vec<_> = files.collect();
+        let mut order: Vec<_> = (0..folders.len()).collect();
+        order.sort_unstable_by(|one, other| folders_as_found(folders[*one], folders[*other]));
+        let mut turns = vec![0; folders.len()];
+        for (turn, number) in order.into_iter().enumerate() {
+            turns[number] = turn;
+        }
+        files.sort_by_key(|(place, number, _)| (*place, turns[*number]));
+        let files = files.into_iter();
+        files.map(|(place, _, file)| (place, file)).collect()
     }
 
     /// The numbers of the files among which are all that a config lists, see [`Configs::area`].
