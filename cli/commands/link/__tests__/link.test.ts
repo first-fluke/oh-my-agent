@@ -475,6 +475,41 @@ describe("link kernel", () => {
     });
   });
 
+  describe("links that Git wrote as text", () => {
+    it.each([false, true])("are named at the end (preview: %s)", (dryRun) => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      writeFileSync(join(projectDir, ".claude"), "../shared/claude");
+      const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      link({ dryRun });
+
+      expect(consoleLog.mock.calls.at(-1)?.[0]).toContain(
+        "Git wrote .claude as a text file instead of a link, so claude does not see what it leads to.",
+      );
+      consoleLog.mockRestore();
+    });
+
+    it("stop the command when OMA needs them", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      writeFileSync(join(projectDir, ".agents", "skills"), "../shared/skills");
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+
+      expect(link().vendors).toEqual([]);
+
+      expect(process.exitCode).toBe(1);
+      expect(consoleError.mock.calls[0]?.[0]).toContain(
+        "Git wrote .agents/skills as a text file instead of a link",
+      );
+      expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+      process.exitCode = 0;
+    });
+  });
+
   describe("skipped skills", () => {
     it("says one line for each reason, and nothing for harmless ones", () => {
       vi.mocked(skills.createVendorSymlinks).mockReturnValueOnce({

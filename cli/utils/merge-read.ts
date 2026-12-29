@@ -7,6 +7,7 @@ import {
 import pc from "picocolors";
 import { parse as parseToml } from "smol-toml";
 import { installCommand } from "./install-mode-text.js";
+import { isLinkText } from "./link-text.js";
 import { isRecord } from "./type-guards.js";
 
 /**
@@ -111,10 +112,11 @@ const warnedPaths = new Set<string>();
 /**
  * Tell the user oma skipped a config file it could not parse. Printed even in
  * quiet install/update runs: a silently skipped vendor config reads as
- * configured.
+ * configured. The text of a link is nothing to fix: `linkTextsMessage` says
+ * what helps there.
  */
 export function warnUnmergeable(path: string, reason: string): void {
-  if (warnedPaths.has(path)) return;
+  if (warnedPaths.has(path) || isLinkText(path)) return;
   warnedPaths.add(path);
   console.warn(
     `${pc.yellow("⚠")} Skipped ${path}: could not parse it (${reason}). oma left the file unchanged — fix it, then re-run ${pc.cyan(installCommand("oma link"))}.`,

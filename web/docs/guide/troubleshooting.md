@@ -53,6 +53,7 @@ Each message below is printed by the CLI. Match the start of the message.
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` is not an integer from 1 to 65535 | Set a valid port, or unset it to use 9847 |
 | `Removed option <old>. Use <new>.` | The command used a flag spelling that was removed | Use the flag named in the message |
 | `Unknown command: ... Use oma --help.` | The command path was removed or renamed | Run `oma --help` or `oma describe` for the current paths |
+| `Git wrote <path> as a text file instead of a link ...` | Without Developer Mode, Git for Windows makes no links (`core.symlinks` is off). It writes a small text file with the path instead, and the vendor finds nothing there. OMA leaves the file as it is, because anything else in its place would be committed instead of the link | Turn on Developer Mode in the settings of Windows, then run the commands from the message. If Git says `unable to create symlink`, Developer Mode is still off: run `git config core.symlinks false` and check out the missing files again. If an older OMA added `@AGENTS.md` to such a `CLAUDE.md`, `git checkout -- CLAUDE.md` restores it |
 | `oma agent spawn` exits with code 3 | The vendor exited 0, but the run did not end `completed` | Read `unresolved` in the run record; see [Agent results and resume](./agent-results-and-resume.md) |
 
 ## The CLI or install is using the wrong files

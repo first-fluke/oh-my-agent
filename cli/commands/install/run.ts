@@ -24,6 +24,7 @@ import {
   type InstallPresetName,
   resolveInstallPresetName,
 } from "../../platform/install-presets.js";
+import { findLinkTexts, linkTextsMessage } from "../../platform/link-texts.js";
 import {
   getLocalVersion,
   hasInstalledProject,
@@ -542,6 +543,11 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       // Recommended global git settings (opt-in; skipped in CI / --yes).
       reportProviderSetup({ providers: activeProviders });
       await maybeApplyRecommendedGitConfig({ nonInteractive });
+
+      const linkTexts = linkTextsMessage(
+        findLinkTexts(installRoot, configuredVendors),
+      );
+      if (linkTexts) p.log.warn(linkTexts);
 
       // Task 32 — Outro next-steps guidance (T2.7)
       p.note(

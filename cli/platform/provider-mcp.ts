@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
 import { hostPath } from "../utils/host-folder.js";
+import { linkTextInTheWay } from "../utils/link-text.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
 import { loadProviders } from "../utils/providers.js";
 import {
@@ -245,11 +246,11 @@ export function syncProviderMcp(
     const change = doc.result();
     if (change) changes.push(change);
   }
-  if (vendors.includes("pi")) {
+  const path = options.global
+    ? hostPath(home, ".pi/agent/settings.json", true)
+    : join(root, ".pi", "settings.json");
+  if (vendors.includes("pi") && !linkTextInTheWay(path)) {
     // Pi knows no MCP servers without this package.
-    const path = options.global
-      ? hostPath(home, ".pi/agent/settings.json", true)
-      : join(root, ".pi", "settings.json");
     try {
       const doc = browserMcpDocument({ path, keys: [], format: "json" });
       const packages = doc.get(["packages"]) ?? [];

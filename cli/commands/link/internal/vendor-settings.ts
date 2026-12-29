@@ -1,14 +1,16 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import pc from "picocolors";
 import { hookAndRoleHosts } from "../../../constants/vendors.js";
+import { OMA_HOOK_WRAPPER_FILENAME } from "../../../platform/hooks-composer/hook-command.js";
 import { globalHookWrapperPath } from "../../../platform/hooks-composer/oma-hook-wrapper.js";
 import { seedHostMcp } from "../../../platform/host-mcp.js";
 import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
 import type { CliVendor } from "../../../types/index.js";
 import { hostFolder } from "../../../utils/host-folder.js";
+import { linkTextInTheWay } from "../../../utils/link-text.js";
 import { loadProviders } from "../../../utils/providers.js";
 import {
   installAntigravityHud,
@@ -319,7 +321,12 @@ export function syncVendorSettings(
     const targetDir = userScope ? dataDir : nativeRoot;
     const hooksPath = miniMaxHooksPath(targetDir, userScope);
     record(hooksPath, "write", "installMiniMaxHooks (merge)");
-    if (!dryRun) {
+    // The hooks need the wrapper beside their file.
+    const wrapperPath = join(dirname(hooksPath), OMA_HOOK_WRAPPER_FILENAME);
+    const blocked = [hooksPath, wrapperPath].some((path) =>
+      linkTextInTheWay(path),
+    );
+    if (!dryRun && !blocked) {
       const hooksResult = installMiniMaxHooks(root, targetDir, { userScope });
       // mcode turns a project hook off when it changes, so a quiet run says it.
       if (!quiet || (hooksResult.changed && hooksResult.activationRequired)) {

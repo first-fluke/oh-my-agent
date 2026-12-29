@@ -1,14 +1,13 @@
 import {
   existsSync,
   lstatSync,
-  mkdirSync,
   readdirSync,
   readFileSync,
   rmdirSync,
   rmSync,
   unlinkSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { contentMatchesHash } from "../../utils/hash.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 
@@ -98,7 +97,6 @@ export function installBridge(
   omaHome?: string,
 ): void {
   if (!existsSync(source)) return;
-  mkdirSync(dirname(dest), { recursive: true });
   const text = readFileSync(source, "utf8");
   atomicWriteFileSync(
     dest,

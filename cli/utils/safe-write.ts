@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveSafeWriteBackup } from "../io/backup.js";
+import { linkTextInTheWay } from "./link-text.js";
 
 const BACKUP_RETENTION = 3;
 
@@ -41,7 +42,8 @@ function resolveWriteTarget(targetPath: string): string {
 /**
  * Atomically write a file through a sibling temp file and a rename, without a
  * backup. For files oma can regenerate; use `safeWriteFile` for config that a
- * user or vendor owns.
+ * user or vendor owns. Where Git wrote a link as text, at the path or above it,
+ * nothing is written: `linkTextsMessage` tells the user at the end.
  */
 export function atomicWriteFileSync(
   targetPath: string,
@@ -49,6 +51,7 @@ export function atomicWriteFileSync(
   options: AtomicWriteOptions = {},
 ): void {
   const finalPath = resolveWriteTarget(targetPath);
+  if (linkTextInTheWay(finalPath)) return;
   const { dir, base } = path.parse(finalPath);
   const tmpPath = path.join(dir, `.${base}.tmp-${randomUUID()}`);
   // The swap creates a new file. A settings file the user locked down (0600)
@@ -122,6 +125,7 @@ export function safeWriteFile(targetPath: string, content: string): void {
       `safeWriteFile: refusing to write ${basename} — vendor-owned file (FORBIDDEN_VENDOR_FILES). targetPath=${targetPath}`,
     );
   }
+  if (linkTextInTheWay(targetPath)) return;
   if (fs.existsSync(targetPath)) backUp(targetPath);
   atomicWriteFileSync(targetPath, content);
   pruneBackups(targetPath);

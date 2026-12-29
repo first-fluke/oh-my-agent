@@ -7,8 +7,10 @@ import {
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
 import { tildePath } from "../../utils/display-path.js";
+import { isFolder } from "../../utils/fs-utils.js";
 import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 import { sameFolder } from "../../utils/host-folder.js";
+import { linkTextAtFolder } from "../../utils/link-text.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 import {
@@ -36,7 +38,7 @@ interface LinkOutcome {
  */
 export function getNativeWorkflowNames(installRoot: string): string[] {
   const skillsDir = join(installRoot, INSTALLED_SKILLS_DIR);
-  if (!fs.existsSync(skillsDir)) return [];
+  if (!isFolder(skillsDir)) return [];
   return (fs.readdirSync(skillsDir, { withFileTypes: true }) ?? [])
     .filter(
       (entry) =>
@@ -53,7 +55,7 @@ export function getNativeWorkflowNames(installRoot: string): string[] {
 /** Names of user-created or legacy workflows in `<installRoot>/.agents/workflows/*.md`. */
 export function getLegacyWorkflowNames(installRoot: string): string[] {
   const dir = join(installRoot, ".agents", "workflows");
-  if (!fs.existsSync(dir)) return [];
+  if (!isFolder(dir)) return [];
   return (fs.readdirSync(dir, { withFileTypes: true }) ?? [])
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .map((entry) => entry.name.slice(0, -".md".length))
@@ -288,6 +290,8 @@ export function createVendorWorkflowSymlinks(
   try {
     for (const cli of cliTools) {
       if (CLI_SKILLS_DIR[cli].native) continue;
+      const dir = vendorSkillsDir(cli, installRoot);
+      if (linkTextAtFolder(dir)) continue;
       const label = getVendorDisplayPath(cli);
       const sources = workflowNames.map(
         (name) =>
@@ -302,7 +306,7 @@ export function createVendorWorkflowSymlinks(
       const outcome = syncWorkflowLinks(
         installRoot,
         links,
-        vendorSkillsDir(cli, installRoot),
+        dir,
         label,
         available,
         readsThroughLink(cli),

@@ -19,6 +19,15 @@ export function isLink(path: string): boolean {
   }
 }
 
+/** Whether there is a folder at the path, or a link to one. */
+export function isFolder(path: string): boolean {
+  try {
+    return fs.statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Remove path if it exists as a symlink or file (not a real directory).
  * Handles re-installation where symlinks from a previous install

@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
 } from "../constants/opencode-family.js";
 import { type HostFolders, hostPath } from "../utils/host-folder.js";
+import { linkTextAtFolder } from "../utils/link-text.js";
 import { readJsonForMerge, warnUnmergeable } from "../utils/merge-read.js";
+import { atomicWriteFileSync } from "../utils/safe-write.js";
 import {
   installBridge,
   removeHookCopies,
@@ -167,6 +169,8 @@ export function registerOpencodePlugin(
 ): void {
   const dir = opencodeFamilyConfigDir(targetDir, host);
   const configPath = opencodeFamilyConfigPath(dir, host);
+  // The host does not start with a plugin that is not there.
+  if (linkTextAtFolder(join(dir, "plugins", "oma"))) return;
 
   // JSONC (comments, trailing commas) parses; anything still invalid is left
   // untouched — rewriting it from `{}` would erase the user's host config.
@@ -190,6 +194,5 @@ export function registerOpencodePlugin(
   }
   config.plugin = plugins;
 
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
+  atomicWriteFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 }

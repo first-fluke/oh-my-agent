@@ -2,8 +2,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
 import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
+import { findLinkTexts, linkTextsMessage } from "../../platform/link-texts.js";
 import { oldEntryNotes } from "../../platform/old-host-entries.js";
 import type { HostEntry } from "../../platform/skills-installer/host-entries.js";
+import { readVendorsFromConfig } from "../../platform/skills-installer/vendor-config.js";
 import { resolveWorkflowSource } from "../../platform/skills-installer/workflow-dependencies.js";
 import { getInstalledWorkflowNames } from "../../platform/skills-installer/workflow-links.js";
 import {
@@ -11,11 +13,12 @@ import {
   unlistedRoleFilesMessage,
 } from "../../platform/unlisted-role-files.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { isFolder } from "../../utils/fs-utils.js";
 import { installCommand } from "../../utils/install-mode-text.js";
 import type { UpdateUI } from "./ui.js";
 
 const listDir = (dir: string) =>
-  existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [];
+  isFolder(dir) ? readdirSync(dir, { withFileTypes: true }) : [];
 
 /** Skill and workflow names installed under `root`, sorted. */
 export function readArtifacts(root: string): {
@@ -115,6 +118,14 @@ export function noteUnlistedRoleFiles(
     findUnlistedRoleFiles(root, nativeRoot, { updatedHosts }),
   );
   if (message) ui.note(message, "Role files");
+}
+
+/** Name the links that Git wrote as text where a configured host reads. */
+export function warnLinkTexts(ui: UpdateUI, root: string): void {
+  const message = linkTextsMessage(
+    findLinkTexts(root, readVendorsFromConfig(root)),
+  );
+  if (message) ui.warn(message);
 }
 
 /** Render the note for the old entries that were removed from the hosts. */

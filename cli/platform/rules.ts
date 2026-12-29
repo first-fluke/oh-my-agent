@@ -1,17 +1,13 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
+import { isFolder } from "../utils/fs-utils.js";
 import { hostPath } from "../utils/host-folder.js";
+import { linkTextAtFolder, throughLinkText } from "../utils/link-text.js";
 import {
   type CodeProviderName,
   DEFAULT_CODE_PROVIDER,
@@ -47,7 +43,7 @@ interface ParsedRule {
 /** Read and parse all .md rule files from the SSOT directory. */
 export function readRules(baseDir: string): ParsedRule[] {
   const rulesDir = join(baseDir, RULES_DIR);
-  if (!existsSync(rulesDir)) return [];
+  if (!isFolder(rulesDir)) return [];
 
   return (
     readdirSync(rulesDir)
@@ -88,7 +84,7 @@ function writeRuleFiles(
   const rules = readRules(sourceDir);
   if (rules.length === 0) return [];
   const dir = hostPath(targetDir, hostDir, safeGetInstallMode() === "global");
-  mkdirSync(dir, { recursive: true });
+  if (linkTextAtFolder(dir)) return [];
   return rules
     .filter((rule) => {
       const path = join(dir, `${rule.name}${suffix}`);
@@ -400,7 +396,7 @@ export function mergeRulesIndexForVendor(
   if (sourceDir !== targetDir) {
     block = bindDefinitionPaths(block, join(sourceDir, ".agents"));
   }
-  const path = join(targetDir, fileName);
+  const path = throughLinkText(join(targetDir, fileName));
   atomicWriteFileSync(
     path,
     spliceOmaBlock(

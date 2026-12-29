@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { normalizeAgentId } from "../../platform/agent-config/agent-ids.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
-import { findFileUpwards } from "../../utils/fs-utils.js";
+import { findFileUpwards, isFolder } from "../../utils/fs-utils.js";
 import type { DispatchPlan } from "./types.js";
 
 const text = (value: unknown) =>
@@ -29,7 +29,7 @@ function findDefinitionFile(
   const canonical = (id: string) => normalizeAgentId(id) ?? id;
   for (const root of roots) {
     const dir = findFileUpwards(root, directory);
-    if (!dir) continue;
+    if (!dir || !isFolder(dir)) continue;
     const ids = readdirSync(dir)
       .filter((file) => file.endsWith(extension))
       .map((file) => file.slice(0, -extension.length));

@@ -21,6 +21,11 @@ import {
   safeGetInstallRoot,
 } from "../../platform/install-context.js";
 import {
+  findLinkTexts,
+  linkTextsMessage,
+  neededLinkProblem,
+} from "../../platform/link-texts.js";
+import {
   findOldEntries,
   moveToSharedFolder,
   oldEntryNotes,
@@ -42,6 +47,7 @@ import {
   vendorDocFile,
 } from "../../platform/rules.js";
 import { sharedSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
+import { LINK_IS_TEXT } from "../../platform/skills-installer/vendor-links.js";
 import {
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
@@ -64,6 +70,7 @@ import {
 import { tildePath } from "../../utils/display-path.js";
 import { hostFolder, hostPath, isFolderHost } from "../../utils/host-folder.js";
 import { joinNames } from "../../utils/join-names.js";
+import { linkTextInTheWay, throughLinkText } from "../../utils/link-text.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { syncRemoteMcp } from "../../vendors/remote-mcp.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
@@ -149,7 +156,7 @@ function refusal(root: string, explicitRoot: boolean): string | undefined {
         ? `, or pass ${pc.cyan("--global")} to link the HOME install`
         : ""
     }.`;
-  return undefined;
+  return neededLinkProblem(root);
 }
 
 /** One line for each reason that `<where> (<reason>)` entries give. */
@@ -157,7 +164,9 @@ function skipLines(skipped: readonly string[]): string[] {
   const byReason = new Map<string, string[]>();
   for (const entry of skipped) {
     const [, where = "", reason = ""] = /^(.+?) \((.*)\)$/.exec(entry) ?? [];
-    if (!where || reason === "already linked") continue;
+    // `linkTextsMessage` names a link that Git holds as text.
+    if (!where || reason === "already linked" || reason === LINK_IS_TEXT)
+      continue;
     byReason.set(reason, [...(byReason.get(reason) ?? []), where]);
   }
   return [...byReason].map(
@@ -205,7 +214,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     kind: LinkPlanEntry["kind"],
     reason: string,
   ): void => {
-    plan.push({ path, kind, reason });
+    if (!linkTextInTheWay(path)) plan.push({ path, kind, reason });
   };
   /** Record a target and write it, or only record it in a preview. */
   const step = <T>(
@@ -381,7 +390,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
   if (docVendor) {
     const extension = isExtensionVendor(docVendor) ? ` (${docVendor})` : "";
     const merged = step(
-      join(nativeRoot, "AGENTS.md"),
+      throughLinkText(join(nativeRoot, "AGENTS.md")),
       "write",
       `mergeRulesIndexForVendor${extension}`,
       () => mergeRulesIndexForVendor(nativeRoot, docVendor, docVendors, root),
@@ -393,7 +402,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
   // a user-owned file that would otherwise shadow the block just written.
   if (docVendors.includes("claude") && claudeMdShadowsAgentsMd(nativeRoot)) {
     const added = step(
-      join(nativeRoot, "CLAUDE.md"),
+      throughLinkText(join(nativeRoot, "CLAUDE.md")),
       "write",
       "ensureAgentsMdImport",
       () => ensureAgentsMdImport(nativeRoot),
@@ -477,13 +486,13 @@ export function link(opts: LinkOptions = {}): LinkResult {
 
   // 9. Summary.
   if (quiet) return result;
-  if (dryRun) {
-    renderLinkPlan(plan, root);
-    return result;
-  }
+  if (dryRun) renderLinkPlan(plan, root);
   for (const vendor of hookVendors) done(vendor);
   if (agyInstalled) done("antigravity (~/.gemini/antigravity-cli/)");
   if (result.mergedDocs.length > 0) done("docs: AGENTS.md");
-  console.log(`\n${pc.green("✓")} Linked ${vendors.length} vendor(s).`);
+  if (!dryRun)
+    console.log(`\n${pc.green("✓")} Linked ${vendors.length} vendor(s).`);
+  const linkTexts = linkTextsMessage(findLinkTexts(root, vendors));
+  if (linkTexts) warn(linkTexts);
   return result;
 }

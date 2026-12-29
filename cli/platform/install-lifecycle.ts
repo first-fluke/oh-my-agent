@@ -13,6 +13,7 @@ import {
   lockPath,
 } from "../utils/install-lock.js";
 import { loadProviders } from "../utils/providers.js";
+import { neededLinkProblem } from "./link-texts.js";
 import { startOmaDetached } from "./oma-invocation.js";
 
 /** Steps that `oma install` and `oma update` share. */
@@ -31,8 +32,10 @@ export async function migrateInstallHome(installRoot: string): Promise<void> {
     );
 }
 
-/** Take the install lock, or say who holds it. Returns its release. */
+/** Take the install lock, or say why that is not possible. Returns its release. */
 export function lockInstall(installRoot: string): () => void {
+  const problem = neededLinkProblem(installRoot);
+  if (problem) throw new Error(problem);
   const lock = acquireLock(installRoot);
   if (!lock.ok)
     throw new Error(

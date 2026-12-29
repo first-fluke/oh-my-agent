@@ -53,6 +53,7 @@ oma doctor --json
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` が 1 から 65535 の整数ではない | 有効なポートを設定するか、設定を解除して 9847 を使う |
 | `Removed option <old>. Use <new>.` | 削除されたフラグの綴りをコマンドで使った | メッセージに示されたフラグを使う |
 | `Unknown command: ... Use oma --help.` | コマンドパスが削除された、または名前が変更された | `oma --help` または `oma describe` で現在のパスを確認する |
+| `Git wrote <path> as a text file instead of a link ...` | 開発者モードがオフのとき、Git for Windows はリンクを作らない（`core.symlinks` がオフ）。代わりにパスだけを書いた小さなテキストファイルを置くため、ベンダーはそこで何も見つけられない。別のものを置くとリンクの代わりにコミットされてしまうので、OMA はそのファイルをそのまま残す | Windows の設定で開発者モードをオンにしてから、メッセージにあるコマンドを実行する。Git が `unable to create symlink` と表示したら、開発者モードはまだオフになっている。`git config core.symlinks false` を実行し、なくなったファイルをもう一度チェックアウトする。古い OMA がそのような `CLAUDE.md` に `@AGENTS.md` を追加していた場合は、`git checkout -- CLAUDE.md` で元に戻す |
 | `oma agent spawn` が終了コード 3 で終了する | ベンダーは 0 で終了したが、実行が `completed` で終わらなかった | 実行記録の `unresolved` を読む。[エージェントの結果と再開](./agent-results-and-resume.md)を参照 |
 
 ## CLI またはインストールが間違ったファイルを使っている {#the-cli-or-install-is-using-the-wrong-files}

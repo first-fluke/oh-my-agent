@@ -12,7 +12,7 @@ const prompts = vi.hoisted(() => ({
   intro: vi.fn(),
   outro: vi.fn(),
   note: vi.fn(),
-  log: { info: vi.fn(), error: vi.fn() },
+  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@clack/prompts", () => prompts);
 vi.mock("picocolors", () => ({
@@ -118,6 +118,25 @@ describe("renderDoctorReport", () => {
   it("names the installer when no skill is installed", async () => {
     await renderDoctorReport({ ...report, skillChecks: [] });
     expect(notes()).toContain("Fix: oma install");
+  });
+
+  it("names a link that Git wrote as text", async () => {
+    await renderDoctorReport({
+      ...report,
+      linkTexts: [
+        {
+          path: ".claude/skills",
+          target: ".agents/skills",
+          readers: ["claude"],
+          filled: true,
+        },
+      ],
+    });
+    expect(prompts.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Git wrote .claude/skills as a text file instead of a link, so claude does not see",
+      ),
+    );
   });
 
   it("tells about the reports of a Codex session, as a hint only", async () => {

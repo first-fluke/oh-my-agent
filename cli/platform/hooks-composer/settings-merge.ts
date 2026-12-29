@@ -2,8 +2,6 @@ import { isPlainObject } from "../../utils/type-guards.js";
 
 export { isPlainObject };
 
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 import { readJsonForMerge, warnUnmergeable } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
 
@@ -132,7 +130,6 @@ export function mergeIntoSettings(
     warnUnmergeable(settingsPath, read.reason);
     return false;
   }
-  mkdirSync(dirname(settingsPath), { recursive: true });
 
   // biome-ignore lint/suspicious/noExplicitAny: settings.json schema is dynamic
   const settings: any = read.status === "ok" ? read.value : {};

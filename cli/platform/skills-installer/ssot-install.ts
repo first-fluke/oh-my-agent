@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import { join } from "node:path";
 import { INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
+import { isLinkText, leavesLinkText } from "../../utils/link-text.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
 import { seededStackManifest } from "./stack-manifest.js";
 import {
@@ -9,7 +10,10 @@ import {
   getNativeWorkflowNames,
 } from "./workflow-links.js";
 
-/** Copy one folder of `.agents/`; false when the release does not hold it. */
+/**
+ * Copy one folder of `.agents/`; false when the release does not hold it, or
+ * when Git wrote a link as text there.
+ */
 function copyDefinitions(
   sourceDir: string,
   installRoot: string,
@@ -18,9 +22,14 @@ function copyDefinitions(
   const src = join(sourceDir, ".agents", folder);
   if (!fs.existsSync(src)) return false;
   const dest = join(installRoot, ".agents", folder);
+  if (!leavesLinkText(src, dest)) return false;
   clearNonDirectory(dest);
   fs.mkdirSync(dest, { recursive: true });
-  fs.cpSync(src, dest, { recursive: true, force: true });
+  fs.cpSync(src, dest, {
+    recursive: true,
+    force: true,
+    filter: leavesLinkText,
+  });
   return true;
 }
 
@@ -42,7 +51,11 @@ export function installSkill(
   );
   const stackDir = join(dest, "stack");
 
-  if (variant && fs.existsSync(join(variantSrcDir, variant))) {
+  if (
+    variant &&
+    fs.existsSync(join(variantSrcDir, variant)) &&
+    leavesLinkText(join(variantSrcDir, variant), stackDir)
+  ) {
     fs.mkdirSync(stackDir, { recursive: true });
     fs.cpSync(join(variantSrcDir, variant), stackDir, {
       recursive: true,
@@ -121,6 +134,7 @@ export function installConfigs(
     const src = join(sourceDir, ".agents", name);
     const dest = join(installRoot, ".agents", name);
     if (!fs.existsSync(src) || (!force && fs.existsSync(dest))) continue;
+    if (isLinkText(dest)) continue;
     fs.mkdirSync(join(installRoot, ".agents"), { recursive: true });
     fs.cpSync(src, dest);
   }

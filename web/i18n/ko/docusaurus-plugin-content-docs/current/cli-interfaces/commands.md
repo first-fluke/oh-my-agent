@@ -172,6 +172,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - AgentMemory, state/hooks 상태, `oma-code`가 답할 수 있는 언어 및 관련 이슈 카운터.
 - `vendors`에 적힌 벤더의 스킬과 워크플로우(JSON의 `hostSkills`): 각 벤더가 읽는 폴더에 빠진 것. 대부분은 `.agents/skills`를 읽고, Claude Code, Hermes, Kiro는 자체 폴더를 읽습니다. 빠진 것이 있는 폴더는 하나마다 이슈 합계에 포함되며, `oma link`가 채웁니다.
 - 벤더 폴더의 오래된 항목: oma가 만든 링크와 파일. 벤더를 선택했는지와 무관합니다. 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 항목(JSON의 `danglingWrappers`)은 없는 파일을 열며, 하나마다 이슈 합계에 포함됩니다. 스킬이나 워크플로우를 한 번 더 표시하는 항목(JSON의 `secondEntries`)은 안내만 합니다. `oma link`가 둘 다 제거합니다.
+- Git이 텍스트 파일로 쓴 링크(JSON의 `linkTexts`). 개발자 모드가 꺼진 Windows에서 생깁니다. 벤더는 그 자리에서 아무것도 찾지 못하고, OMA는 그 파일을 그대로 둡니다. 보고서는 해당 링크와 도움이 되는 명령을 알려 줍니다. [문제 해결](../guide/troubleshooting.md#find-your-error)을 참고하세요. 모두 합쳐 이슈 하나로 셉니다.
 - 지원이 끝난 스킬(JSON의 `retiredSkills`): oma가 설치했지만 이번 릴리스에는 더 이상 포함되지 않는 스킬. 사용자가 수정했는지 디스크에서 확인할 수 없어서 그대로 두며, 보고서에 각 스킬을 제거하는 명령이 표시됩니다. 안내일 뿐 이슈로 세지 않습니다.
 - 두 번 표시되는 스킬(JSON의 `pluginDuplicates`): Claude Code나 Codex의 oh-my-agent 플러그인이 켜져 있는데 `oma install`도 같은 스킬을 프로젝트나 사용자에게 설치한 경우입니다. 보고서는 해당 스킬 이름과 이 프로젝트에서 플러그인을 끄는 방법을 알려 줍니다. 아무것도 끄지 않으며 이슈로 세지 않습니다.
 - Codex의 보고서(JSON의 `codexReports`): 프로젝트가 Codex를 쓰는데 사용자의 Codex 설정에서는 `.agents/results`와 `.agents/state`가 읽기 전용인 경우입니다. 보고서는 설정을 설명하는 [Codex 권한](../guide/codex-permissions.md) 페이지를 알려 줍니다. 이슈로 세지 않습니다.

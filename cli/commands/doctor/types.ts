@@ -169,6 +169,11 @@ export interface DoctorReport {
    */
   oldEntries?: import("../../platform/skills-installer/host-entries.js").HostEntry[];
   /**
+   * Links that Git wrote as text where a host reads. All of them together count
+   * as one in `totalIssues`.
+   */
+  linkTexts?: import("../../platform/link-texts.js").LinkText[];
+  /**
    * Skills oma installed that this release no longer ships. They are kept
    * (nothing proves they are unmodified). Advisory only: not counted in
    * `totalIssues`.

@@ -17,6 +17,7 @@ import type { CliVendor } from "../../types/index.js";
 import { loadOmaConfig } from "../../utils/config.js";
 import { isLink } from "../../utils/fs-utils.js";
 import { installCommand } from "../../utils/install-mode-text.js";
+import { linkTextInTheWay } from "../../utils/link-text.js";
 import type { DoctorReport } from "./types.js";
 
 /** Lines shown before the rest is a number; `--json` carries them all. */
@@ -30,9 +31,13 @@ export interface HostSkillsGap {
   missing: string[];
 }
 
-/** The text that Git holds in place of a link is no skill. */
-function opens(file: string): boolean {
-  return existsSync(file) && (isLink(file) || !linkedPath(file));
+/**
+ * Whether a host lacks a skill for another reason than a link that Git wrote as
+ * text. `linkTextsMessage` names those, and no `oma link` puts them right.
+ */
+function isMissing(file: string): boolean {
+  const opens = existsSync(file) && (isLink(file) || !linkedPath(file));
+  return !opens && !linkTextInTheWay(file);
 }
 
 /** Look into the folder that each selected host reads. */
@@ -51,7 +56,9 @@ export function collectHostSkills(root: string): HostSkillsGap[] {
     folders.set(dir, [...(folders.get(dir) ?? []), vendor]);
   }
   return [...folders].flatMap(([dir, hosts]) => {
-    const missing = names.filter((name) => !opens(join(dir, name, "SKILL.md")));
+    const missing = names.filter((name) =>
+      isMissing(join(dir, name, "SKILL.md")),
+    );
     return missing.length > 0
       ? [{ folder: entryLabel(root, dir), hosts, missing }]
       : [];

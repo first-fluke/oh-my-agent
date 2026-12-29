@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   isOpencodeFamily,
@@ -10,6 +10,7 @@ import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../utils/frontmatter.js";
+import { isFolder } from "../utils/fs-utils.js";
 import { hostPath } from "../utils/host-folder.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
@@ -73,7 +74,7 @@ export function commandCodeReasoningEffort(
 
 function readAgentDefinitions(sourceDir: string): AgentDefinition[] {
   const dir = join(sourceDir, ".agents", "agents");
-  if (!existsSync(dir)) return [];
+  if (!isFolder(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
     .filter((file) => file.isFile() && file.name.endsWith(".md"))
     .map(({ name: entry }) => ({
@@ -483,7 +484,6 @@ export function installVendorAgents(
   const target = vendorAgentsTarget(sourceDir, targetDir, vendor);
   if (!target) return 0;
   const { dir, variant } = target;
-  mkdirSync(dir, { recursive: true });
 
   const global = safeGetInstallMode() === "global";
   const configRoot = global ? sourceDir : targetDir;

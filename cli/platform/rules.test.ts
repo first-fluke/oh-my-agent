@@ -26,6 +26,13 @@ vi.mock("node:fs", () => ({
   unlinkSync: vi.fn(),
 }));
 
+// A folder is wherever a test says that something is.
+beforeEach(() => {
+  vi.mocked(fs.statSync).mockImplementation(
+    (path) => ({ isDirectory: () => fs.existsSync(path) }) as fs.Stats,
+  );
+});
+
 const mockTargetDir = "/tmp/test-project";
 
 /**

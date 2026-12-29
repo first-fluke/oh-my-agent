@@ -189,6 +189,11 @@ vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,
   mergeRulesIndexForVendor: miscState.mergeRulesIndexForVendor,
 }));
+vi.mock("../../platform/link-texts.js", () => ({
+  findLinkTexts: vi.fn(),
+  linkTextsMessage: vi.fn(),
+  neededLinkProblem: vi.fn(),
+}));
 vi.mock("../../io/git-recommended.js", () => ({
   maybeApplyRecommendedGitConfig: vi.fn(async () => ({
     available: true,

@@ -111,6 +111,14 @@ describe("the skills that the hosts of a project find", () => {
     ]);
   });
 
+  // `linkTextsMessage` names that folder, and `oma link` would not fill it.
+  it("lists no skill for a folder that Git wrote as text", () => {
+    install("[claude]");
+    write(".claude/skills", "../.agents/skills");
+
+    expect(collectHostSkills(root)).toEqual([]);
+  });
+
   it("says nothing without a list of hosts", () => {
     install("[claude]");
     write(".agents/oma-config.yaml", "language: en\n");

@@ -219,6 +219,7 @@ jobs:
           __tests__/native-search-win32.test.ts
           hook/code-look.test hook/shell-feedback.test
           hooks-composer/oma-hook-wrapper.test
+          utils/link-text.test platform/link-texts.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'
