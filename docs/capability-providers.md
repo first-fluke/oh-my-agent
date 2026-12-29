@@ -337,8 +337,8 @@ installation stay in place.
 ## Serena
 
 Choose Serena for symbol navigation in languages such as Go, Java, Rust, Kotlin,
-Swift or Terraform. Install Serena separately so your MCP host can find
-`serena` on `PATH`. On a fresh installation or after migration 046, run
+Swift or Terraform. Install Serena 2.0.0 or later separately so your MCP host
+can find `serena` on `PATH`. On a fresh installation or after migration 046, run
 
 ```sh
 oma install --code-intelligence serena
@@ -350,20 +350,25 @@ You can also set `providers.code_intelligence` to `serena` in
 choice. The host starts Serena over stdio with this command.
 
 ```sh
-serena start-mcp-server --context ide --project-from-cwd --open-web-dashboard false
+serena start-mcp-server --context ide --project-from-cwd --open-web-dashboard false --agent-interface tools
 ```
 
-With the last option OMA keeps Serena's dashboard page from opening in the
-browser at every start, and you can still open it at
+With `--open-web-dashboard false` OMA keeps Serena's dashboard page from opening
+in the browser at every start, and you can still open it at
 `http://localhost:24282/dashboard/` (each further session takes the next free
-port).
+port). With `--agent-interface tools` agents get the tools that OMA names.
+Otherwise a new installation of Serena offers `serena_repl`, which runs Python
+code, in their place. Serena before 2.0.0 does not know this option and does not
+start. An `agent_interface` in a project's `.serena/project.yml` takes
+precedence over it.
 
 OMA skips the `oma-code` download and its post-edit diagnostics. It does
 not install, upgrade or patch Serena, start a background service, or require
-a top-level `serena:` block. `oma doctor` checks the executable and MCP entry.
-The session reminder directs agents to `search_for_pattern`, `find_symbol`
-and `find_referencing_symbols`. The search guard allows native search if
-`serena` is missing from `PATH` or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1`.
+a top-level `serena:` block. `oma doctor` checks the executable, its version
+and the MCP entry. The session reminder directs agents to `search_for_pattern`,
+`find_symbol` and `find_referencing_symbols`. The search guard allows native
+search if `serena` is missing from `PATH` or
+`OMA_CODE_INTELLIGENCE_UNAVAILABLE=1`.
 
 ## Gortex
 
