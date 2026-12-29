@@ -367,7 +367,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -m "$TITLE" .agents/hooks/core/oma-code.json
+          sed -i -E "s/(\"omaHookCodeVersion\": \")[^\"]+/\1$VERSION/" cli/package.json
+          git commit -m "$TITLE" .agents/hooks/core/oma-code.json cli/package.json
           git push --force origin "$BRANCH"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 

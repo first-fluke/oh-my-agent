@@ -24,6 +24,11 @@ import {
 } from "./hooks-composer.js";
 import { _resetInstallContext, setInstallContext } from "./install-context.js";
 
+// Keep exercising the pre-0.3.6, single-group settings on future pins.
+vi.mock("../utils/hook-protocol.js", () => ({
+  supportsHookFront: () => false,
+}));
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 describe("oma-hook wrapper duplicate handling", () => {

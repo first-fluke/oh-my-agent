@@ -1,5 +1,7 @@
 {
   "name": "oh-my-agent",
+  "omaHookProtocol": 2,
+  "omaHookCodeVersion": "0.3.5",
   "version": "29.23.0",
   "description": "Agent skills and specialist teams for Claude Code, Codex, Cursor and other coding agents. Load one skill or install domain presets, project hooks and parallel workflows with test gates.",
   "type": "module",

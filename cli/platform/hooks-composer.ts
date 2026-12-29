@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDefinition } from "../utils/definition-link.js";
+import { supportsHookFront } from "../utils/hook-protocol.js";
 import { hostPath } from "../utils/host-folder.js";
 import { linkTextInTheWay } from "../utils/link-text.js";
 import { loadProviders } from "../utils/providers.js";
@@ -14,6 +15,7 @@ import {
   shellHookGroups,
 } from "./hooks-composer/background-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
+import { foregroundGroups } from "./hooks-composer/foreground-hooks.js";
 import {
   buildCodexWindowsHookCmd,
   buildHookCmd,
@@ -24,15 +26,17 @@ import {
 } from "./hooks-composer/hook-command.js";
 import { withLifecycleHookEvents } from "./hooks-composer/lifecycle.js";
 import {
+  customHookWrapper,
   ensureGlobalHookWrapper,
   generateOmaHookWrapper,
   globalHookDir,
-  isOmaWrapperScript,
+  globalHookWrapperPath,
   removeOldVendorWrapper,
 } from "./hooks-composer/oma-hook-wrapper.js";
 import { removeHookCopies } from "./hooks-composer/script-copy.js";
 import { mergeIntoSettings } from "./hooks-composer/settings-merge.js";
 import type { HookVariant } from "./hooks-composer/variant-types.js";
+import { windowsFront } from "./hooks-composer/windows-front.js";
 import { safeGetInstallMode } from "./install-context.js";
 
 export {
@@ -81,7 +85,7 @@ export function chainTimeoutSeconds(
  * ### Event hook strategy (design 019 §T6)
  *
  * For each event in `variant.events`:
- *   Except for background shell checks, emit one settings entry whose command is `<oma-hook.sh> --vendor <v>
+ *   Emit one settings entry per launch path whose command is `<oma-hook.sh> --vendor <v>
  *   --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain in-process
  *   — no longer one entry per handler script.
  *
@@ -127,15 +131,16 @@ export function installHooksFromVariant(
     : variant;
   const bindHome = (command: string) =>
     globalHome ? `OMA_HOME=${shellQuote(globalHome)} ${command}` : command;
-  const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
+  const wrapperPath = globalHome
+    ? globalHookWrapperPath(globalHome)
+    : join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
   if (
-    !globalHome &&
-    variant.vendor === "qoder" &&
-    existsSync(wrapperPath) &&
-    !isOmaWrapperScript(wrapperPath)
+    ((!globalHome && variant.vendor === "qoder") || supportsHookFront()) &&
+    !linkTextInTheWay(wrapperPath) &&
+    customHookWrapper(wrapperPath)
   ) {
     console.warn(
-      `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
+      `Preserved custom ${variant.vendor === "qoder" ? "Qoder" : variant.vendor} wrapper: ${wrapperPath}; OMA hooks were not installed.`,
     );
     return;
   }
@@ -175,8 +180,6 @@ export function installHooksFromVariant(
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
     if (configs.length === 0) continue;
 
-    // biome-ignore lint/suspicious/noExplicitAny: hook entry shape varies
-    let entry: any;
     // One settings entry serves the whole chain, so its matcher must admit
     // every tool any handler in the chain wants to see: union the distinct
     // per-handler matchers (`Bash` + `Grep|Glob` → `Bash|Grep|Glob`). Each
@@ -190,40 +193,49 @@ export function installHooksFromVariant(
 
     // Handler event — route through oma hook (one entry for the whole chain).
     const handlerTimeout = chainTimeoutSeconds(configs);
-    const omaHookCmd = buildOmaHookCmd(commandVariant, eventName, matcher);
     if (variant.flatHookEntries) {
+      const omaHookCmd = buildOmaHookCmd(commandVariant, eventName, matcher);
       // Flat-entry vendors (Cursor): the event array holds the hook object
       // directly — nested {matcher, hooks: [...]} groups do not fire there.
-      entry = { command: omaHookCmd, timeout: handlerTimeout };
+      // biome-ignore lint/suspicious/noExplicitAny: hook entry shape varies
+      const entry: any = { command: omaHookCmd, timeout: handlerTimeout };
       if (matcher) entry.matcher = matcher;
       // Cursor `stop` caps auto-resubmits via `loop_limit` (null = uncapped).
       // A config with `loopLimit` explicitly set (incl. null) forwards it.
       const loopLimitConfig = configs.find((c) => c.loopLimit !== undefined);
       if (loopLimitConfig) entry.loop_limit = loopLimitConfig.loopLimit;
-    } else {
-      entry = {
+      hookEntries[eventName] = [entry];
+      continue;
+    }
+
+    hookEntries[eventName] = foregroundGroups(
+      variant.vendor,
+      eventName,
+      matcher,
+    ).map(({ matcher: tools, front }, index) => {
+      const windows =
+        variant.vendor === "codex"
+          ? buildCodexWindowsHookCmd(commandVariant.hookDir, eventName, tools)
+          : undefined;
+      return {
         hooks: [
           {
             ...(variant.vendor !== "qoder" && {
-              name: `oma-hook-${eventName}`,
+              name: `oma-hook-${eventName}${index ? "-node" : ""}`,
             }),
             type: "command",
-            command: omaHookCmd,
-            ...(variant.vendor === "codex" && {
-              commandWindows: buildCodexWindowsHookCmd(
-                commandVariant.hookDir,
-                eventName,
-                matcher,
-              ),
+            command: buildOmaHookCmd(commandVariant, eventName, tools),
+            ...(windows && {
+              commandWindows: front
+                ? windowsFront(windows, globalHome)
+                : windows,
             }),
             timeout: handlerTimeout,
           },
         ],
+        ...(tools && { matcher: tools }),
       };
-      if (matcher) entry.matcher = matcher;
-    }
-
-    hookEntries[eventName] = [entry];
+    });
   }
 
   if (background) {

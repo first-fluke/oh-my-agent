@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   lstatSync,
   readFileSync,
   rmdirSync,
@@ -7,7 +8,9 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { supportsHookFront } from "../../utils/hook-protocol.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
+import { shellFront } from "./foreground-hooks.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "./hook-command.js";
 
 /**
@@ -104,6 +107,10 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  * the settings entry emits reach `oma hook run` unchanged (no shell injection).
  */
 export function generateOmaHookWrapper(omaHome?: string): string {
+  return wrapperBody(omaHome, supportsHookFront());
+}
+
+function wrapperBody(omaHome: string | undefined, front: boolean): string {
   // A multi-statement script that exits 0 except for the declared-invariant
   // deny — a non-zero hook exit (e.g. a stale oma without the `hook` command)
   // can disrupt the vendor agent.
@@ -182,7 +189,7 @@ if [ -n "$__oma_bin" ]; then
       fi
       ;;
   esac
-  # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
+${front ? shellFront : ""}  # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
   if [ -n "$__oma_node" ]; then
     "$__oma_node" "$__oma_cli" hook run "$@" || true
   else
@@ -231,6 +238,8 @@ exit 0
  * OMA-generated copies and never removes user-modified scripts.
  */
 const HISTORICAL_OMA_WRAPPER_HASHES: ReadonlySet<string> = new Set([
+  // 29.21.2 restored the Node-only wrapper.
+  "63f6c53c79f5a03f1d681c2c592dbc05f4a606c0df1a2930a09cfe226d56b2c2",
   // 563d2d14c — 29.21.1, which started oma-code before Node
   "0e6778a250c8bf05192c699f9d9ccddbddaaec4835a50d4940f8122f522bac01",
   // 47df82bf7 — Windows npm shim shortcut v2, the last one for bash
@@ -269,7 +278,8 @@ function wrapperBodyHash(text: string): string {
 let currentWrapperHash: string | undefined;
 function knownOmaWrapperHashes(): ReadonlySet<string> {
   if (!currentWrapperHash) {
-    currentWrapperHash = wrapperBodyHash(generateOmaHookWrapper());
+    // Recognize the new script even during a downgrade to the Node-only pin.
+    currentWrapperHash = wrapperBodyHash(wrapperBody(undefined, true));
   }
   return new Set([currentWrapperHash, ...HISTORICAL_OMA_WRAPPER_HASHES]);
 }
@@ -283,6 +293,11 @@ export function isOmaWrapperScript(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Never bypass a hand-edited hook when switching to direct invocation. */
+export function customHookWrapper(path: string): boolean {
+  return existsSync(path) && !isOmaWrapperScript(path);
 }
 
 /** Directory holding the single shared hook wrapper under `OMA_HOME`. */
@@ -312,6 +327,7 @@ function isUpToDateWrapper(path: string, expected: string): boolean {
  */
 export function ensureGlobalHookWrapper(omaHomeRoot: string): string {
   const wrapperPath = globalHookWrapperPath(omaHomeRoot);
+  if (supportsHookFront() && customHookWrapper(wrapperPath)) return wrapperPath;
   const wrapper = generateOmaHookWrapper(omaHomeRoot);
   if (!isUpToDateWrapper(wrapperPath, wrapper)) {
     atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
