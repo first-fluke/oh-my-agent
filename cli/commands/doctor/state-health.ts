@@ -11,6 +11,7 @@ import {
   sessionArchiveRoots,
   sessionDir,
 } from "../../state/events.js";
+import { isDefinition } from "../../utils/definition-link.js";
 import { tildePath } from "../../utils/display-path.js";
 import { hostPath, readFolders } from "../../utils/host-folder.js";
 import { installCommand } from "../../utils/install-mode-text.js";
@@ -418,7 +419,9 @@ export function collectStateDoctorCheck(projectDir: string): StateDoctorCheck {
   const issues: string[] = [];
   if (rootExists && !gitignoreSkipped && !gitignored) {
     issues.push(
-      `.agents/state/ is not gitignored (re-run \`${installCommand("oma install")}\` or \`${installCommand("oma link")}\` to add it)`,
+      isDefinition(projectDir, join(projectDir, ".gitignore"))
+        ? `.agents/state/ is not gitignored. Replace the link at .gitignore before running \`${installCommand("oma link")}\`.`
+        : `.agents/state/ is not gitignored (re-run \`${installCommand("oma install")}\` or \`${installCommand("oma link")}\` to add it)`,
     );
   }
   if (!index.parseOk) issues.push("state index is corrupt");

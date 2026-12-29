@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDefinition } from "../utils/definition-link.js";
 import { hostPath } from "../utils/host-folder.js";
 import { linkTextInTheWay } from "../utils/link-text.js";
 import { loadProviders } from "../utils/providers.js";
@@ -133,7 +134,8 @@ export function installHooksFromVariant(
     );
     return;
   }
-  removeHookCopies(join(hooksDest, "oma"));
+  if (!globalHome && isDefinition(sourceDir, wrapperPath)) return;
+  removeHookCopies(join(hooksDest, "oma"), sourceDir);
   // Without the wrapper, every hook that is registered would fail.
   const events =
     !globalHome && linkTextInTheWay(wrapperPath) ? {} : variant.events;

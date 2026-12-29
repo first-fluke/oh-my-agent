@@ -9,6 +9,7 @@ import {
 } from "../../platform/skills-installer.js";
 import type { CLICheck, SkillCheck } from "../../types/index.js";
 import { claudeReadsAgentsMd } from "../../utils/claude-version.js";
+import { isDefinition } from "../../utils/definition-link.js";
 import { readFolders } from "../../utils/host-folder.js";
 import { throughLinkText } from "../../utils/link-text.js";
 import { isRecord } from "../../utils/type-guards.js";
@@ -137,6 +138,7 @@ export function checkMCPConfig(
     for (const target of browserMcpTargets(root, [vendor], {
       global,
       folders,
+      definitions: "read",
     })) {
       // Every target list starts with OMA's own template, which no host reads.
       if (target.removeOnly || target.path === join(root, ".agents/mcp.json"))
@@ -200,6 +202,7 @@ function fileHasOmaBlock(cwd: string, fileName: string): boolean {
 export function collectVendorDocChecks(
   cwd: string,
   clis: CLICheck[],
+  sourceDir = cwd,
 ): VendorDocCheck[] {
   const installed = new Set(
     clis
@@ -213,10 +216,16 @@ export function collectVendorDocChecks(
 
   return VENDOR_DOC_SPECS.map(({ fileName, cliNames }) => ({
     fileName,
-    required: cliNames.some((name) => installed.has(name)),
+    required:
+      cliNames.some((name) => installed.has(name)) &&
+      !isDefinition(sourceDir, throughLinkText(join(cwd, fileName))),
     hasOmaBlock: fileHasOmaBlock(cwd, fileName),
     ...(fileName === "AGENTS.md" && installed.has("claude")
-      ? { shadowedByClaudeMd: claudeMdShadowsAgentsMd(cwd) }
+      ? {
+          shadowedByClaudeMd:
+            claudeMdShadowsAgentsMd(cwd) &&
+            !isDefinition(sourceDir, throughLinkText(join(cwd, "CLAUDE.md"))),
+        }
       : {}),
   }));
 }

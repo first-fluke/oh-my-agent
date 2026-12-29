@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { resolveSafeWriteBackup } from "../io/backup.js";
+import { safeGetInstallRoot } from "../platform/install-context.js";
+import { isDefinition } from "./definition-link.js";
 import { linkTextInTheWay } from "./link-text.js";
 
 const BACKUP_RETENTION = 3;
@@ -52,6 +54,18 @@ export function atomicWriteFileSync(
 ): void {
   const finalPath = resolveWriteTarget(targetPath);
   if (linkTextInTheWay(finalPath)) return;
+  // A single host settings file or wrapper can itself be a link. Keep writes
+  // to OMA's own configuration (including a linked config) working.
+  if (finalPath !== targetPath) {
+    const root = safeGetInstallRoot();
+    if (
+      !path
+        .resolve(targetPath)
+        .startsWith(path.resolve(root, ".agents") + path.sep) &&
+      isDefinition(root, finalPath)
+    )
+      return;
+  }
   const { dir, base } = path.parse(finalPath);
   const tmpPath = path.join(dir, `.${base}.tmp-${randomUUID()}`);
   // The swap creates a new file. A settings file the user locked down (0600)

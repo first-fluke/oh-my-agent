@@ -135,7 +135,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
 
   const skillChecks = checkSkills(root);
 
-  const vendorDocs = collectVendorDocChecks(root, clis);
+  const nativeRoot = safeGetInstallMode() === "global" ? homedir() : root;
+  const vendorDocs = collectVendorDocChecks(nativeRoot, clis, root);
 
   const coordinationDir = getCoordinationStorePath(root);
   const hasCoordinationStore = existsSync(coordinationDir);
@@ -168,8 +169,6 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const agentMemory = await collectAgentMemoryCheck(root);
   const providers = await collectProviderCheck(root, agentMemory.status);
   const state = collectStateDoctorCheck(root);
-  // The hosts' own files: below HOME in a global installation.
-  const nativeRoot = safeGetInstallMode() === "global" ? homedir() : root;
   const hookWrappers = collectHookWrapperChecks(nativeRoot);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);

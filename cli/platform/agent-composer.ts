@@ -6,6 +6,7 @@ import {
 } from "../constants/opencode-family.js";
 import { loadUserConfig } from "../io/runtime-dispatch/config-loader.js";
 import { resolveAgentPlanFromConfig } from "../io/runtime-dispatch/resolve-plan.js";
+import { isDefinition } from "../utils/definition-link.js";
 import {
   parseFrontmatter,
   serializeFrontmatter,
@@ -470,10 +471,8 @@ export function vendorAgentsTarget(
 /**
  * Generate vendor-specific agent files from core definitions and variant config.
  *
- * @returns how many agent files were written. Zero means nothing was generated
- * (no `.agents/agents/` under `sourceDir`, no variant for `vendor`, or no
- * abstract definitions) — callers that print a success line should gate on this
- * so a wrong source dir can't be reported as a successful link.
+ * @returns how many agent files were written. Originals shared with the host
+ * do not count. Only report success for files actually generated.
  */
 export function installVendorAgents(
   sourceDir: string,
@@ -504,7 +503,12 @@ export function installVendorAgents(
     },
     modelRouter(sourceDir, configRoot, vendor, variant),
   );
-  for (const { fileName, content } of files)
-    atomicWriteFileSync(join(dir, fileName), content);
-  return files.length;
+  let written = 0;
+  for (const { fileName, content } of files) {
+    const path = join(dir, fileName);
+    if (isDefinition(sourceDir, path)) continue;
+    atomicWriteFileSync(path, content);
+    written++;
+  }
+  return written;
 }

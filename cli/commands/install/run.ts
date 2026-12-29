@@ -548,6 +548,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         findLinkTexts(installRoot, configuredVendors),
       );
       if (linkTexts) p.log.warn(linkTexts);
+      for (const note of linkResult?.definitionLinks ?? []) p.log.warn(note);
 
       // Task 32 — Outro next-steps guidance (T2.7)
       p.note(

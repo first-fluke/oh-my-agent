@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isDefinition } from "../utils/definition-link.js";
 import {
   parseFrontmatter,
   serializeFrontmatter,
@@ -88,6 +89,14 @@ function writeRuleFiles(
   return rules
     .filter((rule) => {
       const path = join(dir, `${rule.name}${suffix}`);
+      if (
+        isDefinition(
+          sourceDir,
+          path,
+          join(sourceDir, RULES_DIR, `${rule.name}.md`),
+        )
+      )
+        return false;
       const content = render(
         rule,
         sourceDir === targetDir
@@ -397,6 +406,7 @@ export function mergeRulesIndexForVendor(
     block = bindDefinitionPaths(block, join(sourceDir, ".agents"));
   }
   const path = throughLinkText(join(targetDir, fileName));
+  if (isDefinition(sourceDir, path)) return false;
   atomicWriteFileSync(
     path,
     spliceOmaBlock(

@@ -40,7 +40,7 @@ export function createVendorSymlinks(
     if (CLI_SKILLS_DIR[cli].native) continue;
     const label = getVendorDisplayPath(cli);
     const dir = vendorSkillsDir(cli, installRoot);
-    if (linkTextAtFolder(dir)) continue;
+    if (linkTextAtFolder(dir) || sameFolder(dir, ssotSkillsDir)) continue;
     const whole = readsThroughLink(cli);
     if (
       !canLinkSkills(installRoot, cli, [

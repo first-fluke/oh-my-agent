@@ -32,8 +32,9 @@ export function installPiExtension(sourceDir: string, targetDir: string): void {
     ? hostPath(targetDir, ".pi/agent/extensions/oma", true)
     : join(targetDir, PI_EXTENSION_DIR);
 
-  removeHookCopies(extDir);
+  removeHookCopies(extDir, sourceDir);
   installBridge(
+    sourceDir,
     join(sourceDir, ".agents", "hooks", "variants", "pi", "index.ts"),
     join(extDir, "index.ts"),
     global ? sourceDir : undefined,

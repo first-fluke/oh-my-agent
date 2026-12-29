@@ -61,6 +61,7 @@ import { standaloneHookSources } from "../../platform/hooks-composer/standalone-
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
 import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
+import { isDefinition } from "../../utils/definition-link.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeReadJson } from "../../utils/safe-json.js";
@@ -273,10 +274,12 @@ function copyCoreHooks(
 
   mkdirSync(hooksDir, { recursive: true });
   for (const entry of readdirSync(hooksDir, { withFileTypes: true })) {
-    clearNonDirectory(join(hooksDir, entry.name));
+    const path = join(hooksDir, entry.name);
+    if (!isDefinition(sourceDir, path)) clearNonDirectory(path);
   }
   for (const [name, content] of files) {
     const path = join(hooksDir, name);
+    if (isDefinition(sourceDir, path)) continue;
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content, "utf-8");
   }
@@ -294,7 +297,8 @@ function removeOldAntigravityHookCopies(
   for (const [name, expectedGlobal] of globalFiles) {
     const filePath = join(hooksDir, name);
     try {
-      if (!lstatSync(filePath).isFile()) continue;
+      if (!lstatSync(filePath).isFile() || isDefinition(sourceDir, filePath))
+        continue;
       const actual = readFileSync(filePath, "utf-8");
       if (actual === expectedGlobal || actual === projectFiles.get(name)) {
         unlinkSync(filePath);
@@ -504,19 +508,18 @@ export function installAntigravityHud(
     if (process.platform === "win32") {
       const omaHooksDir = globalHookDir(globalHome);
       mkdirSync(omaHooksDir, { recursive: true });
-      writeFileSync(
-        join(omaHooksDir, HUD_GLOBAL_LAUNCHER),
+      const writeLauncher = (name: string, text: string) => {
+        const path = join(omaHooksDir, name);
+        if (!isDefinition(sourceDir, path)) writeFileSync(path, text, "utf-8");
+      };
+      writeLauncher(
+        HUD_GLOBAL_LAUNCHER,
         hudLauncherSource(
           join(globalHome, PROJECT_CORE_HOOKS, statusLineHook()),
           globalHome,
         ),
-        "utf-8",
       );
-      writeFileSync(
-        join(omaHooksDir, AGY_GLOBAL_LAUNCHER),
-        agyGlobalLauncherSource(globalHome),
-        "utf-8",
-      );
+      writeLauncher(AGY_GLOBAL_LAUNCHER, agyGlobalLauncherSource(globalHome));
     }
   } else {
     copyCoreHooks(sourceDir, hooksDir);

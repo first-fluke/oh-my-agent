@@ -121,14 +121,16 @@ export function installOpencodePlugin(
     "oma",
   );
 
-  removeHookCopies(pluginDir);
+  removeHookCopies(pluginDir, sourceDir);
   installBridge(
+    sourceDir,
     join(sourceDir, OPENCODE_BRIDGE_SOURCE),
     join(pluginDir, "oma.ts"),
     global ? sourceDir : undefined,
   );
   if (host === "opencode") {
     installBridge(
+      sourceDir,
       join(sourceDir, OPENCODE_PACKAGE_ENTRY_SOURCE),
       join(pluginDir, "index.ts"),
     );

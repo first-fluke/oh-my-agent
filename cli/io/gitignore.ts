@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { OMA_PROJECT_GITIGNORE_PATTERNS } from "../constants/paths.js";
+import { isDefinition } from "../utils/definition-link.js";
 import { isLinkText } from "../utils/link-text.js";
 import { tryGit } from "./git.js";
 
@@ -38,7 +39,7 @@ export function ensureGitignored(
 ): void {
   if (!isGitRepo(repoRoot)) return;
   const file = resolve(repoRoot, ".gitignore");
-  if (isLinkText(file)) return;
+  if (isLinkText(file) || isDefinition(repoRoot, file)) return;
   const existing = existsSync(file) ? readFileSync(file, "utf-8") : "";
   const lines = new Set(existing.split(/\r?\n/).map((line) => line.trim()));
   const missing = (line: string) => line && !lines.has(line);

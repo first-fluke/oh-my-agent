@@ -15,6 +15,7 @@ import {
   claudeMdShadowsAgentsMd,
   ensureAgentsMdImport,
 } from "../../platform/agents-md-import.js";
+import { definitionLinkNotes } from "../../platform/definition-links.js";
 import {
   isProjectModeInHome,
   safeGetInstallMode,
@@ -131,6 +132,8 @@ export interface LinkResult {
   mergedDocs: string[];
   /** Every target this pass wrote, or would write in a preview. */
   plan: LinkPlanEntry[];
+  /** Notes for the caller to show when it runs link quietly. */
+  definitionLinks: string[];
 }
 
 /** Why `root` cannot be linked, or undefined when it can. */
@@ -195,6 +198,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     agyInstalled: false,
     mergedDocs: [],
     plan,
+    definitionLinks: [],
   };
 
   const refused = refusal(root, opts.root !== undefined);
@@ -251,6 +255,8 @@ export function link(opts: LinkOptions = {}): LinkResult {
   const vendors = (opts.vendorFilter ??
     readVendorsFromConfig(root)) as CliVendor[];
   const hookVendors = vendors.filter(isHookVendor);
+  const definitionLinks = definitionLinkNotes(root, vendors);
+  result.definitionLinks = [...definitionLinks.values()];
   const scope = { global, dryRun };
 
   /** Settings shared by all vendors; each projector honors `dryRun`. */
@@ -322,11 +328,11 @@ export function link(opts: LinkOptions = {}): LinkResult {
     );
     // A zero-agent link is silent data loss: per-agent model pins in
     // oma-config.yaml never reach <host dir>/agents/.
-    if (agents === 0)
+    if (agents === 0 && !definitionLinks.has(join(hostDir, "agents")))
       warn(
         `${host}: no agents generated from ${join(root, ".agents", "agents")} — ${dir}/agents/ left untouched.`,
       );
-    else
+    else if (agents)
       done(`${host} (${dir}/plugins/oma/, ${dir}/agents/ — ${agents} agents)`);
   }
 
@@ -405,7 +411,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
       throughLinkText(join(nativeRoot, "CLAUDE.md")),
       "write",
       "ensureAgentsMdImport",
-      () => ensureAgentsMdImport(nativeRoot),
+      () => ensureAgentsMdImport(nativeRoot, root),
     );
     if (added) done("CLAUDE.md: added @AGENTS.md import");
   }
@@ -494,5 +500,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
     console.log(`\n${pc.green("✓")} Linked ${vendors.length} vendor(s).`);
   const linkTexts = linkTextsMessage(findLinkTexts(root, vendors));
   if (linkTexts) warn(linkTexts);
+  result.definitionLinks.forEach(warn);
   return result;
 }

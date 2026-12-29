@@ -1,15 +1,18 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
 } from "../constants/opencode-family.js";
 import type { CliVendor } from "../types/index.js";
+import { isDefinition } from "../utils/definition-link.js";
+import { isLink } from "../utils/fs-utils.js";
 import {
   claudeStateFile,
   type HostFolders,
   hostPath,
+  sameFolder,
 } from "../utils/host-folder.js";
 import { linkTextInTheWay } from "../utils/link-text.js";
 
@@ -21,6 +24,8 @@ export type BrowserMcpOptions = {
   folders?: HostFolders;
   /** Also the files in whose place Git wrote a link as text. */
   linkTexts?: boolean;
+  /** Doctor reads originals. Two writers detach old links to the MCP template. */
+  definitions?: "read" | "detach-template";
 };
 export type BrowserMcpTarget = {
   path: string;
@@ -79,6 +84,17 @@ export function reconciliationMcpTargets(
     }
   }
   return targets;
+}
+
+/** A legacy file link can be replaced. Through a parent link, unlink would
+ * remove the template itself, even when the template is also a symlink. */
+export function isTemplateLink(root: string, path: string): boolean {
+  const folder = join(root, ".agents");
+  return (
+    isLink(path) &&
+    !sameFolder(dirname(path), folder) &&
+    sameFolder(path, join(folder, "mcp.json"))
+  );
 }
 
 /** Native load paths; references and scope semantics are recorded in docs/browser-mcp.md. */
@@ -241,7 +257,13 @@ export function browserMcpTargets(
     else if (!first.seed && target.seed)
       byPath.set(target.path, { ...first, seed: target.seed });
   }
-  return [...byPath.values()].filter(
-    ({ path }) => options.linkTexts || !linkTextInTheWay(path),
-  );
+  return [...byPath.values()].filter(({ path, vendor }) => {
+    if (options.linkTexts) return true;
+    if (linkTextInTheWay(path)) return false;
+    if (!vendor || options.definitions === "read" || !isDefinition(root, path))
+      return true;
+    return (
+      options.definitions === "detach-template" && isTemplateLink(root, path)
+    );
+  });
 }

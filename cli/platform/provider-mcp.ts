@@ -125,7 +125,10 @@ export function syncProviderMcp(
   };
   const changes: { path: string; content: string }[] = [];
   const home = options.home ?? homedir();
-  const files = reconciliationMcpTargets(root, vendors, options);
+  const files = reconciliationMcpTargets(root, vendors, {
+    ...options,
+    definitions: "detach-template",
+  });
   if (options.global)
     files.push(...filesInOtherFolders(root, vendors, options));
   // Without any selected host nothing is written.

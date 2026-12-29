@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, realpathSync, unlinkSync } from "node:fs";
+import { unlinkSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { toPosixPath } from "../utils/fs-utils.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
@@ -12,6 +12,7 @@ import {
   type BrowserMcpOptions,
   type BrowserMcpTarget,
   browserMcpTargets,
+  isTemplateLink,
   nativeEntry,
 } from "../vendors/browser-mcp-targets.js";
 import { OMA_CODE_SERVER } from "../vendors/oma-code.js";
@@ -73,14 +74,7 @@ const CODE_SERVERS = [OMA_CODE_SERVER, "serena", "gortex"];
  * before a write, so that the template stays as it is.
  */
 export function unlinkFromTemplate(root: string, path: string): void {
-  const template = join(root, ".agents", "mcp.json");
-  if (
-    path !== template &&
-    existsSync(path) &&
-    existsSync(template) &&
-    realpathSync(path) === realpathSync(template)
-  )
-    unlinkSync(path);
+  if (isTemplateLink(root, path)) unlinkSync(path);
 }
 
 /** Normalize saved ledger keys to POSIX separators (migrating Windows `\` keys). */
@@ -105,7 +99,10 @@ export function seedHostMcp(
   // A template that is missing or broken takes nothing out.
   const readable = isRecord(template);
   const catalog = isRecord(template?.mcpServers) ? template.mcpServers : {};
-  const targets = browserMcpTargets(root, vendors, options);
+  const targets = browserMcpTargets(root, vendors, {
+    ...options,
+    definitions: "detach-template",
+  });
   const written: string[] = [];
   // SHA-256 of what oma copied into each host file, by path relative to the
   // project.

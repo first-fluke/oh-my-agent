@@ -25,6 +25,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { loadOmaConfig } from "../utils/config.js";
+import { isDefinition } from "../utils/definition-link.js";
 import { linkTextInTheWay } from "../utils/link-text.js";
 import { isRecord } from "../utils/type-guards.js";
 import { tryGit } from "./git.js";
@@ -301,6 +302,8 @@ export function ensureCoAuthorGuardHook(
   const hooksDir = resolve(repoRoot, OMA_HOOKS_DIR);
   const hookPath = join(hooksDir, "commit-msg");
   const allowPath = join(hooksDir, CO_AUTHORS_ALLOW_FILE);
+  if (isDefinition(repoRoot, hookPath))
+    return { status: "skipped", reason: "link to an OMA definition", written };
   if (linkTextInTheWay(hookPath)) {
     return { status: "skipped", reason: "Git wrote a link as text", written };
   }
