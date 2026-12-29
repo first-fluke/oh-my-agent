@@ -350,8 +350,13 @@ You can also set `providers.code_intelligence` to `serena` in
 choice. The host starts Serena over stdio with this command.
 
 ```sh
-serena start-mcp-server --context ide --project-from-cwd
+serena start-mcp-server --context ide --project-from-cwd --open-web-dashboard false
 ```
+
+With the last option OMA keeps Serena's dashboard page from opening in the
+browser at every start, and you can still open it at
+`http://localhost:24282/dashboard/` (each further session takes the next free
+port).
 
 OMA skips the `oma-code` download and its post-edit diagnostics. It does
 not install, upgrade or patch Serena, start a background service, or require

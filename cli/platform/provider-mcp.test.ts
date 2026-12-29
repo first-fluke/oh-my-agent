@@ -42,9 +42,14 @@ const VENDORS = [
   "qoder",
 ];
 const GORTEX = { command: "gortex", args: ["mcp", "--tools", "compact"] };
-const SERENA = {
+/** What v29.17.0 to v29.21.1 wrote, and what comes in its place. */
+const FORMER_SERENA = {
   command: "serena",
   args: ["start-mcp-server", "--context", "ide", "--project-from-cwd"],
+};
+const SERENA = {
+  command: "serena",
+  args: [...FORMER_SERENA.args, "--open-web-dashboard", "false"],
 };
 /** What an older release wrote, and what a user did. */
 const OMA_SERENA = {
@@ -71,6 +76,19 @@ function write(path: string, value: unknown): string {
   return file;
 }
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+/** Put a Serena into the file of a host, in the form of that host. */
+function putSerena(
+  target: BrowserMcpTarget,
+  { command, args }: { command: string; args: string[] },
+  others: Record<string, unknown> = {},
+) {
+  const doc = browserMcpDocument(target);
+  const serena = nativeEntry(target, { command, args });
+  for (const [name, entry] of Object.entries({ ...others, serena }))
+    doc.set([...target.keys, name], entry);
+  mkdirSync(dirname(target.path), { recursive: true });
+  writeFileSync(target.path, doc.result()?.content ?? "");
+}
 const sync = (vendors: string[], options = {}) =>
   syncProviderMcp(root, vendors, { home, ...options });
 
@@ -126,17 +144,8 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
   });
 
   it("gets oma-code in the place of oma's Serena", () => {
-    for (const target of targets) {
-      const doc = browserMcpDocument(target);
-      const { command, args } = OMA_SERENA;
-      doc.set([...target.keys, "other"], OTHER);
-      doc.set(
-        [...target.keys, "serena"],
-        nativeEntry(target, { command, args }),
-      );
-      mkdirSync(dirname(target.path), { recursive: true });
-      writeFileSync(target.path, doc.result()?.content ?? "");
-    }
+    for (const target of targets)
+      putSerena(target, OMA_SERENA, { other: OTHER });
 
     expect(sync(VENDORS, { global })).toEqual(
       expect.arrayContaining(targets.map(({ path }) => path)),
@@ -157,15 +166,22 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
         serena: nativeEntry(target, SERENA),
       }),
     };
-    for (const provider of [
-      "oma-code",
-      "gortex",
-      "serena",
-      "oma-code",
-      "serena",
-      "gortex",
-      "oma-code",
+    for (const [provider, found] of [
+      ["oma-code"],
+      ["gortex"],
+      ["serena"],
+      ["oma-code"],
+      ["serena"],
+      ["gortex"],
+      ["oma-code"],
+      // The files are older than the installed release.
+      ["serena", FORMER_SERENA],
+      ["serena", FORMER_SERENA],
+      ["gortex", FORMER_SERENA],
+      ["serena"],
+      ["oma-code", FORMER_SERENA],
     ] as const) {
+      if (found) for (const target of targets) putSerena(target, found);
       select(provider);
       sync(VENDORS, { global });
       expect(servers()).toEqual(everywhere(expected[provider]));
@@ -185,37 +201,40 @@ describe.each([false, true])("the file of every host (global=%s)", (global) => {
 });
 
 describe("what the user has set up", () => {
-  it("replaces a bridge with direct stdio and preserves a shared user-level Serena", () => {
-    const path = write(".mcp.json", { mcpServers: { serena: OMA_SERENA } });
-    const shared = write("home/.claude.json", {
-      mcpServers: { serena: SERENA },
-    });
-    select("serena");
-    sync(["claude"]);
-    expect(read(path).mcpServers).toEqual({ serena: SERENA });
-    select("oma-code");
-    sync(["claude"]);
-    expect(read(shared).mcpServers).toEqual({ serena: SERENA });
-  });
-
-  it.each(["serena", "gortex", "oma-code"])(
-    "preserves user edits made after selecting %s",
-    (provider) => {
-      select(provider);
+  it.each([
+    ["today's", SERENA],
+    ["the former", FORMER_SERENA],
+  ])(
+    "replaces a bridge with direct stdio and preserves a shared user-level Serena (%s)",
+    (_, serena) => {
+      const path = write(".mcp.json", { mcpServers: { serena: OMA_SERENA } });
+      const shared = write("home/.claude.json", { mcpServers: { serena } });
+      select("serena");
       sync(["claude"]);
-      const path = join(root, ".mcp.json");
-      const custom = {
-        ...read(path).mcpServers[provider],
-        env: { CUSTOM: "yes" },
-      };
-      write(".mcp.json", { mcpServers: { [provider]: custom } });
-      for (const next of ["serena", "gortex", "oma-code"]) {
-        select(next);
-        sync(["claude"]);
-        expect(read(path).mcpServers[provider]).toEqual(custom);
-      }
+      expect(read(path).mcpServers).toEqual({ serena: SERENA });
+      select("oma-code");
+      sync(["claude"]);
+      expect(read(shared).mcpServers).toEqual({ serena });
     },
   );
+
+  it.each([
+    ["serena", SERENA],
+    ["serena", FORMER_SERENA],
+    ["gortex", GORTEX],
+    ["oma-code", omaCodeMcpEntry()],
+  ])("preserves user edits made after selecting %s (%j)", (provider, entry) => {
+    select(provider);
+    sync(["claude"]);
+    const path = join(root, ".mcp.json");
+    const custom = { ...entry, env: { CUSTOM: "yes" } };
+    write(".mcp.json", { mcpServers: { [provider]: custom } });
+    for (const next of ["serena", "gortex", "oma-code"]) {
+      select(next);
+      sync(["claude"]);
+      expect(read(path).mcpServers[provider]).toEqual(custom);
+    }
+  });
 
   it.each(["oma-code", "gortex"])("a Serena stays beside %s", (provider) => {
     const path = write(".mcp.json", { mcpServers: { serena: MY_SERENA } });
@@ -372,13 +391,7 @@ describe("the project's files of hosts that are not selected", () => {
     ];
   });
   const fill = (serena: { command: string; args: string[] }) => {
-    for (const target of others) {
-      const doc = browserMcpDocument(target);
-      doc.set([...target.keys, "other"], OTHER);
-      doc.set([...target.keys, "serena"], nativeEntry(target, serena));
-      mkdirSync(dirname(target.path), { recursive: true });
-      writeFileSync(target.path, doc.result()?.content ?? "");
-    }
+    for (const target of others) putSerena(target, serena, { other: OTHER });
   };
   const names = () =>
     others.map((target) =>
@@ -389,7 +402,7 @@ describe("the project's files of hosts that are not selected", () => {
   it.each(["oma-code", "gortex"])(
     "hold oma-code where OMA's Serena was (%s)",
     (provider) => {
-      fill({ command: OMA_SERENA.command, args: OMA_SERENA.args });
+      fill(OMA_SERENA);
       select(provider);
 
       // A selection of no host at all lets nothing be written.
@@ -401,13 +414,14 @@ describe("the project's files of hosts that are not selected", () => {
     },
   );
 
-  it("get nothing in place of a Serena of the user's own, or of none", () => {
+  it("get nothing in place of a Serena that a user chose, or of none", () => {
     expect(sync(SELECTED)).toEqual([]);
     expect(readdirSync(root).sort()).toEqual([".agents", "home"]);
 
-    fill(MY_SERENA);
-
-    expect(sync(SELECTED)).toEqual([]);
+    for (const serena of [MY_SERENA, FORMER_SERENA, SERENA]) {
+      fill(serena);
+      expect(sync(SELECTED)).toEqual([]);
+    }
   });
 
   it("keep Gortex, and OMA still knows it when the host comes back", () => {
@@ -438,7 +452,7 @@ describe("the project's files of hosts that are not selected", () => {
   });
 
   it("stay as they are in an installation for all projects", () => {
-    fill({ command: OMA_SERENA.command, args: OMA_SERENA.args });
+    fill(OMA_SERENA);
 
     sync(["claude"], { global: true });
 
