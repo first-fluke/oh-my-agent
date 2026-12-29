@@ -20,6 +20,7 @@ import {
 import type { CliVendor } from "../types/index.js";
 import { loadOmaConfig, vendorAutoUpdatePreference } from "../utils/config.js";
 import { hostFolder, hostPath } from "../utils/host-folder.js";
+import { linkTextInTheWay } from "../utils/link-text.js";
 import { readJsonForMerge, warnUnmergeable } from "../utils/merge-read.js";
 import { atomicWriteFileSync, safeWriteFile } from "../utils/safe-write.js";
 import { isRecord } from "../utils/type-guards.js";
@@ -522,6 +523,7 @@ export function syncHostSettings(
     const { vendor, path, needs, secret = false, edits } = entry;
     if (!vendors.includes(vendor) || edits.length === 0) continue;
     if (needs !== undefined && !existsSync(needs)) continue;
+    if (linkTextInTheWay(path)) continue;
     const file = files.get(path) ?? { secret, edits: [] };
     file.edits.push(...edits);
     files.set(path, file);

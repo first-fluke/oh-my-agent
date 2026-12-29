@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { hostPath } from "../utils/host-folder.js";
+import { linkTextInTheWay } from "../utils/link-text.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
@@ -133,6 +134,9 @@ export function installHooksFromVariant(
     return;
   }
   removeHookCopies(join(hooksDest, "oma"));
+  // Without the wrapper, every hook that is registered would fail.
+  const events =
+    !globalHome && linkTextInTheWay(wrapperPath) ? {} : variant.events;
 
   // 1. Write the oma-hook wrapper: one shared copy in OMA_HOME for global
   //    installs, or one self-contained copy per vendor hookDir for projects.
@@ -159,7 +163,7 @@ export function installHooksFromVariant(
   }
   // Only the refactor guard's edit recorder used it.
   if (variant.vendor === "cursor") hookEntries.afterFileEdit = [];
-  for (const [eventName, rawConfig] of Object.entries(variant.events)) {
+  for (const [eventName, rawConfig] of Object.entries(events)) {
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
     if (configs.length === 0) continue;
 
@@ -281,7 +285,6 @@ export function installHooksFromVariant(
   } else if (variant.vendor === "grok") {
     // Grok discovers hooks from .grok/hooks/*.json files (directory-based).
     // Write a single well-named file with the double-nested shape Grok expects.
-    mkdirSync(dirname(settingsFile), { recursive: true });
     const grokPayload = { hooks: hookEntries };
     atomicWriteFileSync(
       settingsFile,

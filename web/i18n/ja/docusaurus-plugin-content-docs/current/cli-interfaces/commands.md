@@ -172,6 +172,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - AgentMemory、state/hooks の健全性、`oma-code` が答えられる言語、関連する問題カウンター。
 - `vendors` に載っているベンダーのスキルとワークフロー（JSON では `hostSkills`）: 各ベンダーが読むフォルダーに足りないもの。読むフォルダーは、ほとんどのベンダーでは `.agents/skills`、Claude Code、Hermes、Kiro ではそれぞれのフォルダーです。不足のあるフォルダーは 1 つごとに問題の合計に加算され、`oma link` で補えます。
 - ベンダーフォルダーにある古いエントリー: oma が書き込んだリンクとファイル。ベンダーが選択されているかどうかは問いません。対応するワークフローまたはスキルが `.agents/` に存在しなくなったもの（JSON では `danglingWrappers`）は、存在しないファイルを開くため、1 件ごとに問題の合計に加算されます。スキルやワークフローを二重に表示させるもの（JSON では `secondEntries`）は、通知だけです。どちらも `oma link` で削除されます。
+- Git がテキストファイルとして書き込んだリンク（JSON では `linkTexts`）。開発者モードがオフの Windows で起こります。ベンダーはそこで何も見つけられず、OMA はそのファイルをそのまま残します。レポートはそれらと役に立つコマンドを示します。[トラブルシューティング](../guide/troubleshooting.md#find-your-error)を参照してください。すべて合わせて 1 件の問題として数えます。
 - 廃止されたスキル（JSON では `retiredSkills`）: oma がインストールしたスキルのうち、このリリースには含まれなくなったもの。変更されたかどうかをディスク上の情報から判断できないため残され、レポートにはそれぞれを削除するコマンドが表示されます。これは通知であり、問題としては数えません。
 - 二重に表示されるスキル（JSON の `pluginDuplicates`）：Claude Code または Codex の oh-my-agent プラグインが有効で、`oma install` も同じスキルをプロジェクトまたはユーザーに入れています。レポートはそのスキル名と、このプロジェクトでプラグインを無効にする方法を示します。何も無効化されず、問題数にも数えません。
 - Codex でのレポート（JSON の `codexReports`）：プロジェクトは Codex を使っていますが、ユーザーの Codex 設定では `.agents/results` と `.agents/state` が読み取り専用のままです。レポートは、設定を説明する [Codex の権限](../guide/codex-permissions.md)のページを示します。問題数には数えません。

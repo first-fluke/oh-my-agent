@@ -173,6 +173,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - AgentMemory、状态与钩子的健康情况、`oma-code` 能回答的语言，以及相关的问题计数。
 - `vendors` 中所列供应商的技能和工作流（JSON 中的 `hostSkills`）：每个供应商所读取的文件夹里缺少的内容。大多数供应商读取 `.agents/skills`，Claude Code、Hermes 和 Kiro 读取自己的文件夹。每个有缺失的文件夹都计入问题总数，`oma link` 会补齐。
 - 供应商文件夹中的旧条目：oma 写入的链接和文件，无论该供应商是否被选中。对应的工作流或技能已不在 `.agents/` 中的条目（JSON 中的 `danglingWrappers`）会打开缺失的文件，每一个都计入问题总数。让某个技能或工作流重复显示的条目（JSON 中的 `secondEntries`）只作提示。`oma link` 会移除这两类条目。
+- Git 写成文本文件的链接（JSON 中的 `linkTexts`），在未开启开发者模式的 Windows 上会出现：供应商在那里什么也找不到，OMA 会原样保留该文件。报告会列出这些链接以及有用的命令；参见[故障排除](../guide/troubleshooting.md#find-your-error)。全部合计为一个问题。
 - 已停止提供的技能（JSON 中的 `retiredSkills`）：oma 安装过、但本次发布不再提供的技能。由于磁盘上无法判断你是否修改过它们，这些技能会被保留，报告会给出移除每个技能的命令。这只是提示，不计入问题数。
 - 重复列出的技能（JSON 中的 `pluginDuplicates`）：Claude Code 或 Codex 的 oh-my-agent 插件处于启用状态，而 `oma install` 又把相同的技能装给了项目或用户。报告会列出这些技能，并说明如何为当前项目关闭插件。不会关闭任何东西，也不计入问题数。
 - Codex 中的报告（JSON 中的 `codexReports`）：项目使用 Codex，但你的 Codex 配置将 `.agents/results` 和 `.agents/state` 保持为只读。报告会给出说明该设置的页面：[Codex 权限](../guide/codex-permissions.md)。不计入问题数。

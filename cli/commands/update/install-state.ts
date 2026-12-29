@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { isFolder } from "../../utils/fs-utils.js";
 
 export function classifyUpdateTarget(
   localVersion: string | null,
@@ -27,7 +28,7 @@ export function collectAgentRequiredSkills(
   const paths = new Map<string, string>();
   for (const root of overlay ? [cwd, overlay] : [cwd]) {
     const dir = join(root, ".agents", "agents");
-    if (!existsSync(dir)) continue;
+    if (!isFolder(dir)) continue;
     for (const file of readdirSync(dir)) {
       if (file.endsWith(".md")) paths.set(file, join(dir, file));
     }

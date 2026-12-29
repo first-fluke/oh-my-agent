@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
+import { isFolder } from "../../utils/fs-utils.js";
 import { sameFolder } from "../../utils/host-folder.js";
+import { linkTextAtFolder } from "../../utils/link-text.js";
 import { createLink } from "../fs-link.js";
 import { readManagedSkills } from "../managed-skill-ownership.js";
 import { canProjectSource } from "./persistent-source.js";
@@ -38,6 +40,7 @@ export function createVendorSymlinks(
     if (CLI_SKILLS_DIR[cli].native) continue;
     const label = getVendorDisplayPath(cli);
     const dir = vendorSkillsDir(cli, installRoot);
+    if (linkTextAtFolder(dir)) continue;
     const whole = readsThroughLink(cli);
     if (
       !canLinkSkills(installRoot, cli, [
@@ -181,7 +184,7 @@ export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
 /** The skills in `.agents/skills`, without the folders that show a workflow. */
 export function getInstalledSkillNames(installRoot: string): string[] {
   const skillsDir = join(installRoot, INSTALLED_SKILLS_DIR);
-  if (!fs.existsSync(skillsDir)) return [];
+  if (!isFolder(skillsDir)) return [];
 
   const links = new VendorLinks(installRoot);
   return fs

@@ -10,6 +10,7 @@ import {
   safeGetInstallRoot,
 } from "../../platform/install-context.js";
 import { hostPath } from "../../utils/host-folder.js";
+import { linkTextInTheWay } from "../../utils/link-text.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
@@ -144,6 +145,13 @@ export function applyKiroOmaHooksAgent(
   const global = safeGetInstallMode() === "global";
   if (global) {
     ensureGlobalHookWrapper(sourceDir);
+  } else if (
+    [".kiro/hooks/oma-hook.sh", KIRO_PROJECT_OMA_HOOKS_AGENT_PATH].some(
+      (path) => linkTextInTheWay(kiroPath(cwd, path)),
+    )
+  ) {
+    // The hooks need the wrapper, and the settings name the agent.
+    return;
   }
   if (needsKiroOmaHooksAgentUpdate(cwd, sourceDir)) {
     writeJson(

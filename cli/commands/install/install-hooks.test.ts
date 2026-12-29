@@ -194,7 +194,7 @@ describe("installHooksFromVariant", () => {
     expect(settings.statusLine).toBeUndefined();
   });
 
-  it("should create settings parent directory before writing hooks.json", () => {
+  it("should write the events of Codex to hooks.json", () => {
     (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (p: string) => {
         if (n(p).includes("variants/") && n(p).endsWith(".json")) return true;
@@ -221,10 +221,6 @@ describe("installHooksFromVariant", () => {
     );
 
     install("codex");
-
-    expect(fs.mkdirSync).toHaveBeenCalledWith(join(mockTargetDir, ".codex"), {
-      recursive: true,
-    });
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>

@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { leavesLinkText } from "../utils/link-text.js";
 import {
   createVendorSymlinks,
   installAgents,
@@ -33,6 +34,13 @@ vi.mock("node:fs", () => ({
   chmodSync: vi.fn(),
   copyFileSync: vi.fn(),
 }));
+
+// A folder is wherever a test says that something is.
+beforeEach(() => {
+  vi.mocked(fs.statSync).mockImplementation(
+    (path) => ({ isDirectory: () => fs.existsSync(path) }) as fs.Stats,
+  );
+});
 
 /**
  * Content and options of every write that reached `dest` atomically.
@@ -92,6 +100,7 @@ describe("skills.ts - Workflow and Config Installation", () => {
       expect(fs.cpSync).toHaveBeenCalledWith(src, dest, {
         recursive: true,
         force: true,
+        filter: leavesLinkText,
       });
     });
   });
@@ -124,6 +133,7 @@ describe("skills.ts - Workflow and Config Installation", () => {
       expect(fs.cpSync).toHaveBeenCalledWith(src, dest, {
         recursive: true,
         force: true,
+        filter: leavesLinkText,
       });
     });
   });
@@ -155,6 +165,7 @@ describe("skills.ts - Workflow and Config Installation", () => {
       expect(fs.cpSync).toHaveBeenCalledWith(src, dest, {
         recursive: true,
         force: true,
+        filter: leavesLinkText,
       });
     });
   });

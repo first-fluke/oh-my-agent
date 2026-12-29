@@ -10,6 +10,7 @@ import {
 import type { CLICheck, SkillCheck } from "../../types/index.js";
 import { claudeReadsAgentsMd } from "../../utils/claude-version.js";
 import { readFolders } from "../../utils/host-folder.js";
+import { throughLinkText } from "../../utils/link-text.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
 import { browserMcpTargets } from "../../vendors/browser-mcp-targets.js";
@@ -188,7 +189,7 @@ export function checkSkills(root: string): SkillCheck[] {
 
 function fileHasOmaBlock(cwd: string, fileName: string): boolean {
   try {
-    const filePath = join(cwd, fileName);
+    const filePath = throughLinkText(join(cwd, fileName));
     if (!existsSync(filePath)) return false;
     return readFileSync(filePath, "utf-8").includes(OMA_START_MARKER);
   } catch {

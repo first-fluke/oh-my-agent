@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { hostPath } from "../utils/host-folder.js";
+import { linkTextInTheWay } from "../utils/link-text.js";
 import { isRecord } from "../utils/type-guards.js";
 import { resolveAsideCommand } from "./aside.js";
 import { browserMcpDocument } from "./browser-mcp-document.js";
@@ -114,10 +115,10 @@ export function syncBrowserMcp(
 
   // ego lite writes no MCP entry, so it alone does not need the pi adapter.
   const hasMcpBrowser = browsers.some((browser) => browser in SERVERS);
-  if (vendors.includes("pi") && hasMcpBrowser) {
-    const path = options.global
-      ? hostPath(options.home ?? homedir(), ".pi/agent/settings.json", true)
-      : join(root, ".pi", "settings.json");
+  const path = options.global
+    ? hostPath(options.home ?? homedir(), ".pi/agent/settings.json", true)
+    : join(root, ".pi", "settings.json");
+  if (vendors.includes("pi") && hasMcpBrowser && !linkTextInTheWay(path)) {
     const doc = browserMcpDocument({ path, keys: [], format: "json" });
     const packages = doc.get(["packages"]) ?? [];
     if (!Array.isArray(packages))

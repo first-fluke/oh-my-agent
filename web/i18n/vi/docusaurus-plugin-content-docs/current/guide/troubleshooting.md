@@ -53,6 +53,7 @@ Mỗi thông báo dưới đây do CLI in ra. Hãy đối chiếu phần đầu 
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` không phải số nguyên từ 1 đến 65535 | Đặt port hợp lệ, hoặc unset để dùng 9847 |
 | `Removed option <old>. Use <new>.` | Lệnh dùng cách viết flag đã bị loại bỏ | Dùng flag được nêu trong thông báo |
 | `Unknown command: ... Use oma --help.` | Command path đã bị loại bỏ hoặc đổi tên | Chạy `oma --help` hoặc `oma describe` để xem các path hiện tại |
+| `Git wrote <path> as a text file instead of a link ...` | Khi chưa bật Developer Mode, Git for Windows không tạo link (`core.symlinks` đang tắt). Thay vào đó, Git ghi một file văn bản nhỏ chứa path, và vendor không tìm thấy gì ở đó. OMA giữ nguyên file này, vì bất cứ thứ gì khác ở chỗ đó sẽ được commit thay cho link | Bật Developer Mode trong phần cài đặt của Windows, rồi chạy các lệnh trong thông báo. Nếu Git báo `unable to create symlink` thì Developer Mode vẫn đang tắt: chạy `git config core.symlinks false` rồi checkout lại các file bị thiếu. Nếu một bản OMA cũ đã thêm `@AGENTS.md` vào `CLAUDE.md` như vậy, `git checkout -- CLAUDE.md` sẽ khôi phục file đó |
 | `oma agent spawn` thoát với code 3 | Vendor thoát với 0, nhưng run không kết thúc ở `completed` | Đọc `unresolved` trong run record; xem [Agent result và resume](./agent-results-and-resume.md) |
 
 ## CLI hoặc install đang dùng sai file {#the-cli-or-install-is-using-the-wrong-files}

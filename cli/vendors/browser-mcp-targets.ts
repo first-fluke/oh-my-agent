@@ -11,6 +11,7 @@ import {
   type HostFolders,
   hostPath,
 } from "../utils/host-folder.js";
+import { linkTextInTheWay } from "../utils/link-text.js";
 
 export type BrowserMcpOptions = {
   global?: boolean;
@@ -18,6 +19,8 @@ export type BrowserMcpOptions = {
   home?: string;
   /** The user folders of the hosts, if not the ones oma installs into. */
   folders?: HostFolders;
+  /** Also the files in whose place Git wrote a link as text. */
+  linkTexts?: boolean;
 };
 export type BrowserMcpTarget = {
   path: string;
@@ -238,5 +241,7 @@ export function browserMcpTargets(
     else if (!first.seed && target.seed)
       byPath.set(target.path, { ...first, seed: target.seed });
   }
-  return [...byPath.values()];
+  return [...byPath.values()].filter(
+    ({ path }) => options.linkTexts || !linkTextInTheWay(path),
+  );
 }

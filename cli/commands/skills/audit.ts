@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../constants/vendors.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { isFolder } from "../../utils/fs-utils.js";
 import {
   pairwiseSimilarity,
   type SimilarityPair,
@@ -86,7 +87,7 @@ export interface SkillAuditReport {
 function readSkillDescriptions(
   skillsDir: string,
 ): Array<{ id: string; text: string }> {
-  if (!existsSync(skillsDir)) return [];
+  if (!isFolder(skillsDir)) return [];
   const entries = readdirSync(skillsDir).filter((name) => {
     if (name.startsWith("_") || isWorkflowFolder(skillsDir, name)) return false;
     const skillPath = join(skillsDir, name);

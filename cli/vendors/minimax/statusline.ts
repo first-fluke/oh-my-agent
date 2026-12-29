@@ -165,6 +165,7 @@ export type MiniMaxStatuslineAction =
   | "kept-user"
   | "kept-invalid"
   | "skipped-no-host"
+  | "skipped-no-scripts"
   | "removed"
   | "absent";
 
@@ -232,6 +233,16 @@ export function installMiniMaxStatusline(
     };
   }
 
+  const scripts = join(sourceDir, ".agents", "hooks", "core");
+  if (!existsSync(scripts)) {
+    return {
+      changed: false,
+      action: "skipped-no-scripts",
+      path: configPath,
+      reason: `${scripts} not found — skipped`,
+    };
+  }
+
   const hudDir = join(dataDir, MINIMAX_HUD_DIR);
 
   const loaded = loadConfig(configPath);
@@ -287,11 +298,7 @@ export function installMiniMaxStatusline(
   removeHookCopies(hudDir);
   mkdirSync(hudDir, { recursive: true });
   for (const script of MINIMAX_HUD_SCRIPTS) {
-    cpSync(
-      join(sourceDir, ".agents", "hooks", "core", script),
-      join(hudDir, script),
-      { dereference: true },
-    );
+    cpSync(join(scripts, script), join(hudDir, script), { dereference: true });
   }
   atomicWriteFileSync(configPath, doc.toString(), {
     mode: fileMode(configPath, 0o600),

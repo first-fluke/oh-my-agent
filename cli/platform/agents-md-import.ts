@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { throughLinkText } from "../utils/link-text.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 
 export const AGENTS_MD_IMPORT_LINE = "@AGENTS.md";
@@ -22,8 +23,8 @@ const IMPORT_PATTERN = /^\s*@(?:\.\/)?AGENTS\.md\s*$/m;
 function leadsToAgentsMd(targetDir: string): boolean {
   try {
     return (
-      realpathSync(join(targetDir, "CLAUDE.md")) ===
-      realpathSync(join(targetDir, "AGENTS.md"))
+      realpathSync(throughLinkText(join(targetDir, "CLAUDE.md"))) ===
+      realpathSync(throughLinkText(join(targetDir, "AGENTS.md")))
     );
   } catch {
     // A link that leads nowhere, or no AGENTS.md.
@@ -49,7 +50,7 @@ export function appendAgentsMdImport(content: string): string {
  * without an `@AGENTS.md` import. Missing file → false (AGENTS.md is read).
  */
 export function claudeMdShadowsAgentsMd(targetDir: string): boolean {
-  const path = join(targetDir, "CLAUDE.md");
+  const path = throughLinkText(join(targetDir, "CLAUDE.md"));
   if (!existsSync(path) || leadsToAgentsMd(targetDir)) return false;
   try {
     return !hasAgentsMdImport(readFileSync(path, "utf-8"));
@@ -63,7 +64,7 @@ export function claudeMdShadowsAgentsMd(targetDir: string): boolean {
  * Returns true when the import line was appended.
  */
 export function ensureAgentsMdImport(targetDir: string): boolean {
-  const path = join(targetDir, "CLAUDE.md");
+  const path = throughLinkText(join(targetDir, "CLAUDE.md"));
   if (!existsSync(path) || leadsToAgentsMd(targetDir)) return false;
   let content: string;
   try {

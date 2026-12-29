@@ -1,3 +1,4 @@
+import { linkTextsMessage } from "../../platform/link-texts.js";
 import {
   entryLabel,
   OLD_ENTRIES_FIX_COMMAND,
@@ -66,6 +67,10 @@ export function serializeReportAsJson(report: DoctorReport): string {
         installRoot,
         oldEntries.filter(({ live }) => live),
       ).map(({ label, reason }) => ({ path: label, reason })),
+    },
+    linkTexts: {
+      message: linkTextsMessage(report.linkTexts ?? []) ?? null,
+      items: report.linkTexts ?? [],
     },
     vendorDocs: report.vendorDocs.map((d) => ({
       file: d.fileName,

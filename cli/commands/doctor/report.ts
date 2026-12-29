@@ -9,7 +9,9 @@ import {
   safeGetInstallMode,
   safeGetInstallRoot,
 } from "../../platform/install-context.js";
+import { findLinkTexts } from "../../platform/link-texts.js";
 import { findOldEntries } from "../../platform/old-host-entries.js";
+import { readVendorsFromConfig } from "../../platform/skills-installer/vendor-config.js";
 import {
   getAllSkills,
   installShared,
@@ -175,6 +177,11 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
   const configProblems = collectConfigProblems(root);
   const hostSkills = collectHostSkills(root);
   const oldEntries = findOldEntries(root);
+  const linkTexts = findLinkTexts(
+    root,
+    // Without a list nobody said which hosts are in use.
+    Array.isArray(selectedVendors) ? readVendorsFromConfig(root) : [],
+  );
   const retiredSkills = collectRetiredSkills(root);
   // About the project the user stands in, like the dual-install check.
   const pluginDuplicates = collectPluginDuplicates(resolveOmaRoot(cwd));
@@ -209,7 +216,8 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     state.issues.length +
     gitRecommended.issueCount +
     hostSkills.length +
-    oldEntries.filter(({ live }) => !live).length;
+    oldEntries.filter(({ live }) => !live).length +
+    (linkTexts.length > 0 ? 1 : 0);
 
   return {
     installRoot: root,
@@ -236,6 +244,7 @@ export async function collectDoctorReport(): Promise<DoctorReport> {
     configProblems,
     hostSkills,
     oldEntries,
+    linkTexts,
     retiredSkills,
     pluginDuplicates,
     unlistedRoleFiles,

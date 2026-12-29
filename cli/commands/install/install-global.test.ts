@@ -202,6 +202,12 @@ vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,
   mergeRulesIndexForVendor: miscState.mergeRulesIndexForVendor,
 }));
+const linkTextState = vi.hoisted(() => ({
+  findLinkTexts: vi.fn(),
+  linkTextsMessage: vi.fn(),
+  neededLinkProblem: vi.fn(),
+}));
+vi.mock("../../platform/link-texts.js", () => linkTextState);
 vi.mock("../../io/git-recommended.js", () => ({
   maybeApplyRecommendedGitConfig: vi.fn(async () => ({
     available: true,
@@ -627,6 +633,26 @@ describe("install --global: _install.json schema and meta", () => {
 
     expect(promptState.log.warn).toHaveBeenCalledWith(reason);
     expect(promptState.outro).toHaveBeenCalledWith("Done!");
+  });
+
+  it("names the links that Git wrote as text, and finishes", async () => {
+    const message = "Git wrote .claude/skills as a text file instead of a link";
+    linkTextState.linkTextsMessage.mockReturnValueOnce(message);
+
+    await install({ yes: true });
+
+    expect(promptState.log.warn).toHaveBeenCalledWith(message);
+    expect(promptState.outro).toHaveBeenCalledWith("Done!");
+  });
+
+  it("writes nothing when Git wrote a link that OMA needs as text", async () => {
+    const problem = "Git wrote .agents/skills as a text file instead of a link";
+    linkTextState.neededLinkProblem.mockReturnValueOnce(problem);
+
+    await expect(install({ yes: true })).rejects.toThrow(problem);
+
+    expect(fsState.writeFileSync).not.toHaveBeenCalled();
+    expect(miscState.acquireLock).not.toHaveBeenCalled();
   });
 
   it("saves alternative providers before linking and sets up neither default", async () => {

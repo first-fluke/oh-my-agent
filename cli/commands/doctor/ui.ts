@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { linkTextsMessage } from "../../platform/link-texts.js";
 import { unlistedRoleFilesMessage } from "../../platform/unlisted-role-files.js";
 import { formatHostSkills } from "./host-skills.js";
 import { formatPluginDuplicates } from "./plugin-duplicates.js";
@@ -44,6 +45,8 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
     }
     const hostSkills = formatHostSkills(report);
     if (hostSkills) p.note(hostSkills, "Skills of the hosts");
+    const linkTexts = linkTextsMessage(report.linkTexts ?? []);
+    if (linkTexts) p.log.warn(linkTexts);
     const roleFiles = unlistedRoleFilesMessage(report.unlistedRoleFiles ?? []);
     if (roleFiles) p.note(`${pc.cyan("ℹ")}  ${roleFiles}`, "Role files");
     const twice = formatPluginDuplicates(report.pluginDuplicates ?? []);

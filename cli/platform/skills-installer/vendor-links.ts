@@ -68,6 +68,9 @@ export function linkTarget(folder: string, source: string): string {
     : source;
 }
 
+/** Why an entry was left alone: Git wrote the link as text. */
+export const LINK_IS_TEXT = "Git holds the link as text";
+
 /**
  * Git holds a link as text where it makes none. Any other file in that place
  * would be committed as the path of the link, so only a real link may replace
@@ -102,7 +105,7 @@ export function replaceLinkText(
     return undefined;
   } catch {
     fs.writeFileSync(longPath, text);
-    return "Git holds the link as text";
+    return LINK_IS_TEXT;
   }
 }
 

@@ -77,6 +77,7 @@ import {
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
 import { installCommand } from "../../utils/install-mode-text.js";
+import { leavesLinkText } from "../../utils/link-text.js";
 import { loadProviders } from "../../utils/providers.js";
 import { isUnattended } from "../../utils/unattended.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
@@ -99,6 +100,7 @@ import {
   noteOldEntries,
   noteUnlistedRoleFiles,
   readArtifacts,
+  warnLinkTexts,
 } from "./notes.js";
 import type { UpdateOptions } from "./types.js";
 import { createUI, type UpdateUI } from "./ui.js";
@@ -125,6 +127,7 @@ async function finishUpdate(
     getInstallMode() === "global" ? homedir() : cwd,
     updatedHosts,
   );
+  warnLinkTexts(ui, cwd);
   // Reconcile the assets before replacing the executable for the next run.
   const cli = await maybeSelfUpdate({
     currentVersion: pkg.version,
@@ -585,7 +588,10 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         cpSync(join(repoDir, ".agents"), join(cwd, ".agents"), {
           recursive: true,
           force: true,
-          filter: (src) => !skipped.has(src) && shouldCopyProjectAsset(src),
+          filter: (src, dest) =>
+            !skipped.has(src) &&
+            shouldCopyProjectAsset(src) &&
+            leavesLinkText(src, dest),
         });
 
         installConfigs(repoDir, cwd, force);
