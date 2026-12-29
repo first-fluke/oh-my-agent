@@ -10,12 +10,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
 
 use memchr::{memchr, memchr_iter, memmem, memrchr};
 
 use crate::ProjectPath;
 use crate::attributes::Attributes;
 use crate::git::{Id, LARGEST, Repository, varint};
+use crate::states::States;
 use crate::system::{Mapped, exact_disk, leave, map, unpack};
 use crate::threads::parallel;
 
@@ -40,13 +42,34 @@ pub(crate) struct Packs {
     top: PathBuf,
     /// What leads from the top of the worktree to the project.
     prefix: String,
-    /// Files of the project that nobody has changed, in the order of their paths, each with its text and its size.
-    files: Vec<(ProjectPath, Id, u32)>,
+    files: Unchanged,
     /// The folders with attributes that can count for them, from the top on.
     attributes: Vec<String>,
     asked: AtomicUsize,
     is_opening: AtomicBool,
     opened: OnceLock<Option<Opened>>,
+}
+
+/// The files of the project that nobody has changed, each with its text and its size.
+#[derive(Debug)]
+enum Unchanged {
+    /// In the order of their paths.
+    Listed(Vec<(ProjectPath, Id, u32)>),
+    /// Nobody has a list of them.
+    Tracked(Box<States>),
+}
+
+impl Unchanged {
+    fn text_of(&self, path: &ProjectPath) -> Option<(Id, u32)> {
+        match self {
+            Self::Listed(files) => {
+                let known = files.binary_search_by(|(known, ..)| known.cmp(path));
+                let (_, id, size) = files[known.ok()?];
+                Some((id, size))
+            }
+            Self::Tracked(states) => states.text_of(path),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -68,7 +91,7 @@ impl Packs {
             repository,
             top,
             prefix,
-            files: Vec::new(),
+            files: Unchanged::Listed(Vec::new()),
             attributes,
             asked: AtomicUsize::new(0),
             is_opening: AtomicBool::new(false),
@@ -76,9 +99,35 @@ impl Packs {
         }
     }
 
-    /// The same with the files, see [`files`](Self::files).
+    /// The same with the files that nobody has changed, in the order of their paths, each with its text and its size.
     pub(crate) fn with(self, files: Vec<(ProjectPath, Id, u32)>) -> Self {
+        let files = Unchanged::Listed(files);
         Self { files, ..self }
+    }
+
+    /// When nobody has listed the project: how much longer than usual somebody has to wait for files before it is worth it
+    /// to look for the others in the packs. That is about as long as it takes to read Git's index. Nothing when there are no
+    /// packs, or when nobody can use them here.
+    pub(crate) fn worth(root: &Path) -> Option<Duration> {
+        const BYTES_IN_A_MICROSECOND: u64 = 400;
+        let (repository, top, _) = Repository::around(root)?;
+        exact_disk(top)?;
+        let mut packs = std::fs::read_dir(repository.packs()).ok()?.flatten();
+        packs.find(|entry| is_index(&entry.path()))?;
+        let time = repository.index_size() / BYTES_IN_A_MICROSECOND;
+        Some(Duration::from_micros(time))
+    }
+
+    /// For whoever has no list of the project, goes from file to file, and needs many of them.
+    pub(crate) fn unlisted(root: &Path) -> Option<Self> {
+        let (repository, top, prefix) = Repository::around(root)?;
+        let (states, attributes) = States::new(top, &prefix, &repository)?;
+        let packs = Self {
+            files: Unchanged::Tracked(Box::new(states)),
+            ..Self::new(repository, top.to_owned(), prefix, attributes)
+        };
+        packs.expect(MANY);
+        Some(packs)
     }
 
     /// Somebody is going to read so many files.
@@ -121,17 +170,16 @@ impl Packs {
     /// has.
     pub(crate) fn read(&self, path: &ProjectPath, text: &mut Vec<u8>) -> Option<()> {
         let opened = self.opened()?;
-        let known = self.files.binary_search_by(|(known, ..)| known.cmp(path));
-        let (_, id, size) = &self.files[known.ok()?];
+        let (id, size) = self.files.text_of(path)?;
         if opened.attributes.can_differ(&self.prefix, path) {
             return None;
         }
         let worth = self.asked.load(Ordering::Relaxed) / WORTH;
         let (pack, at) = opened.packs.iter().take(worth).find_map(|(index, pack)| {
             let pack = pack.get_or_init(|| Pack::open(index)).as_ref()?;
-            Some((pack, pack.find(id)?))
+            Some((pack, pack.find(&id)?))
         })?;
-        pack.unpack(at, *size as usize, text)?;
+        pack.unpack(at, size as usize, text)?;
         // Git can have put something else in the place of this one.
         memmem::find(text, b"$Id").is_none().then_some(())
     }
@@ -159,7 +207,7 @@ impl Packs {
         let mut packs = Vec::new();
         for entry in std::fs::read_dir(folder).ok()? {
             let (entry, path) = (entry.as_ref().ok()?, entry.as_ref().ok()?.path());
-            if path.extension().is_some_and(|end| end == "idx") {
+            if is_index(&path) {
                 packs.push((entry.metadata().ok()?.len(), path));
             }
         }
@@ -168,6 +216,11 @@ impl Packs {
         let packs: Vec<_> = packs.collect();
         (!packs.is_empty()).then_some(Opened { attributes, packs })
     }
+}
+
+/// Each pack has one, and it says what is in the pack.
+fn is_index(file: &Path) -> bool {
+    file.extension().is_some_and(|end| end == "idx")
 }
 
 /// Many objects in one file, packed, and another file that says where each of them begins, as `gitformat-pack` describes
@@ -384,25 +437,36 @@ mod tests {
 
     const COMMIT: &str = "commit -q --allow-empty --no-verify --no-gpg-sign -m a";
 
-    /// The files whose texts come out of a pack. Each has to be the one on the disk.
+    /// The files whose texts come out of a pack. Each has to be the one on the disk. It makes no difference whether somebody
+    /// has a list of them.
     fn packed(project: &Project) -> Vec<String> {
         packed_in(&project.context())
     }
 
     fn packed_in(context: &Context) -> Vec<String> {
+        let [listed, unlisted] = packed_twice(context);
+        assert_eq!(listed, unlisted);
+        listed
+    }
+
+    /// With a list of the project, and without one.
+    fn packed_twice(context: &Context) -> [Vec<String>; 2] {
         let listed = files::list(context, &[], false, None).unwrap();
-        let Some(packs) = listed.packs else {
-            return Vec::new();
-        };
-        packs.expect(FEW);
-        let mut text = Vec::new();
-        let is_packed = |path: &ProjectPath| {
-            let file = context.root().absolute(path);
-            let found = packs.read(path, &mut text).is_some();
-            assert!(!found || text == fs::read(&file).unwrap(), "{path}");
-            found.then(|| path.to_string())
-        };
-        listed.files.iter().filter_map(is_packed).collect()
+        let ways = [listed.packs, Packs::unlisted(context.root().path())];
+        ways.map(|packs| {
+            let Some(packs) = packs else {
+                return Vec::new();
+            };
+            packs.expect(FEW);
+            let mut text = Vec::new();
+            let is_packed = |path: &ProjectPath| {
+                let file = context.root().absolute(path);
+                let found = packs.read(path, &mut text).is_some();
+                assert!(!found || text == fs::read(&file).unwrap(), "{path}");
+                found.then(|| path.to_string())
+            };
+            listed.files.iter().filter_map(is_packed).collect()
+        })
     }
 
     /// Everything that is there goes into one pack.
@@ -499,7 +563,12 @@ mod tests {
         // Most disks of Macs do not care about upper and lower case, and there Git does not either.
         let project = place(".GitAttributes");
         let is_it = project.root().path().join(".gitattributes").exists();
-        assert_eq!(only_odd(&project), is_it);
+        let [listed, unlisted] = packed_twice(&project.context());
+        assert_eq!(!listed.contains(&"sub/a.odd".to_owned()), is_it);
+        assert_eq!(
+            (listed.contains(&"sub/a.ts".to_owned()), unlisted.len()),
+            (true, 0)
+        );
         // Seen from the folder in it, the rule stands above the project.
         let project = place(".gitattributes");
         let inside = crate::Root::open(&project.root().path().join("sub")).unwrap();
@@ -512,12 +581,19 @@ mod tests {
         project.write(".gitignore", "sub\n");
         project.write("a.odd", "text");
         pack(&project, ONE_PACK);
-        assert_eq!(packed(&project), [".gitignore", "a.odd"]);
-        // Nobody tracks this one, and Git reads it all the same.
+        let [listed, unlisted] = packed_twice(&project.context());
+        assert_eq!(listed, [".gitignore", "a.odd"]);
+        assert_eq!(
+            unlisted,
+            [".gitignore", "a.odd", "sub/.gitattributes", "sub/a.ts"]
+        );
+        // Nobody tracks this one, and Git reads it all the same. Without a list everything around it is opened.
         let project = place("a.ts");
         project.write(".gitignore", ".gitattributes");
         project.write("sub/.gitattributes", RULE);
-        assert!(only_odd(&project));
+        let [listed, unlisted] = packed_twice(&project.context());
+        assert_eq!(listed, ["a.ts", "sub/a.ts"]);
+        assert_eq!(unlisted, ["a.ts"]);
         let project = place("a.ts");
         project.write(".git/info/attributes", RULE);
         assert!(only_odd(&project));

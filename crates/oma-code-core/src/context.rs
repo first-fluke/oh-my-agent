@@ -8,10 +8,10 @@ use std::hash::Hash;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::files::{self, Listed};
 use crate::guard;
@@ -133,14 +133,58 @@ struct Texts {
     packs: OnceLock<Packs>,
     /// The same for a part of the project that the question is about, when only that is listed.
     packs_of_part: OnceLock<Packs>,
+    /// The same for whoever goes from file to file and has no list.
+    unlisted: Unlisted,
+}
+
+/// For whoever goes from file to file and has no list: whether the files come slowly, and what helps then.
+#[derive(Debug, Default)]
+struct Unlisted {
+    /// How many microseconds longer than usual somebody has waited for files, all threads together.
+    waited: AtomicU64,
+    /// When that is too long, see [`Packs::worth`].
+    worth: OnceLock<Option<Duration>>,
+    /// Somebody looks for the packs already.
+    is_begun: AtomicBool,
+    packs: OnceLock<Option<Packs>>,
+}
+
+/// A file that the system knows comes in half of this time, and then the packs save next to nothing. One that a scanner for
+/// viruses looks at first takes ten times as long.
+const USUAL: Duration = Duration::from_micros(200);
+
+/// To look for the packs takes so long at least.
+const LEAST: Duration = Duration::from_millis(5);
+
+impl Unlisted {
+    /// Somebody has waited for a file. Is it time to look for the packs? This is true once.
+    fn is_time(&self, waited: Duration, worth: impl FnOnce() -> Option<Duration>) -> bool {
+        let micros = |time: Duration| u64::try_from(time.as_micros()).unwrap_or(u64::MAX);
+        let longer = |before: u64| {
+            let waited = before.saturating_add(micros(waited));
+            waited.saturating_sub(micros(USUAL))
+        };
+        let order = Ordering::Relaxed;
+        let waited = longer(self.waited.update(order, order, longer));
+        let waited = Duration::from_micros(waited);
+        waited >= LEAST
+            && self
+                .worth
+                .get_or_init(worth)
+                .is_some_and(|worth| waited >= worth)
+            && !self.is_begun.swap(true, order)
+    }
 }
 
 impl Texts {
-    fn packs(&self) -> Option<&Packs> {
-        self.packs.get().or_else(|| self.packs_of_part.get())
+    /// All that somebody has found by now.
+    fn all_packs(&self) -> impl Iterator<Item = &Packs> {
+        let unlisted = self.unlisted.packs.get().and_then(Option::as_ref);
+        let all = [self.packs.get(), self.packs_of_part.get(), unlisted];
+        all.into_iter().flatten()
     }
 
-    fn read(&self, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
+    fn read(self: &Arc<Self>, root: &Root, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.kept.get(path, || {
             let mut text = SourceText::from_bytes(self.bytes(root, path, Vec::new())?);
             text.shrink();
@@ -152,14 +196,49 @@ impl Texts {
         self.kept.known(path)
     }
 
+    /// Puts the text of a file into `room` without opening it.
+    fn unpack(&self, path: &ProjectPath, room: &mut Vec<u8>) -> Option<()> {
+        if let Some(packs) = self.packs.get() {
+            return packs.read(path, room);
+        }
+        // Somebody can also come to files that do not lie in this part.
+        if let Some(packs) = self.packs_of_part.get()
+            && packs.read(path, room).is_some()
+        {
+            return Some(());
+        }
+        self.unlisted.packs.get()?.as_ref()?.read(path, room)
+    }
+
+    /// Somebody has waited so long for a file. When files come slowly and nobody has listed them, a thread looks for the
+    /// others in the packs. Nobody waits for it, and until it has found them all go on with files.
+    fn waited(self: &Arc<Self>, root: &Root, time: Duration) {
+        let worth = || Packs::worth(root.path());
+        if self.packs.get().is_some() || !self.unlisted.is_time(time, worth) {
+            return;
+        }
+        let (texts, root) = (self.clone(), root.clone());
+        let look = move || {
+            let _ = texts.unlisted.packs.set(Packs::unlisted(root.path()));
+        };
+        // Without another thread it stays as it is.
+        let _ = thread::Builder::new().spawn(look);
+    }
+
     /// The bytes of a file, in memory that can be there already.
-    fn bytes(&self, root: &Root, path: &ProjectPath, mut room: Vec<u8>) -> Result<Vec<u8>, Unread> {
-        let packs = self.packs();
-        let found = packs.and_then(|packs| packs.read(path, &mut room));
-        if found.is_some() {
+    fn bytes(
+        self: &Arc<Self>,
+        root: &Root,
+        path: &ProjectPath,
+        mut room: Vec<u8>,
+    ) -> Result<Vec<u8>, Unread> {
+        if self.unpack(path, &mut room).is_some() {
             return Ok(room);
         }
-        from_disk(&root.absolute(path), path.as_str(), room).map_err(|refusal| Unread {
+        let began = Instant::now();
+        let read = from_disk(&root.absolute(path), path.as_str(), room);
+        self.waited(root, began.elapsed());
+        read.map_err(|refusal| Unread {
             path: path.clone(),
             reason: refusal.reason,
             message: refusal.message,
@@ -168,7 +247,7 @@ impl Texts {
 
     /// Somebody is going to read so many files.
     fn expect(&self, files: usize) {
-        if let Some(packs) = self.packs() {
+        for packs in self.all_packs() {
             packs.expect(files);
         }
     }
@@ -277,6 +356,7 @@ impl Context {
                 kept: Store::new(),
                 packs: OnceLock::new(),
                 packs_of_part: OnceLock::new(),
+                unlisted: Unlisted::default(),
             }),
             outside: Store::new(),
         }
@@ -640,10 +720,9 @@ impl Context {
     /// that somebody has looked at, and after a large project everybody waits for that. So it begins now.
     pub fn has_seen_all(&self) {
         let texts = self.texts.clone();
-        if cfg!(windows) && self.ends_with_question() && texts.packs().is_some_and(Packs::had_many)
-        {
+        if cfg!(windows) && self.ends_with_question() && texts.all_packs().any(Packs::had_many) {
             // Without another thread it only takes longer.
-            let _ = thread::Builder::new().spawn(move || texts.packs().map(Packs::leave));
+            let _ = thread::Builder::new().spawn(move || texts.all_packs().for_each(Packs::leave));
         }
     }
 
@@ -915,31 +994,69 @@ mod tests {
         ProjectPath::new(text).unwrap()
     }
 
-    /// To say what is wrong in one folder, somebody can need all files of the project.
+    /// To say what is wrong in one folder, somebody can need all files of the project. And the compiler goes from file to file
+    /// before anybody has listed one.
     #[cfg(any(target_os = "macos", windows))]
     #[test]
-    fn a_question_about_a_part_that_needs_everything() {
-        for needs_all in [false, true] {
-            let files = [path("a/b.ts"), path("c.ts")];
-            let project = Project::new(&[("a/b.ts", "one"), ("c.ts", "two")]);
-            let commit = "commit -q --no-verify --no-gpg-sign -m a";
-            for arguments in ["init -q", "add .", commit, "repack -adq"] {
-                crate::testing::git(&project, "", arguments);
-            }
-            let context = project.context();
-            context.list(&[path("a")], false).unwrap();
-            if needs_all {
-                context.listed().unwrap();
-            }
-            context.texts.expect(1000);
-            let has_text = files.map(|file| {
-                // Now only the pack has it.
-                std::fs::remove_file(project.root().absolute(&file)).unwrap();
-                let text = context.texts.bytes(project.root(), &file, Vec::new());
-                text.is_ok()
-            });
-            assert_eq!(has_text, [true, needs_all]);
+    fn texts_that_nobody_has_to_open() {
+        let files = [path("a/b.ts"), path("c.ts")];
+        let project = Project::new(&[("a/b.ts", "one"), ("c.ts", "two")]);
+        let commit = "commit -q --no-verify --no-gpg-sign -m a";
+        for arguments in ["init -q", "add .", commit, "repack -adq"] {
+            crate::testing::git(&project, "", arguments);
         }
+        let found = |listed: Option<&str>, is_slow: bool| {
+            let context = project.context();
+            match listed {
+                None => {}
+                Some("") => {
+                    context.listed().unwrap();
+                }
+                Some(folder) => {
+                    context.list(&[path(folder)], false).unwrap();
+                }
+            }
+            let texts = &context.texts;
+            if is_slow {
+                texts.waited(project.root(), Duration::from_secs(1));
+                assert!(texts.unlisted.packs.wait().is_some());
+            }
+            texts.expect(1000);
+            let mut text = Vec::new();
+            let texts = files.each_ref().map(|file| {
+                let found = texts.unpack(file, &mut text);
+                found.map(|()| String::from_utf8(text.clone()).unwrap())
+            });
+            texts.map(Option::unwrap_or_default)
+        };
+        assert_eq!(found(None, false), ["", ""]);
+        assert_eq!(found(None, true), ["one", "two"]);
+        assert_eq!(found(Some("a"), false), ["one", ""]);
+        assert_eq!(found(Some("a"), true), ["one", "two"]);
+        assert_eq!(found(Some(""), false), ["one", "two"]);
+    }
+
+    #[test]
+    fn when_files_come_slowly() {
+        let micros = Duration::from_micros;
+        let begins_after = |times: &[u64], worth: Option<Duration>| {
+            let unlisted = Unlisted::default();
+            let mut times = times.iter().cycle().take(100_000);
+            let first = times.position(|time| unlisted.is_time(micros(*time), || worth));
+            assert!(times.all(|time| !unlisted.is_time(micros(*time), || worth)));
+            first.map(|before| before + 1)
+        };
+        let worth = Some(micros(20_000));
+        assert_eq!(begins_after(&[2_200], worth), Some(10));
+        assert_eq!(begins_after(&[2_200], Some(micros(0))), Some(3));
+        assert_eq!(begins_after(&[2_200], None), None);
+        // Now and then each takes long.
+        assert_eq!(
+            begins_after(&[100, 80, 90, 700, 60, 100, 70, 90], worth),
+            None
+        );
+        assert_eq!(begins_after(&[100_000], worth), Some(1));
+        assert_eq!(begins_after(&[u64::MAX], worth), Some(1));
     }
 
     #[test]
