@@ -152,9 +152,9 @@ impl Folders {
         let folder = is_written_plainly(folder).then(|| inside(&self.root, folder))??;
         let names = self.walk.names_in(&folder)?.into_iter();
         let kind = |is_folder| if is_folder { Kind::Folder } else { Kind::File };
-        Some(by_name(names.map(|(name, is_folder)| {
-            (name.to_owned(), Some(kind(is_folder)))
-        })))
+        Some(by_name(
+            names.map(|(name, is_folder)| (name, Some(kind(is_folder)))),
+        ))
     }
 }
 

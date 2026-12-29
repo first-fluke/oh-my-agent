@@ -14,11 +14,14 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::files::{self, Listed};
+use crate::git::{Repository, Tracked};
 use crate::guard;
 use crate::limits::Bounds;
 use crate::named::{self, Index};
 use crate::packs::Packs;
 use crate::process::{OwnWork, Programs};
+use crate::states::{Inside, States};
+use crate::system::exact_disk;
 use crate::threads::parallel_with;
 use crate::{
     Answer, Found, Language, Limits, Line, MemoryStatus, Open, Position, ProjectPath, Reason,
@@ -129,6 +132,8 @@ impl<K: Clone + Eq + Hash, V: Clone> Store<K, V> {
 #[derive(Debug)]
 struct Texts {
     kept: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
+    /// See [`tracked`](Self::tracked).
+    tracked: OnceLock<Option<Arc<Tracked>>>,
     /// Another way to them than to open the files, as soon as all of these are listed.
     packs: OnceLock<Packs>,
     /// The same for a part of the project that the question is about, when only that is listed.
@@ -156,7 +161,18 @@ const USUAL: Duration = Duration::from_micros(200);
 /// To look for the packs takes so long at least.
 const LEAST: Duration = Duration::from_millis(5);
 
+/// It takes so long to read the index of a repository with more than a thousand files.
+const LARGE: Duration = Duration::from_micros(500);
+
+/// Does it take longer to open a file that the system knows than to unpack its text? On Windows five times as long.
+const OPENS_SLOWLY: bool = cfg!(windows);
+
 impl Unlisted {
+    /// The folders that somebody has come by.
+    fn states(&self) -> Option<&States> {
+        self.packs.get()?.as_ref()?.states()
+    }
+
     /// Somebody has waited for a file. Is it time to look for the packs? This is true once.
     fn is_time(&self, waited: Duration, worth: impl FnOnce() -> Option<Duration>) -> bool {
         let micros = |time: Duration| u64::try_from(time.as_micros()).unwrap_or(u64::MAX);
@@ -210,16 +226,33 @@ impl Texts {
         self.unlisted.packs.get()?.as_ref()?.read(path, room)
     }
 
-    /// Somebody has waited so long for a file. When files come slowly and nobody has listed them, a thread looks for the
-    /// others in the packs. Nobody waits for it, and until it has found them all go on with files.
+    /// What Git tracks in the repository around the project. Whoever needs it while another one reads it waits for that. Nothing
+    /// without a repository, or when nobody can read its index.
+    fn tracked(&self, root: &Path) -> Option<&Arc<Tracked>> {
+        let read = || {
+            let (repository, top, prefix) = Repository::around(root)?;
+            let inside = exact_disk(top).map(|_| prefix.as_str());
+            repository.tracked(inside).map(Arc::new)
+        };
+        self.tracked.get_or_init(read).as_ref()
+    }
+
+    /// Somebody has waited so long for a file. When files come slowly and nobody has listed them, it is time to look for the
+    /// others in the packs.
     fn waited(self: &Arc<Self>, root: &Root, time: Duration) {
         let worth = || Packs::worth(root.path());
-        if self.packs.get().is_some() || !self.unlisted.is_time(time, worth) {
-            return;
+        if self.packs.get().is_none() && self.unlisted.is_time(time, worth) {
+            self.look_for_packs(root);
         }
+    }
+
+    /// A thread looks for the texts of all files in the packs. Nobody waits for it, and until it has found them all go on with
+    /// files.
+    fn look_for_packs(self: &Arc<Self>, root: &Root) {
         let (texts, root) = (self.clone(), root.clone());
         let look = move || {
-            let _ = texts.unlisted.packs.set(Packs::unlisted(root.path()));
+            let packs = || Packs::unlisted(root.path(), texts.tracked(root.path())?.clone());
+            let _ = texts.unlisted.packs.set(packs());
         };
         // Without another thread it stays as it is.
         let _ = thread::Builder::new().spawn(look);
@@ -298,12 +331,13 @@ impl Reader {
     }
 
     /// The names directly in a folder and which of them are folders. Only available after the project was listed, or the part
-    /// with this folder, and only when the walk can account for every entry. For a link or an omitted file the caller must ask
-    /// the disk.
-    pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(&str, bool)>> {
+    /// with this folder, and only when the walk can account for every entry. Without a list also when somebody looks for the
+    /// texts of files [on his way](Context::expect_a_walk). For a link or an omitted file the caller must ask the disk.
+    pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(String, bool)>> {
         let whole = self.listed.get().and_then(|listed| listed.as_ref().ok());
         let mut lists = whole.into_iter().chain(self.part.get());
-        lists.find_map(|listed| listed.names_in(folder))
+        let names = lists.find_map(|listed| listed.names_in(folder));
+        names.or_else(|| self.texts.unlisted.states()?.names_in(folder))
     }
 }
 
@@ -354,6 +388,7 @@ impl Context {
             index: OnceLock::new(),
             texts: Arc::new(Texts {
                 kept: Store::new(),
+                tracked: OnceLock::new(),
                 packs: OnceLock::new(),
                 packs_of_part: OnceLock::new(),
                 unlisted: Unlisted::default(),
@@ -555,6 +590,31 @@ impl Context {
     pub fn unignored_files(&self) -> Answer<Vec<ProjectPath>> {
         let listed = self.listed()?;
         Ok(Found::new(listed.files.clone(), listed.open.clone()))
+    }
+
+    /// Somebody is going from file to file and has no list of them. In a large repository these can be thousands, and then a
+    /// thread looks for their texts at once, where that takes less time than to open them.
+    pub fn expect_a_walk(&self) {
+        let Unlisted {
+            worth, is_begun, ..
+        } = &self.texts.unlisted;
+        let worth = || *worth.get_or_init(|| Packs::worth(self.root.path()));
+        if OPENS_SLOWLY
+            && worth().is_some_and(|worth| worth >= LARGE)
+            && !is_begun.swap(true, Ordering::Relaxed)
+        {
+            self.texts.look_for_packs(&self.root);
+        }
+    }
+
+    /// See [`Texts::tracked`].
+    pub(crate) fn tracked(&self) -> Option<&Arc<Tracked>> {
+        self.texts.tracked(self.root.path())
+    }
+
+    /// What lies in a folder, by its path from the top of the worktree on, when somebody has come by it.
+    pub(crate) fn seen_in(&self, folder: &str) -> Inside {
+        self.texts.unlisted.states()?.seen_in(folder)
     }
 
     /// What Git tracks in the project, for a question that needs no list of all files. That costs a small part of such a list,
@@ -994,17 +1054,24 @@ mod tests {
         ProjectPath::new(text).unwrap()
     }
 
+    /// Git has everything in one pack.
+    #[cfg(any(target_os = "macos", windows))]
+    fn packed(files: &[(&str, &str)]) -> Project {
+        let project = Project::new(files);
+        let commit = "commit -q --no-verify --no-gpg-sign -m a";
+        for arguments in ["init -q", "add .", commit, "repack -adq"] {
+            crate::testing::git(&project, "", arguments);
+        }
+        project
+    }
+
     /// To say what is wrong in one folder, somebody can need all files of the project. And the compiler goes from file to file
     /// before anybody has listed one.
     #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn texts_that_nobody_has_to_open() {
         let files = [path("a/b.ts"), path("c.ts")];
-        let project = Project::new(&[("a/b.ts", "one"), ("c.ts", "two")]);
-        let commit = "commit -q --no-verify --no-gpg-sign -m a";
-        for arguments in ["init -q", "add .", commit, "repack -adq"] {
-            crate::testing::git(&project, "", arguments);
-        }
+        let project = packed(&[("a/b.ts", "one"), ("c.ts", "two")]);
         let found = |listed: Option<&str>, is_slow: bool| {
             let context = project.context();
             match listed {
@@ -1034,6 +1101,28 @@ mod tests {
         assert_eq!(found(Some("a"), false), ["one", ""]);
         assert_eq!(found(Some("a"), true), ["one", "two"]);
         assert_eq!(found(Some(""), false), ["one", "two"]);
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn a_folder_stays_as_somebody_has_seen_it() {
+        let project = packed(&[("a/b.ts", ""), ("c.ts", ""), ("d/e.ts", "")]);
+        let context = project.context();
+        let names = |folder| context.reader().names_in(&path(folder));
+        // With so few files nobody looks for the packs before it is time.
+        context.expect_a_walk();
+        assert!(!context.texts.unlisted.is_begun.load(Ordering::Relaxed));
+        assert_eq!(names("a"), None);
+        let second = Duration::from_secs(1);
+        context.texts.waited(project.root(), second);
+        assert!(context.texts.unlisted.packs.wait().is_some());
+        assert_eq!(names("a"), Some(vec![("b.ts".to_owned(), false)]));
+        for file in ["a/new.ts", "d/new.ts"] {
+            project.write(file, "");
+        }
+        let listed = context.listed().unwrap().files.iter();
+        let listed: Vec<_> = listed.map(ProjectPath::as_str).collect();
+        assert_eq!(listed, ["a/b.ts", "c.ts", "d/e.ts", "d/new.ts"]);
     }
 
     #[test]

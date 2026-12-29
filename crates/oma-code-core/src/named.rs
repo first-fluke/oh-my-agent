@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::files::ShortWalk;
-use crate::git::{self, Paths, Repository};
+use crate::git::{Paths, Repository, Tracked};
 use crate::place::is_called;
 use crate::{Context, Found, ProjectPath, Refusal, parallel};
 
@@ -19,7 +19,7 @@ use crate::{Context, Found, ProjectPath, Refusal, parallel};
 #[derive(Debug, Default)]
 pub struct Index {
     /// The paths in the project, in their order.
-    files: Paths,
+    files: Arc<Paths>,
     /// The repositories that these are from, by what leads there from the top of the outermost one: nothing, or like
     /// `vendor/own/`.
     begins: Vec<String>,
@@ -28,9 +28,9 @@ pub struct Index {
 impl Index {
     pub(crate) fn of(context: &Context) -> Option<Self> {
         let walk = ShortWalk::new(context);
-        let (repository, top, root) = walk.repository()?;
+        let (_, top, root) = walk.repository()?;
         let mut index = Self::default();
-        index.add(repository, String::new(), (top, root))?;
+        index.add(context.tracked()?, String::new(), (top, root))?;
         Some(index.sorted())
     }
 
@@ -57,40 +57,35 @@ impl Index {
             return Some(self);
         }
         let mut index = Self {
-            files: Paths::with_capacity(self.files.len(), self.files.size()),
+            files: self.files.clone(),
             begins: self.begins.clone(),
         };
-        index.files.append(&self.files);
         for (begin, repository) in inner {
-            index.add(&repository, begin, (top, root))?;
+            index.add(&repository.tracked(None)?, begin, (top, root))?;
         }
         Some(Arc::new(index.sorted()))
     }
 
     /// Adds what a repository tracks, as far as it lies below the `root` of the project, and the same for its submodules.
     /// Nothing when nobody can read one of them.
-    fn add(
-        &mut self,
-        repository: &Repository,
-        begin: String,
-        (top, root): (&Path, &str),
-    ) -> Option<()> {
+    fn add(&mut self, tracked: &Tracked, begin: String, (top, root): (&Path, &str)) -> Option<()> {
         // The outermost one can begin above the project. Each other one lies in it.
         let (above, front) = match begin.strip_prefix(root) {
             Some(front) => ("", front),
             None => (root, ""),
         };
-        let git::Tracked {
+        let Tracked {
             files, submodules, ..
-        } = repository.tracked(None)?;
+        } = tracked;
         if front.is_empty() && above.is_empty() && self.files.len() == 0 {
-            self.files = files;
+            self.files = files.clone();
         } else {
+            let own = Arc::make_mut(&mut self.files);
             for path in files.iter().filter_map(|path| path.strip_prefix(above)) {
                 if front.is_empty() {
-                    self.files.push(path);
+                    own.push(path);
                 } else {
-                    self.files.push(&format!("{front}{path}"));
+                    own.push(&format!("{front}{path}"));
                 }
             }
         }
@@ -100,7 +95,7 @@ impl Index {
         for begin in submodules {
             // One that nobody has checked out is an empty folder.
             if let Some(inner) = Repository::at(&top.join(&begin)) {
-                self.add(&inner, begin, (top, root))?;
+                self.add(&inner.tracked(None)?, begin, (top, root))?;
             }
         }
         Some(())
@@ -119,7 +114,7 @@ impl Index {
             files.push(path);
         }
         Self {
-            files,
+            files: Arc::new(files),
             begins: self.begins,
         }
     }
@@ -236,7 +231,8 @@ fn look(
     for (begin, repository) in repositories {
         // The one around it knows nothing of this one.
         let is_new = !index.begins.contains(&begin);
-        if is_new && inner.add(&repository, begin, (top, root)).is_none() {
+        let add = |tracked| inner.add(&tracked, begin, (top, root));
+        if is_new && repository.tracked(None).and_then(add).is_none() {
             return Ok(None);
         }
     }

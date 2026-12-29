@@ -8,15 +8,15 @@
 //! [`exact_disk`](crate::system::exact_disk) switches all of it on.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use memchr::{memchr, memchr_iter, memmem, memrchr};
 
 use crate::ProjectPath;
 use crate::attributes::Attributes;
-use crate::git::{Id, LARGEST, Repository, varint};
+use crate::git::{Id, LARGEST, Repository, Tracked, varint};
 use crate::states::States;
 use crate::system::{Mapped, exact_disk, leave, map, unpack};
 use crate::threads::parallel;
@@ -119,15 +119,23 @@ impl Packs {
     }
 
     /// For whoever has no list of the project, goes from file to file, and needs many of them.
-    pub(crate) fn unlisted(root: &Path) -> Option<Self> {
+    pub(crate) fn unlisted(root: &Path, tracked: Arc<Tracked>) -> Option<Self> {
         let (repository, top, prefix) = Repository::around(root)?;
-        let (states, attributes) = States::new(top, &prefix, &repository)?;
+        let (states, attributes) = States::new(top, &prefix, tracked)?;
         let packs = Self {
             files: Unchanged::Tracked(Box::new(states)),
             ..Self::new(repository, top.to_owned(), prefix, attributes)
         };
         packs.expect(MANY);
         Some(packs)
+    }
+
+    /// The folders that somebody has come by, when nobody has listed the project.
+    pub(crate) fn states(&self) -> Option<&States> {
+        match &self.files {
+            Unchanged::Listed(_) => None,
+            Unchanged::Tracked(states) => Some(states),
+        }
     }
 
     /// Somebody is going to read so many files.
@@ -452,7 +460,8 @@ mod tests {
     /// With a list of the project, and without one.
     fn packed_twice(context: &Context) -> [Vec<String>; 2] {
         let listed = files::list(context, &[], false, None).unwrap();
-        let ways = [listed.packs, Packs::unlisted(context.root().path())];
+        let unlisted = || Packs::unlisted(context.root().path(), context.tracked()?.clone());
+        let ways = [listed.packs, unlisted()];
         ways.map(|packs| {
             let Some(packs) = packs else {
                 return Vec::new();
