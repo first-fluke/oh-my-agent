@@ -41,8 +41,8 @@ mod paths;
 mod routes;
 
 use climb::{Above, Around, Climb, Guesses};
+use inside::{Abroad, Census, Listing, Orders, Projects, Runs, Shared};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
-use inside::{Census, Listing, Orders, Projects, Runs, Shared};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};
@@ -580,6 +580,8 @@ pub struct Graph<'q> {
     census: RefCell<Option<Rc<Census>>>,
     /// Where import paths lead.
     shared: Shared,
+    /// Those that lead out of the repository.
+    abroad: Abroad,
     /// Where the files of each folder are in `files`, once somebody has asked for it.
     runs: OnceCell<Runs>,
     /// The files that a config lists, by its [`choice`](crate::config::Config::choice).
@@ -692,6 +694,7 @@ impl<'q> Graph<'q> {
             orders: RefCell::default(),
             census: RefCell::default(),
             shared: Shared::default(),
+            abroad: Abroad::default(),
             runs: OnceCell::new(),
             listings: RefCell::default(),
             asked: RefCell::default(),
@@ -1649,8 +1652,8 @@ impl<'q> Graph<'q> {
                 rest.is_some_and(|rest| rest.to_lowercase().ends_with(end.as_str()))
             })
         };
-        let imports = self.paths.free().filter(|(spec, _)| fits(spec));
-        let imports = imports.flat_map(|(spec, files)| {
+        let imports = self.paths.free().filter(|(_, spec, _)| fits(spec));
+        let imports = imports.flat_map(|(_, spec, files)| {
             let files = files.iter().map(|(file, _)| &self.files[*file]);
             files.map(move |file| (spec, file))
         });
@@ -1802,8 +1805,8 @@ impl<'q> Graph<'q> {
     /// them.
     pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
         let own = self.paths.free();
-        let own = own.filter(|(spec, _)| self.own.folder(package(spec)).is_some());
-        own.map(|(spec, files)| {
+        let own = own.filter(|(_, spec, _)| self.own.folder(package(spec)).is_some());
+        own.map(|(_, spec, files)| {
             let files = files.iter().map(|(file, _)| &self.files[*file]);
             let mut files: Vec<_> = files.collect();
             // Those of a folder come one after the other.
@@ -1844,23 +1847,14 @@ impl<'q> Graph<'q> {
         built.map(|(file, built)| (self.files[file].clone(), built))
     }
 
-    /// The import paths that begin with something else, and the files that import them.
-    pub fn foreign_paths(&self) -> impl Iterator<Item = (&str, Vec<&ProjectPath>)> {
-        self.foreign().map(|(spec, files)| {
-            let files = files.map(|(file, _)| &self.files[file]);
-            (spec, files.collect())
-        })
-    }
-
-    /// The same with the numbers of the files, and how certain each import is. They come in the order of the paths.
-    fn foreign(&self) -> impl Iterator<Item = (&str, impl Iterator<Item = (usize, Sort)>)> {
+    /// The import paths that begin with something else, each with its number, the numbers of the files that import it, and
+    /// how certain each import is.
+    fn foreign(&self) -> impl Iterator<Item = (usize, &str, impl Iterator<Item = (usize, Sort)>)> {
         let others = self.paths.free();
-        let others = others.filter(|(spec, _)| self.own.folder(package(spec)).is_none());
-        let mut others: Vec<_> = others.collect();
-        others.sort_unstable_by_key(|(spec, _)| *spec);
-        others.into_iter().map(|(spec, files)| {
+        let others = others.filter(|(_, spec, _)| self.own.folder(package(spec)).is_none());
+        others.map(|(number, spec, files)| {
             let files = files.iter().copied();
-            (spec, files.filter(|(_, sort)| *sort > Sort::Text))
+            (number, spec, files.filter(|(_, sort)| *sort > Sort::Text))
         })
     }
 }
@@ -2032,7 +2026,7 @@ impl Aliases {
             return;
         }
         let known = self.known.get_mut();
-        let specs = paths.free().filter_map(|(spec, _)| {
+        let specs = paths.free().filter_map(|(_, spec, _)| {
             if known.contains_key(spec) {
                 return None;
             }

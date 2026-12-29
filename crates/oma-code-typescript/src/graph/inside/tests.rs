@@ -304,9 +304,8 @@ fn imports_after_other_projects() {
         with_graph(&text, |_, graph| {
             let files = |config: &String| {
                 let order = graph.order(Some(config), true).unwrap();
-                let next: Vec<_> = order.stops.iter().map(|stop| stop.next.clone()).collect();
-                let has: Vec<_> = (0..next.len()).map(|file| order.has(file)).collect();
-                (has, next)
+                let files = 0..graph.files.len();
+                files.map(|file| order.leads(file)).collect::<Vec<_>>()
             };
             let configs = graph.configs.projects();
             let together: Vec<_> = configs.iter().map(files).collect();
@@ -780,8 +779,7 @@ import { total } from "../a/subject";
         writeln!(text, "export declare const part{i}: number;").unwrap();
     }
     with_graph(&text, |disk, _| {
-        let from = ProjectPath::new("src/second.ts").unwrap();
-        assert!(!crate::packages::large(disk, &from, "kit", 16));
+        assert!(!large(disk, disk.root(), "kit", 16));
     });
     // The same number of exports, but now their text alone takes a sixteenth of the test allowance.
     writeln!(text, "// {}", "x".repeat(1 << 20)).unwrap();
@@ -821,7 +819,8 @@ import { total } from "../a/subject";
         };
         assert!(before.contains(&(graph.files.binary_search(&last).unwrap(), edge)));
         graph.release_traversals();
-        assert!(graph.orders.borrow().known.is_empty());
+        let project = (Some(config.to_string()), true);
+        assert!(!graph.orders.borrow().has(&project));
         assert!(graph.near.borrow().is_empty());
         assert_eq!(graph.read_by(Some(&config)).unwrap(), all);
         assert_eq!(graph.around(&other).unwrap(), ambient);

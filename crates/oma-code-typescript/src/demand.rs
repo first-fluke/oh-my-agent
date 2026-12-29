@@ -10,6 +10,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::sync::Arc;
 
 use oma_code_core::{Context, Language, Word};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -171,10 +172,12 @@ impl<'q> Demand<'q> {
             None => self.for_everyone(project, checker, &loaded)?,
         };
         let mut found = Vec::new();
+        let parts = self.ways.parts().borrow();
         for one in everyone.iter().filter(|one| !loaded.contains(&one.full)) {
             let text = self.context.read_outside(Path::new(&one.full))?;
             let text = text.as_str();
-            let part = Part::new(&one.full, text);
+            let part = parts.get(&one.full).cloned();
+            let part = part.unwrap_or_else(|| Arc::new(Part::new(&one.full, text)));
             let has_library = |name: &str| {
                 let file = format!("/lib.{}.d.ts", name.to_lowercase());
                 loaded.iter().any(|loaded| loaded.ends_with(&file))

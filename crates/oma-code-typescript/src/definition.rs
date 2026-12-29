@@ -794,7 +794,7 @@ impl<'q> Search<'q> {
                 others: ambient.files.iter().chain(needed).cloned().collect(),
                 outside: outside.cloned().collect(),
                 options: self.ways.options(config.as_deref()),
-                packages: packages::speaking(self.disk, self.configs, graph, config.as_deref()),
+                packages: packages::speaking(graph, config.as_deref()),
                 config,
                 ..Project::default()
             };

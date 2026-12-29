@@ -1,53 +1,50 @@
 //! Packages whose types hold for everyone, like those of a test library: one file of a project imports them,
 //! and from then on all of its files know `expect`.
 
-use oma_code_core::ProjectPath;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use rustc_hash::FxHashMap as HashMap;
 use serde_json::Value;
 
-use crate::config::Configs;
 use crate::disk::{Disk, folder, join, upward};
 use crate::graph::{Graph, speaks_for_everyone};
 use crate::own::package;
 
 /// The import paths, used in the project with this config, that lead to such a package.
-pub fn speaking(
-    disk: &Disk,
-    configs: &Configs,
-    graph: &Graph,
-    config: Option<&str>,
-) -> Vec<String> {
-    let found = imported(disk, configs, graph, config).into_iter();
+pub fn speaking(graph: &Graph, config: Option<&str>) -> Vec<String> {
+    let found = graph.speaking(config).into_iter();
     found.map(|(path, _)| path.to_owned()).collect()
 }
 
-/// The same, each with a file that uses it.
-pub fn imported<'g>(
-    disk: &Disk,
-    configs: &Configs,
-    graph: &'g Graph,
-    config: Option<&str>,
-) -> Vec<(&'g str, &'g ProjectPath)> {
-    let mut found = Vec::new();
-    for (spec, files) in graph.foreign_paths() {
-        let mut files = files.into_iter();
-        let file = files.find(|file| configs.of(file).as_deref() == config);
-        found.extend(
-            file.filter(|file| speaks(disk, file, spec))
-                .map(|file| (spec, file)),
-        );
+/// Where files find their packages: in the nearest folder around them that has some. All files of such a place find the same.
+#[derive(Default)]
+pub struct Places(RefCell<HashMap<String, Rc<str>>>);
+
+impl Places {
+    /// The place of the files in a folder.
+    pub fn of(&self, disk: &Disk, home: &str) -> Rc<str> {
+        if let Some(known) = self.0.borrow().get(home) {
+            return known.clone();
+        }
+        let mut folders = upward(home);
+        let place = folders.find(|at| disk.is_folder(&join(at, "node_modules")));
+        let place: Rc<str> = place.unwrap_or_default().into();
+        let mut known = self.0.borrow_mut();
+        known.insert(home.to_owned(), place.clone());
+        place
     }
-    found
 }
 
-/// Does this import path, written in a file, lead to types that declare something for everyone?
-fn speaks(disk: &Disk, file: &ProjectPath, spec: &str) -> bool {
-    with_entry(disk, file, spec, speaks_for_everyone)
+/// Does this import path lead to types that declare something for everyone? `place`: see [`Places`].
+pub fn speaks(disk: &Disk, place: &str, spec: &str) -> bool {
+    with_entry(disk, place, spec, speaks_for_everyone)
 }
 
 /// Hundreds of small re-exports are cheap. Divide only for a package whose declarations alone
 /// take at least a sixteenth of the allowance as text, before the compiler builds their trees.
-pub fn large(disk: &Disk, file: &ProjectPath, spec: &str, memory_mb: u32) -> bool {
-    with_entry(disk, file, spec, |path, text| {
+pub fn large(disk: &Disk, place: &str, spec: &str, memory_mb: u32) -> bool {
+    with_entry(disk, place, spec, |path, text| {
         let Some(paths) = crate::graph::many_imports(text) else {
             return false;
         };
@@ -68,19 +65,16 @@ pub fn large(disk: &Disk, file: &ProjectPath, spec: &str, memory_mb: u32) -> boo
     })
 }
 
-fn with_entry(
-    disk: &Disk,
-    file: &ProjectPath,
-    spec: &str,
-    test: impl Fn(&str, &str) -> bool,
-) -> bool {
+fn with_entry(disk: &Disk, place: &str, spec: &str, test: impl Fn(&str, &str) -> bool) -> bool {
+    // Nobody has installed any packages there.
+    if place.is_empty() {
+        return false;
+    }
     let name = package(spec);
     let inner = spec[name.len()..].trim_start_matches('/');
     let described = name.trim_start_matches('@').replace('/', "__");
     let folders = [name.to_owned(), format!("@types/{described}")];
-    let above = disk.full(file);
-    let above = upward(&above).skip(1);
-    let mut folders = above.flat_map(|at| {
+    let mut folders = upward(place).flat_map(|at| {
         let at = join(at, "node_modules");
         folders.iter().map(move |name| join(&at, name))
     });
@@ -134,6 +128,7 @@ mod tests {
     use oma_code_core::testing::Project;
 
     use super::*;
+    use crate::config::Configs;
     use crate::graph::scan;
     use crate::own::Own;
 
@@ -164,13 +159,13 @@ mod tests {
         let graph = Graph::new(&context, &disk, &own, &configs, scanned);
         let found = |config: &str| {
             let config = join(disk.root(), config);
-            let found = imported(&disk, &configs, &graph, Some(&config)).into_iter();
+            let found = graph.speaking(Some(&config)).into_iter();
             let found = found.map(|(path, file)| format!("{path} in {file}"));
             found.collect::<Vec<_>>()
         };
         assert_eq!(found("web/tsconfig.json"), ["expect in web/b.ts"]);
         assert_eq!(found("app/tsconfig.json"), ["other in app/a.ts"]);
-        assert!(imported(&disk, &configs, &graph, None).is_empty());
+        assert!(graph.speaking(None).is_empty());
     }
 
     #[test]
@@ -209,12 +204,18 @@ mod tests {
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
-        let speaks = |file: &str, spec| speaks(&disk, &ProjectPath::new(file).unwrap(), spec);
+        let places = Places::default();
+        let speaks = |file: &str, spec| {
+            let home = join(disk.root(), folder(file).unwrap_or_default());
+            speaks(&disk, &places.of(&disk, &home), spec)
+        };
         assert!(
             speaks("a.ts", "expect") && !speaks("a.ts", "plain") && speaks("app/a.ts", "plain")
         );
         assert!(speaks("app/src/a.ts", "@scope/kit") && speaks("a.ts", "test"));
         assert!(speaks("a.ts", "test/globals") && !speaks("a.ts", "test/inner"));
         assert!(!speaks("a.ts", "nobody") && !speaks("a.ts", "test/nothing"));
+        // Nobody has installed anything around this file.
+        assert!(!super::speaks(&disk, "", "expect"));
     }
 }

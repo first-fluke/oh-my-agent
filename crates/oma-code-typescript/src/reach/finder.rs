@@ -2,34 +2,51 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap as HashMap;
 use serde_json::Value;
 
 use crate::config::Config;
-use crate::disk::{Disk, join, upward};
-use crate::ways::Ways;
+use crate::disk::{Disk, join};
+use crate::ways::{Known, Ways};
 
 /// Finds what files of a project with this config import, also the files of packages.
 pub struct Finder<'q> {
     disk: &'q Disk<'q>,
     ways: &'q Ways<'q>,
     config: Option<Rc<Config>>,
-    /// See [`place`](Self::place), by folder.
-    places: HashMap<String, Rc<str>>,
+    /// Where import paths without a dot in front lead, for all configs that say the same about it.
+    known: Rc<Known>,
 }
 
 impl<'q> Finder<'q> {
     pub fn new(disk: &'q Disk<'q>, ways: &'q Ways<'q>, config: Option<Rc<Config>>) -> Self {
+        let known = ways.known_by(config.as_deref());
         Self {
             disk,
             ways,
             config,
-            places: HashMap::default(),
+            known,
         }
     }
 
     /// The file that an import path means in a folder. It has to be one that the compiler finds by itself.
     pub fn means(&self, home: &str, path: &str) -> Option<String> {
+        if path.starts_with(['.', '/']) {
+            return self.source(home, path);
+        }
+        let place = self.place(home);
+        if let Some(known) = self.known.borrow().get(&place)
+            && let Some(known) = known.get(path)
+        {
+            return known.clone();
+        }
+        let file = self.source(home, path);
+        let mut known = self.known.borrow_mut();
+        let known = known.entry(place).or_default();
+        known.insert(path.to_owned(), file.clone());
+        file
+    }
+
+    fn source(&self, home: &str, path: &str) -> Option<String> {
         let file = if path.starts_with(['.', '/']) {
             self.disk.source(&join(home, path))
         } else {
@@ -50,16 +67,8 @@ impl<'q> Finder<'q> {
         self.ways.referred(self.config.as_deref(), home, name)
     }
 
-    /// Where the files in a folder find their packages: what holds the nearest `node_modules`. All files of such a place
-    /// find the same.
-    pub fn place(&mut self, home: &str) -> Rc<str> {
-        if let Some(known) = self.places.get(home) {
-            return known.clone();
-        }
-        let mut folders = upward(home);
-        let place = folders.find(|at| self.disk.is_folder(&join(at, "node_modules")));
-        let place: Rc<str> = place.unwrap_or_default().into();
-        self.places.insert(home.to_owned(), place.clone());
-        place
+    /// Where the files in a folder find their packages, see [`Places`](crate::packages::Places).
+    pub fn place(&self, home: &str) -> Rc<str> {
+        self.ways.place(home)
     }
 }

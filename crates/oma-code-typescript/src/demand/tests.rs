@@ -64,7 +64,7 @@ impl Around<'_> {
         let mut project = Project {
             others,
             options: self.ways.options(config.as_deref()),
-            packages: packages::speaking(self.disk, self.configs, self.graph, config.as_deref()),
+            packages: packages::speaking(self.graph, config.as_deref()),
             config,
             files,
             ..Project::default()
