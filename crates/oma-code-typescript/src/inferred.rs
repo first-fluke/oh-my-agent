@@ -17,7 +17,7 @@ use rustc_hash::FxHashSet as HashSet;
 use self::beside::Ask;
 pub use self::beside::{About, Asks};
 use crate::definition::made::{Unseen, Unseens};
-use crate::doubt::is_function;
+use crate::doubt::{is_function, is_missing};
 use crate::expected::is_unsaid;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
@@ -54,6 +54,9 @@ const CALLS: [Kind; 4] = [
 ];
 
 const SPREADS: [Kind; 2] = [Kind::SPREAD_ASSIGNMENT, Kind::JSX_SPREAD_ATTRIBUTE];
+
+/// So deep it is looked which of two types asks for less. `type Tree = Map<string, Tree>` has no end.
+const MOST_NESTED: usize = 5;
 
 /// A property that a key has to fit.
 #[derive(Debug, Clone)]
@@ -146,8 +149,9 @@ impl Checker<'_> {
     ) -> Reply<Vec<Option<Vec<Fit>>>> {
         let entry = own.entry;
         // The compiler expects something of `...[{ total: 1 }]`, but it does not say so to the list in there.
-        let mut is_expected =
-            expected.is_some_and(|expected| !is_open(expected)) || entry.above().any(is_unsaid);
+        let mut is_expected = expected.is_some_and(|expected| !is_open(expected))
+            || entry.above().any(is_unsaid)
+            || self.has_more_around(own.file, entry)?;
         let mut inner = entry.parent();
         let mut keys = vec![(Same::of(Handle::new(own.file, entry)), true)];
         // `{ ...{ total: 1 }, ...cart }`: the property can come from somewhere else.
@@ -419,31 +423,88 @@ impl Checker<'_> {
         Ok(parts)
     }
 
+    /// What has to fit `A & B` has to fit each of them.
+    pub fn each_of(&self, of: &Type) -> Reply<Vec<Type>> {
+        match of.flags.has(types::INTERSECTION) {
+            true => self.parts(of),
+            false => Ok(vec![of.clone()]),
+        }
+    }
+
     /// Does what has to fit one of the others fit this type anyway, whatever a member is called? A cart fits `Cart | Order`,
-    /// and a `Set<Cart>` fits `Set<Cart | Order>`.
+    /// and a `Set<Cart>` fits `Set<Cart | Order>`. But of `(() => Cart) | (() => Cart)` nobody knows which one takes a function, so
+    /// one with more parts says less. Of two that say the same the first one stays.
     pub fn is_fit_by(&self, of: &Type, others: &[Type]) -> Reply<bool> {
-        let parts = self.something(of)?;
-        for one in others {
-            let one = self.something(one)?;
-            // `Cart` and `Cart | undefined` ask for the same, and one of them has to stay.
-            if let [single] = &one[..]
-                && one != parts
-                && self.always_fits(single, of)?
-            {
+        let parts = |of: &Type| {
+            let parts = self.something(of)?;
+            Ok(parts.iter().filter(|part| !part.is_plain()).count())
+        };
+        let own = others.iter().position(|one| one == of);
+        for (place, one) in others.iter().enumerate() {
+            if own == Some(place) || parts(one)? > parts(of)? || !self.is_wider(of, one)? {
+                continue;
+            }
+            let is_before = own.is_none_or(|own| place < own);
+            if is_before || parts(one)? < parts(of)? || !self.is_wider(one, of)? {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    fn always_fits(&self, one: &Type, of: &Type) -> Reply<bool> {
-        if one == of {
+    /// Does all that fits the second type fit the first one anyway? `undefined`, texts and numbers do not count.
+    pub fn is_wider(&self, of: &Type, one: &Type) -> Reply<bool> {
+        let mut parts = self.something(one)?;
+        parts.retain(|part| !part.is_plain());
+        parts.iter().try_fold(!parts.is_empty(), |fits, part| {
+            Ok(fits && self.always_fits([part, of], MOST_NESTED, false)?)
+        })
+    }
+
+    /// Is it certain that the first one fits the second one, and that a value that fits the first one fits the second one, too?
+    /// Inside of what a function takes it `is_turned`: the first one fits the second one, and that has to fit the value. Next to
+    /// the value `any` says nothing, because a cart fits it, and it fits every order. `most` types can stand in each other.
+    fn always_fits(&self, [one, of]: [&Type; 2], most: usize, is_turned: bool) -> Reply<bool> {
+        let far = if is_turned { one } else { of };
+        let is_any = far.flags.has(types::ANY) && !is_missing(far);
+        if one == of || is_any || of.flags.has(types::UNKNOWN) {
             return Ok(true);
+        }
+        if one.flags.has(types::UNION) {
+            let mut parts = self.parts(one)?.into_iter();
+            return parts.try_fold(true, |fits, part| {
+                Ok(fits && self.always_fits([&part, of], most, is_turned)?)
+            });
         }
         if of.flags.has(types::UNION) {
             let parts = self.parts(of)?;
-            let fits = all(parts.iter().map(|part| self.always_fits(one, part)))?;
-            return Ok(fits.contains(&true));
+            // Of a function that takes `Cart | Order` nobody knows which one it gets, so it says less than one for a cart.
+            if is_turned && parts.iter().filter(|part| has_parts(part)).count() > 1 {
+                return Ok(false);
+            }
+            let is_one = parts.contains(one);
+            return parts.iter().try_fold(is_one, |fits, part| {
+                Ok(fits || self.always_fits([one, part], most, is_turned)?)
+            });
+        }
+        let [mine, theirs] = [self.each_of(one)?, self.each_of(of)?];
+        if mine.len() + theirs.len() > 2 {
+            // What fits `Cart & { tax?: number }` fits both. But alone the second one takes no object that has nothing of it.
+            let is_needed = |property: &Symbol| !property.flags.has(symbols::OPTIONAL);
+            let is_weak = theirs.len() == 1
+                && !self.has_signatures(of)?
+                && !self.properties(of)?.iter().any(is_needed);
+            return theirs.iter().try_fold(!is_weak, |fits, of| {
+                let mut mine = mine.iter();
+                let is_in = |is_in, one| Ok(is_in || self.always_fits([one, of], most, is_turned)?);
+                Ok(fits && mine.try_fold(false, is_in)?)
+            });
+        }
+        if most == 0 || one.is_plain() || of.is_plain() {
+            return Ok(false);
+        }
+        if let (Some(mine), Some(theirs)) = (self.only_form(one)?, self.only_form(of)?) {
+            return self.always_does([&mine, &theirs], most - 1, is_turned);
         }
         // For a type of one's own only its members say which side has to fit the other one.
         if !one.shares_origin(of) || !self.is_built_in_type(of)? {
@@ -451,8 +512,53 @@ impl Checker<'_> {
         }
         let [mine, theirs] = [self.arguments(one)?, self.arguments(of)?];
         let both = mine.iter().zip(&theirs);
-        let fits = all(both.map(|(one, of)| self.always_fits(one, of)))?;
+        let fits = all(both.map(|(one, of)| self.always_fits([one, of], most - 1, is_turned)))?;
         Ok(mine.len() == theirs.len() && !fits.is_empty() && !fits.contains(&false))
+    }
+
+    /// `() => Cart` can always stand for a `(name: string) => Cart | Order`.
+    fn always_does(&self, [one, of]: [&Signature; 2], most: usize, is_turned: bool) -> Reply<bool> {
+        let places = self.places(one, Ok)?.max(self.places(of, Ok)?);
+        // One more, for all that `...carts: Cart[]` can give.
+        let places = places + usize::from(one.has_rest() || of.has_rest());
+        let takes = all((0..places).map(|place| {
+            let [given, taken] = [self.taken_at(of, place)?, self.taken_at(one, place)?];
+            let fits = self.always_fits([&given, &taken], most, !is_turned)?;
+            Ok(fits && self.takes_at(of, place)?)
+        }))?;
+        let gives = match (self.result(one)?, self.result(of)?) {
+            // What may give back nothing, may give back everything, but not for `() => void | Cart`.
+            (Some(mine), Some(theirs))
+                if mine != theirs && mine.is_plain() && theirs.flags.has(types::UNION) =>
+            {
+                false
+            }
+            (Some(mine), Some(theirs)) => self.always_fits([&mine, &theirs], most, is_turned)?,
+            _ => false,
+        };
+        Ok(gives && !takes.contains(&false))
+    }
+
+    /// Is there something in this type that has no name, as in `() => Cart` and `{ [name: string]: Cart }`?
+    pub fn has_signatures(&self, of: &Type) -> Reply<bool> {
+        Ok(!self.signatures(of, false)?.is_empty()
+            || !self.signatures(of, true)?.is_empty()
+            || !self.indexes(of)?.is_empty())
+    }
+
+    /// The form of a type that is nothing but a function with one form, and nothing depends on who calls it.
+    fn only_form(&self, of: &Type) -> Reply<Option<Signature>> {
+        let forms = self.signatures(of, false)?;
+        let [form] = &forms[..] else {
+            return Ok(None);
+        };
+        let is_more = self.has_properties(of)?
+            || !self.indexes(of)?.is_empty()
+            || !self.signatures(of, true)?.is_empty()
+            || !self.type_parameters(form).is_empty()
+            || self.this(form)?.is_some()
+            || self.predicate(form)?.is_some();
+        Ok((!is_more).then(|| form.clone()))
     }
 
     /// At so many places a function takes something, also behind `...all: [string, Cart]`. `put`: what a call makes of the type

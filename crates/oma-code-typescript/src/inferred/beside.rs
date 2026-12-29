@@ -138,6 +138,11 @@ impl Facing {
             is_loose: false,
         }
     }
+
+    /// The side that says what has to fit: the type of the call, or what is given for it.
+    fn taker(&self) -> usize {
+        if self.is_taken { 1 } else { 2 }
+    }
 }
 
 impl<'p> Pair<'p> {
@@ -573,45 +578,11 @@ impl<'s> Search<'s> {
         if types.any(|one| one.flags.has(types::UNION)) {
             return self.parts(at);
         }
-        let mut found = Vec::new();
-        for with_new in [false, true] {
-            let forms = each(sides, |one| checker.signatures(one, with_new).map(Some))?;
-            let is_only = forms[2].as_ref().is_some_and(|all| all.len() == 1);
-            // The compiler goes by the last form.
-            let last = forms.map(|all| all.and_then(|mut all| all.pop()));
-            let [_, Some(made), Some(given)] = &last else {
-                continue;
-            };
-            let mut all = vec![
-                (each(&last, |one| checker.this(one))?, true),
-                (each(&last, |one| checker.said(one))?, false),
-            ];
-            let places = [made, given].map(|form| {
-                checker.places(form, |rest| {
-                    Ok(self.put_in(&rest, Some(pair))?.unwrap_or(rest))
-                })
-            });
-            let [made, given] = places;
-            for place in 0..made?.max(given?) {
-                let taken = each(&last, |one| checker.taken_at(one, place).map(Some))?;
-                all.push((taken, true));
-            }
-            let declared = last[1..].iter().flatten();
-            let declared = declared.filter_map(|form| form.declaration.clone());
-            let taking: Vec<_> = declared.map(Step::Parameters).collect();
-            for (sides, is_turned) in all {
-                let both = Facing {
-                    is_certain: at.is_certain && is_only,
-                    is_taken: is_taken != is_turned,
-                    is_loose: at.is_loose || is_turned && !is_taken,
-                    ..new(sides)
-                };
-                if is_turned && self.counts(&both)? {
-                    self.asks.steps.extend(taking.iter().cloned());
-                }
-                found.push(both);
-            }
+        if let Some(all) = self.each_part(at)? {
+            return Ok(all);
         }
+        let mut found = self.by_forms(at, pair, false)?;
+        found.extend(self.by_forms(at, pair, true)?);
         let [_, Some(made), Some(given)] = sides else {
             return Ok(found);
         };
@@ -648,7 +619,7 @@ impl<'s> Search<'s> {
         };
         let taken = checker.properties(taker)?.into_iter();
         let taken: HashMap<_, _> = taken.map(|one| (one.name, one.declarations)).collect();
-        let has_indexes = !checker.indexes(taker)?.is_empty();
+        let signatures = checker.indexes(taker)?.len();
         // What a class has from its base `Type<T>` always fits a `Type<any>`.
         let [.., filled] = &lists;
         let is_anything = filled
@@ -657,7 +628,7 @@ impl<'s> Search<'s> {
         for one in checker.properties(value)? {
             let declared = taken.get(&one.name);
             let is_from_base = is_anything && declared == Some(&one.declarations);
-            if !has_indexes && declared.is_none() || is_from_base {
+            if signatures == 0 && declared.is_none() || is_from_base {
                 continue;
             }
             let both = new(each(sides, |of| checker.type_in(of, &one.name))?);
@@ -667,7 +638,10 @@ impl<'s> Search<'s> {
                 let all = all.filter(|one| !is_beside(self.file, self.entry, one));
                 self.asks.steps.extend(all.cloned().map(Step::Declared));
             }
-            found.push(both);
+            found.extend(match signatures > usize::from(declared.is_none()) {
+                true => self.with_signatures(at, both, &one.name)?,
+                false => vec![both],
+            });
         }
         let indexes = each(sides, |one| checker.indexes(one).map(Some))?;
         let [written, made, given] = indexes.map(Option::unwrap_or_default);
@@ -684,6 +658,139 @@ impl<'s> Search<'s> {
                 let [written, made] = own.map(|one| one.map(|index| index.value_type.clone()));
                 found.push(new([written, made, Some(given.clone())]));
             }
+        }
+        Ok(found)
+    }
+
+    /// What has to fit `Promise<Cart> & Promise<Order>` has to fit each of them, and what stands in the brackets says it. Of all
+    /// other types it is known what a member means in both together: nothing for them.
+    fn each_part(&self, at: &Facing) -> Reply<Option<Vec<Facing>>> {
+        let (checker, taker) = (self.checker, at.taker());
+        let parts = |of: &Option<Type>| match of {
+            Some(of) if of.flags.has(types::INTERSECTION) => checker.parts(of),
+            of => Ok(Vec::from_iter(of.clone())),
+        };
+        let (asked, written) = (parts(&at.sides[taker])?, parts(&at.sides[0])?);
+        let Some(value) = at.sides[3 - taker].as_ref().filter(|_| asked.len() > 1) else {
+            return Ok(None);
+        };
+        let is_listed =
+            |of: &Type| Ok(checker.is_built_in_type(of)? && !checker.arguments(of)?.is_empty());
+        let is_alike = |part: &Type| Ok(is_listed(part)? && checker.are_alike(value, part)?);
+        // Where a type parameter is written, it stands at the same place.
+        let is_written = at.is_taken && !written.is_empty();
+        let is_unlike = is_written && written.len() != asked.len();
+        if is_unlike || !is_listed(value)? || !all(asked.iter().map(is_alike))?.contains(&true) {
+            return Ok(None);
+        }
+        let has_to_fit = !at.is_taken && !at.is_loose;
+        let mut found = Vec::new();
+        for (place, part) in asked.iter().enumerate() {
+            // `Promise<Cart | Order> & Promise<Cart>` asks for nothing but a cart.
+            if has_to_fit && checker.is_fit_by(part, &asked)? {
+                continue;
+            }
+            let mut sides = at.sides.clone();
+            sides[taker] = Some(part.clone());
+            if is_written {
+                sides[0] = written.get(place).cloned();
+            }
+            found.push(Facing { sides, ..*at });
+        }
+        Ok(Some(found))
+    }
+
+    /// What stands side by side in two functions. One that is given has to fit each form of `{ (): Cart; (name: string): Order }`.
+    /// When it has several forms itself, the compiler goes by the last one.
+    fn by_forms(&mut self, at: &Facing, pair: &Pair, with_new: bool) -> Reply<Vec<Facing>> {
+        let (checker, taker) = (self.checker, at.taker());
+        let forms = |one: &Type| checker.signatures(one, with_new).map(Some);
+        let forms = each(&at.sides, forms)?.map(Option::unwrap_or_default);
+        let has_one = |side: usize| forms[side].len() == 1;
+        let is_only = has_one(3 - taker) || !at.is_taken && has_one(taker);
+        let is_same = forms[0].len() == forms[taker].len();
+        let has_to_fit = !at.is_taken && !at.is_loose && has_one(3 - taker);
+        let results = all(forms[taker].iter().map(|form| checker.said(form)))?;
+        let results: Vec<_> = results.into_iter().flatten().collect();
+        let mut found = Vec::new();
+        for place in 0..forms[taker].len() {
+            let form = |side: usize| match side == taker || at.is_taken && side == 0 && is_same {
+                true => forms[side].get(place).cloned(),
+                false => forms[side].last().cloned(),
+            };
+            let form = [form(0), form(1), form(2)];
+            let [_, Some(made), Some(given)] = &form else {
+                continue;
+            };
+            let places = [made, given].map(|form| {
+                checker.places(form, |rest| {
+                    Ok(self.put_in(&rest, Some(pair))?.unwrap_or(rest))
+                })
+            });
+            let [made, given] = places;
+            let mut all = vec![(each(&form, |one| checker.this(one))?, true)];
+            for place in 0..made?.max(given?) {
+                let taken = each(&form, |one| checker.taken_at(one, place).map(Some))?;
+                all.push((taken, true));
+            }
+            let said = each(&form, |one| checker.said(one))?;
+            // `(() => Cart | Order) & (() => Cart)` asks for nothing but a cart.
+            let is_needless = |of: &Type| Ok(has_to_fit && checker.is_fit_by(of, &results)?);
+            if !said[taker].as_ref().map_or(Ok(false), is_needless)? {
+                all.push((said, false));
+            }
+            let declared = form[1..].iter().flatten();
+            let declared = declared.filter_map(|form| form.declaration.clone());
+            let taking: Vec<_> = declared.map(Step::Parameters).collect();
+            for (sides, is_turned) in all {
+                let both = Facing {
+                    sides,
+                    is_certain: at.is_certain && is_only,
+                    is_taken: at.is_taken != is_turned,
+                    is_loose: at.is_loose || is_turned && !at.is_taken,
+                    ..*at
+                };
+                if is_turned && self.counts(&both)? {
+                    self.asks.steps.extend(taking.iter().cloned());
+                }
+                found.push(both);
+            }
+        }
+        Ok(found)
+    }
+
+    /// `{ cart?: object } & { [name: string]: Order }`: what stands behind `cart` has to fit both. `both` are the sides for what
+    /// the type says first of this name.
+    fn with_signatures(&self, at: &Facing, both: Facing, name: &str) -> Reply<Vec<Facing>> {
+        let (checker, taker) = (self.checker, at.taker());
+        let more = at.sides[taker].as_ref();
+        let more = more.map_or(Ok(Vec::new()), |of| checker.beside(of, name))?;
+        if more.is_empty() {
+            return Ok(vec![both]);
+        }
+        // Where a type parameter is written, it stands at the same place.
+        let held = |of: &Type| checker.held_for(of, name).map(Some);
+        let [written, made, _] = each(&at.sides, held)?.map(Option::unwrap_or_default);
+        let is_same = written.len() == made.len();
+        let written = |of: &Type| {
+            let place = made.iter().position(|one| one == of).filter(|_| is_same)?;
+            written.get(place).cloned()
+        };
+        let has_to_fit = !at.is_taken && !at.is_loose;
+        let all = Vec::from_iter(both.sides[taker].iter().chain(&more).cloned());
+        let mut found = Vec::new();
+        for one in &all {
+            if has_to_fit && checker.is_fit_by(one, &all)? {
+                continue;
+            }
+            let mut sides = both.sides.clone();
+            if more.contains(one) {
+                sides[taker] = Some(one.clone());
+                if at.is_taken {
+                    sides[0] = written(one);
+                }
+            }
+            found.push(Facing { sides, ..*at });
         }
         Ok(found)
     }

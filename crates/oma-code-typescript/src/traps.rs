@@ -669,6 +669,7 @@ export const all: (Cart | Order)[] = [...(isFull ? [{ total: 1 }] : [])]; // mor
         false,
     );
     // The key `[name]` can have every name, but it does not mean the one without a letter.
+    // What has that one has to fit what stands for every name, too.
     check(
         r#"=== tsconfig.json
 { "compilerOptions": { "strict": true, "types": [] }, "include": ["src"] }
@@ -679,7 +680,7 @@ export interface Shelf { ""?: Order; [name: string]: Cart | undefined; }
 export declare const isFull: boolean;
 export declare const name: string;
 export const all: Shelf[] = [...(isFull ? [{ [name]: { total: 1 } }] : [])]; // more:Cart/total
-export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // more:Order/total
+export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // more:Cart/total more:Order/total
 "#,
         false,
     );

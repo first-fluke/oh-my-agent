@@ -5,10 +5,12 @@
 //! and yet it says that it expects nothing of it. The same holds for some keys, see [`is_unsaid`]. So from there the way goes
 //! on here, by the same steps that the compiler takes everywhere else.
 
+mod more;
+
 use std::iter::successors;
 
 use crate::doubt::{is_function, is_inline, is_missing};
-use crate::inferred::{all, is_open};
+use crate::inferred::all;
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Reply, Type};
 use crate::role::bare_key;
@@ -42,76 +44,92 @@ enum Expected {
     ListOf(Vec<Type>),
 }
 
+impl Expected {
+    /// All types that the value itself has to fit.
+    fn of_itself(self) -> Vec<Type> {
+        match self {
+            Self::Told(said) => Vec::from_iter(said),
+            Self::Itself(all) => all,
+            Self::ListOf(_) => Vec::new(),
+        }
+    }
+}
+
 impl Checker<'_> {
     /// The type that is expected of an expression. In a list that is spread, a function does not get to know what it takes:
     /// for that, [`said_at`](Self::said_at) has the word of the compiler.
     pub fn expected_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
-        self.either(&self.all_expected_at(file, node, false)?)
+        let mut found = match self.expected_of(file, node, false)? {
+            Expected::Told(said) => return Ok(said),
+            Expected::Itself(found) => found,
+            Expected::ListOf(_) => return Ok(None),
+        };
+        let own = found.len();
+        // For `[name]` the compiler only speaks of the cart in `{ [name: string]: Cart } | { [id: number]: Order }`. Its own
+        // search goes by that.
+        found.extend(self.said_at(file, node)?);
+        self.sift(&mut found, own, file, node, false)?;
+        self.either(&found)
     }
 
     /// All types that are expected of an expression, each on its own: it is certain that it has to fit each of them. Only for
     /// a whole project.
     pub fn each_expected_at(&self, file: &File, node: Node) -> Reply<Vec<Type>> {
-        self.all_expected_at(file, node, true)
+        let mut found = self.expected_of(file, node, true)?.of_itself();
+        found.extend(self.more_at(file, node, false)?);
+        let own = found.len();
+        self.sift(&mut found, own, file, node, true)?;
+        Ok(found)
     }
 
-    fn all_expected_at(&self, file: &File, node: Node, is_each: bool) -> Reply<Vec<Type>> {
-        let mut found = match self.expected_of(file, node, is_each)? {
-            Expected::Told(said) => return Ok(Vec::from_iter(said)),
-            Expected::Itself(found) => found,
-            Expected::ListOf(_) => return Ok(Vec::new()),
+    /// Leaves out what asks for nothing beside the others. `own`: so many of them do not come from the compiler.
+    fn sift(
+        &self,
+        found: &mut Vec<Type>,
+        own: usize,
+        file: &File,
+        node: Node,
+        is_each: bool,
+    ) -> Reply<()> {
+        if found.len() < 2 {
+            return Ok(());
+        }
+        // Before everything is loaded, all parts of a union count, see [`taking`](Self::taking).
+        let is_known = self.has_everything();
+        let value = self.compared(file, node)?;
+        let takes = |of: &Type| match &value {
+            Some(value) => self.is_assignable(value, of),
+            None => Ok(true),
         };
-        let own = found.len();
-        let said = self.said_at(file, node)?;
-        let said = said.filter(|said| !is_each || !found.contains(said));
-        found.extend(said.clone());
-        if found.len() > 1 {
-            // Before everything is loaded, all parts of a union count, see [`taking`](Self::taking).
-            let is_known = self.has_everything();
-            let value = match self.type_at(file, node)? {
-                Some(value) if is_given_back(node) => Some(self.widened(&value)?),
-                value => value,
-            };
-            let takes = |of: &Type| match &value {
-                Some(value) => self.is_assignable(value, of),
-                None => Ok(true),
-            };
-            let takes_all = |part: &Type| {
-                let is_empty = self.properties(part)?.is_empty();
-                match is_known && is_empty {
-                    // `void` has no members either, but it does not take an object.
-                    true => takes(part),
-                    false => Ok(is_empty),
-                }
-            };
-            // `Cart[] & Order[]` takes an object with a key that neither of them has, and `Cart[]` alone does not.
-            let is_taken = is_known && all(found.iter().map(takes))?.contains(&true);
-            let others = if is_each { &found[..own] } else { &found };
-            let asks = |(at, of): (usize, &Type)| {
-                // What has to be a `Cart` anyway can stand for `Cart | Order`, too. But what the compiler says of an object stays.
-                let is_fit = is_taken && (is_each || at < own) && self.is_fit_by(of, others)?;
-                // Beside `Cart` it says nothing that `object` or `unknown` takes everything.
-                let parts = all(self.something(of)?.iter().map(takes_all))?;
-                let is_free = match is_known {
-                    true => parts.contains(&true),
-                    false => !parts.contains(&false),
-                };
-                Ok(!is_fit && !is_free)
-            };
-            let asks = all(found.iter().enumerate().map(asks))?;
-            if asks.contains(&true) {
-                let mut asks = asks.into_iter();
-                found.retain(|_| asks.next() == Some(true));
+        let takes_all = |part: &Type| {
+            // A function says nothing about the keys of an object, but of what a call gives back all that stands in it counts.
+            let is_empty =
+                !self.has_properties(part)? && !(is_each && self.has_signatures(part)?);
+            match is_known && is_empty {
+                // `void` has no members either, but it does not take an object.
+                true => takes(part),
+                false => Ok(is_empty),
             }
+        };
+        // `Cart[] & Order[]` takes an object with a key that neither of them has, and `Cart[]` alone does not.
+        let is_taken = is_known && all(found.iter().map(takes))?.contains(&true);
+        let asks = |(at, of): (usize, &Type)| {
+            // What has to be a `Cart` anyway can stand for `Cart | Order`, too. But what the compiler says of an object stays.
+            let is_fit = is_taken && at < own && self.is_fit_by(of, found)?;
+            // Beside `Cart` it says nothing that `object` or `unknown` takes everything.
+            let parts = all(self.something(of)?.iter().map(takes_all))?;
+            let is_free = match is_known {
+                true => parts.contains(&true),
+                false => !parts.contains(&false),
+            };
+            Ok(!is_fit && !is_free)
+        };
+        let asks = all(found.iter().enumerate().map(asks))?;
+        if asks.contains(&true) {
+            let mut asks = asks.into_iter();
+            found.retain(|_| asks.next() == Some(true));
         }
-        // For `[name]` the compiler only speaks of the cart in `{ [name: string]: Cart } | { [id: number]: Order }`. So what
-        // nobody but the compiler says is one more type that can take the value.
-        if is_each && found.len() > 1 && found.last() == said.as_ref() {
-            let either = self.either(&found)?;
-            found.pop();
-            found.extend(either.filter(|either| !found.contains(either)));
-        }
-        Ok(found)
+        Ok(())
     }
 
     /// Is one of the types missing that this has to fit?
@@ -149,25 +167,22 @@ impl Checker<'_> {
             true => None,
             false => self.said_at(file, node)?,
         };
-        let part = giver(node.parent());
+        let [part, outer] = holder(node);
         let is_part =
             node.kind() == Kind::SPREAD_ELEMENT && part.kind() == Kind::ARRAY_LITERAL_EXPRESSION;
         if !is_part && !is_inside_of_one(node) {
             return Ok(Expected::Told(said));
         }
-        let entries = [
-            Kind::GET_ACCESSOR,
-            Kind::METHOD_DECLARATION,
-            Kind::PROPERTY_ASSIGNMENT,
-            Kind::SPREAD_ASSIGNMENT,
-        ];
-        let outer = match entries.contains(&part.kind()) {
-            true => part.parent(),
-            false => called_in_place(part).unwrap_or(part),
-        };
-        let (is_told, expected) = match self.expected_of(file, outer, is_each)? {
-            Expected::Told(said) => (true, Expected::Itself(Vec::from_iter(said))),
-            own => (false, own),
+        let expected = match self.expected_of(file, outer, is_each)? {
+            // Inside of a type that it has told, the compiler also knows which part of a union it is.
+            Expected::Told(_) if said.is_some() && !is_unsaid(part) => {
+                return Ok(Expected::Told(said));
+            }
+            Expected::Told(told) => {
+                let more = self.more_at(file, outer, false)?;
+                Expected::Itself([Vec::from_iter(told), more].concat())
+            }
+            own => own,
         };
         let mut found = match (part.kind(), expected) {
             (Kind::SPREAD_ELEMENT, Expected::Itself(of)) => return Ok(Expected::ListOf(of)),
@@ -202,9 +217,7 @@ impl Checker<'_> {
             (_, Expected::Itself(of)) => of,
             (_, list) => return Ok(list),
         };
-        // Inside of a type that it has told, the compiler also knows which part of a union it is.
-        let is_known = is_told && !is_unsaid(part);
-        if said.is_some() && (is_known || found.iter().all(|of| Some(of) == said.as_ref())) {
+        if said.is_some() && found.iter().all(|of| Some(of) == said.as_ref()) {
             return Ok(Expected::Told(said));
         }
         if let Kind::ARRAY_LITERAL_EXPRESSION | Kind::OBJECT_LITERAL_EXPRESSION = node.kind() {
@@ -264,14 +277,7 @@ impl Checker<'_> {
                 }
             }
         }
-        let mut found = each(&found, |one| self.either(one))?;
-        found.retain(|either| !is_open(either));
-        if found.is_empty() {
-            // `Cart | unknown`: nobody would see the cart any more.
-            let others = Vec::from_iter(asked.into_iter().flatten().filter(|of| !is_open(of)));
-            found.extend(self.either(&others)?);
-        }
-        Ok(found)
+        each(&found, |one| self.either(one))
     }
 
     /// What this value has to fit in a function that has to give back these: the value of a `return` or of a `yield`.
@@ -292,13 +298,26 @@ impl Checker<'_> {
         })
     }
 
+    /// The type of this value as the compiler compares it. In what a function gives back it does not mind a key that a type does
+    /// not have.
+    fn compared(&self, file: &File, value: Node) -> Reply<Option<Type>> {
+        match self.type_at(file, value)? {
+            Some(own) if is_given_back(value) => self.widened(&own).map(Some),
+            own => Ok(own),
+        }
+    }
+
     /// The parts of a union that can take this object, list or function: what stands in it says which ones. Before everything
     /// is loaded nobody knows that, and all of them count.
     fn taking(&self, of: Type, file: &File, value: Node, is_each: bool) -> Reply<Vec<Type>> {
         if !of.flags.has(types::UNION) || !self.has_everything() {
             return Ok(vec![of]);
         }
-        let Some(own) = self.type_at(file, value)? else {
+        let own = match is_each {
+            true => self.compared(file, value)?,
+            false => self.type_at(file, value)?,
+        };
+        let Some(own) = own else {
             return Ok(vec![of]);
         };
         let parts = self.parts(&of)?;
@@ -310,7 +329,6 @@ impl Checker<'_> {
         if let Some(takers) = self.either(&found)? {
             return Ok(vec![takers]);
         }
-        // In what a function gives back the compiler does not mind a key that a type does not have.
         let found = takers(&self.widened(&own)?)?;
         let Some(takers) = self.either(&found)? else {
             return Ok(vec![of]);
@@ -329,35 +347,34 @@ impl Checker<'_> {
 
     /// What stands in a type behind the key of this entry. All of that counts.
     fn behind_key(&self, of: Type, file: &File, entry: Node, is_each: bool) -> Reply<Vec<Type>> {
-        let (key, object) = (bare_key(entry), entry.parent());
-        if key.parent() == entry || key.is_quoted() {
-            return Ok(Vec::from_iter(self.in_object(&of, &key.text())?));
-        }
-        let (name, own) = (self.type_at(file, key)?, self.type_at(file, object)?);
-        let (Some(name), Some(own)) = (name, own) else {
-            return Ok(Vec::new());
+        let name = self.name_of_entry(file, entry)?;
+        let own = match &name {
+            Some(_) => None,
+            None => self.type_at(file, entry.parent())?,
         };
-        let own = self.indexes(&own)?;
-        let takers = self.taking(of, file, object, is_each)?;
-        let parts = all(takers.iter().map(|of| self.something(of)))?.concat();
-        let is_name = self.is_name(&name);
+        let own = own.map_or(Ok(Vec::new()), |own| self.indexes(&own))?;
         let asks = |part: &Type| {
-            // What has to fit `A & B` has to fit each of them.
-            let both = match (is_name || is_each) && part.flags.has(types::INTERSECTION) {
-                true => self.parts(part)?,
-                false => vec![part.clone()],
-            };
-            // `{ [Kind.Cart]: { total: 1 } }`
-            if is_name {
-                return each(&both, |of| self.in_object_by(of, &name));
+            if let Some(name) = &name {
+                return self.by_name(part, name);
             }
             // `{ [name]: { total: 1 } }` can have every name. It has something like `[name: string]: Cart` itself, and the
             // compiler compares that with what the type says about all names, about numbers and so on.
-            let mut met = all(both.iter().map(|of| self.indexes(of)))?.concat();
+            let mut met = all(self.each_of(part)?.iter().map(|of| self.indexes(of)))?.concat();
             met.retain(|index| own.iter().any(|own| own.meets(index)));
             Ok(met.into_iter().map(|index| index.value_type).collect())
         };
-        self.one_of(all(parts.iter().map(asks))?, is_each)
+        let takers = self.taking(of, file, entry.parent(), is_each)?;
+        let parts = all(takers.iter().map(|of| self.something(of)))?.concat();
+        let Some(name) = name.as_ref().filter(|_| !is_each) else {
+            return self.one_of(all(parts.iter().map(asks))?, is_each);
+        };
+        // Behind a written name the compiler decides between the parts of a union.
+        let told = match is_unsaid(entry) {
+            true => all(parts.iter().map(|part| self.each_of(part)))?.concat(),
+            false => takers,
+        };
+        let beside = all(parts.iter().map(|part| self.beside(part, name)))?;
+        Ok([each(&told, |of| self.in_object(of, name))?, beside.concat()].concat())
     }
 }
 
@@ -408,6 +425,23 @@ fn handed_on_by<'t>(node: &Node<'t>) -> Option<Node<'t>> {
         true => Some(called_in_place(outer).unwrap_or(outer)),
         false => (WITHIN.contains(&outer.kind()) && is_handed_on(*node)).then_some(outer),
     }
+}
+
+/// The entry, function or other value in which this stands, and the value to which that belongs: the object of an entry, and
+/// the call for `(() => ({ total: 1 }))()`.
+fn holder(node: Node) -> [Node; 2] {
+    let part = giver(node.parent());
+    let entries = [
+        Kind::GET_ACCESSOR,
+        Kind::METHOD_DECLARATION,
+        Kind::PROPERTY_ASSIGNMENT,
+        Kind::SPREAD_ASSIGNMENT,
+    ];
+    let outer = match entries.contains(&part.kind()) {
+        true => part.parent(),
+        false => called_in_place(part).unwrap_or(part),
+    };
+    [part, outer]
 }
 
 /// `(() => ({ total: 1 }))()`: the call.

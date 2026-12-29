@@ -1349,6 +1349,21 @@ impl<'q> Judge<'q> {
         })
     }
 
+    /// The same for what a key has to mean beside what the compiler says, see [`more_at`](Checker::more_at).
+    fn leads_beside(&self, file: &File, name: Node, object: Node) -> Reply<Option<Verdict>> {
+        if !self.is_complete {
+            // Only the whole project says what that is.
+            let has_more = self.checker.has_more_around(file, object)?;
+            return Ok(has_more.then_some(SHARED));
+        }
+        for of in self.checker.more_at(file, object, true)? {
+            if self.leads(file, name, Some(&of), false)? == Verdict::Use {
+                return Ok(Some(Verdict::Use));
+            }
+        }
+        Ok(None)
+    }
+
     /// What the compiler's own search says about a place, once everything is loaded.
     fn searched(&self, file: &File, name: Node) -> Reply<Verdict> {
         if self.declarations.is_empty() {
@@ -1384,6 +1399,12 @@ impl<'q> Judge<'q> {
         };
         let is_taken = matches!(role, Role::Taken(_));
         let verdict = self.leads(file, name, of.as_ref(), !is_taken)?;
+        if let Role::Key(object) = role
+            && verdict != Verdict::Use
+            && let Some(verdict) = self.leads_beside(file, name, object)?
+        {
+            return Ok(verdict);
+        }
         let mut is_unsaid = matches!(verdict, Verdict::Unsaid(_));
         if !is_unsaid && verdict != Verdict::Other {
             return Ok(verdict);
