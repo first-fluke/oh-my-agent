@@ -1154,6 +1154,22 @@ fn a_project_that_grows_from_look_to_look() {
     }
 }
 
+/// The checker asks by its path for each module that this one passes on.
+#[test]
+fn a_module_that_passes_on_many_others() {
+    let all = (0..40).map(|number| format!("export * from './{number}';\n"));
+    let project = Folder::new(&[
+        ("tsconfig.json", r#"{"compilerOptions": {"strict": true}}"#),
+        (
+            "a.ts",
+            "import { price } from './all';\nexport const a: string = price;\n",
+        ),
+        ("all.ts", &all.collect::<String>()),
+        ("39.ts", "export const price = 1;\n"),
+    ]);
+    assert_eq!(say(&project, &[("a.ts", None)]).0, ["2 2322"]);
+}
+
 /// In a large project most files come only when the compiler needs them, and it has to say the same, see [`answer`]. All files
 /// at once, and each by itself.
 #[test]

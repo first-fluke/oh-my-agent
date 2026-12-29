@@ -196,6 +196,8 @@ struct About {
     data: SourceFileMetaData,
     /// The import that says what tags are. Nobody has written it.
     tags: Option<(String, P<Node>)>,
+    /// Its imports by their paths. See [`Late::written`].
+    imports: OnceLock<HashMap<&'static str, Vec<P<Node>>>>,
 }
 
 impl Late {
@@ -246,7 +248,7 @@ impl Late {
         self.known().named.clone()
     }
 
-    /// The same with those who have asked for them.
+    /// The files that came later, with those who have asked for them.
     pub fn came(&self) -> Vec<Came> {
         let files = self.files().into_iter();
         let mut came: Vec<_> = files
@@ -346,8 +348,34 @@ impl Late {
         let mut known = self.known();
         let about = known.about.entry(file.path().clone());
         about
-            .or_insert_with(|| Arc::new(About { data, tags }))
+            .or_insert_with(|| {
+                let imports = OnceLock::new();
+                Arc::new(About {
+                    data,
+                    tags,
+                    imports,
+                })
+            })
             .clone()
+    }
+
+    /// The imports of this path in a file. A generated module can pass on thousands of others, and the checker asks for each.
+    fn written(&self, file: P<SourceFile>, name: &str) -> Vec<P<Node>> {
+        const FEW: usize = 32;
+        let all = file.imports();
+        if all.len() <= FEW {
+            let written = all.iter().filter(|path| path.text() == name);
+            return written.copied().collect();
+        }
+        let about = self.about(file);
+        let imports = about.imports.get_or_init(|| {
+            let mut imports = HashMap::<_, Vec<_>>::default();
+            for path in all {
+                imports.entry(path.text()).or_default().push(*path);
+            }
+            imports
+        });
+        imports.get(name).cloned().unwrap_or_default()
     }
 
     /// Has the compiler loaded this one itself?
@@ -359,8 +387,7 @@ impl Late {
     /// nowhere for it.
     fn is_import(&self, file: P<SourceFile>, name: &str) -> bool {
         let is_tags = |(path, _): &(String, _)| path == name;
-        file.imports().iter().any(|path| path.text() == name)
-            || self.about(file).tags.as_ref().is_some_and(is_tags)
+        !self.written(file, name).is_empty() || self.about(file).tags.as_ref().is_some_and(is_tags)
     }
 
     /// Where an import leads.
@@ -442,24 +469,26 @@ impl Late {
         mode: ResolutionMode,
     ) -> Option<P<ResolvedModule>> {
         let is_asked = |path: &P<Node>| {
-            path.text() == name
-                && !path.parent().is_some_and(tsrs_ast::is_source_phase_import)
+            !path.parent().is_some_and(tsrs_ast::is_source_phase_import)
                 && Asked::get_mode_for_usage_location(self, file, *path) == mode
         };
+        let is_meant = |path: &P<Node>| path.text() == name && is_asked(path);
         let is_made = || {
             let tags = self.about(file).tags.as_ref().map(|(_, path)| *path);
             let helpers = self
                 .program
                 .get_import_helpers_import_specifier(file.path());
-            tags.iter().chain(&helpers).any(is_asked)
+            tags.iter().chain(&helpers).any(is_meant)
         };
-        let is_added = || file.module_augmentations().iter().any(is_asked);
+        let is_added = || file.module_augmentations().iter().any(is_meant);
         // Has the compiler gone there, too? Not for an import in a comment of TypeScript, and not to add something.
         let goes = |path: &P<Node>| {
             !path.flags().intersects(NodeFlags::JSDoc) || tsrs_ast::is_in_js_file(*path)
         };
-        let written = file.imports().iter().filter(|path| is_asked(path));
+        let written = self.written(file, name);
         let goes = written
+            .iter()
+            .filter(|path| is_asked(path))
             .map(goes)
             .reduce(|one, other| one || other)
             .or_else(|| is_made().then_some(true))

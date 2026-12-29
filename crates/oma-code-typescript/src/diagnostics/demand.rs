@@ -35,6 +35,15 @@ pub(super) enum Way {
 }
 
 impl Way {
+    /// Could somebody go through the files of the project as the compiler does, see [`Trail`]? `has_answer`: this way has given
+    /// one for the same files. Then it mostly does so again.
+    pub(super) fn can_change(&self, has_answer: bool) -> bool {
+        match self {
+            Self::AtOnce(ahead) => !has_answer && ahead.is_some_and(|ahead| ahead < usize::MAX),
+            Self::OnDemand(_) => true,
+        }
+    }
+
     /// Asks in this way, and when that gives no answer, in the other one from then on. A project can be too large for the first
     /// way, and not every project can go the second one. In the end all of it is loaded, whatever comes of that.
     fn go(
@@ -104,12 +113,14 @@ impl Check<'_> {
         trail: &mut Trail,
     ) -> Result<Option<Said>, Failure> {
         let asked: HashSet<_> = files.iter().map(|file| self.disk.full(file)).collect();
-        if !compiler.follow(project, &asked, trail, &mut self.ways.parts().borrow_mut())? {
+        if !compiler.follow(project, &asked, trail, &mut self.ways.all_parts())? {
             return Ok(None);
         }
         let walk = trail.walk();
         let rest = Arc::new(walk.rest());
         let mut more = walk.near(&asked, NEAR);
+        // Each look at a project is about the same files, and mostly needs the same.
+        more.extend(trail.needed.iter().cloned());
         let mut first = walk.first(&asked, &more);
         for _ in 0..MOST_LOOKS {
             let demand = Demand {
@@ -135,6 +146,7 @@ impl Check<'_> {
             more.extend(walk.passing(&checker.named()));
             let next = walk.first(&asked, &more);
             if next == first {
+                trail.needed = more;
                 return Ok(said.iter().all(Result::is_ok).then_some(said));
             }
             first = next;
@@ -170,7 +182,7 @@ impl Check<'_> {
         trail: &mut Trail,
     ) -> Result<Option<Said>, Failure> {
         let asked = files.iter().map(|file| self.disk.full(file)).collect();
-        if !compiler.follow(whole, &asked, trail, &mut self.ways.parts().borrow_mut())? {
+        if !compiler.follow(whole, &asked, trail, &mut self.ways.all_parts())? {
             return Ok(None);
         }
         let walk = trail.walk();

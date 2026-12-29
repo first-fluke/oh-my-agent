@@ -142,7 +142,7 @@ fn what_lies_nearest() {
         files: files.map(|(_, seen)| file(seen)).into(),
         config: file(seen(By::Path, 0, "/asked.ts")),
         numbers,
-        has_copies: false,
+        ..Trail::default()
     };
     let near = |most| {
         let asked = HashSet::from_iter(["/asked.ts".to_owned()]);
@@ -157,8 +157,8 @@ fn what_lies_nearest() {
 
 /// What a module asks for, by its text and by its syntax tree. Nothing when the text leaves a doubt.
 fn asked(name: &str, text: &str) -> Option<[Vec<String>; 2]> {
-    let mut part = Part::new(name, text);
-    part.leads.truncate(part.sure?);
+    let mut part = Part::exact(name, text);
+    part.leads.truncate(part.exact.as_ref()?.sure?);
     let region = Region::new(64 << 10);
     let _scope = region.enter();
     let options = SourceFileParseOptions {

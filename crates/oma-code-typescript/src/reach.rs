@@ -40,6 +40,9 @@ pub struct Reach<'q> {
     speaking: Vec<String>,
     /// Files that add something to a module, each with the import path of that.
     adding: Vec<(String, String)>,
+    /// Perhaps somebody goes the way of the compiler afterwards. So all that is found out on the way stays, with what is
+    /// [`Exact`](crate::graph::Exact) of it.
+    is_exact: bool,
 }
 
 impl<'q> Reach<'q> {
@@ -53,8 +56,10 @@ impl<'q> Reach<'q> {
         ways: &'q Ways<'q>,
         config: Option<Rc<Config>>,
         files: Vec<String>,
+        is_exact: bool,
     ) -> Result<Self, Refusal> {
         let mut reach = Self::empty(context, disk, ways, config);
+        reach.is_exact = is_exact;
         for file in &files {
             reach.is_new(file);
         }
@@ -77,6 +82,7 @@ impl<'q> Reach<'q> {
             edge: Vec::new(),
             speaking: Vec::new(),
             adding: Vec::new(),
+            is_exact: false,
         }
     }
 
@@ -88,31 +94,43 @@ impl<'q> Reach<'q> {
         ways: &'q Ways<'q>,
         config: Option<Rc<Config>>,
         files: Vec<ProjectPath>,
+        is_exact: bool,
     ) -> Result<Self, Refusal> {
         let mut reach = Self::empty(context, disk, ways, config);
+        reach.is_exact = is_exact;
+        let look = reach.look();
         for file in &files {
             reach.is_new(&disk.full(file));
         }
         let found = context.scan_files(
             files,
-            |path, text| Some(Part::new(path.as_str(), text.as_str())),
+            |path, text| Some(look(path.as_str(), text.as_str())),
             |part| part.for_everyone,
         )?;
         let (mut own, mut packed) = (Vec::new(), Vec::new());
-        let mut known = ways.parts().borrow_mut();
+        let mut scanned = Vec::new();
         for (path, part) in parts(found).0 {
             let file = disk.full(&path);
-            let part = Arc::new(part);
-            known.insert(file.clone(), part.clone());
             if part.for_everyone {
                 reach.speaking.push(file.clone());
                 reach.remember(&file, &part);
             }
             reach.collect(&file, &part, &mut own, &mut packed);
+            if is_exact {
+                scanned.push((file, part));
+            }
         }
-        drop(known);
+        ways.keep(scanned);
         reach.follow_files(own, packed)?;
         Ok(reach)
+    }
+
+    /// How somebody looks at a text here.
+    fn look(&self) -> fn(&str, &str) -> Part {
+        match self.is_exact {
+            true => Part::exact,
+            false => Part::new,
+        }
     }
 
     fn collect(
@@ -211,7 +229,7 @@ impl<'q> Reach<'q> {
         files: &[String],
         mut take: impl FnMut(&mut Self, &str, Arc<Part>),
     ) -> Result<(), Refusal> {
-        let (context, ways) = (self.context, self.ways);
+        let (context, ways, look, is_exact) = (self.context, self.ways, self.look(), self.is_exact);
         let mut parts = ways.parts().borrow_mut();
         let known = &*parts;
         let read = |file: &String| {
@@ -221,7 +239,7 @@ impl<'q> Reach<'q> {
             }
             // Whoever needs a file that nobody can read says so.
             let text = context.read_outside(Path::new(file)).ok();
-            let part = text.map(|text| Part::new(file, text.as_str()));
+            let part = text.map(|text| look(file, text.as_str()));
             Ok(Arc::new(part.unwrap_or_default()))
         };
         let mut over = Ok(());
@@ -232,7 +250,9 @@ impl<'q> Reach<'q> {
                     self.speaking.push(file.clone());
                     self.remember(file, &part);
                 }
-                new.push((file.clone(), part.clone()));
+                if is_exact {
+                    new.push((file.clone(), part.clone()));
+                }
                 take(self, file, part);
             }
             Err(refusal) => over = Err(refusal),

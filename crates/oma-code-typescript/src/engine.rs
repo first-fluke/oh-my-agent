@@ -9,7 +9,9 @@
 //! belongs to, and nobody gets a pointer without one of the two.
 
 use std::any::Any;
+use std::collections::hash_map::Entry;
 use std::fmt::Display;
+use std::hash::BuildHasher as _;
 use std::mem::{forget, take};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
@@ -17,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use oma_code_core::{Context, OwnWork, Reason, Refusal, with_room};
-use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_ast::{
     ExternalModuleIndicatorOptions, FileReference, Kind, SourceFile, SourceFileParseOptions,
 };
@@ -354,8 +356,10 @@ impl Loaded {
             Load::Late(brought) => (any, Some((brought, None))),
             Load::Demanded(demand) => (any, Some((HashSet::default(), Some(demand)))),
         };
+        let known = take(&mut sources.given().known);
         *sources.given() = Given {
             most,
+            known,
             demand: late.as_ref().and_then(|(_, demand)| demand.clone()),
             ..Given::default()
         };
@@ -363,8 +367,11 @@ impl Loaded {
         let scope = region.enter();
         let line = sources.line(config, is_for_errors);
         let (line, full) = line.ok_or("the config is not there")?;
-        for name in line.file_names() {
-            sources.given().expect(name);
+        if most.ahead < usize::MAX {
+            let mut given = sources.given();
+            for name in line.file_names().iter().filter(|name| has_code(name)) {
+                given.expect(name, config);
+            }
         }
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
@@ -405,6 +412,7 @@ impl Loaded {
                     resolver,
                     sources: sources.clone(),
                     has_scripts,
+                    is_over: AtomicBool::new(false),
                 })
             }));
             options.create_checker_pool =
@@ -412,9 +420,10 @@ impl Loaded {
         }
         let program = new_program(&tsrs_core::Context::background(), options);
         let program = program.map_err(|_| "it stopped")?;
-        let given = take(&mut *sources.given());
+        let mut given = take(&mut *sources.given());
         if !given.is_too_much {
             program.bind_source_files();
+            sources.given().known = take(&mut given.known);
         }
         drop(scope);
         let files = given.files.into_iter();
@@ -513,6 +522,10 @@ impl CheckerPool for Checkers {
     }
 }
 
+/// Of all files to which a single one leads, so many count at most as those that [come next](Most::ahead). A generated module can
+/// pass on thousands. They are small and lead nowhere else, and whoever looks for one name in that module needs all of them.
+const MOST_OF_ONE: usize = 10;
+
 /// How much a program can have. It needs all of its files, so there is none when they are more than that.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Most {
@@ -554,9 +567,13 @@ struct Given {
     /// So much text they have together. The library does not count: all projects share it.
     length: usize,
     most: Most,
-    /// The files with code that the compiler knows by now, and whether it has begun to read them. Only when they have a limit.
-    known: HashMap<String, bool>,
-    /// So many of them it has not begun to read.
+    /// The files with code that the compiler knows by now, and whether they are among those `ahead`. Only when these have a limit.
+    /// A program that gets all of its files leaves them to the next one, because by then they are read. Each has the hash of its
+    /// name here: it is only about how many there are, and there can be thousands.
+    known: HashMap<u64, bool>,
+    /// To so many of them each file was the first to lead.
+    by: HashMap<u64, usize>,
+    /// So many of them it has not begun to read. For most of one file see [`MOST_OF_ONE`].
     ahead: usize,
     /// Then nobody needs this program, and it gets no other file.
     is_too_much: bool,
@@ -564,22 +581,25 @@ struct Given {
 }
 
 impl Given {
-    fn counts(&self, name: &str) -> bool {
-        self.most.ahead < usize::MAX && has_code(name)
-    }
-
-    /// This file comes next, unless the compiler knows it already.
-    fn expect(&mut self, name: &str) {
-        if self.counts(name) && !self.known.contains_key(name) {
-            self.known.insert(name.to_owned(), false);
-            self.ahead += 1;
+    /// This file with code comes next because of that one, unless the compiler knows it already. Is it too much now?
+    fn expect(&mut self, name: &str, by: &str) -> bool {
+        if let Entry::Vacant(known) = self.known.entry(FxBuildHasher.hash_one(name)) {
+            let of_one = self.by.entry(FxBuildHasher.hash_one(by)).or_default();
+            *of_one += 1;
+            let is_ahead = *of_one <= MOST_OF_ONE;
+            known.insert(is_ahead);
+            self.ahead += usize::from(is_ahead);
             self.is_too_much |= self.ahead > self.most.ahead;
         }
+        self.is_too_much
     }
 
     /// The compiler begins to read this one.
     fn begin(&mut self, name: &str) {
-        if self.counts(name) && self.known.insert(name.to_owned(), true) == Some(false) {
+        if self.most.ahead < usize::MAX
+            && has_code(name)
+            && self.known.insert(FxBuildHasher.hash_one(name), false) == Some(true)
+        {
             self.ahead -= 1;
         }
     }
@@ -600,6 +620,8 @@ struct Ahead {
     sources: Arc<Sources>,
     /// Does the compiler read JavaScript?
     has_scripts: bool,
+    /// Then nobody needs the program any more.
+    is_over: AtomicBool,
 }
 
 impl Resolver for Ahead {
@@ -610,13 +632,17 @@ impl Resolver for Ahead {
         mode: ResolutionMode,
         by: Option<&dyn ResolvedProjectReference>,
     ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
+        if self.is_over.load(Ordering::Relaxed) {
+            return Ok((P::new(ResolvedModule::default()), Vec::new()));
+        }
         let found = self.resolver.resolve_module_name(name, file, mode, by)?;
         let led = &found.0;
         let to = led.resolved_file_name;
         // The compiler reads hardly any JavaScript of packages.
         let is_ours = self.has_scripts && !led.is_external_library_import;
-        if led.is_resolved() && (is_ours || !is_script(to)) {
-            self.sources.given().expect(to);
+        let is_read = led.is_resolved() && (is_ours || !is_script(to));
+        if is_read && has_code(to) && self.sources.given().expect(to, file) {
+            self.is_over.store(true, Ordering::Relaxed);
         }
         Ok(found)
     }
@@ -983,16 +1009,47 @@ mod tests {
             assert_eq!(count(Load::Small(most)), expected, "{most}");
         }
         // The file of the config comes next, and then two of the four that it imports. The compiler has soon read the third one,
-        // which only declares something, and does not read the last one.
+        // which only declares something, and does not read the last one. Once all of them are read, none comes next any more.
         for (text, ahead, is_there) in [
             (length, 0, false),
             (length, 1, false),
             (length, 2, true),
+            (length, 0, true),
             (length - 1, 2, false),
         ] {
             let most = Most { text, ahead };
             let expected = all.filter(|_| is_there);
             assert_eq!(count(Load::ForErrors(most)), expected, "{most:?}");
+        }
+    }
+
+    /// Then not all of them count, whether a config or a module leads to them.
+    #[test]
+    fn one_file_that_leads_to_many() {
+        let numbers = 0..=MOST_OF_ONE;
+        let many: Vec<_> = numbers.clone().map(|n| format!("{n}.ts")).collect();
+        let listed: Vec<_> = many.iter().map(|name| format!("\"{name}\"")).collect();
+        let listed = format!("{{\"files\": [{}]}}", listed.join(","));
+        let passed: String = numbers
+            .map(|n| format!("export * from \"./{n}\";\n"))
+            .collect();
+        for (config, module) in [
+            (listed.as_str(), ""),
+            (r#"{"files": ["all.ts"]}"#, passed.as_str()),
+        ] {
+            let mut files = vec![("tsconfig.json", config), ("all.ts", module)];
+            files.extend(many.iter().map(|name| (name.as_str(), "export {};")));
+            let project = Project::new(&files);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let files = Arc::new(Files::new(&context, disk.folders()));
+            let engine = Engine::start(&context, &files, 25).unwrap();
+            for (ahead, is_there) in [(MOST_OF_ONE - 1, false), (MOST_OF_ONE, true)] {
+                let text = usize::MAX;
+                let how = Load::ForErrors(Most { text, ahead });
+                let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
+                assert_eq!(loaded.unwrap().is_some(), is_there, "{config} {ahead}");
+            }
         }
     }
 

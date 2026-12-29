@@ -78,7 +78,7 @@ struct Large {
 const LARGE: Large = Large {
     files: 1_000,
     code: 4_000,
-    ahead: 100,
+    ahead: 75,
 };
 
 /// When no config above a file has it, so many others are asked at most.
@@ -416,7 +416,8 @@ impl<'q> Check<'q> {
             .and_then(|config| self.declarations(config, &paths));
         let (mut answer, mut way) = (None, self.way(&paths));
         if let Some(files) = first {
-            let mut reach = Reach::new(self.context, self.disk, self.ways, about.clone(), files)?;
+            let (about, is_exact) = (about.clone(), way.can_change(false));
+            let mut reach = Reach::new(self.context, self.disk, self.ways, about, files, is_exact)?;
             self.add(&mut project, &reach.added_to()?);
             self.add(&mut project, reach.speaking());
             let said = self.ask(compiler, &project, &paths, is_declared, &mut way)?;
@@ -435,7 +436,11 @@ impl<'q> Check<'q> {
             first => {
                 let mut reach = match known {
                     Some(known) => known,
-                    None => self.reach(config.as_deref(), is_part, first.is_some())?,
+                    None => {
+                        let has_answer = first.is_some();
+                        let is_exact = way.can_change(has_answer);
+                        self.reach(config.as_deref(), is_part, has_answer, is_exact)?
+                    }
                 };
                 for (full, part) in parts {
                     reach.remember(&full, &part);
@@ -646,6 +651,7 @@ impl<'q> Check<'q> {
         config: Option<&str>,
         is_part: bool,
         retry: bool,
+        is_exact: bool,
     ) -> Result<Reach<'q>, Refusal> {
         let belongs = |file: &ProjectPath| match config {
             Some(_) if Language::of(file) != Some(Language::TypeScript) => false,
@@ -675,7 +681,7 @@ impl<'q> Check<'q> {
                 .cloned()
                 .collect(),
         };
-        Reach::scan(self.context, self.disk, self.ways, about, files)
+        Reach::scan(self.context, self.disk, self.ways, about, files, is_exact)
     }
     /// Adds files to a project by their absolute paths.
     fn add(&self, project: &mut Project, files: &[String]) {

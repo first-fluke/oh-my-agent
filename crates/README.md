@@ -176,10 +176,12 @@ configs.
 What is wrong in a file can depend on any other one in its project. Each can declare something for everyone, and where two
 declare the same, the one counts that the compiler has read first. But a large project has thousands of files, and one question
 needs the types of a few of them. Nobody knows how large a project is before it is loaded. So the compiler begins with all of
-it, and gives up when it knows of more than 100 files with code that it has not read yet. A file that leads to a large part of
-a repository shows that within some 20 ms, and what was parsed until then is used once more. Files that only declare
-something do not count, because the compiler has soon read them. In a repository with fewer than 4,000 files of code it takes
-no longer to load all of a project than to choose a part of it. So there everything is loaded, up to about 40 MB of text.
+it, and gives up when it knows of more than 75 files with code that it has not read yet. A file that leads to a large part of
+a repository shows that within 30 ms, and what was parsed until then is used once more. Files that only declare something do
+not count, because the compiler has soon read them. Of all files to which a single one leads, 10 count at most: a generated
+module can pass on thousands of small ones that lead nowhere else. In a repository with fewer than 4,000 files of code it
+takes no longer to load all of a project than to choose a part of it. So there everything is loaded, up to about 40 MB of
+text.
 
 In a large project `oma-code` first goes through all files itself, on the way of the compiler (`oma-code-typescript/src/trail.rs`).
 The text of a file says what it imports, and the resolver of the compiler says where that leads. Only a file whose text leaves

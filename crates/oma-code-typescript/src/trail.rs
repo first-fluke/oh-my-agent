@@ -49,6 +49,8 @@ pub struct Trail {
     config: File,
     /// Does it take every copy of a package for itself?
     has_copies: bool,
+    /// All that a checker has needed so far.
+    pub needed: HashSet<String>,
 }
 
 /// All files have a number, and so have the packages and the notes.
@@ -648,22 +650,24 @@ impl<'q> Guide<'q> {
         }
         let is_told = self.sources.is_told(name);
         let mut text = None;
-        let part = match known.filter(|_| !is_told) {
+        let known = known.filter(|part| part.exact.is_some() && !is_told);
+        let part = match known {
             Some(known) => known.clone(),
             None => {
                 let text = text.insert(self.sources.fs().read_file(name)?);
-                Arc::new(Part::new(name, text))
+                Arc::new(Part::exact(name, text))
             }
         };
+        let exact = part.exact.as_ref().expect("no other one is taken");
         let mut seen = Seen {
             notes,
             for_everyone: part.for_everyone,
-            passes_on: part.passes_on,
-            length: part.length,
+            passes_on: exact.passes_on,
+            length: exact.length,
             ..Seen::default()
         };
         let stays = part.for_everyone || is_told || self.asked.contains(name);
-        if let Some(count) = part.sure.filter(|_| !stays) {
+        if let Some(count) = exact.sure.filter(|_| !stays) {
             let mode = self.mode(name, &data);
             let made = self.made(name, true, None, mode).into_iter();
             let leads = part.leads[..count].iter();

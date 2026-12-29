@@ -2737,11 +2737,6 @@ fn told(tag: &str) -> Vec<Told<'_>> {
 pub struct Part {
     /// The import paths of the files that come with it.
     pub leads: Vec<String>,
-    /// So many of these, the first ones, are beyond doubt all that the compiler finds in it. The others only look like it. Nothing
-    /// when its text leaves a doubt, or when it declares something for everyone.
-    pub sure: Option<usize>,
-    /// So long is its text.
-    pub length: usize,
     /// The packages whose types it asks for with `/// <reference types="node" />`.
     pub types: Vec<String>,
     /// It declares something for files that do not import it, or asks for others that do.
@@ -2751,6 +2746,18 @@ pub struct Part {
     pub adds_to: Vec<String>,
     /// The import paths of which it says what they mean, see [`described`].
     pub describes: Vec<String>,
+    /// Nothing when nobody has asked for it.
+    pub exact: Option<Exact>,
+}
+
+/// What somebody has to know of a file who goes the way of the compiler, see [`crate::trail`].
+#[derive(Debug, PartialEq, Eq)]
+pub struct Exact {
+    /// So many of the [`leads`](Part::leads), the first ones, are beyond doubt all that the compiler finds in it. The others only
+    /// look like it. Nothing when its text leaves a doubt, or when it declares something for everyone.
+    pub sure: Option<usize>,
+    /// So long is its text.
+    pub length: usize,
     /// It can export what it has from another file.
     pub passes_on: bool,
 }
@@ -2768,12 +2775,20 @@ impl Part {
         })
     }
 
-    pub fn new(path: &str, text: &str) -> Self {
-        let mut part = Self {
+    /// With all that [`Exact`] has. To find that out takes time, and few need it.
+    pub fn exact(path: &str, text: &str) -> Self {
+        let mut part = Self::new(path, text);
+        let sure = (!part.for_everyone).then(|| sure::imports(path, text, &part.leads));
+        part.exact = Some(Exact {
+            sure: sure.flatten(),
             length: text.len(),
             passes_on: passes_on(path, text),
-            ..Self::default()
-        };
+        });
+        part
+    }
+
+    pub fn new(path: &str, text: &str) -> Self {
+        let mut part = Self::default();
         let mut before = Before::new(path, text);
         for (spec, front) in quoted(text) {
             part.for_everyone |= front == Front::Module;
@@ -2795,9 +2810,6 @@ impl Part {
             }
         }
         part.for_everyone |= is_for_everyone(path, text);
-        if !part.for_everyone {
-            part.sure = sure::imports(path, text, &part.leads);
-        }
         if !part.adds_to.is_empty() && !is_module(path, text) {
             part.describes = std::mem::take(&mut part.adds_to);
         }
@@ -3178,7 +3190,8 @@ mod tests {
 
     #[test]
     fn when_a_text_says_beyond_doubt_what_comes_with_it() {
-        let is_sure = |text| Part::new("a.ts", text).sure.is_some();
+        let sure = |file: &str, text: &str| Part::exact(file, text).exact.unwrap().sure;
+        let is_sure = |text| sure("a.ts", text).is_some();
         for text in [
             "import a, { type B } from './a';",
             "import type {\n  A,\n} from './a'\nimport './b'\n",
@@ -3244,14 +3257,15 @@ mod tests {
             assert!(!is_sure(text), "{text}");
         }
         let tags = "/** @jsxImportSource kit */\nexport const a = 1;";
-        assert!(is_sure(tags) && Part::new("a.tsx", tags).sure.is_none());
-        assert_eq!(Part::new("a.js", "import './a';").sure, None);
+        assert!(is_sure(tags) && sure("a.tsx", tags).is_none());
+        assert_eq!(sure("a.js", "import './a';"), None);
         let named = "import './a';\nexport as Shop;";
-        assert_eq!(Part::new("a.d.ts", named).sure, None);
+        assert_eq!(sure("a.d.ts", named), None);
         // Not every path behind a `from` is imported.
         for text in ["Buffer.from('./b');", "export default from './b';"] {
-            let part = Part::new("a.ts", &format!("import './a';\n{text}"));
-            assert_eq!((part.leads.len(), part.sure), (2, Some(1)), "{text}");
+            let text = format!("import './a';\n{text}");
+            assert_eq!(Part::new("a.ts", &text).leads.len(), 2, "{text}");
+            assert_eq!(sure("a.ts", &text), Some(1), "{text}");
         }
     }
 
@@ -3270,7 +3284,7 @@ mod tests {
             ("a.ts", "export default class {}", false),
             ("a.ts", "const exports = 1;", false),
         ] {
-            assert_eq!(Part::new(file, text).passes_on, expected, "{text}");
+            assert_eq!(super::passes_on(file, text), expected, "{text}");
         }
     }
 
