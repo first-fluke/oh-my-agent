@@ -9,17 +9,17 @@
 //! belongs to, and nobody gets a pointer without one of the two.
 
 use std::any::Any;
-use std::collections::hash_map::Entry;
+use std::collections::VecDeque;
 use std::fmt::Display;
-use std::hash::BuildHasher as _;
 use std::mem::{forget, take};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::{Builder, JoinHandle};
 
 use oma_code_core::{Context, OwnWork, Reason, Refusal, with_room};
-use rustc_hash::{FxBuildHasher, FxHashMap as HashMap, FxHashSet as HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_ast::{
     ExternalModuleIndicatorOptions, FileReference, Kind, SourceFile, SourceFileParseOptions,
 };
@@ -29,26 +29,24 @@ use tsrs_compiler::{
 };
 use tsrs_contentmapper::{self as contentmapper, Mapper};
 use tsrs_core::arena::{Region, escape_scratch};
-use tsrs_core::tspath::Path;
+use tsrs_core::tspath::{Path, to_path};
 use tsrs_core::{
-    CheckerLifetime, CompilerOptions, P, ResolutionMode, ensure_script_kind_from_file_name,
-    get_checker_lifetime,
+    CheckerLifetime, CompilerOptions, P, ensure_script_kind_from_file_name, get_checker_lifetime,
 };
 use tsrs_diagnostics::Message;
-use tsrs_module::{
-    DefaultResolver, DiagAndArgs, ResolutionData, ResolutionHost, ResolvedModule,
-    ResolvedProjectReference, ResolvedTypeReferenceDirective, Resolver, ResolverOptions,
-    new_resolver,
-};
+use tsrs_module::{ResolutionHost, ResolverOptions};
 use tsrs_parser::{parse_source_file_embedded, parse_source_file_owned};
-use tsrs_tsoptions::{ParseConfigHost, ParsedCommandLine, get_parsed_command_line_of_config_file};
+use tsrs_tsoptions::{
+    ParseConfigHost, ParsedCommandLine, get_default_lib_file_name, get_lib_file_name,
+    get_parsed_command_line_of_config_file,
+};
 use tsrs_vfs::{FS, bundled};
 
-use crate::disk::folder;
+use crate::disk::{folder, join};
 use crate::given::Files;
-use crate::graph::{has_code, is_script};
 use crate::late::{Demand, Late, Leads};
-use crate::trail::{Parts, Trail};
+use crate::lookups::Lookups;
+use crate::trail::{Parts, Tools};
 
 /// Why a step has no result.
 #[derive(Debug)]
@@ -96,8 +94,8 @@ pub enum Load {
     Whole,
     /// The same, but there is no program when they have more text than this.
     Small(usize),
-    /// All of them with every option of the user, because somebody asks what is wrong in a file.
-    ForErrors(Most),
+    /// The same with every option of the user, because somebody asks what is wrong in a file.
+    ForErrors(usize),
     /// For the same question, but most of them come only when the checker asks for them.
     Demanded(Arc<Demand>),
     /// Most of them come only when the checker asks for them. These are files of packages for which one has asked before,
@@ -139,6 +137,7 @@ impl<'q> Engine<'q> {
     /// Forgets all files.
     pub fn clear(&self) {
         self.sources.parsed().clear();
+        *self.sources.last_lookups() = None;
     }
 
     /// From now on these files have another text.
@@ -151,8 +150,14 @@ impl<'q> Engine<'q> {
 
     /// Forgets the files that nobody has any more.
     pub fn tidy(&self) {
+        let is_needed = |way: &Way| match way.get() {
+            Some(Some(parsed)) => Arc::strong_count(parsed) > 1,
+            Some(None) => false,
+            // Somebody is about to parse it.
+            None => true,
+        };
         self.sources.parsed().retain(|_, ways| {
-            ways.retain(|(_, parsed)| Arc::strong_count(parsed) > 1);
+            ways.retain(|(_, way)| is_needed(way));
             !ways.is_empty()
         });
     }
@@ -172,13 +177,11 @@ impl<'q> Engine<'q> {
     /// The question is over, or the compiler fails.
     pub fn parse(&self, full: &str, key: &str) -> Result<Arc<Parsed>, Failure> {
         self.context.check()?;
-        let known = self
-            .sources
-            .parsed()
-            .get(key)
-            .and_then(|ways| ways.first())
-            .cloned();
-        if let Some((_, known)) = known {
+        let known = self.sources.parsed().get(key).and_then(|ways| {
+            let mut ways = ways.iter();
+            ways.find_map(|(_, way)| way.get()?.clone())
+        });
+        if let Some(known) = known {
             return Ok(known);
         }
         let options = SourceFileParseOptions {
@@ -190,7 +193,7 @@ impl<'q> Engine<'q> {
         parsed.ok_or_else(|| Failure::Unexpected(format!("tsrs cannot read {full}")))
     }
 
-    /// Loads the project of a config. Nothing when that is too much, see [`Load::Small`].
+    /// Loads the project of a config. Nothing when that is too much, see [`Load`].
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
@@ -203,20 +206,26 @@ impl<'q> Engine<'q> {
             .map_err(|why| Failure::Unexpected(format!("tsrs, {config}: {why}")))
     }
 
-    /// Goes from the files of a config to all others, see [`Trail::follow`].
+    /// Lets somebody go through files with what the compiler knows about them, see [`Trail`](crate::trail::Trail).
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn follow(
+    pub fn walk<T>(
         &self,
         config: &str,
         asked: &HashSet<String>,
-        trail: &mut Trail,
         parts: &mut Parts,
-    ) -> Result<bool, Failure> {
-        let follow = || trail.follow(self.context, &self.sources, config, asked, parts);
-        let is_known = tried("follow", follow).map_err(Failure::Unexpected)?;
-        Ok(is_known?)
+        go: impl FnOnce(&mut Tools) -> Result<T, Refusal>,
+    ) -> Result<T, Failure> {
+        let mut tools = Tools {
+            context: self.context,
+            sources: &self.sources,
+            config,
+            asked,
+            parts,
+        };
+        let gone = tried("walk", || go(&mut tools)).map_err(Failure::Unexpected)?;
+        Ok(gone?)
     }
 
     /// Asks a question about a program that is loaded.
@@ -327,41 +336,34 @@ pub struct Loaded {
     first: HashMap<P<SourceFile>, Arc<Parsed>>,
     /// So much text its files had when it was loaded, without the library.
     pub length: usize,
+    /// Where its imports lead, when others ask for that, too.
+    _lookups: Option<Lookups>,
     /// What this thread has made for it, and what the others have.
     _region: Region,
     _regions: Arc<ProgramRegions>,
 }
 
 /// What says where imports lead. `full`: the options when the compiler does not have all of them, see [`Sources::line`].
-fn with_paths(
-    options: ResolverOptions<'static>,
-    full: Option<P<CompilerOptions>>,
-) -> DefaultResolver<'static> {
+fn with_paths(options: ResolverOptions<'static>, full: Option<P<CompilerOptions>>) -> Lookups {
     let compiler_options = full.unwrap_or(options.compiler_options);
-    new_resolver(ResolverOptions {
+    Lookups::alone(ResolverOptions {
         compiler_options,
         ..options
     })
-    .with_shared_paths()
 }
 
 impl Loaded {
     fn new(sources: &Arc<Sources>, config: &str, how: Load) -> Result<Option<Self>, &'static str> {
         let is_for_errors = matches!(how, Load::ForErrors(_) | Load::Demanded(_));
-        let any = Most::ANY;
+        let any = usize::MAX;
         let (most, late) = match how {
             Load::Whole => (any, None),
-            Load::Small(text) => (Most { text, ..any }, None),
-            Load::ForErrors(most) => (most, None),
+            Load::Small(most) | Load::ForErrors(most) => (most, None),
             Load::Late(brought) => (any, Some((brought, None))),
             Load::Demanded(demand) => (any, Some((HashSet::default(), Some(demand)))),
         };
-        let mut known = take(&mut sources.given().known);
-        // Those that the last program has not read come next again.
-        known.retain(|_, is_ahead| !*is_ahead);
         *sources.given() = Given {
             most,
-            known,
             demand: late.as_ref().and_then(|(_, demand)| demand.clone()),
             ..Given::default()
         };
@@ -369,12 +371,9 @@ impl Loaded {
         let scope = region.enter();
         let line = sources.line(config, is_for_errors);
         let (line, full) = line.ok_or("the config is not there")?;
-        if most.ahead < usize::MAX {
-            let mut given = sources.given();
-            for name in line.file_names().iter().filter(|name| has_code(name)) {
-                given.expect(name, config);
-            }
-        }
+        let lookups = is_for_errors.then(|| sources.lookups(&line)).flatten();
+        let known = lookups.clone();
+        let resolver = move |options| known.clone().unwrap_or_else(|| with_paths(options, full));
         let regions = Arc::<ProgramRegions>::default();
         let mut options = ProgramOptions::new(P::new(line), sources.clone());
         options.use_source_of_project_reference = true;
@@ -385,10 +384,10 @@ impl Loaded {
         if let Some((alone, demand)) = late {
             let alone = Arc::new(alone);
             let leads = Arc::<OnceLock<Leads>>::default();
-            let known = leads.clone();
+            let first = leads.clone();
             options.create_module_resolver = Some(Arc::new(move |options| {
-                let leads = known.get_or_init(|| Leads {
-                    resolver: Arc::new(with_paths(options, full)),
+                let leads = first.get_or_init(|| Leads {
+                    resolver: resolver(options),
                     alone: alone.clone(),
                     demand: demand.clone(),
                 });
@@ -403,29 +402,17 @@ impl Loaded {
                 Box::new(Checkers::new(*late))
             }));
         } else {
-            let sources = sources.clone();
-            options.create_module_resolver = Some(Arc::new(move |options| {
-                let has_scripts = options.compiler_options.get_allow_js();
-                let resolver = with_paths(options, full);
-                if most.ahead == usize::MAX {
-                    return Box::new(resolver);
-                }
-                Box::new(Ahead {
-                    resolver,
-                    sources: sources.clone(),
-                    has_scripts,
-                    is_over: AtomicBool::new(false),
-                })
-            }));
+            options.create_module_resolver =
+                Some(Arc::new(move |options| Box::new(resolver(options))));
             options.create_checker_pool =
                 Some(Arc::new(|program| Box::new(Checkers::new(program))));
         }
         let program = new_program(&tsrs_core::Context::background(), options);
         let program = program.map_err(|_| "it stopped")?;
-        let mut given = take(&mut *sources.given());
-        if !given.is_too_much {
+        let given = take(&mut *sources.given());
+        let is_too_much = given.is_too_much();
+        if !is_too_much {
             program.bind_source_files();
-            sources.given().known = take(&mut given.known);
         }
         drop(scope);
         let files = given.files.into_iter();
@@ -434,10 +421,11 @@ impl Loaded {
             late: made.get().copied(),
             first: files.map(|parsed| (parsed.file, parsed)).collect(),
             length: given.length,
+            _lookups: lookups,
             _region: region,
             _regions: regions,
         };
-        Ok((!given.is_too_much).then_some(loaded))
+        Ok((!is_too_much).then_some(loaded))
     }
 
     /// A file that belongs to it, with its memory.
@@ -524,32 +512,15 @@ impl CheckerPool for Checkers {
     }
 }
 
-/// Of all files to which a single one leads, so many count at most as those that [come next](Most::ahead). A generated module can
-/// pass on thousands. They are small and lead nowhere else, and whoever looks for one name in that module needs all of them.
-const MOST_OF_ONE: usize = 10;
+/// The ways in which programs wanted to have a file parsed.
+type Ways = Vec<(ExternalModuleIndicatorOptions, Way)>;
 
-/// How much a program can have. It needs all of its files, so there is none when they are more than that.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Most {
-    /// So much text.
-    pub text: usize,
-    /// So many files with code can come next: the compiler knows of them, and has not read them yet.
-    pub ahead: usize,
-}
+/// What came of it, or nothing for a file that is not there. Whoever comes first parses it, and all others wait for that.
+type Way = Arc<OnceLock<Option<Arc<Parsed>>>>;
 
-impl Most {
-    pub const ANY: Self = Self {
-        text: usize::MAX,
-        ahead: usize::MAX,
-    };
-}
-
-/// The ways in which programs wanted to have a file parsed, and what came of it.
-type Ways = Vec<(ExternalModuleIndicatorOptions, Arc<Parsed>)>;
-
-fn in_way(ways: &Ways, wanted: ExternalModuleIndicatorOptions) -> Option<Arc<Parsed>> {
+fn in_way(ways: &Ways, wanted: ExternalModuleIndicatorOptions) -> Option<&Way> {
     let mut ways = ways.iter().filter(|(way, _)| *way == wanted);
-    ways.next().map(|(_, parsed)| parsed.clone())
+    ways.next().map(|(_, way)| way)
 }
 
 /// The files of a question for all its programs.
@@ -560,116 +531,24 @@ pub struct Sources {
     theirs: Arc<dyn CompilerHost>,
     parsed: Mutex<HashMap<Path, Ways>>,
     given: Mutex<Given>,
+    /// The last ones, and what [`Files::moves`] said then.
+    lookups: Mutex<Option<(Lookups, usize)>>,
 }
 
 /// The files that the program which is made now has got.
 #[derive(Default)]
 struct Given {
     files: Vec<Arc<Parsed>>,
-    /// So much text they have together. The library does not count: all projects share it.
+    /// So much text they have together, and so much they can have. The library does not count: all projects share it.
     length: usize,
-    most: Most,
-    /// The files with code that the compiler knows by now, and whether they are among those `ahead`. Only when these have a limit.
-    /// A program that gets all of its files leaves those that it has read to the next one. Each has the hash of its name here: it
-    /// is only about how many there are, and there can be thousands.
-    known: HashMap<u64, bool>,
-    /// To so many of them each file was the first to lead.
-    by: HashMap<u64, usize>,
-    /// So many of them it has not begun to read. For most of one file see [`MOST_OF_ONE`].
-    ahead: usize,
-    /// Then nobody needs this program, and it gets no other file.
-    is_too_much: bool,
+    most: usize,
     demand: Option<Arc<Demand>>,
 }
 
 impl Given {
-    /// This file with code comes next because of that one, unless the compiler knows it already. Is it too much now?
-    fn expect(&mut self, name: &str, by: &str) -> bool {
-        if let Entry::Vacant(known) = self.known.entry(FxBuildHasher.hash_one(name)) {
-            let of_one = self.by.entry(FxBuildHasher.hash_one(by)).or_default();
-            *of_one += 1;
-            let is_ahead = *of_one <= MOST_OF_ONE;
-            known.insert(is_ahead);
-            self.ahead += usize::from(is_ahead);
-            self.is_too_much |= self.ahead > self.most.ahead;
-        }
-        self.is_too_much
-    }
-
-    /// The compiler begins to read this one.
-    fn begin(&mut self, name: &str) {
-        if self.most.ahead < usize::MAX
-            && has_code(name)
-            && self.known.insert(FxBuildHasher.hash_one(name), false) == Some(true)
-        {
-            self.ahead -= 1;
-        }
-    }
-
-    fn add(&mut self, parsed: Arc<Parsed>) {
-        let file = parsed.file;
-        if !file.file_name().starts_with("bundled:") {
-            self.length += file.text().len();
-            self.is_too_much |= self.length > self.most.text;
-        }
-        self.files.push(parsed);
-    }
-}
-
-/// The resolver of a program that gets all of its files at once. It says which ones come next.
-struct Ahead {
-    resolver: DefaultResolver<'static>,
-    sources: Arc<Sources>,
-    /// Does the compiler read JavaScript?
-    has_scripts: bool,
-    /// Then nobody needs the program any more.
-    is_over: AtomicBool,
-}
-
-impl Resolver for Ahead {
-    fn resolve_module_name(
-        &self,
-        name: &str,
-        file: &str,
-        mode: ResolutionMode,
-        by: Option<&dyn ResolvedProjectReference>,
-    ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
-        if self.is_over.load(Ordering::Relaxed) {
-            return Ok((P::new(ResolvedModule::default()), Vec::new()));
-        }
-        let found = self.resolver.resolve_module_name(name, file, mode, by)?;
-        let led = &found.0;
-        let to = led.resolved_file_name;
-        // The compiler reads hardly any JavaScript of packages.
-        let is_ours = self.has_scripts && !led.is_external_library_import;
-        let is_read = led.is_resolved() && (is_ours || !is_script(to));
-        if is_read && has_code(to) && self.sources.given().expect(to, file) {
-            self.is_over.store(true, Ordering::Relaxed);
-        }
-        Ok(found)
-    }
-
-    fn resolve_module_name_from_directory(
-        &self,
-        name: &str,
-        folder: &str,
-        mode: ResolutionMode,
-    ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
-        Resolver::resolve_module_name_from_directory(&self.resolver, name, folder, mode)
-    }
-
-    fn resolve_type_reference_directive(
-        &self,
-        name: &str,
-        file: &str,
-        mode: ResolutionMode,
-        by: Option<&dyn ResolvedProjectReference>,
-    ) -> (P<ResolvedTypeReferenceDirective>, Vec<DiagAndArgs>) {
-        Resolver::resolve_type_reference_directive(&self.resolver, name, file, mode, by)
-    }
-
-    fn get_resolution_data(&self) -> P<ResolutionData> {
-        self.resolver.get_resolution_data()
+    /// Then nobody needs this program, and it gets no other file.
+    fn is_too_much(&self) -> bool {
+        self.length > self.most
     }
 }
 
@@ -682,6 +561,7 @@ impl Sources {
             theirs: new_compiler_host(&root, all, &bundled::lib_path(), None, None, None),
             parsed: Mutex::default(),
             given: Mutex::default(),
+            lookups: Mutex::default(),
             root,
         }
     }
@@ -694,34 +574,111 @@ impl Sources {
         self.given.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn last_lookups(&self) -> MutexGuard<'_, Option<(Lookups, usize)>> {
+        self.lookups.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What says where imports lead in a project with all options of the user. Everybody who comes for the same one gets the same,
+    /// until somebody comes for another one. Nothing when it refers to others: the compiler tells its resolver of files that
+    /// these would make.
+    pub fn lookups(&self, line: &ParsedCommandLine) -> Option<Lookups> {
+        let options = line.compiler_options()?;
+        if !line.resolved_project_reference_paths().is_empty()
+            || !line.content_mapper_extensions().is_empty()
+        {
+            return None;
+        }
+        // Each load writes a config of its own. Of its path only the folder counts here.
+        let home = folder(&options.config_file_path).unwrap_or_default();
+        let options = CompilerOptions {
+            config_file_path: join(home, "tsconfig.json"),
+            ..(*options).clone()
+        };
+        let moves = self.files.moves();
+        let mut last = self.last_lookups();
+        let known = last.take();
+        let known = known.filter(|(known, then)| *then == moves && known.is_for(&options));
+        let known = known.unwrap_or_else(|| (Lookups::shared(self.theirs.clone(), options), moves));
+        Some(last.insert(known).0.clone())
+    }
+
     /// A file that is parsed already.
     pub fn known(&self, options: &SourceFileParseOptions) -> Option<Arc<Parsed>> {
         let all = self.parsed();
         let ways = all.get(&options.path)?;
-        in_way(ways, options.external_module_indicator_options)
+        in_way(ways, options.external_module_indicator_options)?
+            .get()?
+            .clone()
     }
 
     pub fn file(&self, options: SourceFileParseOptions) -> Option<Arc<Parsed>> {
-        if let Some(known) = self.known(&options) {
-            return Some(known);
-        }
-        let (path, wanted) = (
-            options.path.clone(),
-            options.external_module_indicator_options,
-        );
-        // Others can parse it in the meantime. Then theirs counts for everybody.
-        let parsed = Arc::new(self.parse(options)?);
+        let wanted = options.external_module_indicator_options;
         let mut all = self.parsed();
-        let ways = all.entry(path).or_default();
-        Some(in_way(ways, wanted).unwrap_or_else(|| {
-            ways.push((wanted, parsed.clone()));
-            parsed
-        }))
+        let ways = all.entry(options.path.clone()).or_default();
+        let way = in_way(ways, wanted).cloned().unwrap_or_else(|| {
+            let way = Way::default();
+            ways.push((wanted, way.clone()));
+            way
+        });
+        drop(all);
+        way.get_or_init(|| self.parse(options).map(Arc::new))
+            .clone()
+    }
+
+    /// Begins with the library for these options, because the compiler is going to need it. One of its files takes longer than all
+    /// others of a small project. Nobody has to wait for this: the compiler parses by itself what is not there yet.
+    pub fn read_library(self: &Arc<Self>, options: &CompilerOptions) -> Option<JoinHandle<()>> {
+        let mut names: VecDeque<_> = match &options.lib {
+            _ if options.no_lib.is_true() => VecDeque::new(),
+            Some(names) => names
+                .iter()
+                .filter_map(|one| get_lib_file_name(one))
+                .collect(),
+            None => [get_default_lib_file_name(options).to_owned()].into(),
+        };
+        names.retain(|name| !self.parsed().contains_key(&self.of_library(name).path));
+        if names.is_empty() {
+            return None;
+        }
+        let sources = self.clone();
+        let read = move || {
+            while let Some(name) = names.pop_front() {
+                let options = sources.of_library(&name);
+                if sources.parsed().contains_key(&options.path) {
+                    continue;
+                }
+                let parsed = sources.file(options);
+                let others = parsed.iter();
+                let others = others.flat_map(|one| one.file.lib_reference_directives.get());
+                names.extend(others.filter_map(|other| get_lib_file_name(&other.file_name)));
+            }
+        };
+        Builder::new().stack_size(64 << 20).spawn(read).ok()
+    }
+
+    fn of_library(&self, name: &str) -> SourceFileParseOptions {
+        let file_name = format!("{}/{name}", bundled::lib_path());
+        let is_exact = self.files.is_exact();
+        SourceFileParseOptions {
+            path: to_path(&file_name, &self.root, is_exact),
+            file_name,
+            ..SourceFileParseOptions::default()
+        }
     }
 
     /// Does the question know this file better than the disk?
     pub fn is_told(&self, path: &str) -> bool {
         self.files.is_told(path)
+    }
+
+    /// See [`Files::expect`].
+    pub fn expect(&self, files: usize) {
+        self.files.expect(files);
+    }
+
+    /// See [`Files::look`].
+    pub fn look<T>(&self, path: &str, room: &mut Vec<u8>, look: impl Fn(&str) -> T) -> Option<T> {
+        self.files.look(path, room, look)
     }
 
     /// What a config says, with the `paths` that count more. Without `has_paths` they are left out, and all options come
@@ -809,12 +766,9 @@ impl CompilerHost for Sources {
     }
 
     fn get_source_file(&self, options: SourceFileParseOptions) -> Option<P<SourceFile>> {
-        let mut given = self.given();
-        if given.is_too_much {
+        if self.given().is_too_much() {
             return None;
         }
-        given.begin(&options.file_name);
-        drop(given);
         let parsed = self.file(options)?;
         let file = parsed.file;
         let mut given = self.given();
@@ -824,7 +778,10 @@ impl CompilerHost for Sources {
         let is_followed = demand.is_none_or(|demand| demand.asked.contains(file.file_name()));
         file.referenced_files
             .set(if is_followed { parsed.paths } else { &[] });
-        given.add(parsed);
+        if !file.file_name().starts_with("bundled:") {
+            given.length += file.text().len();
+        }
+        given.files.push(parsed);
         Some(file)
     }
 
@@ -852,6 +809,8 @@ impl CompilerHost for Sources {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use oma_code_core::testing::Project;
     use serde_json::json;
 
@@ -907,6 +866,50 @@ mod tests {
         assert!(chunks.any(|(from, length)| (from..from + length).contains(&at)));
     }
 
+    /// Before the compiler asks for its library, all files of it are there, and no others, in the way in which it wants them.
+    #[test]
+    fn the_library_comes_first() {
+        for options in [
+            json!({}),
+            json!({ "target": "es2017" }),
+            json!({ "lib": ["es2015", "dom"] }),
+            json!({ "lib": [] }),
+            json!({ "noLib": true }),
+        ] {
+            let config = json!({ "compilerOptions": options, "files": ["a.ts"] }).to_string();
+            let project = Project::new(&[("tsconfig.json", &config), ("a.ts", "export {};")]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let files = Arc::new(Files::new(&context, disk.folders()));
+            let engine = Engine::start(&context, &files, 25).unwrap();
+            let sources = &engine.sources;
+            let is_library = |path: &str| path.starts_with("bundled:");
+            let library = || {
+                let parsed = sources.parsed();
+                let library = parsed.iter().filter(|(path, _)| is_library(path));
+                let ways = library.map(|(path, ways)| (path.to_string(), ways.len()));
+                ways.collect::<BTreeMap<_, _>>()
+            };
+            let config = join(disk.root(), "tsconfig.json");
+            let (line, _) = sources.line(&config, true).unwrap();
+            let reader = sources.read_library(&line.compiler_options().unwrap());
+            if let Some(reader) = reader {
+                reader.join().unwrap();
+            }
+            let before = library();
+            let loaded = engine.load(&config, Load::Whole).unwrap().unwrap();
+            assert_eq!(library(), before, "{options}");
+            let all = loaded.program.get_source_files().iter();
+            let of_library = all.filter(|file| is_library(file.path()));
+            assert_eq!(of_library.count(), before.len(), "{options}");
+            assert!(
+                sources
+                    .read_library(&line.compiler_options().unwrap())
+                    .is_none()
+            );
+        }
+    }
+
     /// Only the resolver gets the `paths` of a config, unless somebody asks what is wrong in a file. That holds for those that
     /// the config says and for those that count more.
     #[test]
@@ -949,7 +952,7 @@ mod tests {
                 (Load::Whole, true, false),
                 (Load::Small(usize::MAX), true, false),
                 (Load::Late(HashSet::default()), false, false),
-                (Load::ForErrors(Most::ANY), true, true),
+                (Load::ForErrors(usize::MAX), true, true),
             ] {
                 files.prepare(written(), false);
                 let loaded = engine.load(&join(disk.root(), config), how);
@@ -968,15 +971,10 @@ mod tests {
     #[test]
     fn a_program_with_too_much_text() {
         let project = Project::new(&[
-            ("tsconfig.json", r#"{"files": ["a.ts"]}"#),
-            (
-                "a.ts",
-                "import \"./b\"; import \"./c\"; import \"kit\"; import \"old\";",
-            ),
+            ("tsconfig.json", "{}"),
+            ("a.ts", "import \"./b\"; import \"kit\";"),
             ("b.ts", "export const total = 1;"),
-            ("c.ts", "export {};"),
             ("node_modules/kit/index.d.ts", "export {};"),
-            ("node_modules/old/index.js", "exports.total = 1;"),
         ]);
         let context = project.context();
         let disk = Disk::new(&context);
@@ -993,9 +991,8 @@ mod tests {
         assert_eq!(
             length,
             [
-                "import \"./b\"; import \"./c\"; import \"kit\"; import \"old\";",
+                "import \"./b\"; import \"kit\";",
                 "export const total = 1;",
-                "export {};",
                 "export {};"
             ]
             .concat()
@@ -1007,78 +1004,9 @@ mod tests {
             (length, true),
             (usize::MAX, true),
         ] {
-            let expected = all.filter(|_| is_there);
-            assert_eq!(count(Load::Small(most)), expected, "{most}");
-        }
-        // The file of the config comes next, and then two of the four that it imports. The compiler has soon read the third one,
-        // which only declares something, and does not read the last one. Once all of them are read, none comes next any more.
-        for (text, ahead, is_there) in [
-            (length, 0, false),
-            (length, 1, false),
-            (length, 2, true),
-            (length, 0, true),
-            (length - 1, 2, false),
-        ] {
-            let most = Most { text, ahead };
-            let expected = all.filter(|_| is_there);
-            assert_eq!(count(Load::ForErrors(most)), expected, "{most:?}");
-        }
-    }
-
-    /// Then not all of them count, whether a config or a module leads to them.
-    #[test]
-    fn one_file_that_leads_to_many() {
-        let numbers = 0..=MOST_OF_ONE;
-        let many: Vec<_> = numbers.clone().map(|n| format!("{n}.ts")).collect();
-        let listed: Vec<_> = many.iter().map(|name| format!("\"{name}\"")).collect();
-        let listed = format!("{{\"files\": [{}]}}", listed.join(","));
-        let passed: String = numbers
-            .map(|n| format!("export * from \"./{n}\";\n"))
-            .collect();
-        for (config, module) in [
-            (listed.as_str(), ""),
-            (r#"{"files": ["all.ts"]}"#, passed.as_str()),
-        ] {
-            let mut files = vec![("tsconfig.json", config), ("all.ts", module)];
-            files.extend(many.iter().map(|name| (name.as_str(), "export {};")));
-            let project = Project::new(&files);
-            let context = project.context();
-            let disk = Disk::new(&context);
-            let files = Arc::new(Files::new(&context, disk.folders()));
-            let engine = Engine::start(&context, &files, 25).unwrap();
-            for (ahead, is_there) in [(MOST_OF_ONE - 1, false), (MOST_OF_ONE, true)] {
-                let text = usize::MAX;
-                let how = Load::ForErrors(Most { text, ahead });
-                let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
-                assert_eq!(loaded.unwrap().is_some(), is_there, "{config} {ahead}");
+            for how in [Load::Small, Load::ForErrors] {
+                assert_eq!(count(how(most)), all.filter(|_| is_there), "{most}");
             }
-        }
-    }
-
-    /// The compiler asks where `declare module "./b"` leads, and does not read that file because of it. When the next program has
-    /// it, it still comes next there.
-    #[test]
-    fn a_file_that_the_last_program_has_not_read() {
-        let project = Project::new(&[
-            ("tsconfig.json", r#"{"files": ["a.ts"]}"#),
-            ("tsconfig.both.json", r#"{"files": ["a.ts", "b.ts"]}"#),
-            ("a.ts", "export {};\ndeclare module \"./b\" {}"),
-            ("b.ts", "export {};"),
-        ]);
-        let context = project.context();
-        let disk = Disk::new(&context);
-        let files = Arc::new(Files::new(&context, disk.folders()));
-        let engine = Engine::start(&context, &files, 25).unwrap();
-        let has_b = |config, ahead| {
-            let text = usize::MAX;
-            let how = Load::ForErrors(Most { text, ahead });
-            let loaded = engine.load(&join(disk.root(), config), how).unwrap()?;
-            let mut all = loaded.program.get_source_files().iter();
-            Some(all.any(|file| file.file_name().ends_with("/b.ts")))
-        };
-        for (ahead, expected) in [(0, None), (1, Some(true))] {
-            assert_eq!(has_b("tsconfig.json", 1), Some(false));
-            assert_eq!(has_b("tsconfig.both.json", ahead), expected);
         }
     }
 

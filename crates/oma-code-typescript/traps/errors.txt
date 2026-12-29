@@ -927,3 +927,14 @@ import low from "low";
 export const first: string = low.first; // error:2322
 export const now: 1 = low.now;
 low.nobody; // error:2339
+##### a name for scripts from a package that only another file imports
+=== tsconfig.json
+{"compilerOptions": {"strict": true, "module": "esnext", "moduleResolution": "bundler", "types": []}, "include": ["src"]}
+=== node_modules/kit/index.d.ts
+export as namespace kit;
+export declare const one: 1;
+=== src/b.ts
+import { one } from "kit";
+export const b = one;
+=== src/a.ts
+export const a = kit.one; // error:2686

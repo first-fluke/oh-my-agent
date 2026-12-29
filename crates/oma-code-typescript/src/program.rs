@@ -31,13 +31,13 @@ use tsrs_vfs::bundled;
 
 use crate::config::Options;
 use crate::disk::{Disk, folder, is_below, is_installed, join, name};
-use crate::engine::{Each, Engine, Failure, Load, Loaded, Most, Parsed};
+use crate::engine::{Each, Engine, Failure, Load, Loaded, Parsed};
 use crate::given::{Files, Written};
 use crate::inferred::{About, Asks};
 use crate::late::{Demand, Late};
 use crate::pinned::{Flags, Kind, checks, symbols, types};
 use crate::service::{Meaning, Service};
-use crate::trail::{Parts, Trail};
+use crate::trail::{Parts, Tools};
 use crate::tree::{self, At, Node, Tree};
 use crate::walk::guards::Guards;
 
@@ -138,9 +138,9 @@ pub struct Project {
     pub references: Vec<String>,
     /// Those of its files whose imports another config explains.
     pub guests: Vec<Guests>,
-    /// For [`Level::Errors`]: there is no program when more files than this come next, see [`Most::ahead`]. Nor when they have so
-    /// much text that nobody loads them at once, see [`Compiler::at_once`]. Without this it gets all of them in any case.
-    pub ahead: Option<usize>,
+    /// For [`Level::Errors`]: it is not loaded when its files have so much text that nobody loads them at once, see
+    /// [`Compiler::at_once`].
+    pub has_limit: bool,
     /// For the same: the compiler begins with these files, and not with all from above. Most of the others come only when its
     /// checker asks for them.
     pub demand: Option<Arc<Demand>>,
@@ -837,6 +837,11 @@ impl<'q> Compiler<'q> {
         self.hidden.push(path);
     }
 
+    /// See [`Files::moves`].
+    pub fn moves(&self) -> usize {
+        self.given.moves()
+    }
+
     /// So much text the files of this project can have when they are to be there at once: what the others have left, and what
     /// its places are worth.
     pub fn room(&self, project: &Project) -> usize {
@@ -845,7 +850,7 @@ impl<'q> Compiler<'q> {
     }
 
     /// Loads these projects in place of those that were loaded before. `false`: one is too large, and none is there. That can only
-    /// be with [`Level::Small`] and [`Project::ahead`].
+    /// be with [`Level::Small`] and [`Project::has_limit`].
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
@@ -891,10 +896,8 @@ impl<'q> Compiler<'q> {
                 Level::Late => Load::Late(project.brought.values().flatten().cloned().collect()),
                 Level::Errors => match project.demand.clone() {
                     Some(demand) => Load::Demanded(demand),
-                    None => Load::ForErrors(project.ahead.map_or(Most::ANY, |ahead| Most {
-                        text: self.at_once,
-                        ahead,
-                    })),
+                    None if project.has_limit => Load::ForErrors(self.at_once),
+                    None => Load::ForErrors(usize::MAX),
                 },
                 _ => Load::Whole,
             };
@@ -927,10 +930,7 @@ impl<'q> Compiler<'q> {
         self.files = RefCell::new(known);
         // The next load can have the texts of these.
         self.hidden = self.given.emptied();
-        if is_there || level != Level::Errors {
-            self.engine.tidy();
-        }
-        // Else somebody loads the same project in another way, and needs some of its files again.
+        self.engine.tidy();
         Ok(is_there)
     }
 
@@ -941,23 +941,24 @@ impl<'q> Compiler<'q> {
         self.engine.forget(&changed);
     }
 
-    /// Goes from the files of a project to all others that the compiler loads for [`Level::Errors`], see [`Trail::follow`].
+    /// Lets somebody go through files with the options that a project has for [`Level::Errors`], see
+    /// [`Trail`](crate::trail::Trail). `asked`: those that the question is about.
     ///
     /// # Errors
     /// The question is over, or the compiler fails.
-    pub fn follow(
+    pub fn walk<T>(
         &mut self,
         project: &Project,
         asked: &HashSet<String>,
-        trail: &mut Trail,
         parts: &mut Parts,
-    ) -> Result<bool, Failure> {
+        go: impl FnOnce(&mut Tools) -> Result<T, Refusal>,
+    ) -> Result<T, Failure> {
         let mut written = Written::default();
         let path = self.config(Level::Errors, project, &mut written);
         self.count += 1;
         self.given.prepare(written, false);
         self.forget_changed();
-        self.engine.follow(&path, asked, trail, parts)
+        self.engine.walk(&path, asked, parts, go)
     }
 
     /// Nobody asks about the projects any more that are loaded now.
@@ -2427,6 +2428,30 @@ mod tests {
             }
             let rest = compiler.room(&Project::default());
             assert_eq!(rest, left * text.len(), "{many}");
+        }
+    }
+
+    /// Somebody can ask for its errors in another way then.
+    #[test]
+    fn a_project_with_too_much_text_for_its_errors() {
+        let text = "export const total = 1;";
+        let folder = Folder::new(&[("a.ts", text)]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        for (has_limit, at_once, is_there) in [
+            (true, text.len() - 1, false),
+            (true, text.len(), true),
+            (false, 0, true),
+        ] {
+            compiler.at_once = at_once;
+            let project = Project {
+                files: [path("a.ts")].into(),
+                has_limit,
+                ..Project::default()
+            };
+            let found = compiler.load(Level::Errors, vec![project]).unwrap();
+            assert_eq!(found, is_there, "{has_limit} {at_once}");
         }
     }
 

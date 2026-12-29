@@ -1,3 +1,4 @@
+use oma_code_core::ProjectPath;
 use oma_code_core::testing::Project;
 
 use super::*;
@@ -20,10 +21,11 @@ fn reached<T>(
     let texts = Texts::new(&context);
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let root = format!("{}/", disk.root());
-    let files = files.iter().map(|file| format!("{root}{file}")).collect();
+    let files = files.iter().map(|file| ProjectPath::new(file).unwrap());
+    let files = files.collect();
     let config = format!("{root}tsconfig.json");
     let config = disk.is_file(&config).then(|| configs.read(&config));
-    let mut reach = Reach::new(&context, &disk, &ways, config, files, false).unwrap();
+    let mut reach = Reach::new(&context, &disk, &ways, config, files).unwrap();
     look(&mut reach, &|files| {
         let files = files
             .iter()

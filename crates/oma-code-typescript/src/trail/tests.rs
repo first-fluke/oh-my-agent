@@ -6,7 +6,7 @@ use oma_code_core::ProjectPath;
 use super::*;
 use crate::config::Configs;
 use crate::demand::tests::at_random;
-use crate::disk::Disk;
+use crate::disk::{Disk, join};
 use crate::late::Demand;
 use crate::own::Own;
 use crate::program::{Checker, Compiler, Level, Project};
@@ -34,30 +34,91 @@ fn each(text: &str, mut work: impl FnMut(&mut Compiler, Project, Walk)) {
         };
         let asked = project.files.iter().map(|file| disk.full(file)).collect();
         let (mut trail, mut parts) = (Trail::default(), Parts::default());
-        let is_known = compiler.follow(&project, &asked, &mut trail, &mut parts);
+        let is_known = compiler.walk(&project, &asked, &mut parts, |tools| trail.follow(tools));
         if is_known.unwrap() {
             work(&mut compiler, project, trail.walk());
         }
     }
 }
 
-/// Where several files declare the same, the first one counts. So the order has to be that of the compiler.
+/// All files of a walk, without those of the library.
+fn files<'t>(walk: &Walk<'t>) -> impl Iterator<Item = &'t str> {
+    walk.order.iter().map(|file| &**walk.name(*file))
+}
+
+/// Goes the way through each project, and the compiler has to come to the same files in the same order. So many are there.
+fn compared(text: &str) -> Vec<usize> {
+    let mut counts = Vec::new();
+    each(text, |compiler, project, walk| {
+        compiler.load(Level::Errors, vec![project]).unwrap();
+        let checker = Checker::new(compiler, &compiler.programs()[0]);
+        let theirs: Vec<_> = checker.first().collect();
+        assert_eq!(files(&walk).collect::<Vec<_>>(), theirs, "{text}");
+        counts.push(theirs.len());
+    });
+    counts
+}
+
+/// Where several files declare the same, the first one counts.
 #[test]
 fn the_way_of_the_compiler() {
     let traps = include_str!("../../traps/errors.txt").split("##### ");
     let traps = traps.skip(1).map(str::to_owned);
     let random = (0..20).map(|number| at_random(&mut Random(number)));
-    let mut count = 0;
-    for text in traps.chain(random) {
-        each(&text, |compiler, project, walk| {
-            compiler.load(Level::Errors, vec![project]).unwrap();
-            let checker = Checker::new(compiler, &compiler.programs()[0]);
-            let theirs: Vec<_> = checker.first().collect();
-            assert_eq!(walk.files().collect::<Vec<_>>(), theirs, "{text}");
-            count += usize::from(theirs.len() > 2);
-        });
-    }
+    let counts = traps.chain(random).flat_map(|text| compared(&text));
+    let count = counts.filter(|count| *count > 2).count();
     assert!(count > 40, "{count}");
+}
+
+/// Nobody looks twice where an import leads. But the same path can lead elsewhere from another file: because of other packages, for
+/// another syntax, from a declaration, or because `.` is no file. Each file here comes only after the one before.
+#[test]
+fn the_same_path_in_other_files() {
+    const FILES: &str = r#"
+=== src/a.ts
+import "kit";
+import "../lib";
+import "../low/";
+import "../names.css";
+import "../b";
+=== b.d.ts
+import old = require("kit");
+import "./names.css";
+import "./lib/c";
+import "./low/c";
+import "./inner/d";
+=== names.d.css.ts
+export {};
+=== lib.ts
+export {};
+=== lib/index.ts
+export {};
+=== lib/c.ts
+import ".";
+=== low.ts
+export {};
+=== low/index.ts
+export {};
+=== low/c.ts
+import ".";
+=== inner/d.ts
+import "kit";
+=== inner/node_modules/kit/index.d.ts
+export {};
+=== node_modules/kit/package.json
+{"name": "kit", "exports": {"import": "./new.d.mts", "require": "./old.d.cts"}}
+=== node_modules/kit/new.d.mts
+export {};
+=== node_modules/kit/old.d.cts
+export {};
+"#;
+    // With `rootDirs`, `.` can be a file after all. So once `lib/index.ts` comes, and once `low.ts`.
+    for more in ["", r#", "rootDirs": [".."]"#] {
+        let options = r#""module": "preserve", "moduleResolution": "bundler""#;
+        let config = format!(r#"{{"compilerOptions": {{{options}{more}}}, "files": ["a.ts"]}}"#);
+        let text = format!("=== src/tsconfig.json\n{config}{FILES}");
+        assert_eq!(compared(&text), [12]);
+    }
 }
 
 /// The parts of a package can refer to each other in a circle, and any of them can come first. On demand the compiler gets
@@ -88,7 +149,7 @@ export const a = (low: Low) => low.now;
         let text =
             format!("=== tsconfig.json\n{{\"files\": [\"{first}\", \"src/a.ts\"]}}{PACKAGE}");
         each(&text, |compiler, project, walk| {
-            let asked = walk.files().filter(|file| file.ends_with("/a.ts"));
+            let asked = files(&walk).filter(|file| file.ends_with("/a.ts"));
             let asked: HashSet<_> = asked.map(str::to_owned).collect();
             let demand = Demand {
                 files: walk.first(&asked, &HashSet::default()),
@@ -107,43 +168,128 @@ export const a = (low: Low) => low.now;
     }
 }
 
+/// A file of a package can have thousands of imports. Nobody looks where they lead before somebody goes there. `tags.tsx` looks like
+/// a module by its text, but it is none.
+#[test]
+fn one_step_into_a_package() {
+    let (repository, _) = write(
+        r#"
+=== tsconfig.json
+{"compilerOptions": {"jsx": "preserve"}, "files": ["a.ts"]}
+=== a.ts
+import "kit";
+import "kit/all";
+import "./tags";
+=== tags.tsx
+const tags = <b>import this</b>;
+=== node_modules/kit/index.d.ts
+import "./far";
+declare module "./told" { interface Told { kit: true } }
+=== node_modules/kit/far.d.ts
+import "./told";
+declare global { interface Far {} }
+=== node_modules/kit/told.d.ts
+export interface Told {}
+=== node_modules/kit/all.d.ts
+export * from "./one";
+=== node_modules/kit/one.d.ts
+export {};
+"#,
+    );
+    let context = repository.context();
+    let disk = Disk::new(&context);
+    let own = Own::new(&disk);
+    let mut compiler = Compiler::start(&context, &disk).unwrap();
+    let configs = Configs::new(&disk, &own, compiler.is_exact());
+    let file = ProjectPath::new("a.ts").unwrap();
+    let project = Project {
+        files: [file.clone()].into(),
+        config: configs.of(&file),
+        ..Project::default()
+    };
+    let (mut parts, mut trail) = (Parts::default(), Trail::default());
+    let mut seen = |far, asked: &[&str]| {
+        let asked = asked.iter().map(|path| join(disk.root(), path)).collect();
+        let found = compiler.walk(&project, &asked, &mut parts, |tools| {
+            let from = trail.numbers(tools.sources, &[disk.full(&file)]);
+            assert!(trail.reach(tools, &from, far)?);
+            Ok(trail.everyone(&from, &asked, far))
+        });
+        let found = found.unwrap();
+        let known = trail.numbers.names.iter().map(|name| name.to_string());
+        let [known, speaking, added_to] =
+            [known.collect(), found.speaking, found.added_to].map(|files: Vec<String>| {
+                let files = files.iter().map(|file| file.rsplit_once('/').unwrap().1);
+                let files: BTreeSet<_> = files.collect();
+                files.into_iter().collect::<Vec<_>>().join(" ")
+            });
+        let missing = if found.is_any_missing { "?" } else { "" };
+        format!("{known}; {speaking}; {added_to}{missing}")
+    };
+    assert_eq!(
+        seen(Far::Step, &[]),
+        "a.ts all.d.ts index.d.ts tags.tsx told.d.ts; index.d.ts tags.tsx; ?"
+    );
+    // A later look asks about one of them, and then it counts where that leads.
+    assert_eq!(
+        seen(Far::Step, &["node_modules/kit/all.d.ts"]),
+        "a.ts all.d.ts index.d.ts one.d.ts tags.tsx told.d.ts; index.d.ts tags.tsx; ?"
+    );
+    assert_eq!(
+        seen(Far::End, &[]),
+        "a.ts all.d.ts far.d.ts index.d.ts one.d.ts tags.tsx told.d.ts; far.d.ts index.d.ts tags.tsx; told.d.ts"
+    );
+}
+
+fn found(name: &str) -> Found {
+    Found {
+        name: name.to_owned(),
+        path: Path::new(name),
+        is_own: true,
+        package: None,
+        is_packed: false,
+    }
+}
+
+/// The way through these files: the name of each, how long its text is, and to which others it leads. The config has the first one.
+fn through(files: &[(&str, usize, &str)]) -> Trail {
+    let mut numbers = Numbers::default();
+    for (name, ..) in files {
+        numbers.of(found(name));
+    }
+    let mut file = |by, length, leads: &str| {
+        let leads = leads.split_whitespace();
+        let mut file = File {
+            is_there: true,
+            length,
+            ..File::default()
+        };
+        file.leads_to(leads.map(|name| (by, numbers.of_led(Some(found(name)), Vec::new()))));
+        file
+    };
+    let config = file(By::Path, 0, files[0].0);
+    let files = files.iter();
+    let files = files.map(|(_, length, leads)| file(By::Import, *length, leads));
+    let files = files.collect();
+    Trail {
+        files,
+        config,
+        numbers,
+        ..Trail::default()
+    }
+}
+
 /// Code only takes room. And a file that finds none does not lead to others either.
 #[test]
 fn what_lies_nearest() {
-    let found = |name: &str| Found {
-        name: name.to_owned(),
-        path: Path::new(name),
-        package: None,
-        is_packed: false,
-    };
-    let seen = |by, length, leads: &str| Seen {
-        leads: leads.split(' ').map(|name| (by, found(name))).collect(),
-        length,
-        ..Seen::default()
-    };
-    let mut numbers = Numbers::default();
-    let files = [
-        (
-            "/asked.ts",
-            seen(By::Import, 9, "/near.d.ts /code.ts /large.d.ts"),
-        ),
-        ("/near.d.ts", seen(By::Import, 3, "/asked.ts")),
-        ("/code.ts", seen(By::Import, 2, "/far.d.ts /near.d.ts")),
-        ("/large.d.ts", seen(By::Import, 7, "/behind.d.ts")),
-        ("/far.d.ts", seen(By::Import, 1, "/code.ts")),
-        ("/behind.d.ts", seen(By::Import, 1, "/far.d.ts")),
-    ];
-    for (name, _) in &files {
-        numbers.of(&found(name));
-    }
-    let mut new = Vec::new();
-    let mut file = |seen| numbers.file(seen, &mut new);
-    let trail = Trail {
-        files: files.map(|(_, seen)| file(seen)).into(),
-        config: file(seen(By::Path, 0, "/asked.ts")),
-        numbers,
-        ..Trail::default()
-    };
+    let trail = through(&[
+        ("/asked.ts", 9, "/near.d.ts /code.ts /large.d.ts"),
+        ("/near.d.ts", 3, "/asked.ts"),
+        ("/code.ts", 2, "/far.d.ts /near.d.ts"),
+        ("/large.d.ts", 7, "/behind.d.ts"),
+        ("/far.d.ts", 1, "/code.ts"),
+        ("/behind.d.ts", 1, "/far.d.ts"),
+    ]);
     let near = |most| {
         let asked = HashSet::from_iter(["/asked.ts".to_owned()]);
         let near = trail.walk().near(&asked, most);
@@ -153,6 +299,22 @@ fn what_lies_nearest() {
     assert_eq!(near(5), "/near.d.ts");
     assert_eq!(near(11), "/far.d.ts /near.d.ts");
     assert_eq!(near(14), "/behind.d.ts /far.d.ts /large.d.ts /near.d.ts");
+}
+
+/// Files that only declare something do not count, and not all to which a single one leads.
+#[test]
+fn how_large_a_project_is() {
+    let many: String = (0..=MOST_OF_ONE)
+        .map(|number| format!("/{number}.ts "))
+        .collect();
+    let trail = through(&[
+        ("/asked.ts", 1, "/all.ts /near.d.ts"),
+        ("/all.ts", 1, &many),
+        ("/near.d.ts", 1, "/all.ts"),
+    ]);
+    // `all.ts`, and what counts of those behind it.
+    let size = 1 + MOST_OF_ONE;
+    assert!(trail.is_larger(&[0], size - 1) && !trail.is_larger(&[0], size));
 }
 
 /// What a module asks for, by its text and by its syntax tree. Nothing when the text leaves a doubt.

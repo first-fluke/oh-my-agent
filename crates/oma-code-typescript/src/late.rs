@@ -14,8 +14,10 @@
 
 mod names;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
+use oma_code_core::parallel;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_ast::{
     Diagnostic, Kind, Node, NodeFactory, NodeFlags, SourceFile, SourceFileMetaData,
@@ -28,16 +30,17 @@ use tsrs_core::tspath::{self, Path};
 use tsrs_core::{
     CompilerOptions, ModuleKind, ModuleResolutionKind, P, ResolutionMode, ScriptKind, alloc_str,
 };
+use tsrs_module::packagejson::InfoCacheEntry;
 use tsrs_module::{
-    DefaultResolver, DiagAndArgs, INFERRED_TYPES_CONTAINING_FILE, ModeAwareCache,
-    ModeAwareCacheKey, ResolutionData, ResolvedModule, ResolvedProjectReference,
-    ResolvedTypeReferenceDirective, Resolver, get_resolution_diagnostic, mode_aware_cache_get,
-    symlinks::KnownSymlinks,
+    DiagAndArgs, INFERRED_TYPES_CONTAINING_FILE, ModeAwareCache, ModeAwareCacheKey, ResolutionData,
+    ResolvedModule, ResolvedProjectReference, ResolvedTypeReferenceDirective, Resolver,
+    get_resolution_diagnostic, mode_aware_cache_get, symlinks::KnownSymlinks,
 };
 use tsrs_modulespecifiers::ModuleSpecifierGenerationHost;
 use tsrs_tsoptions::ParsedCommandLine;
 
 use crate::engine::{Parsed, Sources};
+use crate::lookups::Lookups;
 
 /// What a program for errors has from the beginning, and what it can have at all.
 #[derive(Debug, PartialEq)]
@@ -71,7 +74,7 @@ pub struct Rest {
 /// and the library import, it follows as always.
 #[derive(Clone)]
 pub struct Leads {
-    pub resolver: Arc<DefaultResolver<'static>>,
+    pub resolver: Lookups,
     /// Files of packages whose imports it does not follow either. It has them only because a checker has asked for them.
     pub alone: Arc<HashSet<String>>,
     /// With this it follows none, also in packages.
@@ -134,7 +137,8 @@ impl Resolver for Leads {
         folder: &str,
         mode: ResolutionMode,
     ) -> Result<(P<ResolvedModule>, Vec<DiagAndArgs>), String> {
-        Resolver::resolve_module_name_from_directory(&*self.resolver, name, folder, mode)
+        self.resolver
+            .resolve_module_name_from_directory(name, folder, mode)
     }
 
     fn resolve_type_reference_directive(
@@ -150,13 +154,17 @@ impl Resolver for Leads {
                 Vec::new(),
             );
         }
-        Resolver::resolve_type_reference_directive(&*self.resolver, name, file, mode, by)
+        self.resolver
+            .resolve_type_reference_directive(name, file, mode, by)
     }
 
     fn get_resolution_data(&self) -> P<ResolutionData> {
         self.resolver.get_resolution_data()
     }
 }
+
+/// A module with more imports than this can be a generated one that passes on thousands of others, and the checker asks for each.
+const FEW: usize = 32;
 
 /// A file that came later.
 pub struct Came {
@@ -198,6 +206,8 @@ struct About {
     tags: Option<(String, P<Node>)>,
     /// Its imports by their paths. See [`Late::written`].
     imports: OnceLock<HashMap<&'static str, Vec<P<Node>>>>,
+    /// See [`Late::read_ahead`].
+    is_ahead: AtomicBool,
 }
 
 impl Late {
@@ -349,19 +359,18 @@ impl Late {
         let about = known.about.entry(file.path().clone());
         about
             .or_insert_with(|| {
-                let imports = OnceLock::new();
                 Arc::new(About {
                     data,
                     tags,
-                    imports,
+                    imports: OnceLock::new(),
+                    is_ahead: AtomicBool::new(false),
                 })
             })
             .clone()
     }
 
-    /// The imports of this path in a file. A generated module can pass on thousands of others, and the checker asks for each.
+    /// The imports of this path in a file.
     fn written(&self, file: P<SourceFile>, name: &str) -> Vec<P<Node>> {
-        const FEW: usize = 32;
         let all = file.imports();
         if all.len() <= FEW {
             let written = all.iter().filter(|path| path.text() == name);
@@ -376,6 +385,35 @@ impl Late {
             imports
         });
         imports.get(name).cloned().unwrap_or_default()
+    }
+
+    /// Whoever looks for one name in a module needs all that it passes on by `export * from "./cart"`, and what those pass on. The
+    /// checker takes one after the other. When there are many, several threads parse them as soon as it asks for the first.
+    fn read_ahead(&self, rest: &Rest, file: P<SourceFile>) {
+        let is_large = file.imports().len() > FEW;
+        if !is_large || self.about(file).is_ahead.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let (mut open, mut seen) = (vec![file], HashSet::default());
+        while !open.is_empty() {
+            let mut next = Vec::new();
+            for file in open {
+                for at in file.imports().iter().filter(|at| passes_all_on(**at)) {
+                    let mode = Asked::get_mode_for_usage_location(self, file, *at);
+                    let led = self.lead(file, at.text(), mode);
+                    let Some(name) = rest.files.get(&self.path(led.resolved_file_name)) else {
+                        continue;
+                    };
+                    let path = self.path(name);
+                    if self.get(&path).is_none() && seen.insert(path.clone()) {
+                        next.push((path, name));
+                    }
+                }
+            }
+            let parsed = parallel(&next, |_, (path, name)| self.read(path, name));
+            let parsed = parsed.into_iter().flatten();
+            open = parsed.map(|parsed| parsed.file).collect();
+        }
     }
 
     /// Has the compiler loaded this one itself?
@@ -493,6 +531,9 @@ impl Late {
             .reduce(|one, other| one || other)
             .or_else(|| is_made().then_some(true))
             .or_else(|| is_added().then_some(false))?;
+        if written.into_iter().any(passes_all_on) {
+            self.read_ahead(rest, file);
+        }
         let led = self.lead(file, name, mode);
         let is_known = || rest.files.contains_key(&self.path(led.resolved_file_name));
         if goes && led.is_resolved() && !is_known() && self.is_loaded(file, &led) {
@@ -699,15 +740,19 @@ impl Asked for Late {
 }
 
 /// What the `package.json` above a file says about it.
-pub fn data(
-    resolver: &DefaultResolver,
+pub fn data(resolver: &Lookups, options: &CompilerOptions, name: &str) -> SourceFileMetaData {
+    let folder = tspath::get_directory_path(name);
+    said_by(resolver.package_of(&folder), options, name)
+}
+
+/// What the `package.json` that counts in its folder says about a file.
+fn said_by(
+    package: Option<P<InfoCacheEntry>>,
     options: &CompilerOptions,
     name: &str,
 ) -> SourceFileMetaData {
-    let folder = tspath::get_directory_path(name);
     let kind = options.get_module_resolution_kind();
     let mut data = SourceFileMetaData::default();
-    let package = resolver.get_package_scope_for_path(&folder);
     if let Some(package) = package.filter(|package| package.exists()) {
         data.package_json_directory = package.package_directory.to_string();
         let endings = [
@@ -763,6 +808,14 @@ pub fn brings(
         (true, false) => Brings::File,
         (true, true) => Brings::Script,
     }
+}
+
+/// Does this import path stand in `export * from "./cart"`?
+fn passes_all_on(path: P<Node>) -> bool {
+    path.parent().is_some_and(|parent| {
+        parent.kind() == Kind::ExportDeclaration
+            && parent.as_export_declaration().export_clause.is_none()
+    })
 }
 
 /// In which way the compiler looks for the module of an import path.
@@ -867,3 +920,6 @@ pub fn syntax_of_statement(format: ModuleKind) -> ResolutionMode {
         ModuleKind::NONE
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -27,6 +27,7 @@ mod judge;
 mod kin;
 mod kind;
 mod late;
+mod lookups;
 mod mixed;
 mod names;
 mod narrow;

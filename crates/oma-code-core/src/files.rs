@@ -337,8 +337,6 @@ struct Walk<'a> {
     /// what state the files have, see [`exact_disk`].
     disk: Option<u32>,
     everything: bool,
-    /// Only the list of the whole project is shared with readers.
-    keep_folders: bool,
 }
 
 impl<'a> Walk<'a> {
@@ -362,7 +360,6 @@ impl<'a> Walk<'a> {
             tracked: None,
             disk: exact_disk(top),
             everything,
-            keep_folders: false,
         }
     }
 
@@ -377,7 +374,6 @@ impl<'a> Walk<'a> {
     }
 
     fn list(mut self, within: &[ProjectPath], next: Option<Language>) -> Result<Listed, Refusal> {
-        self.keep_folders = within.is_empty() && !self.everything;
         let whole = [ProjectPath::root()];
         let within = if within.is_empty() { &whole } else { within };
         let is_file = |path: &ProjectPath| self.context.root().absolute(path).is_file();
@@ -647,7 +643,9 @@ impl<'a> Walk<'a> {
         if has(".gitignore") {
             rules = rules.map(|rules| rules.read(&full.join(".gitignore"), begin.len()));
         }
-        if self.keep_folders
+        // Nobody knows by the rest which files are missing in one that Git ignores.
+        let is_kept = !self.everything && !folder.ignored;
+        if is_kept
             && entries
                 .iter()
                 .all(|entry| entry.exact && entry.kind != Kind::Other)
@@ -1282,6 +1280,31 @@ mod tests {
             let folder = ProjectPath::new(folder).unwrap();
             assert_eq!(reader.names_in(&folder), names, "{folder}");
         }
+    }
+
+    #[test]
+    fn folders_of_a_part_that_is_listed() {
+        let project = Project::new(&[
+            ("part/in/a.ts", ""),
+            ("part/b.d.ts", ""),
+            ("other/c.ts", ""),
+        ]);
+        project.write(".gitignore", "*.d.ts\n");
+        git(&project, "", "init -q");
+        let context = project.context();
+        let reader = context.reader();
+        let folder = |path| ProjectPath::new(path).unwrap();
+        let files = context.project_files_in(&folder("part")).unwrap();
+        assert_eq!(files.map(|files| files.len()), Found::new(2, vec![]));
+        assert_eq!(
+            reader.names_in(&folder("part/in")),
+            Some(vec![("a.ts", false)])
+        );
+        // Git ignores a file in the first one, and nobody has looked into the others.
+        for path in ["part", "other", ""] {
+            assert_eq!(reader.names_in(&folder(path)), None, "{path}");
+        }
+        assert!(!context.is_listed());
     }
 
     /// `a-b/c` stands before `a/b`, and `a.ts` between them: a sign can come before the one that ends the name of a folder.
