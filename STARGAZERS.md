@@ -12,7 +12,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1550)
+## Current (1552)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -420,6 +420,7 @@ summaries to spot which persona is churning.
 - @facto-nathan — 2026-02-07
 - @farhanlatif13 — 2026-03-11
 - @Fastdust — 2026-05-23
+- @fatefantasy — 2026-12-28
 - @Fato07 — 2026-05-28
 - @fatsby — 2026-02-02
 - @FATTAL-FairFight — 2026-06-29
@@ -655,6 +656,7 @@ summaries to spot which persona is churning.
 - @itsyennie — 2026-11-12
 - @ityc — 2026-04-02
 - @itzolbro — 2026-06-30
+- @ivan-a-souza — 2026-12-28
 - @iykwak10-sys — 2026-12-13
 - @iyuuya — 2026-03-19
 - @izznfkhrlislm — 2026-05-12
