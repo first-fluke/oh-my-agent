@@ -469,8 +469,11 @@ expected of their result, and by what the other values of such a call ask: in No
 another one, what is asked of one of them holds for both. The key is a use when the compiler refuses the object as soon
 as nothing but the property gets another name. The same holds where TypeScript says nothing about what it expects, and
 its own search leaves the key out: in a list that is spread, as in
-`const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, and behind a key that is a value, as in
-`{ [name]: { total: 1 } }`. The key is open when the compiler can take the object all the same:
+`const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, behind a key that is a value, as in
+`{ [name]: { total: 1 } }`, and in what a function gives back for types that take different things, as in
+`((name: string) => Cart) | ((id: number) => Cart)`. When a type says two things about a name, as
+`{ cart?: Cart } & { [name: string]: Order }` does about `cart`, it holds for both, and TypeScript's own search knows
+only one of them. The key is open when the compiler can take the object all the same:
 
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too

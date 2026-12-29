@@ -34,6 +34,8 @@ struct Meaning {
     is_itself: bool,
     /// Something of it stands in the small library.
     is_small: bool,
+    /// The object has to fit more than one thing here, and only the whole project says which ones.
+    has_more: bool,
 }
 
 fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
@@ -61,8 +63,13 @@ fn meaning(checker: Checker, name: &Handle) -> Reply<Meaning> {
             }
         }
     }
+    let has_more = match role {
+        Role::Key(object) if !checker.has_everything() => checker.has_more_around(&file, object)?,
+        _ => false,
+    };
     let mut out = Meaning {
         is_mixed: ways.len() > 1,
+        has_more,
         ..Meaning::default()
     };
     let mut declarations: BTreeSet<_> = ways.into_iter().flatten().collect();
@@ -258,7 +265,7 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
     let is_declared = |one: &Handle| found.declarations.contains(&short(one));
     let has_declared = |member: &Shared| member.both.iter().any(is_declared);
     let is_ordered = behind.ordered().any(|one| one.counts(has_declared));
-    match behind.is_certain() && !is_ordered {
+    match behind.is_certain() && !is_ordered && !found.has_more {
         false => Outcome::Doubted,
         true if found.is_small => Outcome::Later,
         true if is_found => {
@@ -613,7 +620,8 @@ fn types_without_a_name() {
     check(include_str!("../../traps/in-place.txt"), Level::Library, 5);
     check(include_str!("../../traps/spread.txt"), Level::Library, 5);
     check(include_str!("../../traps/together.txt"), Level::Library, 5);
-    check(include_str!("../../traps/unsaid.txt"), Level::Library, 5);
+    // Where a type says two things about a name, only the whole project says what a key means.
+    check(include_str!("../../traps/unsaid.txt"), Level::Library, 10);
 }
 
 /// A key leads to each member that it can mean, but not to one that somebody writes out. Where a type takes over each member of

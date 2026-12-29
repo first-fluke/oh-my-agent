@@ -459,6 +459,12 @@ impl Type {
                 .intersects(ObjectFlags::PrimitiveUnion)
     }
 
+    /// Is it `object`, `any` or `unknown`? They take every object, whatever stands in it.
+    pub fn takes_all(&self) -> bool {
+        let kinds = TypeFlags::Any | TypeFlags::Unknown | TypeFlags::NonPrimitive;
+        self.it.flags().intersects(kinds)
+    }
+
     /// Has a call put types into the same declaration for both, as into `Row<T>`? The compiler does not count `Row<Cart>` where
     /// it stands like that in the code, and for `Partial<T>` it goes by what the `T` is.
     pub fn repeats(&self, other: &Self) -> bool {
@@ -1521,24 +1527,39 @@ impl<'c> Checker<'c> {
         Ok(found.map(|it| self.type_(it)))
     }
 
-    /// The same for `{ [Kind.Cart]: 1 }`, by the type of the key, see [`is_name`](Self::is_name). The object is no union.
-    pub fn in_object_by(&self, object: &Type, key: &Type) -> Reply<Option<Type>> {
-        let name = tsrs_checker::get_property_name_from_type_exported(key.it);
-        self.in_object_at(object, &name)
-    }
-
-    /// The same by [`Symbol::name`].
+    /// The same when the object is no union. The key can be a symbol, too, see [`one_name`](Self::one_name).
     fn in_object_at(&self, object: &Type, key: &str) -> Reply<Option<Type>> {
+        let key = encode_js_string(key);
         let ask = |checker: &mut tsrs_checker::Checker| {
-            if let Some(property) = checker.get_property_of_type_exported(object.it, key) {
+            if let Some(property) = checker.get_property_of_type_exported(object.it, &key) {
                 return Some(checker.get_type_of_symbol_exported(property));
             }
             // For a symbol only `[key: symbol]: number` holds.
-            let index = checker.get_applicable_index_info_for_name(object.it, key)?;
+            let index = checker.get_applicable_index_info_for_name(object.it, &key)?;
             Some(index.value_type())
         };
         let found = self.ask_about(&object.of, "type in an object", ask)?;
         Ok(found.map(|it| self.type_(it)))
+    }
+
+    /// Does the compiler compare what has this name with it? `[id: number]: Cart` holds for `1`, ``[name: `cart${string}`]: Cart``
+    /// for `cartOne`, and `[key: symbol]: Cart` for no name that somebody writes.
+    pub fn holds_for(&self, index: &Index, name: &str) -> Reply<bool> {
+        let key = &index.key_type;
+        let is_symbol = name.starts_with(tsrs_ast::INTERNAL_SYMBOL_NAME_PREFIX);
+        if is_symbol || key.flags.has(types::ES_SYMBOL) {
+            return Ok(is_symbol && key.flags.has(types::ES_SYMBOL));
+        }
+        if key.flags.has(types::STRING) {
+            return Ok(true);
+        }
+        if key.flags.has(types::NUMBER) {
+            return Ok(tsrs_core::jsnum::is_numeric_literal_name(name));
+        }
+        self.ask_about(&key.of, "pattern of a name", |checker| {
+            let name = checker.get_string_literal_type_exported(&encode_js_string(name));
+            checker.is_type_assignable_to_exported(name, key.it)
+        })
     }
 
     /// One type for all of these.
@@ -1681,6 +1702,13 @@ impl<'c> Checker<'c> {
     /// Is this the type of one name, like `"total"`?
     pub fn is_name(&self, of: &Type) -> bool {
         tsrs_checker::is_type_usable_as_property_name_exported(of.it)
+    }
+
+    /// This name, as in [`Symbol::name`]. `[Kind.Cart]` stands for `cart`.
+    pub fn one_name(&self, of: &Type) -> Option<String> {
+        let name = || tsrs_checker::get_property_name_from_type_exported(of.it);
+        self.is_name(of)
+            .then(|| js_string_for_json(&name()).into_owned())
     }
 
     /// The property that such a name means.

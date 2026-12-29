@@ -212,6 +212,25 @@ impl<'l> Lead<'l> {
 
     /// A key or an attribute means the property of the type that is expected there. `way`: the keys that led to this one.
     fn expected(self, object: Node<'l>, way: &mut Vec<Handle>) -> Reply<Meaning> {
+        let mut meaning = self.told(object, way)?;
+        let is_early = !self.checker.has_everything();
+        if is_early && meaning.doubt.is_none() && self.checker.has_more_around(self.file, object)? {
+            // Only the whole project says what else it has to fit.
+            meaning.doubt = Some(Doubt::new(Why::Undecided, UNSAID));
+        }
+        for of in self.checker.more_at(self.file, object, true)? {
+            let (found, unseen) = self.properties(Some(of))?;
+            meaning = meaning.or(Meaning {
+                declared: found.concat(),
+                unseen,
+                ..Meaning::default()
+            });
+        }
+        Ok(meaning)
+    }
+
+    /// The same by what the compiler says.
+    fn told(self, object: Node<'l>, way: &mut Vec<Handle>) -> Reply<Meaning> {
         let entry = self.entry(object);
         let itself = Handle::new(self.file, entry);
         let is_beside = |one: &Handle| is_beside(self.file, entry, one);

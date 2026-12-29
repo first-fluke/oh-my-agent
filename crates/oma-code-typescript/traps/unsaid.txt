@@ -44,6 +44,12 @@ export declare function hold<T>(one: T): () => T;
 export declare function byName<T>(one: T): (all: { [name: string]: T; }) => void;
 export declare function show(cart: Cart): void;
 export declare function each<T>(all: { [id: number]: () => T; }, by: (one: T) => void): void;
+export declare function asks<T>(one: T, by: (one: T) => unknown): void;
+export declare function wait<T>(one: T): Promise<T>;
+export declare function tells<T>(one: T, by: { (one: T): unknown; (name: string): unknown; }): void;
+export declare function takes<T>(one: T): (by?: unknown, last?: T) => unknown;
+export declare function hears<T>(one: T): (by: (one: T) => unknown) => unknown;
+export declare function pair<A, B>(one: A, two: B): { (by: string): A; (by: number): B; };
 === src/keys.ts
 import { byName, cart, each, id, isFull, name, ONE, names, same, show, shows, type Both, type Cart, type Either, type Halves, type Listed, type Maps, type Mixed, type Numbered, type Order, type Sets, type Shaped, type Show, type Shown, type Sized, type Tagged, type Three } from "./cart";
 import type { Ordered, Sorted } from "./shops";
@@ -137,6 +143,10 @@ export const rather: Rather = { [name]: () => ({ total: 1, tax: 1 }) }; // more:
 /** But this one can also be any object. */
 type Loosely = { [name: string]: () => Paid; } & { [id: number]: () => Order | object; };
 export const loosely: Loosely = { [name]: () => ({ total: 1, tax: 1 }) }; // use:Paid/total other:Order/total
+/** An order is enough for these, so nobody asks for the second type, which has a `tax`. */
+type Kinded = Paid & { kind: 1; };
+export const enough: (() => Order | Kinded)[] = [...[() => ({ total: 1, [TAX]: 1 })]]; // more:Order/total other:Paid/total
+export const placed: (Order | Kinded)[] = [...[(() => ({ total: 1, [TAX]: 1 }))()]]; // more:Order/total other:Paid/total
 /** What stands beside it says which part it is. The compiler does not mind the `tax` here either. */
 type Kinds = { [name: string]: Kind<"cart", Paid> | Kind<"order", Order>; };
 export const kinds: Kinds = { get [name]() { return { kind: "order" as const, of: { total: 1, [TAX]: 1 } }; } }; // more:Order/total
@@ -161,6 +171,9 @@ export const ninth: (() => Generator<Cart, Order>)[] = [...[function* () { yield
 export const tenth: (() => Iterable<Cart>)[] = [...[function* () { yield* [cart, { total: 1 }]; }]]; // more:Cart/total
 /** It says itself what it gives back. */
 export const told: (() => Order)[] = [...[(): Order => ({ total: 1 })]]; // use:Order/total
+/** This one goes into a call, and what comes out of that says nothing about it. */
+declare function runs(by: () => object): Cart;
+export const ran: Cart[] = [...[runs(() => ({ total: 1 }))]]; // other:Cart/total
 /** It has to fit each form of a type, and each part of it. */
 export const forms: { (): Cart; (name: string): Order; }[] = [...[() => ({ total: 1 })]]; // more:Cart/total more:Order/total
 export const parts: ({ by: () => Cart; } & { by: () => Order; })[] = [...[{ by: () => ({ total: 1 }) }]]; // more:Cart/total more:Order/total
@@ -176,6 +189,8 @@ export const halved: Halved[] = [...[() => ({ total: 1, tax: 1 })]]; // more:Ord
 /** Here nobody knows which part it is. */
 type Apart = { [name: string]: Order; } | { [id: number]: Cart; };
 export const apart: Apart = { [name]: same({ total: 1 }) }; // open:Cart/total open:Order/total
+/** And here the first type takes it, but the compiler looks for `two` in the second one, too. */
+export const beside: ({ of: Order; } | { of: Paid; two: number; kind: 1; })[] = [...[{ of: same({ total: 1 }), two: 1 }]]; // more:Order/total open:Paid/total
 /** Both parts ask for an order here. The cart is asked for in two ways. */
 type Common = { (): Cart; (name: string): Order; } | { (): Cart | undefined; (name: string): Order; };
 export const common: Common[] = [...[() => same({ total: 1 })]]; // more:Cart/total more:Order/total
@@ -196,3 +211,150 @@ export const hollow: Hollow = { [ONE]: [{ total: 1, extra: 1 }] }; // use:Cart/t
 export const drained: Hollow = { [ONE]: [...[{ total: 1, extra: 1 }]] }; // more:Cart/total more:Order/total
 /** This goes back to the function inside. */
 export const inner: (() => Cart)[] = [...[() => { const one = function () { return { total: "one" }; }; return one() && cart; }]];
+=== src/named.ts
+import { asks, cart, hears, hold, isFull, ONE, order, pair, same, takes, tells, wait, type Cart, type Later, type Makers, type Order, type Paid } from "./cart";
+import { KEY } from "./key";
+/** What stands behind a name has to fit what the type says about all names, too. The compiler speaks only of the object. */
+type Stocked = { cart?: object; } & { [name: string]: Order; };
+export const stocked: Stocked = { cart: { total: 1 } }; // more:Order/total
+export const written: Stocked = { "cart": isFull ? order : { total: 1 } }; // more:Order/total
+export const keyed: Stocked = { [KEY]: { total: 1 } }; // more:Order/total
+export const counted: { 1?: object; } & { [id: number]: Order; } = { 1: { total: 1 } }; // more:Order/total
+export const given: Stocked = { cart: same({ total: 1 }) }; // more:Order/total
+export const through: Stocked = same({ cart: { total: 1 } }); // more:Order/total
+export const listed: Stocked[] = [...(isFull ? [{ cart: { total: 1 } }] : [])]; // more:Order/total
+export const inner: { [name: string]: Stocked; } = { cart: { cart: { total: 1 } } }; // more:Order/total
+asks({ cart: { total: 1 } }, (one: Stocked) => one); // more:Order/total
+/** Here it says two things about it, and it has to fit both. */
+type Named = { cart?: Cart; } & { [name: string]: Paid; };
+export const named: Named = { cart: { total: 1, tax: 1 } }; // use:Cart/total more:Paid/total
+export const deeper: { by: { cart?: Cart; }; } & { [name: string]: { [name: string]: Paid; }; } = { by: { cart: { total: 1, tax: 1 } } }; // use:Cart/total more:Paid/total
+type Makes = { cart?: () => Cart; } & { [name: string]: () => Order; };
+export const makes: Makes = { cart: () => ({ total: 1 }) }; // use:Cart/total more:Order/total
+export const does: Makes = { cart() { return { total: 1 }; } }; // use:Cart/total more:Order/total
+/** This is one type with both. For a number the compiler speaks only of what stands for numbers. */
+type Fixed = Readonly<{ [name: string]: Cart; } & { [id: number]: Order; }>;
+export const fixed: Fixed = { 1: { total: 1 } }; // more:Cart/total use:Order/total
+export const byOne: Fixed = { [ONE]: { total: 1 } }; // more:Cart/total use:Order/total
+/** Only one part of this can take the object. */
+type Either = ({ kind: 1; cart?: Cart; } & { [name: string]: 1 | Order; }) | ({ kind: 2; cart?: Cart; } & { [name: string]: 2 | Paid; });
+export const either: Either = { kind: 1, cart: { total: 1 } }; // use:Cart/total more:Order/total
+/** What this says holds for other names, or it has to be something anyway. */
+export const byNumber: { cart?: Cart; } & { [id: number]: Order; } = { cart: { total: 1 } }; // use:Cart/total other:Order/total
+export const bySymbol: { cart?: Cart; } & { [tag: symbol]: Order; } = { cart: { total: 1 } }; // use:Cart/total other:Order/total
+export const byText: { cart?: Cart; } & { [name: `order${string}`]: Order; } = { cart: { total: 1 } }; // use:Cart/total other:Order/total
+export const wider: { cart?: Cart; } & { [name: string]: Cart | Order; } = { cart: { total: 1 } }; // use:Cart/total other:Order/total
+/** What a call gives back has to fit each part of a type, and each form of a function. */
+export const held: Makers = { 1: hold({ total: 1, tax: 1 }) }; // more:Cart/total more:Paid/total
+export const waited: Later = { 1: wait({ total: 1, tax: 1 }) }; // more:Cart/total more:Paid/total
+export const both: { (): Cart; (name: string): Order; } = hold({ total: 1 }); // more:Cart/total more:Order/total
+export const mixed: { (): Order | Paid; (name: string): Cart | Paid; } = hold({ total: 1 }); // more:Cart/total more:Order/total open:Paid/total
+tells({ total: 1 }, (one: string | Cart) => one); // more:Cart/total
+export const less: { [name: string]: () => Cart | Order; } & { [id: number]: () => Cart; } = { 1: hold({ total: 1 }) }; // more:Cart/total other:Order/total
+export const parts: { of: Promise<Cart | Order> & Promise<Cart>; } = { of: wait({ total: 1 }) }; // more:Cart/total other:Order/total
+export const forms: { (by: string): Cart; (by: number): Cart | Order; }[] = [...[pair(cart, { total: 1, tax: "one" })]]; // open:Cart/total open:Order/total
+/** Who can take anything may still want a cart. And only one of both types gives something at the second place. */
+type Gives<G> = { one?: G; };
+export const anyone: Gives<(by: Cart, last: any) => unknown> & { [name: string]: (by: Cart, last: Cart) => unknown; } = { one: takes({ total: 1 }) }; // more:Cart/total
+export const last: Gives<(by: Cart) => unknown> & { [name: string]: (by: Cart, last: Order) => unknown; } = { one: takes({ total: 1 }) }; // more:Order/total
+export const rest: Gives<(by: Cart) => unknown> & { [name: string]: (...by: Cart[]) => unknown; } = { one: takes({ total: 1 }) }; // more:Cart/total
+export const heard: Gives<(by: (one: any) => unknown) => unknown> & { [name: string]: (by: (one: Cart) => unknown) => unknown; } = { one: hears({ total: 1 }) }; // more:Cart/total
+/** A function that has to give back nothing can give back everything. Here it has to be an order. */
+export const nothing: Gives<() => void> & { [name: string]: () => void | Order; } = { one: hold({ total: 1 }) }; // more:Order/total
+/** Types that stand in themselves have no end. */
+type Carts = (Carts | Cart)[];
+type Orders = (Orders | Order)[];
+export const nested: { [name: string]: Carts; } & { [id: number]: Orders; } = { 1: same([{ total: 1 }]) }; // more:Cart/total more:Order/total
+=== src/united.ts
+import { cart, hold, isFull, name, order, same, type Cart, type Order, type Paid } from "./cart";
+import { KEY } from "./key";
+/** These functions take something else. So the compiler says nothing of what they give back, and refuses it all the same. */
+type Fits = ((by: string) => Order) | ((by: number) => Order);
+export const arrow: Fits = () => ({ total: 1 }); // more:Order/total
+export const block: Fits = function () { return { total: 1 }; }; // more:Order/total
+export const called: Fits = () => same({ total: 1 }); // more:Order/total
+export const method: { one: (by: string) => Order; two?: 1; } | { one: (by: number) => Order; } = { one() { return { total: 1 }; } }; // more:Order/total
+/** Two types that are written alike are still two. */
+export const inside: ((by: string) => { all: Order[]; }) | ((by: number) => { all: Order[]; }) = () => ({ all: [{ total: 1 }] }); // more:Order/total
+export const nested: ((by: string) => () => Order) | ((by: number) => () => Order) = () => () => ({ total: 1 }); // more:Order/total
+export const keyed: ((by: string) => { [name: string]: Order; }) | ((by: number) => { [name: string]: Order; }) = () => ({ [name]: { total: 1 } }); // more:Order/total
+declare function runs<T>(by: ((by: string) => T) | ((by: number) => T), one: T): void;
+runs(() => ({ total: 1 }), order); // more:Order/total
+/** It can only be the order, also as one side of something. And what is spread into an object is not all of it. */
+export const sides: ((by: string) => Order | undefined) | ((by: number) => string | Order | undefined) = () => (isFull ? { total: 1 } : undefined); // more:Order/total
+export const spread: ((by: string) => Paid | undefined) | ((by: number) => Order | Paid | undefined) = () => (isFull ? { tax: 1, sent: "one", ...{ total: 1 } } : undefined); // more:Paid/total
+/** Only one of them asks for it, or one of them takes everything. */
+export const unlike: ((by: string) => Paid) | ((by: number) => Cart) = () => ({ total: 1, tax: 1 }); // other:Cart/total other:Paid/total
+export const free: ((by: string) => { by(): Cart; }) | ((by: number) => { by(): Cart; }) | (() => void) = () => ({ by() { return { total: 1 }; } }); // other:Cart/total
+export const any: ((by: string) => { of: { by: Cart; }; }) | ((by: number) => { of: any; }) = () => ({ of: { by: { total: 1 } } }); // other:Cart/total
+export const object: ((by: string) => { of: Cart; }) | ((by: number) => { of: object; }) = () => ({ of: same({ total: 1 }) }); // other:Cart/total
+/** Some types have nothing but a function or a signature, and what a call gives back has to fit them. */
+interface Maker<T> { (): T; most?: number; }
+export const maker: { cart?: Maker<Order>; } & { [name: string]: () => Cart; } = { cart: hold({ total: 1 }) }; // more:Cart/total more:Order/total
+declare function made<T>(one: T): new () => T;
+export const makes: { cart?: new () => Order; } & { [name: string]: { new (): Cart; most?: number; }; } = { cart: made({ total: 1 }) }; // more:Cart/total more:Order/total
+export const record: { cart?: { a?: Order; }; } & { [name: string]: Record<string, Cart>; } = { cart: same({ a: { total: 1 } }) }; // more:Cart/total more:Order/total
+/** What stands in a list or a function, and what a function promises, has to fit the signature as well. */
+export const listed: { cart?: object; } & { [name: string]: Order[]; } = { cart: [{ total: 1 }] }; // more:Order/total
+export const later: { cart?: object; } & { [name: string]: () => Promise<Order>; } = { cart: async () => ({ total: 1 }) }; // more:Order/total
+export const maybe: { cart?: object; } & { [name: string]: () => Promise<Order> | undefined; } = { cart: async () => ({ total: 1 }) }; // more:Order/total
+export const placed: { cart?: Cart; } & { [name: string]: Order; } = { cart: (() => ({ total: 1 }))() }; // use:Cart/total more:Order/total
+export const keys: { by?: object; } & { [name: string]: { [name: string]: Order; }; } = { by: { [name]: { total: 1 } } }; // more:Order/total
+export const unknown: { cart?: unknown; } & { [name: string]: () => Cart; } = { cart: hold({ total: 1 }) }; // more:Cart/total
+/** Only one part of a union can take it, or it has to be a cart anyway. */
+export const taken: { cart?: object; } & { [name: string]: Order | Paid; } = { cart: { total: 1 } }; // more:Order/total other:Paid/total
+export const either: { cart?: object; } & { [name: string]: Cart | Order; } & { [name: `c${string}`]: Cart; } = { cart: { total: 1 } }; // more:Cart/total other:Order/total
+export const wider: { cart?: () => Cart; } & { [name: string]: (one: string) => Cart | Order; } = { cart: () => same({ total: 1 }) }; // more:Cart/total other:Order/total
+export const loose: { cart?: () => Cart; } & { [name: string]: (() => unknown) | (() => Order); } = { cart: hold({ total: 1 }) }; // more:Cart/total other:Order/total
+/** Only the second of two functions takes as much as this one. */
+declare function wants<T>(one: T): (by: string, all: T) => void;
+export const wanted: { cart?: (by: string, all: Cart) => void; } & { [name: string]: ((by: string) => void) | ((by: string, all: Order) => void); } = { cart: wants({ total: 1 }) }; // more:Cart/total more:Order/total
+export const common: { cart?: object; } & { [name: string]: () => (Order & Cart) | (Order & Paid); } = { cart: () => ({ total: 1, tax: 1 }) }; // more:Order/total other:Cart/total other:Paid/total
+/** As long as the numbers are not known, it could only be something paid. */
+export const early: { cart?: object; } & { [name: string]: { [id: string]: Paid | Record<string, number>; }; } = { cart: { [name]: { total: 1 } } }; // other:Paid/total
+type Kinds = ({ cart?: object; } & { [name: string]: 1 | Order; }) | ({ cart?: object; two?: 1; } & { [name: string]: 2 | Order; });
+export const kinds: Kinds = { cart: { total: 1 } }; // more:Order/total
+type Twice = { one?: object; } & { [name: string]: () => Cart; } & { [name: `o${string}`]: () => Cart; };
+export const twice: Twice = same({ one: () => ({ total: 1 }) }); // more:Cart/total
+/** Something that is more than one function. */
+declare function sure<T>(one: T): (by: unknown) => by is T;
+declare function having<T>(one: T): { (): number; of: T; };
+export const says: { cart?: (one: unknown) => boolean; } & { [name: string]: (one: unknown) => one is Cart; } = { cart: sure({ total: 1 }) }; // more:Cart/total
+export const has: { cart?: () => number; } & { [name: string]: { (): number; of: Cart; }; } = { cart: having({ total: 1 }) }; // more:Cart/total
+/** What is given says which type stands for which parameter. */
+declare function gets<A, B>(by: { (): A; (name: string): B; }, one: A, two: B): void;
+declare function waits<A, B>(by: Promise<A> & Promise<B>, one: A, two: B): void;
+declare const byBoth: { (): Cart; (name: string): Order; };
+declare const promised: Promise<Cart> & Promise<Order>;
+gets(byBoth, cart, { total: 1 }); // use:Order/total
+waits(promised, { total: 1 }, { total: 1, sent: true }); // use:Order/total
+/** Each of two types that are given has to fit it, where the function writes a type around its parameter. */
+interface Box<T> { of: T; }
+type Boxes = Box<Cart> | Box<Order>;
+declare const boxes: Boxes;
+declare function inParts<A>(by: Promise<Box<A>> & Promise<unknown>, one: A): void;
+declare function inMore<A, B, C>(by: Promise<A> & Promise<B> & Promise<Box<C>>, one: A, two: B, last: C): void;
+declare function inForms<A>(by: { (): Box<A>; (name: string): unknown; }, one: A): void;
+declare function inNames<A>(by: { cart?: object; } & { [name: string]: Box<A>; }, one: A): void;
+inParts(null! as Promise<Boxes>, same({ total: 1 })); // more:Cart/total more:Order/total
+inMore(null! as Promise<Boxes>, boxes, boxes, same({ total: 1 })); // more:Cart/total more:Order/total
+inForms(() => boxes, same({ total: 1 })); // more:Cart/total more:Order/total
+inNames({ cart: boxes }, same({ total: 1 })); // more:Cart/total more:Order/total
+/** What a function gives back can have a key too many, and then an order is enough. */
+export const orPaid: ((by: string) => Paid) | ((by: number) => Paid | Order) = () => ({ total: 1, tax: 1 }); // other:Paid/total
+/** Nobody knows which one of two functions takes it, but it has to fit the third one, too. */
+export const thrice: { [name: string]: (() => Order) | (() => Order); [id: number]: () => Order; } = { [name]: hold({ total: 1 }) }; // more:Order/total
+export const second: { [name: string]: { (): Cart; (one: string): Order; } | { (): Cart | Paid; (one: string): Order; }; } = { [name]: () => same({ total: 1, tax: 1 }) }; // more:Order/total open:Cart/total open:Paid/total
+export const fewer: { [name: string]: (one: string) => Cart | Order; } & { [id: number]: () => Cart; } = { 1: hold({ total: 1 }) }; // more:Cart/total
+/** When all of a type can be missing, the compiler refuses what has nothing of it. */
+interface Weighed { weight?: number; } // is:Weighed/weight
+export const light: { cart?: object; } & { [name: string]: Weighed; } = { cart: same({ weight: 1 }) }; // more:Weighed/weight
+export const heavy: { cart?: object; } & { [name: string]: Order & Weighed; } = { cart: same({ total: 1, weight: 1 }) }; // more:Order/total open:Weighed/weight
+export const both: { cart?: Order & Weighed; } & { [name: string]: Weighed; } = { cart: same({ total: 1, weight: 1 }) }; // more:Order/total more:Weighed/weight
+/** It is the same in a list that is spread and behind a key that is a value, only that the compiler says nothing at all there. */
+export const alone: ({ cart?: Cart | Order; } & { [name: string]: string | Cart; })[] = [...[{ cart: same({ total: 1 }) }]]; // more:Cart/total other:Order/total
+export const merged: ({ [name: string]: Cart | (Cart & Order); } & { [id: number]: Cart; })[] = [...[{ 1: same({ total: 1 }) }]]; // more:Cart/total other:Order/total
+export const nobody: ({ cart?: Cart; } & { [name: string]: Order; }) | { cart: Paid; } = { [KEY]: same({ total: 1, tax: 1 }) }; // open:Cart/total open:Order/total open:Paid/total
+export const hidden: ({ [name: string]: Order; } | { [id: number]: unknown; })[] = [...[{ 1: same({ total: 1 }) }]]; // open:Order/total
+export const lesser: { [name: string]: { of: Cart; }; } & { [id: number]: { of: Order; } | { of: object; }; } = { [name]: { of: { total: 1 } } }; // use:Cart/total other:Order/total
+export const numbers: { [name: string]: Paid; } & { [id: number]: Order | { [id: number]: string; }; } = { get [name]() { return { total: 1, tax: 1 }; } }; // more:Paid/total other:Order/total

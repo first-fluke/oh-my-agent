@@ -1533,6 +1533,23 @@ loads the library
 declare const kind: string;
 declare function some<T>(one: T): void;
 switch (kind) { case "a": some({ ^~total: 1 }); }
+##### a name for which a type says two things
+lists all files
+loads the project
+interface Cart { ^total: number } interface Order { ^total: number }
+export const all: { cart?: Cart } & { [name: string]: Order } = { cart: { ~total: 1 } };
+##### the same where the second one asks for nothing
+interface Cart { ^total: number }
+type Shelf = { cart?: () => Cart } & { [name: string]: () => any } & { [name: string]: string | object };
+export const all: Shelf = { cart: function () { return { ~total: 1 }; } };
+##### something in a function behind such a name has a type of its own
+interface Cart { ^total: number }
+export const all: { cart?: object } & { [name: string]: () => void } = { cart() { const one: Cart = { ~total: 1 }; } };
+##### the same where the second one comes from a package that is not installed
+open: Missing: the compiler does not say if anything else declares this key; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import type { Kit } from "kit";
+export const all: { cart?: object } & { [name: string]: Kit } = { cart: { ^~total: 1 } };
 ##### a key for what a function beside it takes, and a part of that comes from a package that is not installed
 open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
 lists all files

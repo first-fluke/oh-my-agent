@@ -151,10 +151,36 @@ export const lesser: { [name: string]: Cart; } | { [id: number]: Cart | Large; }
 // Here it speaks only of the part that does not take the object.
 export const part: { [name: string]: Paid; } | { [id: number]: Cart; } = { [name]: { total: 1 } }; // more:Cart/total use:Paid/total
 export const gives: { [name: string]: () => Paid; } | { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) }; // more:Cart/total use:Paid/total
+// Of what these functions give back the compiler only expects something large, because every `Paid` is that, too. But only the
+// second type takes the object, and only the last one of four takes the function.
+declare const TAX: "tax";
+export const paid: Kind<"large", () => Large> | Kind<"paid", () => Paid> = { kind: "paid" as const, of: () => ({ total: 1, [TAX]: 1 }) }; // use:Large/total more:Paid/total
+export const method: Kind<"large", () => Large> | Kind<"paid", () => Paid> = { kind: "paid" as const, of() { return { total: 1, [TAX]: 1 }; } }; // use:Large/total more:Paid/total
+export const both: (Large | (() => Large)) & (Paid | (() => Paid)) = () => ({ total: 1, [TAX]: 1 }); // use:Large/total more:Paid/total
+// Here each of the two takes it.
+export const anyway: (() => Large) | (() => Paid) = () => ({ total: 1, [TAX]: 1 }); // use:Large/total other:Paid/total
 // The first type takes this object, but only because the second one has a `tax`.
 export const taxed: { [name: string]: Kind<string, Cart> | Kind<number, Paid>; } = { [name]: { kind: "cart", of: { total: 1, tax: 1 } } }; // use:Cart/total use:Paid/total
+export const taxes: (Kind<string, Large> | Kind<number, Paid>)[] = [...[{ kind: "large", of: { total: 1, [TAX]: 1 } }]]; // more:Large/total more:Paid/total
+// Two of these types know all keys together, so nobody asks for the third one. And a key that nobody knows says nothing.
+type Third = Paid & { three: 1; };
+export const together: (Taxed | (Large & { two?: number; }) | Third)[] = [...[{ total: 1, [TAX]: 1, two: 1 }]]; // more:Large/total more:Taxed/total other:Paid/total
+export const foreign: (Large | Third)[] = [...[{ total: 1, four: 1 }]]; // more:Large/total other:Paid/total
 // Somebody is still writing this one: for the second type its `tax` is missing.
 export const unready: { [name: string]: Cart; } & { [id: number]: Paid | void; } = { [name]: { total: 1 } }; // use:Cart/total more:Paid/total
+// A constant stands for one name. What stands behind it has to fit the property and what the type says about all names.
+declare const KEY: "cart";
+declare const ONE: 1;
+export const named: ({ kind?: 1; cart?: Cart; } & { [name: string]: Large | 1; }) | { kind: 2; cart: Paid; } = { [KEY]: { total: 1, [TAX]: 1 } }; // use:Cart/total more:Large/total more:Paid/total
+export const numbered: ({ [name: string]: Cart | undefined; } & { [id: number]: Large | Paid; }) | ({ [name: string]: Cart; } & { [id: number]: Large | Paid; }) = { get [ONE]() { return { total: 1, [TAX]: 1 }; } }; // more:Cart/total more:Paid/total other:Large/total
+// Each of the two types counts for itself, so the `tax` of the first one says nothing about the second one.
+interface Taxed { total: number; tax?: number; } // is:Taxed/total
+export const apart: ({ [name: string]: Paid; } & { [tag: string]: Taxed | Large; })[] = [...[{ [KEY]: { total: 1, [TAX]: 1 } }]]; // more:Paid/total more:Taxed/total other:Large/total
+// Two more that somebody is still writing: `two` is missing. A text takes no object, so only something large is left. And as long
+// as no type takes the object, `unknown` says nothing about what stands in it.
+export const undone: ((by: string) => { by: Large; two: 1; }) | ((by: number) => string) | ((by: 1) => { by: Large; two: 1; }) = () => ({ by: { total: 1 } }); // more:Large/total
+export const unsure: ((by: string) => { by: unknown; two: 1; }) | ((by: number) => { by: Large; two: 1; }) = () => ({ by: { total: 1 } }); // more:Large/total
+export const unfit: { cart?: string; } & { [name: string]: Large; } = { cart: { total: 1 } }; // more:Large/total
 // This function says itself what it gives back.
 export const says: (() => Cart)[] = [...[(): Large => ({ total: 1 })]]; // use:Large/total other:Cart/total
 // The compiler knows these names only as names, and a search for uses does not find them.
