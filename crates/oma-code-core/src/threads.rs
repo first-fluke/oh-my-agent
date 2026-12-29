@@ -197,18 +197,32 @@ impl<T> Drop for Busy<'_, T> {
 pub fn parallel_while<T: Sync, R: Send>(
     items: &[T],
     work: impl Fn(&T) -> R + Send + Sync,
+    take: impl FnMut(&T, R),
+) {
+    parallel_while_with(items, |(): &mut (), item| work(item), take);
+}
+
+/// The same with scratch space for each thread, see [`parallel_with`].
+pub(crate) fn parallel_while_with<T: Sync, R: Send, S: Default>(
+    items: &[T],
+    work: impl Fn(&mut S, &T) -> R + Send + Sync,
     mut take: impl FnMut(&T, R),
 ) {
     if items.len() <= STEP {
         // So few are not worth another thread.
-        items.iter().for_each(|item| take(item, work(item)));
+        let mut state = S::default();
+        items
+            .iter()
+            .for_each(|item| take(item, work(&mut state, item)));
         return;
     }
     let (tell, told) = mpsc::channel();
     thread::scope(|scope| {
         let others = thread::Builder::new().stack_size(STACK);
         let others = others.spawn_scoped(scope, move || {
-            parallel(items, |number, item| tell.send((number, work(item))).ok());
+            in_order(MOST, items, |state, number, item| {
+                tell.send((number, work(state, item))).ok()
+            });
         });
         others.expect("the system starts a thread");
         let (mut early, mut next) = (HashMap::new(), 0);

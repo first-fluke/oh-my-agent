@@ -193,9 +193,10 @@ Files that only declare something do not count, because the compiler has soon re
 The walk needs no list of the project. On Windows it takes about 60 µs to open a file, and 2 ms in a new worktree, where the
 system looks at each file that somebody opens for the first time. A text out of Git's packs takes 10 to 20 µs. So in a
 repository with more than about a thousand files a thread reads Git's index and opens the packs as soon as the question begins.
-From then on a text comes from there, when the folder of its file shows that nobody has changed it
-(`oma-code-core/src/states.rs`). The same look into a folder says which modules lie there, and serves whoever lists the project
-afterwards. Other questions that go from file to file, and those on a Mac, begin with the packs when files come slowly.
+An index of 1 MB and more is read in parts by several threads. From then on a text comes from the packs, when the folder of its
+file shows that nobody has changed it (`oma-code-core/src/states.rs`). The same look into a folder says which modules lie there,
+and serves whoever lists the project afterwards. Other questions that go from file to file, and those on a Mac, begin with the
+packs when files come slowly.
 
 In a larger project the compiler begins with the files of the question, the declaration files nearest behind their imports,
 and all that declare something for everyone. Its checker gets each other file when it asks for it. Only what a module with more

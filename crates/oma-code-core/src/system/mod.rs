@@ -30,11 +30,11 @@ pub(crate) use packed::unpack;
 #[cfg(unix)]
 pub use unix::own_folder;
 #[cfg(unix)]
-pub(crate) use unix::{Group, nobody_reads, own_memory, spawn, total_memory};
+pub(crate) use unix::{Group, nobody_reads, own_memory, read_at, reopen, spawn, total_memory};
 #[cfg(windows)]
 pub use windows::own_folder;
 #[cfg(windows)]
-pub(crate) use windows::{Group, nobody_reads, own_memory, spawn, total_memory};
+pub(crate) use windows::{Group, nobody_reads, own_memory, read_at, reopen, spawn, total_memory};
 
 /// Only a disk of a Mac can do this for certain without a copy of the whole content.
 ///

@@ -1,7 +1,8 @@
 //! Windows.
 
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, ErrorKind};
+use std::os::windows::fs::FileExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
@@ -11,6 +12,10 @@ use std::ptr;
 use windows_sys::Wdk::Storage::FileSystem::{
     FILE_PIPE_CLOSING_STATE, FILE_PIPE_DISCONNECTED_STATE, FILE_PIPE_LOCAL_INFORMATION,
     FilePipeLocalInformation, NtQueryInformationFile,
+};
+use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, ReOpenFile,
 };
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 use windows_sys::Win32::System::JobObjects::{
@@ -157,6 +162,32 @@ pub(crate) fn nobody_reads() -> bool {
     };
     let gone = [FILE_PIPE_CLOSING_STATE, FILE_PIPE_DISCONNECTED_STATE];
     status >= 0 && gone.contains(&found.NamedPipeState)
+}
+
+/// The same file for another thread, also when another one has its name by now. Threads that read with the same handle wait
+/// for each other.
+pub(crate) fn reopen(file: &File) -> io::Result<File> {
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    // SAFETY: the file is open for as long as we have it here.
+    let file = unsafe { ReOpenFile(file.as_raw_handle(), FILE_GENERIC_READ, share, 0) };
+    if file == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: nobody else has this handle.
+    Ok(unsafe { OwnedHandle::from_raw_handle(file) }.into())
+}
+
+/// Fills `room` with what a file has from this place on.
+pub(crate) fn read_at(file: &File, mut at: u64, mut room: &mut [u8]) -> io::Result<()> {
+    while !room.is_empty() {
+        let count = file.seek_read(room, at)?;
+        if count == 0 {
+            return Err(ErrorKind::UnexpectedEof.into());
+        }
+        at += count as u64;
+        room = &mut room[count..];
+    }
+    Ok(())
 }
 
 /// The memory of the computer in bytes.

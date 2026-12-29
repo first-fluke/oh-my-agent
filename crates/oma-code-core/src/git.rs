@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Seek};
 use std::ops::Index;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -13,7 +13,8 @@ use memchr::memmem;
 
 use crate::attributes::ATTRIBUTES;
 use crate::root::real;
-use crate::system::{Mapped, State, map};
+use crate::system::{Mapped, State, map, read_at, reopen};
+use crate::threads::parallel_while_with;
 
 /// A worktree of a repository.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,8 +211,6 @@ impl Repository {
             Err(_) => return None,
         };
         let about = index.metadata().ok()?;
-        let mut bytes = Vec::with_capacity(usize::try_from(about.len()).ok()? + 1);
-        index.read_to_end(&mut bytes).ok()?;
         let config = std::fs::read_to_string(self.common.join("config")).unwrap_or_default();
         let hash = if config.contains("sha256") { 32 } else { 20 };
         let written = about.modified().ok();
@@ -221,8 +220,31 @@ impl Repository {
         let texts = inside
             .filter(|_| hash == 20)
             .map(|inside| (inside, written));
+        let size = usize::try_from(about.len()).ok()?;
+        // Git can put another index in the place of this one at any time.
+        let open = || {
+            let index = reopen(&index).ok()?;
+            Some(move |at: usize, room: &mut [u8]| read_at(&index, at as u64, room).ok())
+        };
+        let in_parts = (size >= 32 * PART).then(|| read_in_parts(open, size, PART, hash, texts));
+        let mut tracked = match in_parts.flatten() {
+            Some(tracked) => tracked,
+            None => {
+                let mut bytes = Vec::with_capacity(size + 1);
+                index.rewind().ok()?;
+                index.read_to_end(&mut bytes).ok()?;
+                self.read_whole(&bytes, hash, texts)?
+            }
+        };
+        tracked.submodules.sort_unstable();
+        tracked.submodules.dedup();
+        Some(tracked)
+    }
+
+    /// All that an index says, and the shared part when it is split.
+    fn read_whole(&self, bytes: &[u8], hash: usize, texts: Texts) -> Option<Tracked> {
         let mut tracked = Tracked::default();
-        let (shared, mut is_sorted) = read_index(&bytes, hash, texts, &mut tracked)?;
+        let (shared, mut is_sorted) = read_index(bytes, hash, texts, &mut tracked)?;
         if let Some(shared) = shared {
             let bytes = std::fs::read(self.own.join(format!("sharedindex.{shared}"))).ok()?;
             is_sorted &= read_index(&bytes, hash, None, &mut tracked)?.1;
@@ -233,28 +255,215 @@ impl Repository {
             let all: BTreeSet<_> = tracked.files.iter().collect();
             tracked.files = Arc::new(all.into_iter().collect());
         }
-        tracked.submodules.sort_unstable();
-        tracked.submodules.dedup();
         Some(tracked)
     }
 }
 
+/// How the paths begin for which somebody wants the texts, and when the index was written.
+type Texts<'t> = Option<(&'t str, [u32; 2])>;
+
+/// Where the first entry of an index begins.
+const FIRST: usize = 12;
+
+/// Several threads read a large index in parts of so many bytes. A thread takes 16 of them at a time.
+const PART: usize = 32 * 1024;
+
+/// The last entry of a part can end so far behind it.
+const BEHIND: usize = 4 * 1024;
+
+/// What an index says about its entries.
+#[derive(Clone, Copy)]
+struct Form<'t> {
+    version: u32,
+    count: usize,
+    /// How long the name of an object is.
+    hash: usize,
+    texts: Texts<'t>,
+}
+
+/// Entries that somebody has read, one after another.
+struct Entries {
+    count: usize,
+    /// Where the next one begins.
+    end: usize,
+    /// Do all files that are there by now have the order of their paths?
+    is_sorted: bool,
+}
+
+impl Tracked {
+    /// Adds what stands behind this in the same index.
+    fn append(&mut self, next: Self) {
+        let before = self.files.len() as u32;
+        Arc::make_mut(&mut self.files).append(&next.files);
+        let blobs = next.blobs.into_iter();
+        self.blobs
+            .extend(blobs.map(|(number, blob)| (before + number, blob)));
+        self.attributes.extend(next.attributes);
+        self.submodules.extend(next.submodules);
+    }
+}
+
+impl<'t> Form<'t> {
+    fn of(index: &[u8], hash: usize, texts: Texts<'t>) -> Option<Self> {
+        let version = long(index, 4)?;
+        let is_known = index.starts_with(b"DIRC") && (2..=4).contains(&version);
+        is_known.then_some(Self {
+            version,
+            count: long(index, 8)? as usize,
+            hash,
+            texts,
+        })
+    }
+
+    /// Lists that grow leave their smaller ones behind.
+    fn make_room(&self, size: usize, tracked: &mut Tracked) {
+        // No entry takes less than this, whatever stands there.
+        let most = self.count.min(size / 48);
+        let files = Arc::make_mut(&mut tracked.files);
+        files.ends.reserve(most);
+        files.text.reserve(size.saturating_sub(62 * most));
+        if self.texts.is_some_and(|(inside, _)| inside.is_empty()) {
+            tracked.blobs.reserve(most);
+        }
+    }
+}
+
 /// Reads an index of version 2, 3 or 4 as `gitformat-index` describes it. Adds the files, and their texts when `texts` says
-/// how the paths begin for which somebody wants them, and when the index was written. Gives the name of the shared part when
-/// the index is split, and whether all files that are there by now have the order of their paths.
+/// for which. Gives the name of the shared part when the index is split, and whether all files that are there by now have
+/// the order of their paths.
 fn read_index(
     bytes: &[u8],
     hash: usize,
-    texts: Option<(&str, [u32; 2])>,
+    texts: Texts,
     tracked: &mut Tracked,
 ) -> Option<(Option<String>, bool)> {
-    let long = |at: usize| Some(u32::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
-    let short = |at: usize| Some(u16::from_be_bytes(*bytes.get(at..)?.first_chunk()?));
-    let version = long(4)?;
-    if !bytes.starts_with(b"DIRC") || !(2..=4).contains(&version) {
-        return None;
+    let form = Form::of(bytes, hash, texts)?;
+    form.make_room(bytes.len(), tracked);
+    let goes_on = |_, count| count < form.count;
+    let entries = read_entries(bytes, form, FIRST, goes_on, tracked)?;
+    let read = |at: usize, room: &mut [u8]| {
+        room.copy_from_slice(bytes.get(at..)?.get(..room.len())?);
+        Some(())
+    };
+    let shared = shared_part(bytes.len(), hash, entries.end, read)?;
+    Some((shared, entries.is_sorted))
+}
+
+/// The same for a large index with several threads. Where a part begins nobody has read what stands before it, so the place of
+/// its first entry is a guess. It is right when the part before ends there, and all together have as many entries as the
+/// index says.
+///
+/// Nothing when that is not so, or when a part needs another one: in version 4 an entry only has what is different from the one
+/// before, a split index has a shared part, and in a conflict a file stands there up to three times.
+fn read_in_parts<R: Fn(usize, &mut [u8]) -> Option<()>>(
+    open: impl Fn() -> Option<R> + Send + Sync,
+    size: usize,
+    part: usize,
+    hash: usize,
+    texts: Texts,
+) -> Option<Tracked> {
+    let read = open()?;
+    let mut head = [0; FIRST];
+    read(0, &mut head)?;
+    let form = Form::of(&head, hash, texts).filter(|form| form.version < 4)?;
+    let look = |(own, room): &mut (Option<R>, Vec<u8>), from: &usize| {
+        let read = match own {
+            Some(read) => read,
+            None => own.insert(open()?),
+        };
+        room.resize((part + BEHIND).min(size - from), 0);
+        read(*from, room)?;
+        let is_here = |at: usize| at < part && can_begin(room, at, hash);
+        let begin = (0..part).step_by(8).find(|at| is_here(*at))?;
+        let mut tracked = Tracked::default();
+        let entries = read_entries(room, form, begin, |at, _| is_here(at), &mut tracked)?;
+        Some((from + begin, entries, tracked))
+    };
+    let mut tracked = Tracked::default();
+    form.make_room(size, &mut tracked);
+    let (mut count, mut end, mut fits) = (0, FIRST, true);
+    let begins: Vec<_> = (FIRST..size).step_by(part).collect();
+    // Each part goes as soon as it has its place, because all together take as much memory as the result.
+    parallel_while_with(&begins, look, |from, found| {
+        // Other things follow behind the last entry.
+        let found = found.filter(|_| fits && count < form.count);
+        let Some((begin, entries, next)) = found else {
+            return;
+        };
+        let last = tracked.files.iter().next_back();
+        let is_after = next.files.get(0).is_none_or(|first| last < Some(first));
+        fits = begin == end && entries.is_sorted && is_after;
+        if fits {
+            count += entries.count;
+            end = from + entries.end;
+            tracked.append(next);
+        }
+    });
+    let is_all = fits && count == form.count && shared_part(size, hash, end, read)?.is_none();
+    is_all.then_some(tracked)
+}
+
+/// Does this look like an entry? It has one of the few kinds, and its path is as long as it says.
+fn can_begin(bytes: &[u8], at: usize, hash: usize) -> bool {
+    let kind = long(bytes, at + 24);
+    let path = at + 40 + hash + 2;
+    let flags = short(bytes, path - 2).unwrap_or_default();
+    let path = path + if flags & 0x4000 == 0 { 0 } else { 2 };
+    let length = usize::from(flags & 0xFFF);
+    let end = bytes.get(path + length);
+    matches!(kind, Some(0o100_644 | 0o100_755 | 0o120_000 | 0o160_000))
+        && length > 0
+        && end.is_some_and(|end| *end == 0 || length == 0xFFF)
+}
+
+/// The name of the shared part when an index is split. Behind the entries follow extensions, each with a name and a length, and
+/// at the end a hash of everything.
+fn shared_part(
+    size: usize,
+    hash: usize,
+    mut at: usize,
+    read: impl Fn(usize, &mut [u8]) -> Option<()>,
+) -> Option<Option<String>> {
+    while at + 8 + hash <= size {
+        let mut head = [0; 8];
+        read(at, &mut head)?;
+        at += 8;
+        if head.starts_with(b"link") {
+            let mut shared = vec![0; hash];
+            read(at, &mut shared)?;
+            let shared = shared.iter().map(|byte| format!("{byte:02x}"));
+            return Some(Some(shared.collect()));
+        }
+        at += long(&head, 4)? as usize;
     }
-    let count = long(8)?;
+    Some(None)
+}
+
+fn long(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(*bytes.get(at..)?.first_chunk()?))
+}
+
+fn short(bytes: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes(*bytes.get(at..)?.first_chunk()?))
+}
+
+/// Reads entries from this place on, as long as `goes_on` says so for the place of the next one and the number of those before.
+/// Adds the files, their texts and the submodules.
+fn read_entries(
+    bytes: &[u8],
+    form: Form,
+    mut at: usize,
+    goes_on: impl Fn(usize, usize) -> bool,
+    tracked: &mut Tracked,
+) -> Option<Entries> {
+    let long = |at| long(bytes, at);
+    let short = |at| short(bytes, at);
+    let Form {
+        version,
+        hash,
+        texts,
+        ..
+    } = form;
     let Tracked {
         files,
         blobs,
@@ -262,17 +471,11 @@ fn read_index(
         submodules,
     } = tracked;
     let files = Arc::make_mut(files);
-    // Lists that grow leave their smaller ones behind. No entry takes less than this, whatever stands there.
-    let most = (count as usize).min(bytes.len() / 48);
-    files.ends.reserve(most);
-    files.text.reserve(bytes.len().saturating_sub(62 * most));
-    if texts.is_some_and(|(inside, _)| inside.is_empty()) {
-        blobs.reserve(most);
-    }
     let mut is_sorted = true;
-    let mut at = 12;
+    let mut count = 0;
     let mut path = Vec::new();
-    for _ in 0..count {
+    while goes_on(at, count) {
+        count += 1;
         let begin = at;
         let kind = long(begin + 24)? >> 12;
         at += 40 + hash + 2;
@@ -339,16 +542,11 @@ fn read_index(
         let folder = folder.and_then(|_| file.strip_suffix(ATTRIBUTES));
         attributes.extend(folder.map(str::to_owned));
     }
-    // Extensions follow, each with a name and a length, and at the end a hash of everything.
-    while at + 8 + hash <= bytes.len() {
-        if bytes[at..].starts_with(b"link") {
-            let shared = bytes.get(at + 8..at + 8 + hash)?.iter();
-            let shared = shared.map(|byte| format!("{byte:02x}")).collect();
-            return Some((Some(shared), is_sorted));
-        }
-        at += 8 + long(at + 4)? as usize;
-    }
-    Some((None, is_sorted))
+    Some(Entries {
+        count,
+        end: at,
+        is_sorted,
+    })
 }
 
 /// A number in the form of Git's packs, and where it ends.
@@ -386,7 +584,7 @@ mod tests {
 
     #[test]
     fn every_form_of_an_index() {
-        for format in ["sha1", "sha256"] {
+        for (format, hash) in [("sha1", 20), ("sha256", 32)] {
             let project = Project::new(&[
                 ("a.ts", "1"),
                 ("b/c.ts", ""),
@@ -415,8 +613,19 @@ mod tests {
                 git(&project, folder, commit);
             }
             let check = |form: &str, count| {
-                let tracked = Repository::at(project.root().path()).unwrap();
-                let tracked = tracked.tracked(None).unwrap();
+                let repository = Repository::at(project.root().path()).unwrap();
+                let tracked = repository.tracked(None).unwrap();
+                let index = File::open(repository.own.join("index")).unwrap();
+                let open = || {
+                    let index = reopen(&index).unwrap();
+                    Some(move |at: usize, room: &mut [u8]| read_at(&index, at as u64, room).ok())
+                };
+                let size = repository.index_size() as usize;
+                let in_parts = read_in_parts(open, size, 64, hash, None);
+                // In the other forms a part needs another one.
+                let is_alone = ["version 2", "version 3"].contains(&form);
+                let same = is_alone.then(|| format!("{tracked:?}"));
+                assert_eq!(in_parts.map(|it| format!("{it:?}")), same, "{form}");
                 let (files, submodules) = known_to_git(&project);
                 assert_eq!(tracked.files.iter().collect::<Vec<_>>(), files, "{form}");
                 assert_eq!(files.len(), count, "{form}");
@@ -450,6 +659,106 @@ mod tests {
             let conflict = git(&project, "", "ls-files --unmerged");
             assert_eq!(conflict.lines().count(), 3);
             check("a conflict", 6);
+        }
+    }
+
+    /// The kind of an entry, more flags or none, and its path.
+    type Entry = (u32, u16, String);
+
+    /// An index with these entries, and what follows behind them.
+    fn index_of(version: u32, entries: &[Entry], behind: &[u8]) -> Vec<u8> {
+        let mut index = b"DIRC".to_vec();
+        index.extend(
+            [version, entries.len() as u32]
+                .map(u32::to_be_bytes)
+                .concat(),
+        );
+        for (number, (kind, more, path)) in (1..).zip(entries) {
+            let begin = index.len();
+            let state = [number, 1, number, 2, 3, number, *kind, 4, 5, number];
+            index.extend(state.map(u32::to_be_bytes).concat());
+            index.extend([number as u8; 20]);
+            let has_more = if *more == 0 { 0 } else { 0x4000 };
+            index.extend((path.len().min(0xFFF) as u16 | has_more).to_be_bytes());
+            index.extend(more.to_be_bytes().iter().filter(|_| *more != 0));
+            index.extend(path.as_bytes());
+            let length = index.len() - begin;
+            index.resize(begin + (length + 1).next_multiple_of(8), 0);
+        }
+        index.extend(behind);
+        index.extend([7; 20]);
+        index
+    }
+
+    /// Paths of many lengths. Among them are links, submodules, files that a sparse checkout leaves out, and rules for files.
+    fn entries() -> Vec<Entry> {
+        let entry = |number: usize| {
+            let kind = [0o100_644, 0o100_755, 0o120_000, 0o160_000];
+            let kind = kind[(number % 13).saturating_sub(9)];
+            let more = [0, 0, 0x4000, 0, 0x2000][number % 5];
+            let name = [ATTRIBUTES, "a.ts"][(number % 17).min(1)];
+            let path = format!("{number:03}/{}{name}", "größe/".repeat(number % 17));
+            (kind, more, path)
+        };
+        (0..500).map(entry).collect()
+    }
+
+    /// What one thread reads when it finds all in one place and in the right order, and what is read in parts of this size.
+    fn both_ways(index: &[u8], part: usize, inside: &str) -> [Option<String>; 2] {
+        let texts = Some((inside, [400, 0]));
+        let mut whole = Tracked::default();
+        let is_whole = read_index(index, 20, texts, &mut whole) == Some((None, true));
+        let open = || {
+            Some(|at: usize, room: &mut [u8]| {
+                room.copy_from_slice(index.get(at..)?.get(..room.len())?);
+                Some(())
+            })
+        };
+        let in_parts = read_in_parts(open, index.len(), part, 20, texts);
+        [is_whole.then_some(whole), in_parts].map(|it| it.map(|it| format!("{it:?}")))
+    }
+
+    /// Parts that are smaller than an entry, some with a few and with many entries, and one with all.
+    const PARTS: [usize; 5] = [8, 104, 1000, 10_000, 1 << 20];
+
+    #[test]
+    fn parts_say_the_same_as_the_whole_index() {
+        let index = index_of(3, &entries(), b"TREE\0\0\0\x03abcEOIE\0\0\0\x01d");
+        for part in PARTS {
+            for inside in ["", "20"] {
+                let [whole, in_parts] = both_ways(&index, part, inside);
+                assert!(whole.is_some() && in_parts == whole, "{part} {inside}");
+            }
+        }
+    }
+
+    #[test]
+    fn parts_that_need_another_one() {
+        let changed = |change: fn(&mut Vec<Entry>)| {
+            let mut entries = entries();
+            change(&mut entries);
+            index_of(3, &entries, b"")
+        };
+        let mut one_more = changed(|_| {});
+        one_more[11] += 1;
+        let shared = [b"link\0\0\0\x14".as_slice(), &[9; 20]].concat();
+        let all = [
+            ("only what is different", index_of(4, &entries(), b"")),
+            ("a shared part", index_of(3, &entries(), &shared)),
+            ("one more than there are", one_more),
+            ("a conflict", changed(|all| all[200] = all[201].clone())),
+            ("another order", changed(|all| all.swap(200, 201))),
+            (
+                "a long path",
+                changed(|all| all[400].2 = "400/".repeat(2000)),
+            ),
+        ];
+        for (name, index) in all {
+            for part in PARTS {
+                let [whole, in_parts] = both_ways(&index, part, "");
+                let is_same = part > 8 && in_parts == whole;
+                assert!(in_parts.is_none() || is_same, "{name} {part}");
+            }
         }
     }
 }
