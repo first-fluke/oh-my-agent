@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.21.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.3...cli-v29.21.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** install on Windows where a folder is a link in Git ([#1943](https://github.com/first-fluke/oh-my-agent/issues/1943)) ([0648806](https://github.com/first-fluke/oh-my-agent/commit/06488064270a837b0d0a205faf893287568e26f4))
+
 ## [29.21.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.2...cli-v29.21.3) (2026-12-29)
 
 
