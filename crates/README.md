@@ -186,8 +186,9 @@ file comes or goes, or when a `package.json` or a config has another text.
 
 The same walk says who declares something for everyone, and how large the project is. When it has at most 400 files with code
 in the repository, all of it is loaded at once, up to about 40 MB of text, because that takes no longer than to choose a part of
-it. Files that only declare something do not count, because the compiler has soon read them. Of all files to which a single one
-leads, 10 count at most: a generated module can pass on thousands of small ones that lead nowhere else.
+it. For a question about two of its files that goes up to 800, and for more of them to 1,200, because each file needs other parts.
+Files that only declare something do not count, because the compiler has soon read them. Of all files to which a single one leads,
+10 count at most: a generated module can pass on thousands of small ones that lead nowhere else.
 
 In a larger project the compiler begins with the files of the question, the declaration files nearest behind their imports,
 and all that declare something for everyone. Its checker gets each other file when it asks for it. Only what a module with more

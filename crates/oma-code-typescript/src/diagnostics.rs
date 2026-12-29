@@ -68,9 +68,16 @@ struct Large {
     /// So many files are in the repository. With fewer it costs less to read the project once than to risk asking the
     /// compiler twice.
     files: usize,
-    /// A project has more files with code than this. With fewer the compiler has loaded all of them as soon as those that `demand.rs`
-    /// needs.
+    /// When the question is about one file, a project with more files with code than this is large. With fewer the compiler has
+    /// loaded all of them as soon as those that `demand.rs` needs.
     code: usize,
+}
+
+impl Large {
+    /// The same when it is about so many files. Each needs other parts of a project, so a few of them need most of a small one.
+    fn code_for(self, asked: usize) -> usize {
+        self.code * asked.min(3)
+    }
 }
 
 const LARGE: Large = Large {

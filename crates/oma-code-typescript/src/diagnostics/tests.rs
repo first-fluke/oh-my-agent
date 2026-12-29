@@ -1246,6 +1246,13 @@ fn a_project_that_grows_from_look_to_look() {
     }
 }
 
+/// So it is loaded at once up to a larger size.
+#[test]
+fn several_files_need_more_of_a_project() {
+    let limits = [1, 2, 3, 40].map(|asked| LARGE.code_for(asked));
+    assert_eq!(limits, [400, 800, 1_200, 1_200]);
+}
+
 /// The checker asks by its path for each module that this one passes on.
 #[test]
 fn a_module_that_passes_on_many_others() {

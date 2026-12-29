@@ -75,7 +75,7 @@ impl Check<'_> {
             self.walk(compiler, project, &asked, |tools| {
                 let roots = trail.numbers(tools.sources, &roots);
                 let is_known = trail.knows(&roots) || trail.reach(tools, &roots, Far::Step)?;
-                trail.is_large = trail.is_larger(&roots, self.large.code);
+                trail.is_large = trail.is_larger(&roots, self.large.code_for(files.len()));
                 Ok(is_known)
             })?;
         }
