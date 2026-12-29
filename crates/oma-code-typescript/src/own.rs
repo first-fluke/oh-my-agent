@@ -45,6 +45,14 @@ pub struct About {
     pub is_broken: bool,
 }
 
+impl About {
+    /// What this text of a `package.json` says. Nothing when nobody can read it.
+    fn of(text: &str) -> Option<Self> {
+        let json = serde_json::from_str(text).ok();
+        json.as_ref().map(read)
+    }
+}
+
 /// What an import path stands for in a package.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
@@ -70,7 +78,8 @@ pub struct Own<'d> {
     disk: &'d Disk<'d>,
     /// For a question about a few files, look for new packages around them. A search for uses needs the whole list.
     near: Vec<ProjectPath>,
-    manifests: OnceCell<Vec<ProjectPath>>,
+    /// See [`packages`](Self::packages).
+    packages: OnceCell<Vec<String>>,
     names: OnceCell<HashMap<String, Vec<String>>>,
     /// The folders of those that have `imports`, for paths like `#inner`.
     importing: OnceCell<Vec<Rc<str>>>,
@@ -165,7 +174,7 @@ impl<'d> Own<'d> {
         Self {
             disk,
             near: Vec::new(),
-            manifests: OnceCell::new(),
+            packages: OnceCell::new(),
             names: OnceCell::new(),
             importing: OnceCell::new(),
             nameless: OnceCell::new(),
@@ -189,8 +198,8 @@ impl<'d> Own<'d> {
         let file = join(folder, "package.json");
         let is_broken = self.disk.is_file(&file);
         let text = is_broken.then(|| self.disk.text(&file).ok()).flatten();
-        let json = text.and_then(|text| serde_json::from_str(text.as_str()).ok());
-        let about = Rc::new(json.as_ref().map(read).unwrap_or(About {
+        let about = text.and_then(|text| About::of(text.as_str()));
+        let about = Rc::new(about.unwrap_or(About {
             is_broken,
             ..About::default()
         }));
@@ -235,29 +244,31 @@ impl<'d> Own<'d> {
         self
     }
 
-    /// Every folder of the repository with a `package.json`.
-    fn packages(&self) -> impl Iterator<Item = ProjectPath> {
-        let files = if self.near.is_empty() {
-            self.disk.files()
-        } else {
-            self.manifests
-                .get_or_init(|| self.disk.manifests(&self.near))
-        };
-        let files = files.iter();
-        let packages = files.filter(|path| path.name() == "package.json");
-        packages.map(ProjectPath::folder)
+    /// Every folder of the repository with a `package.json`, in the order of their paths. From then on it is known what all
+    /// of these files say. There can be more than a thousand, and [`about`](Self::about) reads one after the other.
+    fn packages(&self) -> &[String] {
+        self.packages.get_or_init(|| {
+            let files = self.disk.manifests(&self.near);
+            let homes = files.iter().map(|file| self.disk.full(&file.folder()));
+            let homes: Vec<_> = homes.collect();
+            let abouts = self.disk.look_into(&files, About::of).into_iter();
+            let abouts = homes.iter().zip(abouts.map(Option::flatten));
+            let abouts = abouts.filter_map(|(home, about)| Some((home.clone(), Rc::new(about?))));
+            // Those that somebody has asked for before say the same.
+            self.abouts.borrow_mut().extend(abouts);
+            homes
+        })
     }
 
     /// The folders of all packages by name, those nearer to the root first.
     fn names(&self) -> &HashMap<String, Vec<String>> {
         self.names.get_or_init(|| {
             let mut names: HashMap<String, Vec<String>> = HashMap::default();
-            let mut packages: Vec<_> = self.packages().collect();
-            packages.sort_by_cached_key(|at| (at.as_str().matches('/').count(), at.clone()));
+            let mut packages: Vec<_> = self.packages().iter().collect();
+            packages.sort_by_cached_key(|at| (at.matches('/').count(), *at));
             for at in packages {
-                let at = self.disk.full(&at);
-                if let Some(name) = &self.about(&at).name {
-                    names.entry(name.clone()).or_default().push(at);
+                if let Some(name) = &self.about(at).name {
+                    names.entry(name.clone()).or_default().push(at.clone());
                 }
             }
             names
@@ -359,10 +370,10 @@ impl<'d> Own<'d> {
 
     /// The folders of the packages whose `package.json` is like this.
     fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Rc<str>> {
-        let homes = self.packages().map(|home| self.disk.full(&home));
+        let homes = self.packages().iter();
         homes
             .filter(|home| is(&self.about(home)))
-            .map(Rc::from)
+            .map(|home| Rc::from(home.as_str()))
             .collect()
     }
 
@@ -421,8 +432,8 @@ impl<'d> Own<'d> {
         let has_supplier = |at: &str| self.about(at).has_supplier;
         // Most repositories have no such tool.
         let is_anywhere = self.has_suppliers.get_or_init(|| {
-            let mut homes = self.packages().map(|home| self.disk.full(&home));
-            homes.any(|home| has_supplier(&home))
+            let mut homes = self.packages().iter();
+            homes.any(|home| has_supplier(home))
         });
         let folder = self.disk.full(&file.folder());
         *is_anywhere && self.above(&folder).any(has_supplier)

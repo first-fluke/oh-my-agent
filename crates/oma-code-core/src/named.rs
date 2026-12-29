@@ -13,7 +13,7 @@ use std::sync::Arc;
 use crate::files::ShortWalk;
 use crate::git::{self, Paths, Repository};
 use crate::place::is_called;
-use crate::{Context, Found, ProjectPath, Refusal};
+use crate::{Context, Found, ProjectPath, Refusal, parallel};
 
 /// What Git tracks in a project, see [`Context::index`].
 #[derive(Debug, Default)]
@@ -247,7 +247,9 @@ fn look(
         let walked: HashSet<_> = files.iter().cloned().collect();
         let tracked = tracked.iter().copied();
         let tracked = tracked.chain(inner.paths().filter(|path| is_it(path)));
-        let tracked = tracked.map(ProjectPath::of_disk).filter(|path| {
+        let tracked: Vec<_> = tracked.map(ProjectPath::of_disk).collect();
+        // To ask for one takes about as long as to open it, and there can be thousands.
+        let is_there = parallel(&tracked, |_, path| {
             // It can be deleted. And where the system does not care about upper and lower case, the disk can have another
             // spelling than Git: then the walk has come by a new folder, and has found the file under that one.
             let project = context.root();
@@ -260,7 +262,8 @@ fn look(
                 && project.absolute(path).is_file()
                 && !(spelled.contains(&lower(path)) && is_other())
         });
-        files.extend(tracked);
+        let tracked = tracked.into_iter().zip(is_there);
+        files.extend(tracked.filter_map(|(path, is_there)| is_there.then_some(path)));
         files.sort_unstable();
         files.dedup();
         files
