@@ -4,7 +4,7 @@
 //! all folders of it, and a question can touch every project of a repository. So the patterns are matched
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{OnceCell, Ref, RefCell};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::hash::{Hash, Hasher};
@@ -153,6 +153,8 @@ pub struct Config {
     files: HashMap<String, usize>,
     include: Vec<Pattern>,
     exclude: Vec<Pattern>,
+    /// What these say about the folder for which somebody has asked last.
+    here: RefCell<Here>,
     choice: usize,
     /// Does it say itself which files belong to it, and not one that it extends?
     names_files: bool,
@@ -292,6 +294,30 @@ impl Config {
     /// Does nobody know which files belong to it?
     pub fn is_vague(&self) -> bool {
         self.is_vague
+    }
+
+    /// What its patterns say about the files in a folder. Whoever asks goes through one folder after the other.
+    fn here(&self, folder: &str, exact: bool) -> Ref<'_, Here> {
+        if self.here.borrow().folder != folder {
+            let mut here = self.here.borrow_mut();
+            let here = &mut *here;
+            folder.clone_into(&mut here.folder);
+            for (patterns, found) in [
+                (&self.include, &mut here.include),
+                (&self.exclude, &mut here.exclude),
+            ] {
+                found.clear();
+                for (number, pattern) in patterns.iter().enumerate() {
+                    pattern.follow(folder, exact, |rest| {
+                        // Several ways through the folders often end with the same.
+                        if found.last() != Some(&(number, rest)) {
+                            found.push((number, rest));
+                        }
+                    });
+                }
+            }
+        }
+        self.here.borrow()
     }
 
     /// The packages of which it says that their types hold for everyone in the project.
@@ -512,7 +538,7 @@ type Nearest = (Option<Rc<str>>, bool);
 
 /// The configs that an editor asks about the files in one folder, one after the other until one lists the file: those
 /// above it, the nearest first, each with the ones to which it refers. Hardly any file needs all of them, so this can go on
-/// where the last one has stopped.
+/// where the last one has stopped. A folder without a config has the same ones as the folder above it.
 struct Asked {
     known: Vec<(Rc<str>, Rc<Config>)>,
     /// What the last ones of them refer to.
@@ -555,7 +581,7 @@ pub struct Configs<'d> {
     /// See [`Config::choice`].
     choices: RefCell<HashMap<Choice, usize>>,
     /// By the folder, see [`Asked`].
-    asked: RefCell<HashMap<String, Asked>>,
+    asked: RefCell<HashMap<String, Rc<RefCell<Asked>>>>,
     owners: RefCell<HashMap<ProjectPath, Option<Rc<str>>>>,
     /// Those of these files that no project has.
     strays: RefCell<HashSet<ProjectPath>>,
@@ -831,30 +857,35 @@ impl<'d> Configs<'d> {
 
     /// The configs that an editor can ask about a file, see [`Asked`].
     fn asked_about(&self, full: &str) -> impl Iterator<Item = (Rc<str>, Rc<Config>)> {
-        let folder = folder(full).unwrap_or_default().to_owned();
+        let asked = self.asked_in(folder(full).unwrap_or_default());
         (0..).map_while(move |number| {
-            loop {
-                let all = self.asked.borrow();
-                let known = all.get(&folder).map(|asked| &asked.known);
-                if let Some(known) = known.and_then(|known| known.get(number)) {
-                    return Some(known.clone());
-                }
-                drop(all);
-                if !self.ask_on(&folder) {
-                    return None;
-                }
-            }
+            let is_known = asked.borrow().known.len() > number;
+            let is_there = is_known || self.ask_on(&mut asked.borrow_mut());
+            is_there.then(|| asked.borrow().known[number].clone())
         })
     }
 
-    /// Adds the next config that an editor asks about the files in a folder. Is there one?
-    fn ask_on(&self, at: &str) -> bool {
-        let mut all = self.asked.borrow_mut();
-        let asked = all.entry(at.to_owned()).or_insert_with(|| Asked {
-            known: Vec::new(),
-            referred: VecDeque::new(),
-            above: Some(at.to_owned()),
+    /// The same for the files in a folder.
+    fn asked_in(&self, at: &str) -> Rc<RefCell<Asked>> {
+        if let Some(known) = self.asked.borrow().get(at) {
+            return known.clone();
+        }
+        let above = folder(at).filter(|_| self.config_in(at).is_none());
+        let asked = above.map(|above| self.asked_in(above));
+        let asked = asked.unwrap_or_else(|| {
+            Rc::new(RefCell::new(Asked {
+                known: Vec::new(),
+                referred: VecDeque::new(),
+                above: Some(at.to_owned()),
+            }))
         });
+        let mut all = self.asked.borrow_mut();
+        all.insert(at.to_owned(), asked.clone());
+        asked
+    }
+
+    /// Adds the next config that an editor asks. Is there one?
+    fn ask_on(&self, asked: &mut Asked) -> bool {
         loop {
             while let Some(path) = asked.referred.pop_front() {
                 let is_known = asked.known.iter().any(|(known, _)| **known == *path);
@@ -1008,7 +1039,7 @@ impl<'d> Configs<'d> {
         let (name, ending) = file.split_at(disk::bare(file).len());
         let better = BETTER.iter().find(|(this, _)| *this == ending);
         let better = better.map_or(&[][..], |(_, better)| better).iter();
-        let files = better.map(move |ending| format!("{name}{ending}"));
+        let files = better.map(move |ending| [name, ending].concat());
         files.filter(|other| self.disk.is_file(other))
     }
 
@@ -1017,21 +1048,36 @@ impl<'d> Configs<'d> {
         let ending = &file[disk::bare(file).len()..];
         let readable = ending.contains("ts") || (config.scripts && !ending.is_empty());
         let data = file.ends_with(".json");
-        let fits = |one: &Pattern| one.fits(file, self.exact);
         // Only a pattern that says so means a file with data.
-        let includes = |one: &Pattern| (readable || data && one.names_data()) && fits(one);
-        let found = config.include.iter().position(includes)?;
-        (!config.exclude.iter().any(fits)).then_some(found)
+        self.fitting(config, file, |one| readable || data && one.names_data())
+    }
+
+    /// The number of the first pattern of `include` that fits a file, when none of `exclude` does. `can_be`: is it one of those
+    /// that count?
+    fn fitting(
+        &self,
+        config: &Config,
+        file: &str,
+        can_be: impl Fn(&Pattern) -> bool,
+    ) -> Option<usize> {
+        let here = config.here(folder(file)?, self.exact);
+        let name = disk::name(file);
+        let fits = |pattern: &Pattern, rest| pattern.takes(rest, name, self.exact);
+        let mut included = here.include.iter();
+        let (number, _) = included.find(|(number, rest)| {
+            let pattern = &config.include[*number];
+            can_be(pattern) && fits(pattern, *rest)
+        })?;
+        let mut excluded = here.exclude.iter();
+        let is_excluded = excluded.any(|(number, rest)| fits(&config.exclude[*number], *rest));
+        (!is_excluded).then_some(*number)
     }
 
     /// Does an editor take a file for one of the project with this config? `is_page`: it is one like `cart.vue`. The compiler
     /// leaves it out, but when a pattern finds it, the tools that read it take the options of this project for it.
     fn takes(&self, config: &Config, file: &str, is_page: bool) -> bool {
-        if self.place_in(config, file).is_some() {
-            return true;
-        }
-        let fits = |one: &Pattern| one.fits(file, self.exact);
-        is_page && config.include.iter().any(fits) && !config.exclude.iter().any(fits)
+        self.place_in(config, file).is_some()
+            || is_page && self.fitting(config, file, |_| true).is_some()
     }
 
     /// Is this one of the files that a project names itself? Whatever else the compiler looks at, one of these
@@ -1161,6 +1207,7 @@ impl<'d> Configs<'d> {
             files,
             include: patterns(&choice.include, true),
             exclude: patterns(&choice.exclude, false),
+            here: RefCell::default(),
             scripts: choice.scripts,
             choice: self.number_of(choice),
             names_files: written.names_files,
@@ -1444,6 +1491,26 @@ fn meaning(options: &Map<String, Value>, paths: usize) -> String {
     Value::Object(words.chain(values).chain(more).collect()).to_string()
 }
 
+/// What a pattern asks of the name of a file when it has been followed through all folders of the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Rest {
+    /// Nothing: all that lies in this folder is excluded.
+    Nothing,
+    /// It has to fit this part.
+    Part(usize),
+    /// It has to be the name at the end of a pattern without a star.
+    Name,
+}
+
+/// What the patterns of a config ask of the names of the files in one folder, each with its number. Most patterns mean other
+/// folders, and one that goes through any number of folders can go on in several ways.
+#[derive(Debug, Default)]
+struct Here {
+    folder: String,
+    include: Vec<(usize, Rest)>,
+    exclude: Vec<(usize, Rest)>,
+}
+
 /// A pattern of `include` or `exclude`, one part for each folder.
 #[derive(Debug)]
 struct Pattern {
@@ -1483,55 +1550,113 @@ impl Pattern {
         last.ends_with(".json")
     }
 
-    fn fits(&self, full: &str, exact: bool) -> bool {
-        let path = full.trim_start_matches('/');
+    /// Says what the pattern asks of the name of a file in this folder. That can be several things, and one of them is enough.
+    /// When it fits no file there, it says nothing.
+    fn follow(&self, folder: &str, exact: bool, mut say: impl FnMut(Rest)) {
+        let folder = folder.trim_matches('/');
+        let is_same = |one: &str, other: &str| same_path(one, other, exact);
         if self.base.is_empty() {
-            return self.fits_from(&self.parts, path, exact);
-        }
-        let Some((base, inside)) = path.split_at_checked(self.base.len()) else {
-            return false;
-        };
-        let is_base = base == self.base || !exact && base.eq_ignore_ascii_case(&self.base);
-        is_base
-            && match inside.strip_prefix('/') {
-                Some(inside) => self.fits_from(&self.parts, inside, exact),
-                None => inside.is_empty() && self.fits_from(&self.parts, "", exact),
+            self.follow_from(0, folder, exact, &mut say);
+        } else if let Some((base, inside)) = folder.split_at_checked(self.base.len())
+            && is_same(base, &self.base)
+            && (inside.is_empty() || inside.starts_with('/'))
+        {
+            self.follow_from(0, inside.trim_start_matches('/'), exact, &mut say);
+        } else {
+            let (home, _) = self.base.rsplit_once('/').unwrap_or_default();
+            if is_same(folder, home) && self.can_end(0) {
+                say(Rest::Name);
             }
+        }
     }
 
-    fn fits_from(&self, parts: &[String], path: &str, exact: bool) -> bool {
-        if path.is_empty() {
-            return parts.iter().all(|part| part == "**");
-        }
-        let Some((part, further)) = parts.split_first() else {
+    /// The same from one of its parts on. `folders`: those that are left, or nothing when only the name of the file is.
+    fn follow_from(&self, at: usize, folders: &str, exact: bool, say: &mut impl FnMut(Rest)) {
+        let Some(part) = self.parts.get(at) else {
             // What lies in an excluded folder is excluded, too.
-            return !self.includes;
+            if !self.includes {
+                say(Rest::Nothing);
+            }
+            return;
         };
-        let (name, inside) = path.split_once('/').unwrap_or((path, ""));
-        if self.includes && further.is_empty() && !inside.is_empty() {
+        let is_any = part == "**";
+        if folders.is_empty() {
+            match self.can_end(at + 1) {
+                true if is_any => say(Rest::Nothing),
+                true => say(Rest::Part(at)),
+                false if is_any => self.follow_from(at + 1, folders, exact, say),
+                false => {}
+            }
+            return;
+        }
+        if self.includes && at + 1 == self.parts.len() {
+            return;
+        }
+        let (name, inside) = folders.split_once('/').unwrap_or((folders, ""));
+        if is_any {
+            self.follow_from(at + 1, folders, exact, say);
+            if !self.includes || !name.starts_with('.') && !is_package_folder(name) {
+                self.follow_from(at, inside, exact, say);
+            }
+        } else if self.takes(Rest::Part(at), name, exact) {
+            self.follow_from(at + 1, inside, exact, say);
+        }
+    }
+
+    /// Can a path end in front of this part?
+    fn can_end(&self, at: usize) -> bool {
+        self.parts[at..].iter().all(|part| part == "**")
+    }
+
+    /// Is a name as the pattern asks for it?
+    fn takes(&self, rest: Rest, name: &str, exact: bool) -> bool {
+        let part = match rest {
+            Rest::Nothing => return true,
+            Rest::Name => return same_path(disk::name(&self.base), name, exact),
+            Rest::Part(at) => &self.parts[at],
+        };
+        if !fits_name(part, name, exact) {
             return false;
         }
-        let hidden = self.includes && name.starts_with('.');
-        let package = self.includes && is_package_folder(name);
-        if part == "**" {
-            return self.fits_from(further, path, exact)
-                || !hidden && !package && self.fits_from(parts, inside, exact);
-        }
-        if part.contains(['*', '?']) {
-            let hidden = hidden && part.starts_with(['*', '?']);
-            let minified = name.ends_with(".min.js") && !part.contains(".min.");
-            if hidden || package || self.includes && minified {
-                return false;
-            }
-        }
-        fits_name(part, name, exact) && self.fits_from(further, inside, exact)
+        // For these a pattern has to say more than a star.
+        let is_left_out = || {
+            name.starts_with('.') && part.starts_with(['*', '?'])
+                || name.ends_with(".min.js") && !part.contains(".min.")
+                || is_package_folder(name)
+        };
+        !(self.includes && part.contains(['*', '?']) && is_left_out())
+    }
+
+    #[cfg(test)]
+    fn fits(&self, full: &str, exact: bool) -> bool {
+        let mut fits = false;
+        self.follow(folder(full).unwrap_or_default(), exact, |rest| {
+            fits |= self.takes(rest, disk::name(full), exact);
+        });
+        fits
     }
 }
 
+/// Is it the same path? The front of a pattern has only letters of ASCII.
+fn same_path(one: &str, other: &str, exact: bool) -> bool {
+    one == other || !exact && one.eq_ignore_ascii_case(other)
+}
+
 /// The order of what [`Configs::found`] says for all configs with the same [`choice`](Config::choice).
-pub fn by_place<T>(one: &(usize, &ProjectPath, T), other: &(usize, &ProjectPath, T)) -> Ordering {
+fn by_place<T>(one: &(usize, &ProjectPath, T), other: &(usize, &ProjectPath, T)) -> Ordering {
     let in_folders = || as_found(one.1.as_str(), other.1.as_str());
     one.0.cmp(&other.0).then_with(in_folders)
+}
+
+/// In which order does the compiler go through two folders with a pattern? One comes before all folders in it.
+pub fn folders_as_found(one: &str, other: &str) -> Ordering {
+    // A slash ends a name, and so it comes before all other signs.
+    fn signs(folder: &str) -> impl Iterator<Item = u8> {
+        folder
+            .bytes()
+            .map(|sign| if sign == b'/' { 0 } else { sign })
+    }
+    signs(one).cmp(signs(other))
 }
 
 /// In which order does the compiler find two files with a pattern? First come all files in a folder, and then
@@ -1562,6 +1687,22 @@ fn is_package_folder(name: &str) -> bool {
 pub(super) fn fits_name(pattern: &str, name: &str, exact: bool) -> bool {
     if pattern == name || pattern == "*" {
         return true;
+    }
+    if let Some((begin, end)) = pattern.split_once('*')
+        && !begin.contains('?')
+        && !end.contains(['*', '?'])
+        && (exact || pattern.is_ascii() && name.is_ascii())
+    {
+        // Nearly every pattern has one star and nothing else.
+        let is_same = |one: &[u8], other: &str| match exact {
+            true => one == other.as_bytes(),
+            false => one.eq_ignore_ascii_case(other.as_bytes()),
+        };
+        let rest = name.as_bytes().split_at_checked(begin.len());
+        return rest.is_some_and(|(first, rest)| {
+            let last = rest.len().checked_sub(end.len());
+            is_same(first, begin) && last.is_some_and(|last| is_same(&rest[last..], end))
+        });
     }
     let same = |a: char, b: char| a == b || !exact && a.to_lowercase().eq(b.to_lowercase());
     let (mut pattern, mut name) = (pattern.chars(), name.chars());
@@ -2301,6 +2442,95 @@ mod tests {
             let expected = parts(&one).cmp(&parts(&other));
             let [one, other] = [one, other].map(|path| path.join("/"));
             assert_eq!(as_found(&one, &other), expected, "{one} {other}");
+            // Files in two folders have the same order as these.
+            let [one, other] = [&one, &other].map(|path| folder(path).unwrap_or_default());
+            if one != other {
+                assert_eq!(folders_as_found(one, other), expected, "{one} {other}");
+            }
+        }
+    }
+
+    /// Most patterns ask nothing in most folders, and the others only ask for names.
+    #[test]
+    fn what_a_pattern_asks_in_a_folder() {
+        use Rest::{Name, Nothing, Part};
+        let cases = [
+            // The stars do not lead into `.next` and `node_modules`.
+            (true, "/web/**/*.ts", "/web /web/src/deep", vec![Part(1)]),
+            (
+                true,
+                "/web/**/*.ts",
+                "/website /web/src/.next /web/node_modules/a",
+                vec![],
+            ),
+            (
+                true,
+                "/web/.next/**/*.ts",
+                "/web/.next /web/.next/types",
+                vec![Part(1)],
+            ),
+            (true, "/web/next-env.d.ts", "/web", vec![Name]),
+            (true, "/web/next-env.d.ts", "/web/src /", vec![]),
+            // A folder stands for everything in it.
+            (true, "/web/src", "/web/src /web/src/deep", vec![Part(1)]),
+            (true, "/web/*/deep/*", "/web/src/deep", vec![Part(2)]),
+            (true, "/web/*/deep/*", "/web/src /web/src/deep/er", vec![]),
+            // It is enough to know once what two ways lead to.
+            (true, "/web/**/a/**/b.ts", "/web/a /web/a/a", vec![Part(3)]),
+            (true, "/web/**/a/**/a/*.ts", "/web/a/a/a", vec![Part(4)]),
+            (false, "/web/out", "/web /web/src", vec![]),
+            (false, "/web/out", "/web/out", vec![Part(1)]),
+            (
+                false,
+                "/web/**/*.test.ts",
+                "/web /web/node_modules/a",
+                vec![Part(1)],
+            ),
+            // All that lies in what is excluded is excluded, too.
+            (false, "/web/out", "/web/out/deep", vec![Nothing, Part(1)]),
+            (
+                false,
+                "/web/*/test/**",
+                "/web/src/test /web/src/test/deep",
+                vec![Nothing],
+            ),
+            (false, "/web/*.d", "/web/a.d/deep", vec![Nothing]),
+            (false, "/web/*.d", "/web", vec![Part(0)]),
+        ];
+        for (includes, pattern, folders, expected) in cases {
+            let mut config = Config::default();
+            let patterns = match includes {
+                true => &mut config.include,
+                false => &mut config.exclude,
+            };
+            patterns.extend(Pattern::new(pattern, includes));
+            for folder in folders.split(' ') {
+                let here = config.here(folder, true);
+                let found = [&here.include, &here.exclude].into_iter().flatten();
+                let found: Vec<_> = found.map(|(_, rest)| *rest).collect();
+                assert_eq!(found, expected, "{pattern} {folder}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_name_and_a_star() {
+        for (pattern, name, exactly, anyhow) in [
+            ("*.ts", "a.ts", true, true),
+            ("*.ts", "a.tsx", false, false),
+            ("*.TS", "a.ts", false, true),
+            // The same letter cannot stand in front of the star and behind it.
+            ("a*a", "a", false, false),
+            ("a*a", "aa", true, true),
+            ("a*b*.ts", "a-b-c.ts", true, true),
+            ("a?*.ts", "ab.ts", true, true),
+            ("*.ts", "É.ts", true, true),
+            ("É*", "é.ts", false, true),
+            // The sign for Kelvin is another letter, and in lower case it is a k.
+            ("k*", "\u{212a}.ts", false, true),
+        ] {
+            assert_eq!(fits_name(pattern, name, true), exactly, "{pattern} {name}");
+            assert_eq!(fits_name(pattern, name, false), anyhow, "{pattern} {name}");
         }
     }
 
