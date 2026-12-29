@@ -805,35 +805,37 @@ Serena would have 596, and 582 after a fresh installation, and Gortex 19.
 
 ### Large public repositories on Windows
 
-On 28 December 2026 we compared matched local release-profile builds of the
-[`0.3.3` source](https://github.com/first-fluke/oh-my-agent/commit/55765d4d36838b82c575312942d931067fc9fab1) and commit
-[`965d67a84`](https://github.com/first-fluke/oh-my-agent/commit/965d67a84fa273d131651a0c27b33e76b3e40ce8) on three large
-public repositories (PostHog / TypeScript, Home Assistant Core / Python, and Flutter / Dart). These numbers apply to
-matched local builds at those commits — not an npm package, a published binary release, or a moving `main` branch.
+On 29 December 2026 we compared matched local release-profile builds of the
+[`0.3.3` source](https://github.com/first-fluke/oh-my-agent/commit/55765d4d36838b82c575312942d931067fc9fab1) and the
+[`0.3.5` source](https://github.com/first-fluke/oh-my-agent/commit/0dc9dcba0ecf8ca7bff8011fa1b2f1b22ad848f4)
+(`0dc9dcba0`) on three large public repositories (PostHog / TypeScript, Home Assistant Core / Python, and Flutter /
+Dart). These numbers apply to matched local builds at those commits — not an npm package, a published binary release, or
+a moving `main` branch.
 
-| Repository / language | Question | Wall s (`0.3.3 → 965d67a84`) | Median wall ratio | Peak commit MB (`0.3.3 → 965d67a84`) | Complete matches |
+| Repository / language | Question | Wall s (`0.3.3 → 0.3.5`) | Median wall ratio | Peak commit MB (`0.3.3 → 0.3.5`) | Complete matches |
 |---|---|---:|---:|---:|---:|
-| PostHog / TypeScript | Definition | 0.142 → 0.060 | 0.456 | 77 → 69 | 3/3 |
+| PostHog / TypeScript | Definition | 0.134 → 0.036 | 0.302 | 82 → 66 | 3/3 |
 | PostHog / TypeScript | Diagnostics | — | — | — | 0/3 |
-| PostHog / TypeScript | References | 0.015 → 0.016 | 0.946 | 45 → 45 | 3/3 |
-| Home Assistant Core / Python | Definition | 0.070 → 0.043 | 0.625 | 33 → 24 | 2/3 |
-| Home Assistant Core / Python | Diagnostics | 0.109 → 0.080 | 0.727 | 48 → 38 | 3/3 |
-| Home Assistant Core / Python | References | 0.228 → 0.105 | 0.461 | 36 → 36 | 2/3 |
-| Flutter / Dart | Definition | 0.055 → 0.029 | 0.550 | 27 → 23 | 3/3 |
+| PostHog / TypeScript | References | 0.014 → 0.014 | 0.999 | 45 → 45 | 3/3 |
+| Home Assistant Core / Python | Definition | 0.064 → 0.020 | 0.313 | 32 → 24 | 2/3 |
+| Home Assistant Core / Python | Diagnostics | 0.106 → 0.055 | 0.525 | 48 → 37 | 3/3 |
+| Home Assistant Core / Python | References | 0.224 → 0.070 | 0.311 | 35 → 34 | 2/3 |
+| Flutter / Dart | Definition | 0.051 → 0.022 | 0.432 | 27 → 22 | 3/3 |
 | Flutter / Dart | Diagnostics | — | — | — | 0/3 |
-| Flutter / Dart | References | 0.137 → 0.103 | 0.813 | 32 → 34 | 3/3 |
+| Flutter / Dart | References | 0.118 → 0.076 | 0.647 | 32 → 34 | 3/3 |
 
-- Warmed checkouts, one new process per question, only stable identical complete JSON answers included (19/27 pairs;
-  identical answers show parity between builds and do not prove correctness). `Median wall ratio` is the median of
-  per-question `965d67a84 / 0.3.3` ratios calculated before rounding, not the ratio of the rounded medians in `Wall s`.
-- Diagnostics did not qualify for PostHog (`0/3`: sample 1 hit the 1,250 MB limit in `1.097 → 1.504 s`, samples 2 and 3
+- Warmed checkouts, one new process per question, one priming pass and 24 timed passes per build (two timed passes for
+  PostHog and Flutter diagnostics), only stable identical complete JSON answers included (19/27 pairs; identical answers
+  show parity between builds and do not prove correctness). `Median wall ratio` is the median of per-question
+  `0.3.5 / 0.3.3` ratios calculated before rounding, not the ratio of the rounded medians in `Wall s`.
+- Diagnostics did not qualify for PostHog (`0/3`: sample 1 hit the 1,250 MB limit in `0.963 → 1.576 s`, samples 2 and 3
   were incomplete) or Flutter (`0/3`: refused because packages were absent from the shallow checkout). Home Assistant
   Core references sample 1 changed from 528 to 2 unresolved positions with zero confirmed uses on both builds and stays
   excluded, with no claim that the removed candidates were safe.
-- Not all qualifying cases sped up: PostHog local reference sample 3 was slightly slower (`0.015 → 0.016 s`, ratio
-  `1.045`), and peak commit memory rose slightly on PostHog reference sample 1 (`281 → 289 MB`) and Flutter references
-  (`32 → 34 MB` median).
-- Three single fresh-worktree reference pairs (`41.273 → 1.680 s`, `19.411 → 0.165 s`, `6.609 → 0.274 s`) are reported
+- Not all qualifying cases sped up: PostHog local reference samples 2 and 3 stayed at 14 ms on both builds
+  (`0.014 → 0.014 s`, ratios `0.999` and `1.005`), and peak commit memory rose on PostHog reference sample 1
+  (`281 → 296 MB`) and Flutter references (`32 → 34 MB` median).
+- Three single fresh-worktree reference pairs (`35.825 → 1.451 s`, `17.786 → 0.122 s`, `5.956 → 0.241 s`) are reported
   separately and do not establish a general 2× speedup.
 
 See [Large public repositories on Windows](large-public-windows.md) for per-question reference breakdowns, CPU times,
