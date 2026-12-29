@@ -342,16 +342,10 @@ struct Walk<'a> {
 impl<'a> Walk<'a> {
     fn new(context: &'a Context, everything: bool) -> Self {
         let root = context.root().path();
-        let found = root
-            .ancestors()
-            .find_map(|folder| Some((folder, Repository::at(folder)?)));
-        let top = found.as_ref().map_or(root, |(top, _)| top);
-        let inside = root.strip_prefix(top).unwrap_or(Path::new(""));
-        let prefix: String = inside
-            .iter()
-            .flat_map(|name| [name.to_string_lossy(), "/".into()])
-            .collect();
-        let repository = found.map(|(_, repository)| repository);
+        let (repository, top, prefix) = match Repository::around(root) {
+            Some((repository, top, prefix)) => (Some(repository), top, prefix),
+            None => (None, root, String::new()),
+        };
         Self {
             context,
             top,
@@ -756,25 +750,16 @@ impl<'a> Walk<'a> {
             folders.extend(above.filter(has).map(str::to_owned));
         }
         sort(folders);
-        let names = tracked
-            .files
-            .iter()
-            .filter_map(|file| file.strip_suffix(ATTRIBUTES));
-        let mut counting = names.filter(|folder| {
-            let is_there = |start: &String| folder.starts_with(start) || start.starts_with(folder);
+        let mut counting = tracked.attributes.iter().filter(|folder| {
+            let is_there =
+                |start: &String| folder.starts_with(start) || start.starts_with(folder.as_str());
             let is_closed = |closed: &String| {
                 let inside = folder.strip_prefix(closed.as_str());
                 inside.is_some_and(|inside| inside.starts_with('/'))
             };
-            (folder.is_empty() || folder.ends_with('/'))
-                && starts.iter().any(is_there)
-                && !closed.iter().any(is_closed)
+            starts.iter().any(is_there) && !closed.iter().any(is_closed)
         });
-        counting.all(|folder| {
-            folders
-                .binary_search_by(|known| known.as_str().cmp(folder))
-                .is_ok()
-        })
+        counting.all(|folder| folders.binary_search(folder).is_ok())
     }
 
     /// What lies in a folder, when that is only what Git tracks. To open a folder costs more than to ask how many

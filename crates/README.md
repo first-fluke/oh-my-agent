@@ -190,6 +190,10 @@ it. For a question about two of its files that goes up to 800, and for more of t
 Files that only declare something do not count, because the compiler has soon read them. Of all files to which a single one leads,
 10 count at most: a generated module can pass on thousands of small ones that lead nowhere else.
 
+The walk needs no list of the project. In a new worktree Windows looks at each file that somebody opens for the first time, and
+that takes about 2 ms instead of 0.1. So when files come slowly, a thread reads Git's index and opens the packs. From then on a
+text comes from there, when the folder of its file shows that nobody has changed it (`oma-code-core/src/states.rs`).
+
 In a larger project the compiler begins with the files of the question, the declaration files nearest behind their imports,
 and all that declare something for everyone. Its checker gets each other file when it asks for it. Only what a module with more
 than 32 imports passes on by `export * from "./cart"` is parsed ahead, by several threads, because whoever looks for one name

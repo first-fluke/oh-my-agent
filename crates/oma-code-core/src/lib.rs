@@ -27,6 +27,7 @@ mod root;
 pub mod search;
 mod server;
 mod settings;
+mod states;
 mod system;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

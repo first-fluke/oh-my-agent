@@ -106,6 +106,8 @@ pub(crate) struct Tracked {
     pub(crate) files: Paths,
     /// What texts some of them have, with the number of the file, in the same order.
     pub(crate) blobs: Vec<(u32, Blob)>,
+    /// The folders with [`ATTRIBUTES`], with a slash behind.
+    pub(crate) attributes: Vec<String>,
     /// The paths of the submodules.
     pub(crate) submodules: Vec<String>,
 }
@@ -141,6 +143,16 @@ impl Repository {
         };
         let (own, common) = (real(&own).ok()?, real(&common).ok()?);
         Some(Self { own, common })
+    }
+
+    /// The repository in whose worktree a folder lies, the top of that, and what leads from there to the folder: nothing, or like
+    /// `packages/app/`.
+    pub(crate) fn around(folder: &Path) -> Option<(Self, &Path, String)> {
+        let mut above = folder.ancestors();
+        let (repository, top) = above.find_map(|top| Some((Self::at(top)?, top)))?;
+        let inside = folder.strip_prefix(top).ok()?.iter();
+        let inside = inside.flat_map(|name| [name.to_string_lossy(), "/".into()]);
+        Some((repository, top, inside.collect()))
     }
 
     /// Is this another worktree of the same repository?
@@ -277,8 +289,10 @@ fn read_index(
         if version < 4 {
             at = begin + (at - begin).next_multiple_of(8);
         }
+        let folder = path.strip_suffix(ATTRIBUTES.as_bytes());
+        let folder = folder.filter(|folder| folder.last().is_none_or(|end| *end == b'/'));
         // Git reads this one also when it is not on the disk.
-        left_out &= !path.ends_with(ATTRIBUTES.as_bytes());
+        left_out &= folder.is_none();
         let (0o10 | 0o16, false, Ok(file)) = (kind, left_out, str::from_utf8(&path)) else {
             continue;
         };
@@ -312,6 +326,8 @@ fn read_index(
             }
         }
         tracked.files.push(file);
+        let folder = folder.and_then(|_| file.strip_suffix(ATTRIBUTES));
+        tracked.attributes.extend(folder.map(str::to_owned));
     }
     // Extensions follow, each with a name and a length, and at the end a hash of everything.
     while at + 8 + hash <= bytes.len() {
