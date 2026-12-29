@@ -190,6 +190,8 @@ impl<'l> Look<'l, '_> {
         if call.child(Part::Expression) == value {
             // `((cart) => cart.total)(first)`
             self.given(call, value);
+            // `hold({ total: 1 })()`: the function gives back what is expected of the call.
+            self.go(Step::Around, call);
             return Ok(());
         }
         self.seen.is_given = true;

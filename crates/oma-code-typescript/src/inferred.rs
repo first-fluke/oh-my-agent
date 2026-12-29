@@ -627,7 +627,7 @@ fn has_parts(of: &Type) -> bool {
 }
 
 /// Does it take everything?
-fn is_open(of: &Type) -> bool {
+pub fn is_open(of: &Type) -> bool {
     of.flags.has(types::ANY) || of.flags.has(types::UNKNOWN)
 }
 

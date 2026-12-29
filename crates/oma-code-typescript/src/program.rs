@@ -1543,8 +1543,10 @@ impl<'c> Checker<'c> {
 
     /// One type for all of these.
     pub fn either(&self, all: &[Type]) -> Reply<Option<Type>> {
-        let Some(first) = all.first() else {
-            return Ok(None);
+        let first = match all {
+            [] => return Ok(None),
+            [one] => return Ok(Some(one.clone())),
+            [first, ..] => first,
         };
         let all: Vec<_> = all.iter().map(|one| one.it).collect();
         let ask = |checker: &mut tsrs_checker::Checker| checker.get_union_type_exported(&all);
@@ -1851,6 +1853,13 @@ impl<'c> Checker<'c> {
         };
         let found = self.ask_about(&of.of, "predicate", ask)?;
         Ok(found.and_then(|one| one.type_()).map(|it| self.type_(it)))
+    }
+
+    /// The type of a value that is handed on. Where an object has just been written, the compiler minds a key that the
+    /// expected type does not have, and afterwards it does not.
+    pub fn widened(&self, of: &Type) -> Reply<Type> {
+        let ask = |checker: &mut tsrs_checker::Checker| checker.get_widened_type_exported(of.it);
+        Ok(self.type_(self.ask_about(&of.of, "widened type", ask)?))
     }
 
     /// Does the first type go with the other one?

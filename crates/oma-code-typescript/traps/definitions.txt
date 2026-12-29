@@ -1429,6 +1429,18 @@ loads the project
 import type { Names } from "kit";
 const KEY = "cart"; interface Cart { ^total: number }
 const all: { [N in Names]: Cart } = { [KEY]: { ~total: 1 } };
+##### a key in a call of a function that another call gives back
+=== a.ts
+import { hold } from "./hold";
+import type { Shop } from "./shop";
+export const shop: Shop = { cart: hold({ ~total: 1 })() };
+=== cart.ts
+export interface Cart { ^total: number }
+=== hold.ts
+export declare function hold<T>(one: T): () => T;
+=== shop.ts
+import type { Cart } from "./cart";
+export interface Shop { cart: Cart }
 ##### a key in a list that is spread, for one type
 interface Cart { ^total: number; }
 declare const is_full: boolean;
