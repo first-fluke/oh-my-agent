@@ -1,5 +1,13 @@
 # Changelog
 
+## [29.21.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.1...cli-v29.21.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** keep Serena's dashboard page closed when a session starts ([#1935](https://github.com/first-fluke/oh-my-agent/issues/1935)) ([1d75243](https://github.com/first-fluke/oh-my-agent/commit/1d752437ac42bd45f0f82e08688432e0907bb31d))
+* **hooks:** start Node at once again for hooks on Windows ([#1934](https://github.com/first-fluke/oh-my-agent/issues/1934)) ([47be8d0](https://github.com/first-fluke/oh-my-agent/commit/47be8d0873e48da16de91c6de4d7c6a4c4ce176c))
+
 ## [29.21.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.21.0...cli-v29.21.1) (2026-12-28)
 
 
