@@ -1198,9 +1198,19 @@ fn declarations_in_scripts_and_in_other_modules() {
         ("lib/other.ts", "export const a = local;"),
         ("lib/generated.ts", "export const b = generated;"),
         (".gitignore", "lib/out/\n"),
+        ("app/tsconfig.json", r#"{"include":["src","../types/*"]}"#),
+        (
+            "app/src/user.ts",
+            "export const a: number = shared + added + other;",
+        ),
+        ("types/shared.ts", "const shared = 1;"),
+        ("app/other.ts", "const other = 1;"),
     ]);
     project.write("lib/out/types.d.ts", "declare const generated: number;");
+    // Nobody has told Git about it yet.
+    project.write("types/added.ts", "const added = 1;");
     for (path, errors) in [
+        ("app/src/user.ts", "1 2304"),
         ("lib/generated.ts", ""),
         ("src/user.ts", ""),
         ("src/broken.ts", "1 2451"),
@@ -1212,9 +1222,8 @@ fn declarations_in_scripts_and_in_other_modules() {
         let _ = full.files().unwrap();
         let context = project.context();
         assert_eq!(answer(&context, &texts), answer(&full, &texts), "{path}");
-        if path.starts_with("lib/") {
-            assert!(!context.is_listed(), "{path}");
-        }
+        // Where a config names only some folders, nobody looks into all of them.
+        assert_eq!(context.is_listed(), path.starts_with("src/"), "{path}");
         assert_eq!(say(&project, &texts).0, [errors], "{path}");
     }
 }

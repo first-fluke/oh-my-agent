@@ -31,6 +31,9 @@ use crate::{
 /// Larger files are not read. No source file is near it, and offsets in a text have 32 bits.
 const LARGEST_FILE: u64 = 512 * 1024 * 1024;
 
+/// To look for more places one by one can cost as much as to list the whole project.
+const MOST_PLACES: usize = 100;
+
 /// A program that OMA brings along, in one pinned version. The Dart SDK is none: it is the one of the
 /// project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -727,7 +730,45 @@ impl Context {
                 files
             }));
         }
-        let listed = self.list(std::slice::from_ref(folder), false)?;
+        self.files_of(self.list(std::slice::from_ref(folder), false)?)
+    }
+
+    /// Those of [`files`](Self::files) that lie at these places, and some that lie on the way there. A place is a file, or a
+    /// folder with everything in it, and nothing has to be there. Nobody looks into the rest of the project.
+    ///
+    /// Nothing when somebody has listed all files already, or when that costs hardly more: for many places, and where most
+    /// files lie.
+    ///
+    /// # Errors
+    /// The question is over.
+    pub fn files_at(
+        &self,
+        places: &[ProjectPath],
+    ) -> Result<Option<Found<Vec<ProjectPath>>>, Refusal> {
+        let is_known = self.is_listed() || places.len() > MOST_PLACES;
+        if is_known || places.iter().any(ProjectPath::is_root) {
+            return Ok(None);
+        }
+        let mut there = Vec::with_capacity(places.len());
+        for place in places {
+            match self.root.locate(place.as_str()) {
+                Ok(place) => there.push(place),
+                // A link that leads out of the project is no part of it.
+                Err(refusal)
+                    if [Reason::NoSuchFile, Reason::OutsideProject].contains(&refusal.reason) => {}
+                Err(_) => return Ok(None),
+            }
+        }
+        if there.is_empty() {
+            return Ok(Some(Found::new(Vec::new(), Vec::new())));
+        }
+        let listed = files::list_at(self, &there)?;
+        let files = listed.map(|listed| self.files_of(self.with_packs(listed)));
+        files.transpose()
+    }
+
+    /// What a list of a part of the project has, together with what Git ignores there.
+    fn files_of(&self, listed: Listed) -> Answer<Vec<ProjectPath>> {
         let mut files = listed.files.clone();
         files::add(&mut files, files::ignored(self, &listed)?);
         let found = Found::new(files, listed.open.clone());
@@ -738,12 +779,16 @@ impl Context {
 
     /// See [`files::list`].
     pub(crate) fn list(&self, within: &[ProjectPath], everything: bool) -> Result<Listed, Refusal> {
-        let mut listed = files::list(self, within, everything, None)?;
+        Ok(self.with_packs(files::list(self, within, everything, None)?))
+    }
+
+    /// Whoever reads files gets their texts out of these packs from now on.
+    fn with_packs(&self, mut listed: Listed) -> Listed {
         if let Some(packs) = listed.packs.take() {
             // Hardly any question has two of these, and what the first one says stays right.
             let _ = self.texts.packs_of_part.set(packs);
         }
-        Ok(listed)
+        listed
     }
 
     /// One pass over all files of a language. `look` gets each text and says what it found there, if

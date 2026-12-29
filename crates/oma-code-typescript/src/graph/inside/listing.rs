@@ -127,7 +127,8 @@ impl Graph<'_> {
     fn area(&self, config: &str) -> Vec<Range<usize>> {
         let area = self.configs.area(config);
         let runs = self.runs();
-        let folders = area.folders.iter().flat_map(|folder| runs.of(folder));
+        let folders = area.folders.iter().map(|folder| folder.to_lowercase());
+        let folders = folders.flat_map(|folder| runs.of(&folder));
         let named = area
             .files
             .iter()
