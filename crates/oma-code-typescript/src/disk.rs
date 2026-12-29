@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use memchr::memrchr;
-use oma_code_core::{Context, ProjectPath, Refusal, SourceText, parallel};
+use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
 use rustc_hash::FxHashMap as HashMap;
 
 use crate::folders::{Folders, Kind};
@@ -178,17 +178,28 @@ impl<'c> Disk<'c> {
         })
     }
 
-    /// The package settings for a question that need not visit every folder.
+    /// Every `package.json`. A question about the files `near` need not visit each folder for that, see [`Context::named`].
     pub fn manifests(&self, near: &[ProjectPath]) -> Vec<ProjectPath> {
-        let files = self.context.named(&["package.json"], near);
-        let files = files.map(|found| parts(found).0).unwrap_or_default();
-        // Looking up a name reads the manifests one after the other. On a new
-        // checkout the wait for the disk can cost more than all the rest.
-        let context = self.context;
-        let _ = parallel(&files, |_, file| {
-            let _ = context.read(file);
-        });
+        const NAME: &str = "package.json";
+        if near.is_empty() {
+            let files = self.files().iter();
+            return files.filter(|file| file.name() == NAME).cloned().collect();
+        }
+        let files = self.context.named(&[NAME], near);
+        let mut files = files.map(|found| parts(found).0).unwrap_or_default();
+        files.retain(|file| file.name() == NAME);
         files
+    }
+
+    /// What `look` finds in the texts of these files, which several threads read. Nothing for those that nobody can read.
+    pub fn look_into<T: Send>(
+        &self,
+        files: &[ProjectPath],
+        look: impl Fn(&str) -> T + Sync,
+    ) -> Vec<Option<T>> {
+        let look = |_: &ProjectPath, text: &SourceText| Some(look(text.as_str()));
+        let seen = self.context.look_into(files, look).unwrap_or_default();
+        seen.into_iter().map(|seen| seen.ok().flatten()).collect()
     }
 
     /// The folder of the project.
