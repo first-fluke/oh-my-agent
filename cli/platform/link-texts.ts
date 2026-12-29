@@ -173,6 +173,7 @@ function realLinksHelp(then: string): string[] {
     "  git config core.symlinks true",
     "  git diff --name-only --relative --diff-filter=T | git checkout --pathspec-from-file=-",
     ...(then ? [`  ${then}`] : []),
+    "The second command also undoes what somebody has written into these files, so save that first.",
   ];
 }
 
