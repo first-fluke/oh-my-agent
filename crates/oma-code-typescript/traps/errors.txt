@@ -696,12 +696,12 @@ export const b = own(); // error:2883
 === lib/first.ts
 export const first = () => 1;
 === lib/second.ts
-// Its import comes first.
 export const second = () => "2";
 === lib/pick.ts
-import { second } from "./second";
 import { first } from "./first";
-export const pick = [first, second];
+import { second } from "./second";
+// The checker needs the second one first.
+export const pick = [second, first];
 === src/a.ts
 import { pick } from "../lib/pick";
 export const a: string = pick; // error:2322

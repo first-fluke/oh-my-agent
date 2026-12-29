@@ -356,7 +356,9 @@ impl Loaded {
             Load::Late(brought) => (any, Some((brought, None))),
             Load::Demanded(demand) => (any, Some((HashSet::default(), Some(demand)))),
         };
-        let known = take(&mut sources.given().known);
+        let mut known = take(&mut sources.given().known);
+        // Those that the last program has not read come next again.
+        known.retain(|_, is_ahead| !*is_ahead);
         *sources.given() = Given {
             most,
             known,
@@ -568,8 +570,8 @@ struct Given {
     length: usize,
     most: Most,
     /// The files with code that the compiler knows by now, and whether they are among those `ahead`. Only when these have a limit.
-    /// A program that gets all of its files leaves them to the next one, because by then they are read. Each has the hash of its
-    /// name here: it is only about how many there are, and there can be thousands.
+    /// A program that gets all of its files leaves those that it has read to the next one. Each has the hash of its name here: it
+    /// is only about how many there are, and there can be thousands.
     known: HashMap<u64, bool>,
     /// To so many of them each file was the first to lead.
     by: HashMap<u64, usize>,
@@ -1050,6 +1052,33 @@ mod tests {
                 let loaded = engine.load(&join(disk.root(), "tsconfig.json"), how);
                 assert_eq!(loaded.unwrap().is_some(), is_there, "{config} {ahead}");
             }
+        }
+    }
+
+    /// The compiler asks where `declare module "./b"` leads, and does not read that file because of it. When the next program has
+    /// it, it still comes next there.
+    #[test]
+    fn a_file_that_the_last_program_has_not_read() {
+        let project = Project::new(&[
+            ("tsconfig.json", r#"{"files": ["a.ts"]}"#),
+            ("tsconfig.both.json", r#"{"files": ["a.ts", "b.ts"]}"#),
+            ("a.ts", "export {};\ndeclare module \"./b\" {}"),
+            ("b.ts", "export {};"),
+        ]);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let files = Arc::new(Files::new(&context, disk.folders()));
+        let engine = Engine::start(&context, &files, 25).unwrap();
+        let has_b = |config, ahead| {
+            let text = usize::MAX;
+            let how = Load::ForErrors(Most { text, ahead });
+            let loaded = engine.load(&join(disk.root(), config), how).unwrap()?;
+            let mut all = loaded.program.get_source_files().iter();
+            Some(all.any(|file| file.file_name().ends_with("/b.ts")))
+        };
+        for (ahead, expected) in [(0, None), (1, Some(true))] {
+            assert_eq!(has_b("tsconfig.json", 1), Some(false));
+            assert_eq!(has_b("tsconfig.both.json", ahead), expected);
         }
     }
 
