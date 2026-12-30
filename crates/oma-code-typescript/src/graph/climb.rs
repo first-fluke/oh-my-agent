@@ -1,18 +1,24 @@
 //! Who can have a file, through any number of imports?
 //!
 //! Most of a repository can be on the way to a symbol, and one question goes that way several times. So each file knows the
-//! lists of those that can have it, and each list is followed once.
+//! lists of those that can have it, each list is followed once, and several threads go on from the files of a step.
 
 use std::collections::BTreeSet;
-use std::rc::Rc;
+use std::iter;
+use std::mem;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
-use oma_code_core::{ProjectPath, Refusal};
-use rustc_hash::FxHashMap as HashMap;
+use oma_code_core::{ProjectPath, Refusal, in_parts};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::paths::{Importers, Keys};
-use super::{Form, Graph, Sort, import_names, name, within};
+use super::loaders::Loaders;
+use super::paths::{Keys, Paths};
+use super::routes::Routes;
+use super::{Form, Graph, Named, Reached, Sort, home, import_names, name, within};
 use crate::config::fits_name;
 use crate::disk::{folder, is_below};
+use crate::known::Known;
 
 /// The keys of import paths of which nobody knows where they lead, see [`is_guess`](super::is_guess), by what they have in
 /// common with the files that they can mean. With each comes the number of its list.
@@ -60,7 +66,7 @@ impl Guesses {
 /// The lists of those that can have a file, by their numbers.
 pub(super) struct Above {
     /// What it has in common with the other files of its folder.
-    around: Rc<Around>,
+    around: Arc<Around>,
     /// Its own ones: first those by which the compiler finds it, and how many these are.
     own: Box<[usize]>,
     sure: usize,
@@ -84,21 +90,42 @@ impl Above {
 }
 
 /// The same for all files of a folder.
+#[derive(Default)]
 pub(super) struct Around {
     sure: Vec<usize>,
     unsure: Vec<usize>,
     /// Lists that count for a file with a name that fits.
-    named: Vec<(Rc<str>, usize)>,
+    named: Vec<(Arc<str>, usize)>,
 }
 
-impl Graph<'_> {
+/// All that leads from a file to those that can have it. Several threads can ask.
+#[derive(Clone, Copy)]
+pub(super) struct Upward<'g> {
+    files: &'g [ProjectPath],
+    /// See [`Graph::known`].
+    known: &'g HashMap<String, Named>,
+    homes: &'g HashSet<String>,
+    has_suffixes: bool,
+    paths: &'g Paths,
+    importers: &'g Keys,
+    guesses: &'g Guesses,
+    unsure_lists: &'g HashMap<String, usize>,
+    loaders: &'g Loaders,
+    routes: &'g Routes,
+    closed: &'g HashSet<ProjectPath>,
+    aboves: &'g [OnceLock<Above>],
+    arounds: &'g Known<Arc<Around>>,
+}
+
+impl Upward<'_> {
     /// Who can have this file?
-    pub(super) fn above(&self, file: &ProjectPath) -> Above {
+    pub fn above(self, file: &ProjectPath) -> Above {
         let path = file.as_str().to_lowercase();
-        let around = self.around_folder(folder(&path).unwrap_or_default());
+        let around = self.around(folder(&path).unwrap_or_default());
         let names = import_names(&path);
-        let (exact, parts): (Vec<_>, Vec<_>) =
-            names.iter().partition(|(form, _)| self.is_exact(*form));
+        // Can the compiler find a file by a name of this form?
+        let is_exact = |form: Form| form != Form::Part || self.has_suffixes;
+        let (exact, parts): (Vec<_>, Vec<_>) = names.iter().partition(|(form, _)| is_exact(*form));
         let lists = |names: Vec<&(Form, String)>| {
             let lists = names.into_iter().flat_map(|(_, name)| self.lists(name));
             lists.collect::<Vec<_>>()
@@ -122,16 +149,24 @@ impl Graph<'_> {
         }
     }
 
+    /// The lists of the files with an import path that has this key.
+    pub fn lists(self, key: &str) -> impl Iterator<Item = usize> {
+        let path = self.known.get(key).and_then(|named| named.path.get());
+        let path = path.map(|number| self.paths.list(*number));
+        self.importers.number(key).into_iter().chain(path)
+    }
+
     /// `at` is in lower case.
-    fn around_folder(&self, at: &str) -> Rc<Around> {
-        if let Some(known) = self.arounds.borrow().get(at) {
-            return known.clone();
-        }
-        let above = std::iter::successors(Some(at), |path| folder(path));
+    fn around(self, at: &str) -> Arc<Around> {
+        self.arounds.get(at, || Arc::new(self.look_around(at)))
+    }
+
+    fn look_around(self, at: &str) -> Around {
+        let above = iter::successors(Some(at), |path| folder(path));
         let above: Vec<_> = above.filter(|at| !at.is_empty()).chain([""]).collect();
         let hidden = above.iter().map(|at| within(at));
         let guessed = above.iter().filter_map(|at| self.guesses.within.get(*at));
-        let guessed = guessed.chain(self.guesses.whole.get(self.home(at)));
+        let guessed = guessed.chain(self.guesses.whole.get(home(self.homes, at)));
         let mut around = Around {
             sure: hidden
                 .filter_map(|key| self.unsure_lists.get(&key).copied())
@@ -145,100 +180,229 @@ impl Graph<'_> {
                 None => around.unsure.push(list),
             }
         }
-        let around = Rc::new(around);
-        let mut arounds = self.arounds.borrow_mut();
-        arounds.insert(at.to_owned(), around.clone());
         around
     }
 }
 
 /// On the way from some files to everyone who can have them.
-pub(super) struct Climb<'g, 'q> {
-    graph: &'g Graph<'q>,
+struct Climb<'g> {
+    up: Upward<'g>,
     /// Does only the compiler count, see [`Graph::loading`]?
     really: bool,
     /// Who has been reached, by the numbers of the files.
-    seen: Vec<bool>,
-    /// Those of them from which nobody has gone on yet.
-    queue: Vec<usize>,
-    /// The files with an import that stands in a comment or in the code, see [`Graph::has_noted`].
-    noted: Vec<usize>,
+    seen: Vec<AtomicBool>,
     /// Which lists have been followed.
-    followed: Vec<bool>,
+    followed: Vec<AtomicBool>,
 }
 
-impl<'g, 'q> Climb<'g, 'q> {
-    pub fn new(graph: &'g Graph<'q>, really: bool) -> Self {
-        Self {
-            graph,
-            really,
-            seen: vec![false; graph.files.len()],
-            queue: Vec::new(),
-            noted: Vec::new(),
-            followed: vec![false; graph.importers.len()],
+/// Where a climb goes on, by the numbers of the files.
+#[derive(Default)]
+struct Next {
+    /// Those that a step has reached first.
+    files: Vec<usize>,
+    /// Those with an import that stands in a comment or in the code, see [`Graph::has_noted`].
+    noted: Vec<usize>,
+}
+
+impl Graph<'_> {
+    pub(super) fn upward(&self) -> Upward<'_> {
+        Upward {
+            files: &self.files,
+            known: &self.known,
+            homes: &self.homes,
+            has_suffixes: self.has_suffixes,
+            paths: &self.paths,
+            importers: &self.importers,
+            guesses: &self.guesses,
+            unsure_lists: &self.unsure_lists,
+            loaders: &self.loaders,
+            routes: &self.routes,
+            closed: &self.closed,
+            aboves: &self.aboves,
+            arounds: &self.arounds,
         }
     }
 
     /// All files that can have one of these, with these.
-    pub fn from(mut self, files: BTreeSet<ProjectPath>) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        let graph = self.graph;
-        for file in &files {
-            match graph.files.binary_search(file) {
-                Ok(number) => self.reach(number),
-                Err(_) => self.go(file, &graph.above(file)),
+    pub(super) fn climb(
+        &self,
+        files: impl IntoIterator<Item = ProjectPath>,
+        really: bool,
+    ) -> Result<Reached, Refusal> {
+        let climb = Climb::new(self.upward(), really);
+        let (mut next, mut others) = (Next::default(), BTreeSet::new());
+        for file in files {
+            match self.files.binary_search(&file) {
+                Ok(number) => climb.reach(number, &mut next),
+                Err(_) => {
+                    climb.go(&file, &climb.up.above(&file), &mut next);
+                    others.insert(file);
+                }
             }
         }
+        climb.go_on(next, || self.check(), |number| self.has_noted(number))?;
+        let seen = climb.seen.into_iter().map(AtomicBool::into_inner);
+        Ok(Reached::new(&self.files, seen.collect(), others))
+    }
+}
+
+impl<'g> Climb<'g> {
+    fn new(up: Upward<'g>, really: bool) -> Self {
+        let flags = |count| iter::repeat_with(AtomicBool::default).take(count).collect();
+        Self {
+            up,
+            really,
+            seen: flags(up.files.len()),
+            followed: flags(up.importers.len()),
+        }
+    }
+
+    /// Goes on until nobody new is reached. `has_noted`: see [`Graph::has_noted`].
+    fn go_on(
+        &self,
+        mut next: Next,
+        check: impl Fn() -> Result<(), Refusal>,
+        has_noted: impl Fn(usize) -> bool,
+    ) -> Result<(), Refusal> {
         loop {
-            while let Some(number) = self.queue.pop() {
-                graph.check()?;
-                let file = &graph.files[number];
-                self.go(file, graph.aboves[number].get_or_init(|| graph.above(file)));
+            while !next.files.is_empty() {
+                check()?;
+                let mut files = mem::take(&mut next.files);
+                for part in in_parts(&mut files, |_, files| self.step(files)) {
+                    next.files.extend(part.files);
+                    next.noted.extend(part.noted);
+                }
             }
             // What stands in a comment only the parser says, and nearly all of these are known by another import now.
-            let Some(number) = self.noted.pop() else {
-                break;
+            let Some(number) = next.noted.pop() else {
+                return Ok(());
             };
-            if !self.seen[number] && graph.has_noted(number) {
-                self.reach(number);
+            if !self.seen[number].load(Ordering::Relaxed) && has_noted(number) {
+                self.reach(number, &mut next);
             }
         }
-        let seen = graph.files.iter().zip(self.seen);
-        let seen = seen.filter(|(_, is_seen)| *is_seen);
-        Ok(seen.map(|(file, _)| file.clone()).chain(files).collect())
+    }
+
+    /// Goes on from these files.
+    fn step(&self, files: &[usize]) -> Next {
+        let mut next = Next::default();
+        for number in files {
+            let file = &self.up.files[*number];
+            let above = self.up.aboves[*number].get_or_init(|| self.up.above(file));
+            self.go(file, above, &mut next);
+        }
+        next
     }
 
     /// Goes from a file to those that can import it directly.
-    fn go(&mut self, file: &ProjectPath, above: &Above) {
-        let (graph, really) = (self.graph, self.really);
+    fn go(&self, file: &ProjectPath, above: &Above, next: &mut Next) {
         // A project has the files behind such a page all the same.
-        if !really && graph.closed.contains(file) {
+        if !self.really && self.up.closed.contains(file) {
             return;
         }
-        above.sure().for_each(|list| self.follow(list));
-        if !really {
-            above.unsure().for_each(|list| self.follow(list));
-            graph.routes.of(file).for_each(|number| self.reach(number));
+        above.sure().for_each(|list| self.follow(list, next));
+        if !self.really {
+            above.unsure().for_each(|list| self.follow(list, next));
+            let gets = self.up.routes.of(file);
+            gets.for_each(|number| self.reach(number, next));
         }
     }
 
     /// Goes to the files of a list.
-    fn follow(&mut self, list: usize) {
-        if std::mem::replace(&mut self.followed[list], true) {
+    fn follow(&self, list: usize, next: &mut Next) {
+        if !is_first(&self.followed[list]) {
             return;
         }
-        let files: &'g Importers = self.graph.importers.at(list);
-        for (number, sort) in files {
+        for (number, sort) in self.up.importers.at(list) {
             if *sort == Sort::Noted {
-                self.noted.push(*number);
+                next.noted.push(*number);
             } else if !self.really || *sort > Sort::Text {
-                self.reach(*number);
+                self.reach(*number, next);
             }
         }
     }
 
-    fn reach(&mut self, number: usize) {
-        if !std::mem::replace(&mut self.seen[number], true) {
-            self.queue.push(number);
+    fn reach(&self, number: usize, next: &mut Next) {
+        if is_first(&self.seen[number]) {
+            next.files.push(number);
+        }
+    }
+}
+
+/// Is nobody here before? Of several threads only one gets a yes.
+fn is_first(flag: &AtomicBool) -> bool {
+    !flag.load(Ordering::Relaxed) && !flag.swap(true, Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// So many files are enough for several threads.
+    #[test]
+    fn several_threads_reach_all_that_one_would_reach() {
+        let count = 4000;
+        let path = |number| ProjectPath::new(&format!("{number:04}.ts")).unwrap();
+        let files: Vec<_> = (0..count).map(path).collect();
+        let sort = |number| match number % 5 {
+            1 => Sort::Text,
+            3 => Sort::Noted,
+            _ => Sort::Import,
+        };
+        let (mut importers, mut aboves) = (Keys::default(), Vec::new());
+        for number in 0..count {
+            // Nobody has a file at the end, and some have each other.
+            let near = (1..=4).map(|by| 4 * number + by).chain([number / 3]);
+            let near = near.filter(|other| *other < count);
+            let list = near.map(|other| (other, sort(number + other)));
+            let own = [importers.add(list.collect())].into();
+            aboves.push(OnceLock::from(Above {
+                around: Arc::default(),
+                own,
+                sure: usize::from(number % 7 != 3),
+            }));
+        }
+        let up = Upward {
+            files: &files,
+            known: &HashMap::default(),
+            homes: &HashSet::default(),
+            has_suffixes: false,
+            paths: &Paths::default(),
+            importers: &importers,
+            guesses: &Guesses::default(),
+            unsure_lists: &HashMap::default(),
+            loaders: &Loaders::default(),
+            routes: &Routes::default(),
+            closed: &[path(5)].into_iter().collect(),
+            aboves: &aboves,
+            arounds: &Known::default(),
+        };
+        let has_noted = |number: usize| number.is_multiple_of(4);
+        for really in [false, true] {
+            let climb = Climb::new(up, really);
+            let mut next = Next::default();
+            climb.reach(0, &mut next);
+            climb.go_on(next, || Ok(()), has_noted).unwrap();
+            let seen = climb.seen.into_iter().map(AtomicBool::into_inner);
+
+            let mut expected = vec![false; count];
+            let mut left = vec![0];
+            while let Some(number) = left.pop() {
+                let is_end = if really { number % 7 == 3 } else { number == 5 };
+                if mem::replace(&mut expected[number], true) || is_end {
+                    continue;
+                }
+                let list = importers.at(number).iter();
+                let list = list.filter(|(other, sort)| match sort {
+                    Sort::Noted => has_noted(*other),
+                    Sort::Text => !really,
+                    _ => true,
+                });
+                left.extend(list.map(|(other, _)| *other));
+            }
+            let reached = expected.iter().filter(|is_seen| **is_seen).count();
+            assert!((1000..count - 100).contains(&reached), "{reached}");
+            assert!(seen.eq(expected), "{really}");
         }
     }
 }

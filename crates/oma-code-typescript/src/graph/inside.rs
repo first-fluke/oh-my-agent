@@ -15,7 +15,7 @@ use std::rc::Rc;
 use oma_code_core::{ProjectPath, Refusal};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{Graph, Sort, Written, is_mixed, is_script};
+use super::{Graph, Reached, Sort, Written, is_mixed, is_script};
 use crate::config::Config;
 use crate::disk::join;
 use crate::own::without_file_ending;
@@ -505,7 +505,7 @@ impl Graph<'_> {
     pub fn projects(
         &self,
         files: &[ProjectPath],
-        leading: &BTreeSet<ProjectPath>,
+        leading: &Reached,
         is_sure: bool,
     ) -> Result<BTreeSet<Rc<str>>, Refusal> {
         let numbers = files
@@ -513,7 +513,7 @@ impl Graph<'_> {
             .filter_map(|file| self.files.binary_search(file).ok());
         let numbers: Vec<_> = numbers.collect();
         if self.census.borrow().is_none() {
-            let leading = self.numbers(leading);
+            let leading: Vec<_> = leading.numbers().collect();
             let projects = self.configs.projects().into_iter();
             let projects = projects.filter(|config| self.begins(config, &leading));
             // One more is enough to know that there are many.
@@ -562,17 +562,6 @@ impl Graph<'_> {
         Ok(None)
     }
 
-    /// The numbers of these files, in their order.
-    fn numbers(&self, files: &BTreeSet<ProjectPath>) -> Vec<usize> {
-        let mut from = 0;
-        let numbers = files.iter().filter_map(|file| {
-            let number = self.files[from..].binary_search(file);
-            from += number.unwrap_or_else(|next| next);
-            number.is_ok().then_some(from)
-        });
-        numbers.collect()
-    }
-
     /// Does the project with this config surely have a file, because it lists it or by an import? `leading` is what
     /// [`loading`](Self::loading) says about the file.
     ///
@@ -582,9 +571,9 @@ impl Graph<'_> {
         &self,
         config: &str,
         file: &ProjectPath,
-        leading: &BTreeSet<ProjectPath>,
+        leading: &Reached,
     ) -> Result<bool, Refusal> {
-        let leading = self.numbers(leading);
+        let leading: Vec<_> = leading.numbers().collect();
         Ok(self.begins(config, &leading) && self.surely_has(Some(config), true, file)?)
     }
 

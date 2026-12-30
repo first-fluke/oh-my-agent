@@ -10,6 +10,7 @@ use oma_code_core::{Language, ProjectPath, Word, parallel};
 
 use super::supplied::is_exported;
 use super::{Finder, Names, text};
+use crate::graph::Reached;
 use crate::mixed::{ANY, Given, Said, components, flat, sayings};
 
 /// A page, and the names of components in its tags that it does not import.
@@ -18,7 +19,7 @@ type Page = (ProjectPath, BTreeSet<String>);
 impl Finder<'_> {
     /// Adds these pages for a member. The files in `reach` can have a value with it, and the script that gives such a
     /// component to the pages is one of them.
-    pub(super) fn register(&self, names: &mut Names, reach: &BTreeSet<ProjectPath>) {
+    pub(super) fn register(&self, names: &mut Names, reach: &Reached) {
         let files = self.with_words(names.words()).into_iter();
         let files = files.filter(|file| !names.files.contains(file));
         let is_vue = |file: &ProjectPath| file.extension() == Some("vue");
@@ -80,7 +81,7 @@ impl Finder<'_> {
     }
 
     /// Can a tag of Vue with this name mean a component in these files?
-    fn can_mean(&self, said: &Said, name: &str, reach: &BTreeSet<ProjectPath>) -> bool {
+    fn can_mean(&self, said: &Said, name: &str, reach: &Reached) -> bool {
         let mut given = said.given(name).iter();
         // `<component :is="name">` can mean any of them.
         name == ANY
@@ -89,7 +90,7 @@ impl Finder<'_> {
     }
 
     /// Can what a script registers be a component in these files?
-    fn is_near(&self, script: &ProjectPath, given: &Given, reach: &BTreeSet<ProjectPath>) -> bool {
+    fn is_near(&self, script: &ProjectPath, given: &Given, reach: &Reached) -> bool {
         let statements = self.texts.statements(script);
         let path = match given {
             Given::Name(name) => {
@@ -102,6 +103,6 @@ impl Finder<'_> {
         };
         let files = path.map(|path| self.graph.targets(path, script));
         // Where nobody knows what it is, it can be one of them.
-        files.is_none_or(|files| files.is_empty() || files.iter().any(|file| reach.contains(*file)))
+        files.is_none_or(|files| files.is_empty() || files.iter().any(|file| reach.contains(file)))
     }
 }

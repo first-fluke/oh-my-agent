@@ -42,15 +42,17 @@ mod loaders;
 mod made;
 mod page;
 mod paths;
+mod reached;
 mod routes;
 mod sure;
 
-use climb::{Above, Around, Climb, Guesses};
+use climb::{Above, Around, Guesses};
 use inside::{Abroad, Census, Listing, Orders, Projects, Runs, Shared};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};
+pub use reached::Reached;
 use routes::Routes;
 
 /// No import path is longer.
@@ -529,7 +531,7 @@ struct Named {
     is_written: bool,
     files: Vec<(Form, usize)>,
     /// The number of the relative import path that says the same, if anybody writes it. The files with it have a list by
-    /// that already, see [`Graph::lists`].
+    /// that already, see [`Upward::lists`](climb::Upward::lists).
     path: OnceLock<usize>,
 }
 
@@ -570,7 +572,7 @@ pub struct Graph<'q> {
     /// Has a config `moduleSuffixes`?
     has_suffixes: bool,
     /// All files, in the order of their paths. The number of a file is its place here.
-    files: Vec<ProjectPath>,
+    files: Arc<Vec<ProjectPath>>,
     /// How long the text of each file is.
     lengths: Vec<usize>,
     paths: Paths,
@@ -606,9 +608,9 @@ pub struct Graph<'q> {
     /// Which files import what a key stands for, see [`keys_of`], and other lists of those that can have a file.
     importers: Keys,
     /// The lists of those that can have each file, by its number, once somebody has asked for them.
-    aboves: Vec<OnceCell<Above>>,
+    aboves: Vec<OnceLock<Above>>,
     /// The same for all files of a folder.
-    arounds: RefCell<HashMap<String, Rc<Around>>>,
+    arounds: Known<Arc<Around>>,
     /// The same for a file, once somebody has asked for it.
     near: RefCell<HashMap<ProjectPath, Near>>,
     /// Those of these keys that nobody can resolve.
@@ -694,7 +696,8 @@ impl<'q> Graph<'q> {
             let (made, is_ignored) = (BTreeSet::new(), |path: &_| context.is_ignored(path));
             index(&mut files, &mut known, sources, &made, is_ignored);
             let plain = OnceCell::from(plain_of(all));
-            (files, known, plain, OnceCell::from(folders_of(all)))
+            let folders = OnceCell::from(folders_of(all));
+            (Arc::new(files), known, plain, folders)
         };
         // No config says anything about these names.
         let (names, mut graph) = both(names, || Self::empty(context, disk, own, configs));
@@ -723,7 +726,7 @@ impl<'q> Graph<'q> {
             has_suffixes: configs.all().any(has_suffixes),
             unsure: BTreeMap::new(),
             unsure_lists: HashMap::default(),
-            files: Vec::new(),
+            files: Arc::default(),
             lengths: Vec::new(),
             paths: Paths::default(),
             imports: Vec::new(),
@@ -742,7 +745,7 @@ impl<'q> Graph<'q> {
             extending: HashSet::default(),
             importers: Keys::default(),
             aboves: Vec::new(),
-            arounds: RefCell::default(),
+            arounds: Known::default(),
             near: RefCell::default(),
             guesses: Guesses::default(),
             noted: RefCell::default(),
@@ -984,7 +987,13 @@ impl<'q> Graph<'q> {
         graph.paths = paths;
         loaders.move_to(&mut graph.importers);
         graph.loaders = loaders;
-        graph.aboves.resize_with(graph.files.len(), OnceCell::new);
+        graph.aboves.resize_with(graph.files.len(), OnceLock::new);
+        // What a build makes has the key of its source.
+        for path in graph.built.paths() {
+            if let Some(named) = graph.known.get_mut(path) {
+                named.path.take();
+            }
+        }
         graph
     }
 
@@ -1108,7 +1117,7 @@ impl<'q> Graph<'q> {
 
     fn index<'a>(&mut self, paths: impl Iterator<Item = &'a ProjectPath> + Clone) {
         index(
-            &mut self.files,
+            Arc::make_mut(&mut self.files),
             &mut self.known,
             paths,
             &self.made,
@@ -1173,15 +1182,6 @@ impl<'q> Graph<'q> {
                 && routes::types_of(path).is_none()
                 && fitting(patterns, path).next().is_none()
         })
-    }
-
-    /// The lists of the files with an import path that has this key.
-    fn lists(&self, key: &str) -> impl Iterator<Item = usize> {
-        let path = self.known.get(key).and_then(|named| named.path.get());
-        // What a build makes has the key of its source.
-        let path = path.filter(|_| self.built.get(key).is_none());
-        let path = path.map(|number| self.paths.list(*number));
-        self.importers.number(key).into_iter().chain(path)
     }
 
     /// Everything that an import path stands for: paths of files without their endings, patterns that it
@@ -1461,10 +1461,8 @@ impl<'q> Graph<'q> {
         is_here || self.is_known(spec, importer)
     }
 
-    /// The folder of the package around a path, or the root. The folder of a package lies in that one itself.
     fn home<'p>(&self, path: &'p str) -> &'p str {
-        let mut above = std::iter::successors(Some(path), |path| folder(path));
-        above.find(|at| self.homes.contains(*at)).unwrap_or("")
+        home(&self.homes, path)
     }
 
     /// The folders of the packages to which these files belong, in lower case. The root stands for all files that
@@ -1531,7 +1529,7 @@ impl<'q> Graph<'q> {
     /// something about that module only in projects that have this file.
     pub fn users(&self, file: &ProjectPath) -> impl Iterator<Item = &ProjectPath> {
         let keys = self.described.get(file).into_iter().flatten();
-        let lists = keys.flat_map(|key| self.lists(key));
+        let lists = keys.flat_map(|key| self.upward().lists(key));
         let users = self.in_lists(file, lists.map(|list| (list, true)));
         let users = users
             .into_iter()
@@ -1601,7 +1599,7 @@ impl<'q> Graph<'q> {
     fn near(&self, file: &ProjectPath) -> Near {
         let known = self.near.borrow().get(file).cloned();
         known.unwrap_or_else(|| {
-            let above = self.above(file);
+            let above = self.upward().above(file);
             let sure = above.sure().map(|list| (list, true));
             let lists = sure.chain(above.unsure().map(|list| (list, false)));
             let near: Near = self.in_lists(file, lists).into();
@@ -1619,11 +1617,6 @@ impl<'q> Graph<'q> {
             keys.extend(names.iter().map(|(_, name)| vague(folder, name)));
         }
         keys
-    }
-
-    /// Can the compiler find a file by a name of this form?
-    fn is_exact(&self, form: Form) -> bool {
-        form != Form::Part || self.has_suffixes
     }
 
     /// Adds a file to these modules, with what it describes.
@@ -1745,10 +1738,7 @@ impl<'q> Graph<'q> {
     ///
     /// # Errors
     /// The question is over.
-    pub fn reach(
-        &self,
-        files: impl IntoIterator<Item = ProjectPath>,
-    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
+    pub fn reach(&self, files: impl IntoIterator<Item = ProjectPath>) -> Result<Reached, Refusal> {
         self.climb(files, false)
     }
 
@@ -1760,16 +1750,8 @@ impl<'q> Graph<'q> {
     pub fn loading(
         &self,
         files: impl IntoIterator<Item = ProjectPath>,
-    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
+    ) -> Result<Reached, Refusal> {
         self.climb(files, true)
-    }
-
-    fn climb(
-        &self,
-        files: impl IntoIterator<Item = ProjectPath>,
-        really: bool,
-    ) -> Result<BTreeSet<ProjectPath>, Refusal> {
-        Climb::new(self, really).from(files.into_iter().collect())
     }
 
     /// Is there still time?
@@ -1838,7 +1820,7 @@ impl<'q> Graph<'q> {
     }
 
     /// The names of everything for which these files can do that.
-    pub fn based_by(&self, files: &BTreeSet<ProjectPath>) -> BTreeSet<String> {
+    pub fn based_by(&self, files: &Reached) -> BTreeSet<String> {
         let is_theirs = |by: &Vec<ProjectPath>| {
             let mut by = by.iter();
             by.any(|file| self.can_base(file) && files.contains(file))
@@ -1865,17 +1847,18 @@ impl<'q> Graph<'q> {
     /// The import paths that begin with a package of the repository, without endings, and the folders with files that have
     /// them.
     pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
-        let own = self.paths.free();
-        let own = own.filter(|(_, spec, _)| self.own.folder(package(spec)).is_some());
-        own.map(|(_, spec, files)| {
-            let files = files.iter().map(|(file, _)| &self.files[*file]);
-            let mut files: Vec<_> = files.collect();
+        let (own, all) = (self.own, &self.files);
+        let paths: Vec<_> = self.paths.free().collect();
+        // In a large repository that is nearly a hundred thousand folders.
+        let paths = parallel_quick(&paths, |_, (_, spec, files)| {
+            own.folder(package(spec))?;
+            let mut files: Vec<_> = files.iter().map(|(file, _)| &all[*file]).collect();
             // Those of a folder come one after the other.
             files.dedup_by_key(|file| folder(file.as_str()));
             let folders = files.into_iter().map(ProjectPath::folder);
-            (spec.to_owned(), folders.collect())
-        })
-        .collect()
+            Some(((*spec).to_owned(), folders.collect()))
+        });
+        paths.into_iter().flatten().collect()
     }
 
     /// The sources of which a build makes a file that can have more in it, because somebody takes from it what they do
@@ -2393,6 +2376,13 @@ fn index<'a>(
             named.files.push((form, number));
         }
     }
+}
+
+/// The folder of the package around a path, or the root. The folder of a package lies in that one itself. `homes`: see
+/// [`Graph::homes`].
+fn home<'p>(homes: &HashSet<String>, path: &'p str) -> &'p str {
+    let mut above = std::iter::successors(Some(path), |path| folder(path));
+    above.find(|at| homes.contains(*at)).unwrap_or("")
 }
 
 /// The paths, without an ending, by which a file can be imported.
@@ -3639,11 +3629,10 @@ mod tests {
                 assert_eq!(all(graph.importers(&index)), importers.clone().into());
             }
             let reach = [index.clone(), a.clone(), b.clone(), build, run];
-            assert_eq!(graph.reach([index.clone()]).unwrap(), reach.into());
-            assert_eq!(
-                graph.loading([index.clone()]).unwrap(),
-                [index, a, b].into()
-            );
+            let reached = graph.reach([index.clone()]).unwrap();
+            assert_eq!(all(reached.iter()), reach.into());
+            let loading = graph.loading([index.clone()]).unwrap();
+            assert_eq!(all(loading.iter()), [index, a, b].into());
         });
     }
 
@@ -3690,11 +3679,11 @@ mod tests {
             );
             let reach = graph.reach([cart.clone()]).unwrap();
             let expected = ["a.mdx", "c.mdx", "cart.ts", "f.ts"];
-            assert_eq!(reach, expected.map(path).into());
+            assert_eq!(all(reach.iter()), expected.map(path).into());
             // A project with `d.ts` has `cart.ts`, too.
             let loading = graph.loading([cart]).unwrap();
             let expected = ["a.mdx", "c.mdx", "cart.ts", "d.ts", "f.ts"];
-            assert_eq!(loading, expected.map(path).into());
+            assert_eq!(all(loading.iter()), expected.map(path).into());
         });
     }
 
@@ -3821,7 +3810,7 @@ mod tests {
             }
             // The compiler cannot take any of them for an importer.
             let loading = graph.loading([path("src/basket.ts")]).unwrap();
-            assert_eq!(loading, [path("src/basket.ts")].into());
+            assert_eq!(all(loading.iter()), [path("src/basket.ts")].into());
         });
     }
 
@@ -4462,7 +4451,7 @@ mod tests {
         with_graph(&project, "total", |graph| {
             let reach = graph.reach([path("a.ts")]).unwrap();
             let files = ["a.ts", "b.ts", "c.ts", "d.ts", "f.d.ts"].map(path);
-            assert_eq!(reach, BTreeSet::from(files));
+            assert_eq!(all(reach.iter()), BTreeSet::from(files));
             let named = ["a.ts", "c.ts", "e.ts", "f.d.ts"].map(path);
             assert_eq!(graph.named("total"), Some(&BTreeSet::from(named)));
             assert_eq!(graph.named("other"), None);

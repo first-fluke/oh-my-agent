@@ -148,8 +148,12 @@ impl<'q> Ways<'q> {
     /// have them.
     pub fn add_paths(&self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) {
         let mut own_paths = self.own_paths.borrow_mut();
-        for (path, folders) in paths {
-            own_paths.entry(path).or_default().extend(folders);
+        if own_paths.is_empty() {
+            *own_paths = paths;
+        } else {
+            for (path, folders) in paths {
+                own_paths.entry(path).or_default().extend(folders);
+            }
         }
         self.told.take();
     }

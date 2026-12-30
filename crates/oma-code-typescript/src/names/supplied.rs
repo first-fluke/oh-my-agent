@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::{Finder, Names};
 use crate::disk::{bare, name};
-use crate::graph::{Modules, is_mixed};
+use crate::graph::{Modules, Reached, is_mixed};
 use crate::mixed::other_names;
 use crate::own::package;
 use crate::statements::{DEFAULT, Reader, Token, in_name};
@@ -24,7 +24,7 @@ impl Finder<'_> {
         if apps.is_empty() {
             return;
         }
-        let homes = self.homes(names.through.files());
+        let homes = self.homes(names.through.files().iter());
         let near = self.near(&apps, &homes);
         let public = names.public.iter().filter(|name| *name != DEFAULT);
         let by_file = defaults.files().iter().flat_map(called);
@@ -53,12 +53,12 @@ impl Finder<'_> {
 
     /// The same for a member. A tool can bring everything that one of the files in `reach` exports into every file of
     /// its app, and into others that name this one in their settings, and so a value that has the member.
-    pub(super) fn supply_values(&self, names: &mut Names, reach: &BTreeSet<ProjectPath>) {
+    pub(super) fn supply_values(&self, names: &mut Names, reach: &Reached) {
         let apps = self.apps();
         if apps.is_empty() {
             return;
         }
-        let homes = self.homes(reach);
+        let homes = self.homes(reach.iter());
         let near = self.near(&apps, &homes);
         let public = names.public.clone();
         for (app, files) in &apps {
@@ -71,9 +71,9 @@ impl Finder<'_> {
     }
 
     /// The folders of the apps to which these files belong.
-    fn homes(&self, files: &BTreeSet<ProjectPath>) -> BTreeSet<ProjectPath> {
+    fn homes<'f>(&self, files: impl Iterator<Item = &'f ProjectPath>) -> BTreeSet<ProjectPath> {
         let own = self.graph.own();
-        files.iter().map(|file| own.app(file)).collect()
+        files.map(|file| own.app(file)).collect()
     }
 
     /// The files into which a tool can bring names, by the folders of their apps.

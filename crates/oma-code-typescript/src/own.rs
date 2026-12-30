@@ -422,8 +422,10 @@ impl<'d> Own<'d> {
             let mut homes = self.packages().iter();
             homes.any(|home| has_supplier(home))
         });
-        let folder = self.disk.full(&file.folder());
-        *is_anywhere && self.above(&folder).any(has_supplier)
+        *is_anywhere && {
+            let folder = self.disk.full(&file.folder());
+            self.above(&folder).any(has_supplier)
+        }
     }
 
     /// The nearest folder around a file that has a `package.json`, whether that says a name or not.

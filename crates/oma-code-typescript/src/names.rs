@@ -17,7 +17,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::Configs;
 use crate::filled::Filled;
-use crate::graph::{Graph, Modules, given_in, is_mixed};
+use crate::graph::{Graph, Modules, Reached, given_in, is_mixed};
 use crate::kin::Kin;
 use crate::mixed::other_names;
 use crate::program::Handle;
@@ -151,13 +151,13 @@ pub struct Names {
     /// A property can be this symbol: it is a member, or somebody uses its module as an object.
     pub as_property: bool,
     /// The files that use its module as an object, and all that have one of them somewhere in their chain of imports.
-    holders: Rc<BTreeSet<ProjectPath>>,
+    holders: Rc<Reached>,
     /// The files in which something can have the type to which the member belongs, because they have it behind an import.
     /// Nothing when a declaration that holds without one knows it.
-    pub typed: Option<BTreeSet<ProjectPath>>,
+    pub typed: Option<Reached>,
     /// The same only in these files. They see something from a file that is not there, and that can use the module
     /// as an object.
-    pub behind_lost: BTreeSet<ProjectPath>,
+    pub behind_lost: Reached,
     /// Where files load a module that has it as its default export. Who gets that as a whole needs no name for it.
     pub loads: HashMap<ProjectPath, Vec<Load>>,
     /// Where `default` is what another module exports. The path next to it says so: a module has nothing but what it
@@ -200,7 +200,7 @@ impl Names {
             as_property: false,
             holders: Rc::default(),
             typed: None,
-            behind_lost: BTreeSet::new(),
+            behind_lost: Reached::default(),
             loads: HashMap::default(),
             foreign: HashMap::default(),
             for_everyone: false,
@@ -429,7 +429,7 @@ impl Finder<'_> {
     }
 
     /// A page can give a child all its props. The child imports neither the route nor the source of its data.
-    fn handed_on(&self, reach: &mut BTreeSet<ProjectPath>) -> Result<(), Refusal> {
+    fn handed_on(&self, reach: &mut Reached) -> Result<(), Refusal> {
         let mut pages = Vec::new();
         let mut routes = Vec::new();
         for file in reach.iter() {
@@ -504,8 +504,8 @@ impl Finder<'_> {
     fn importing(
         &self,
         files: &BTreeSet<ProjectPath>,
-        reach: &BTreeSet<ProjectPath>,
-    ) -> Result<Option<BTreeSet<ProjectPath>>, Refusal> {
+        reach: &Reached,
+    ) -> Result<Option<Reached>, Refusal> {
         let mut loaded = self.graph.loading(files.iter().cloned())?;
         if reach.is_subset(&loaded) {
             return Ok(None);
@@ -918,7 +918,7 @@ impl Finder<'_> {
 struct Sight<'f> {
     finder: &'f Finder<'f>,
     /// Those files, and who imports them.
-    reach: BTreeSet<ProjectPath>,
+    reach: Reached,
     /// Those of them that declare something for everyone.
     speaking: Vec<ProjectPath>,
     /// Who hears them, once somebody has asked for it.
@@ -929,7 +929,9 @@ impl<'f> Sight<'f> {
     fn new(finder: &'f Finder<'f>, files: BTreeSet<ProjectPath>) -> Result<Self, Refusal> {
         let graph = finder.graph;
         let reach = graph.reach(files)?;
-        let speaking = reach.iter().filter(|file| graph.speaks_for_everyone(file));
+        // Hardly any file does.
+        let speaking = graph.for_everyone().iter();
+        let speaking = speaking.filter(|file| reach.contains(file));
         Ok(Self {
             finder,
             speaking: speaking.cloned().collect(),
@@ -952,7 +954,7 @@ impl<'f> Sight<'f> {
         let mut found = self.with_words(names.words())?;
         if names.is_public(DEFAULT) && !self.reach.is_empty() {
             let all = self.is_wide().then(|| self.finder.graph.files().iter());
-            let near = all.is_none().then_some(&self.reach);
+            let near = all.is_none().then(|| self.reach.iter());
             for file in all.into_iter().flatten().chain(near.into_iter().flatten()) {
                 if self.finder.has_default(file, defaults) && self.has_in_view(file)? {
                     found.insert(file.clone());
@@ -1001,7 +1003,7 @@ struct Told<'f> {
     finder: &'f Finder<'f>,
     files: Vec<ProjectPath>,
     /// All files that can lead to one of these.
-    leading: BTreeSet<ProjectPath>,
+    leading: Reached,
     /// The configs of all projects that have one of these files.
     projects: BTreeSet<Rc<str>>,
     /// The nearest configs of those that lead there, once somebody has asked for them; nothing stands for no config.

@@ -14,7 +14,7 @@ use oma_code_core::ProjectPath;
 use rustc_hash::FxHashSet as HashSet;
 
 use crate::class::is_class;
-use crate::graph::Graph;
+use crate::graph::{Graph, Reached};
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Handle, Reply, Type};
 use crate::statements::DEFAULT;
@@ -29,7 +29,7 @@ pub struct Kin {
     /// cannot override anything.
     pub above: HashSet<Handle>,
     /// The files that can have a value of a type with one of these. Nothing when each file can.
-    pub reach: Option<Rc<BTreeSet<ProjectPath>>>,
+    pub reach: Option<Rc<Reached>>,
     /// The names of what these files can say of others: `declare module "./row" { interface Row extends Cart {} }`.
     pub added: BTreeSet<String>,
     /// See [`Names::hiding`](crate::names::Names::hiding).

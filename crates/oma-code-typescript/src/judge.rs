@@ -18,7 +18,7 @@ use crate::definition::made::{Unseen, Unseens};
 use crate::disk::is_declaration;
 use crate::doubt::{Doubts, is_element, is_of_element, unknown};
 use crate::filled::Filled;
-use crate::graph::{Graph, is_script};
+use crate::graph::{Graph, Reached, is_script};
 use crate::inferred::is_beside;
 use crate::kin::{Kin, can_override, declared_by, home};
 use crate::names::{Names, Reach};
@@ -822,7 +822,7 @@ impl<'q> Judge<'q> {
             true => {
                 // When the question is over, somebody else says so.
                 let reach = graph.reach([self.subject.file.clone()]);
-                graph.homes(&reach.unwrap_or_default())
+                graph.homes(reach.unwrap_or_default().iter())
             }
             false => graph.homes(self.names.through.files()),
         });
@@ -1879,7 +1879,7 @@ impl<'q> Judge<'q> {
     /// only the expected type counts. But a value of which somebody has written `any` can be everything.
     fn is_out_of_sight(&self, file: &File, value: Option<Why>) -> bool {
         let typed = self.names.typed.as_ref();
-        let is_seen = |typed: &BTreeSet<ProjectPath>| {
+        let is_seen = |typed: &Reached| {
             file.path.as_ref().is_none_or(|path| {
                 typed.contains(path)
                     || self.names.supplied.contains(path)
