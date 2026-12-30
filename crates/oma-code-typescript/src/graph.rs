@@ -17,7 +17,7 @@ use std::sync::Arc;
 use memchr::memmem::{self, Finder};
 use memchr::{memchr_iter, memchr2_iter, memchr3_iter};
 use oma_code_core::{
-    Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word, parallel,
+    Answer, Context, Language, Open, ProjectPath, Refusal, SourceText, Word, both, parallel,
 };
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
@@ -668,9 +668,17 @@ impl<'q> Graph<'q> {
         own: &'q Own<'q>,
         configs: &'q Configs<'q>,
     ) -> impl FnOnce(Scanned) -> Self {
-        let mut graph = Self::empty(context, disk, own, configs);
-        let files = disk.files().iter().filter(|file| is_source(file));
-        graph.index(files);
+        let all = disk.files();
+        let names = || {
+            let (mut files, mut known) = (Vec::new(), HashMap::default());
+            let sources = all.iter().filter(|file| is_source(file));
+            let (made, is_ignored) = (BTreeSet::new(), |path: &_| context.is_ignored(path));
+            index(&mut files, &mut known, sources, &made, is_ignored);
+            (files, known)
+        };
+        // No config says anything about these names.
+        let (names, mut graph) = both(names, || Self::empty(context, disk, own, configs));
+        (graph.files, graph.known) = names;
         move |scanned| graph.finish(scanned)
     }
 

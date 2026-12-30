@@ -10,13 +10,11 @@ mod uses;
 
 use std::cell::RefCell;
 use std::mem;
-use std::panic::resume_unwind;
 use std::rc::Rc;
-use std::thread;
 
 use oma_code_core::dependents::{Links, Surface, dependents as reached, differences};
 use oma_code_core::{
-    Answer, Before, Change, Context, Found, Language, ProjectPath, Refusal, parallel,
+    Answer, Before, Change, Context, Found, Language, ProjectPath, Refusal, both, parallel,
 };
 use rustc_hash::FxHashMap as HashMap;
 use tsrs_vfs::osvfs;
@@ -37,12 +35,10 @@ pub fn dependents(context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPa
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, osvfs::fs().use_case_sensitive_file_names());
     // The list of files already says which names can import each of them. Only what they import has to wait for their texts.
-    let (finish, scanned) = thread::scope(|scope| {
-        let scan = scope.spawn(|| graph::scan_imports(context));
-        let finish = Graph::prepare(context, &disk, &own, &configs);
-        let scanned = scan.join().unwrap_or_else(|panic| resume_unwind(panic));
-        (finish, scanned)
-    });
+    let (scanned, finish) = both(
+        || graph::scan_imports(context),
+        || Graph::prepare(context, &disk, &own, &configs),
+    );
     let mut scanned = scanned?;
     for change in changes {
         // Whoever imports a file that is gone still says where it was.
