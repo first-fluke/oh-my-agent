@@ -122,8 +122,8 @@ export const g2 = both({ total: 0 }, (one: Cart) => one); // more:Cart/total
 export const g3 = (one: number) => { switch (one) { case 1: return both({ total: 0 }, (one: Cart) => one); } }; // more:Cart/total
 export const g4 = async (one: number) => { switch (one) { case 1: same({ total: 0 }); await same({ total: 0 }); } }; // other:Cart/total
 export const g5 = (one: number) => { switch (one) { case 1: return under({ total: 0 }, cart); } }; // more:Cart/total
-export const g6 = (one: number) => { switch (one) { case 1: return same({ total: 0 }); } }; // open:Cart/total open:Page/total
-export const g7 = (one: number) => { switch (one) { case 1: save({ total: 0 }); } }; // open:Cart/total open:Page/total
+export const g6 = (one: number) => { switch (one) { case 1: return same({ total: 0 }); } }; // other:Cart/total other:Page/total
+export const g7 = (one: number) => { switch (one) { case 1: save({ total: 0 }); } }; // other:Cart/total other:Page/total
 export const g8 = save({ total: 0 }); // other:Cart/total
 export const h1: Cart = same({ "total": 0 }); // more:Cart/total
 export const h2: Cart = same({ ["total"]: 0 }); // more:Cart/total

@@ -25,7 +25,7 @@ use crate::names::{Names, Reach};
 use crate::own::is_output;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, NoAnswer, Reply, Symbol, Type};
-use crate::property::{Bound, Proposed, UNSAID};
+use crate::property::{Bound, UNSAID};
 use crate::references::Around;
 use crate::role::{
     Role, bare_key, import_path, import_type, is_component, is_pattern, module_path, stands_for,
@@ -1626,7 +1626,6 @@ impl<'q> Judge<'q> {
             return Ok(LOOSE);
         }
         let unseen = fits.iter().filter_map(|fit| fit.unseen).max();
-        // The compiler proposes what the function takes in this call, and there it knows what stands for a type parameter.
         let is_unsaid = unseen == Some(Unseen::Unsaid);
         if let Some(unseen) = unseen.filter(|_| !is_unsaid) {
             return Ok(Verdict::unseen(unseen));
@@ -1656,17 +1655,7 @@ impl<'q> Judge<'q> {
                 _ => {}
             }
         }
-        let verdict = match self.checker.proposed(file, name)? {
-            Proposed::By(proposed) if self.is_it(&proposed)? => {
-                match self.checker.is_next(file, object)? {
-                    true => Verdict::Other,
-                    false => LOOSE,
-                }
-            }
-            Proposed::Unknown if fits.is_empty() || is_unsaid => Verdict::Undecided(UNSAID),
-            _ => Verdict::Other,
-        };
-        Ok(verdict.unsaid(is_unsaid))
+        Ok(Verdict::Other.unsaid(is_unsaid))
     }
 
     /// Is this name one that nobody declares in a type? `[name: string]: Cart` and `unknown` take every name, and

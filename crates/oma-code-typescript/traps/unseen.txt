@@ -135,7 +135,7 @@ export const b = some(cart, { total: 1 }); // open:Cart/total
 export const c = update(priced, { total: 1 }); // other:Cart/total
 export const d = some(priced, { total: 1 }); // other:Cart/total
 export const g = update(basket, { total: 1, weight: 1, full: true }); // open:Cart/total open:Cart/weight
-// In a `switch` the compiler does not say what it proposes. A function that takes everything asks for nothing there either.
+// The same in a `switch`. A function that takes everything asks for nothing there either.
 export const e = (one: 1 | 2) => { switch (one) { case 1: return update(cart, { total: 1, weight: 1 }); } }; // open:Cart/total open:Cart/weight
 export const f = (one: 1 | 2) => { switch (one) { case 1: return some(cart, { total: 1 }); } }; // open:Cart/total
 export const h = (one: 1 | 2) => { switch (one) { case 1: check({ total: 1 }); } };

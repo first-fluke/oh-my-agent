@@ -64,7 +64,7 @@ run(orders, "one", { total: 1 }); // more:Cart/total
 run(orders, "one", null!, null!, { total: 1 }); // more:Order/total
 /** `list` takes no second value. */
 twice(list, lists, [], { total: 1 }); // more:Order/total other:Cart/total
-/** Only the last form of a function counts there. */
-run(last, { total: 1 }); // open:Cart/total
+/** Its other form takes a text. */
+run(last, { total: 1 }); // more:Cart/total
 /** Nobody but the object says what the function takes. */
 run((cart) => cart, { total: 1 });

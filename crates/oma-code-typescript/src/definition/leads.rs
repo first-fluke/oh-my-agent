@@ -12,7 +12,7 @@ use crate::expected::is_unsaid;
 use crate::inferred::is_beside;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
-use crate::property::{Bound, Proposed, UNSAID};
+use crate::property::{Bound, UNSAID};
 use crate::role::{Role, import_path, is_import_path, is_pattern, key};
 use crate::tree::Node;
 use crate::walk::{Behind, WITHOUT_DECLARATION, Walk};
@@ -307,31 +307,18 @@ impl<'l> Lead<'l> {
             }
             return Ok(meaning);
         }
-        // What else stands in the object says which part of a union it is. And where the type is made from the
-        // object, as for `register({ total: 1 })`, the property is the key itself.
-        match self.checker.proposed(self.file, self.name)? {
-            Proposed::By(proposed) => {
-                let is_combined = proposed.is_combined();
-                let mut proposed = proposed.declarations;
-                proposed.retain(|one| !is_beside(one));
-                if is_made {
-                    proposed.retain(|one| !meaning.declared.contains(one));
-                    if !proposed.is_empty() && !self.checker.is_next(self.file, object)? {
-                        meaning.is_mixed |= !meaning.declared.is_empty();
-                        meaning.declared.extend(proposed);
-                    }
-                } else if !proposed.is_empty() {
-                    meaning.declared = proposed;
-                    meaning.unseen = meaning.unseen.filter(|_| is_combined);
-                }
+        if is_made {
+            return Ok(meaning);
+        }
+        // What else stands in the object says which part of a union it is.
+        if let Some(proposed) = self.checker.proposed(self.file, self.name)? {
+            let is_combined = proposed.is_combined();
+            let mut proposed = proposed.declarations;
+            proposed.retain(|one| !is_beside(one));
+            if !proposed.is_empty() {
+                meaning.declared = proposed;
+                meaning.unseen = meaning.unseen.filter(|_| is_combined);
             }
-            Proposed::Unknown if is_made && (found.is_empty() || meaning.unseen.is_some()) => {
-                meaning.doubt = Some(Doubt {
-                    is_final: true,
-                    ..Doubt::new(Why::Undecided, UNSAID)
-                });
-            }
-            Proposed::Unknown | Proposed::No => {}
         }
         Ok(meaning)
     }

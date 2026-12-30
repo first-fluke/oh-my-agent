@@ -82,15 +82,16 @@ opened(Shop, { total: 1 }); // more:Cart/total
 single(by, { total: 1, sent: true }); // more:Cart/total more:Sent/total
 perhaps(note, { total: 1 }); // more:Cart/total
 giving(gets, { total: 1 }); // more:Cart/total more:Sent/total
-/** Here the compiler proposes what both of them have. */
-single(note, { total: 1 }); // more:Cart/total open:Sent/total
-owning(stands, { total: 1 }); // more:Cart/total open:Sent/total
+/** A `Sent` has to say more, so the object is a cart. */
+single(note, { total: 1 }); // more:Cart/total other:Sent/total
+owning(stands, { total: 1 }); // more:Cart/total other:Sent/total
 together({ all: [{ total: 1 }], by: show }); // more:Cart/total
 twice(show, { total: 1 }); // more:Cart/total
-/** Another form of one of the two functions can take the object with every key. */
+/** Another form of the function takes the object with every key. */
 either(show, { total: 1 }); // open:Cart/total
-single(forms, { total: 1 }); // open:Cart/total
-perhaps(forms, { total: 1 }); // open:Cart/total
+/** The other form of the one that is given takes no object. */
+single(forms, { total: 1 }); // more:Cart/total
+perhaps(forms, { total: 1 }); // more:Cart/total
 perhaps(some, cart, { total: 1 }); // more:Order/total
 /** Each value has its own place in a list. */
 pair({ total: 1 }, null!); // more:Cart/total
@@ -248,7 +249,7 @@ later(cart, { total: 1 }); // more:Cart/total
 later(thing, { total: 1 }); // more:Cart/total open:Sent/total
 /** All that the new function gets has to fit what the old one takes. */
 export const lists: (next: (Cart | Sent)[]) => void = maker([{ total: 1 }]); // more:Cart/total open:Sent/total
-export const give: () => Cart | Sent = giver({ total: 1 }); // more:Cart/total open:Sent/total
+export const give: () => Cart | Sent = giver({ total: 1 }); // more:Cart/total other:Sent/total
 export const guards: (one: unknown) => one is Cart = guard({ total: 1 }); // more:Cart/total
 export const stated: [Cart | Sent, (next: Cart | Sent) => void] = state({ total: 1 }); // more:Cart/total open:Sent/total
 export const states: [Cart | Sent | null, (next: Cart | Sent | null) => void] = state(isFull ? null : { total: 1 }); // more:Cart/total open:Sent/total

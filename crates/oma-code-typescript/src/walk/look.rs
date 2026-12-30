@@ -30,7 +30,6 @@ use crate::doubt::is_missing;
 use crate::graph::is_script;
 use crate::pinned::{self, Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Symbol, Type};
-use crate::property::Proposed;
 use crate::role::{
     Role, bare_key, import_path, is_import_path, is_pattern, is_spelled, key, spelled,
 };
@@ -80,7 +79,9 @@ pub fn look(walk: &Walk, checker: Checker, step: &Step) -> Reply<Seen> {
             let lack = Some(Lack::Property(name.clone()));
             let found = look.property(type_.clone(), name, lack)?;
             look.parted(node, type_.as_ref(), name, &found)?;
-            look.proposed(node, name, &found, type_.as_ref())?;
+            for one in look.suggested(node, name, &found, type_.as_ref())? {
+                look.declarations(&one, false)?;
+            }
             look.added(node, &found)?;
         }
         Step::Around(_) => {
@@ -527,59 +528,29 @@ impl<'l> Look<'l, '_> {
         Ok(is_known(types[0].as_ref()) && types.iter().all(|one| *one == types[0]))
     }
 
-    /// Goes on at what the compiler proposes for a key, see [`suggested`](Self::suggested).
-    fn proposed(
-        &mut self,
-        object: Node<'l>,
-        name: &str,
-        found: &[Symbol],
-        expected: Option<&Type>,
-    ) -> Reply<()> {
-        let Some(suggested) = self.suggested(object, name, found, expected)? else {
-            self.seen.lacks.push(Lack::Unknown);
-            return Ok(());
-        };
-        for one in &suggested {
-            self.declarations(one, false)?;
-        }
-        Ok(())
-    }
-
     /// `register({ cart: { total: 1 } })`: when the type is made from the object, the property `cart` is the key
-    /// itself. What it should be is what the compiler proposes there. Nothing when it does not know that.
+    /// itself. What it should be, only the calls around the object say.
     fn suggested(
         &mut self,
         object: Node<'l>,
         name: &str,
         found: &[Symbol],
         expected: Option<&Type>,
-    ) -> Reply<Option<Vec<Symbol>>> {
+    ) -> Reply<Vec<Symbol>> {
         let mut entries = object.children();
         let Some(entry) = entries.find(|entry| bare_key(*entry).text() == name) else {
-            return Ok(Some(Vec::new()));
+            return Ok(Vec::new());
         };
         let itself = self.at(entry);
         let mut declared = found.iter().flat_map(|one| &one.declarations).peekable();
         if declared.peek().is_some() && !declared.any(|one| *one == itself) {
-            return Ok(Some(Vec::new()));
+            return Ok(Vec::new());
         }
         let fits = self.checker.fits(self.file, entry, expected, None)?;
         // What the object has to fit also says which files are needed.
         self.on(fits.steps.into_iter());
-        let Some(fits) = fits.all else {
-            return Ok(Some(Vec::new()));
-        };
-        if !fits.is_empty() || expected.is_none() {
-            return Ok(Some(fits.into_iter().map(|fit| fit.property).collect()));
-        }
-        Ok(match self.checker.proposed(self.file, bare_key(entry))? {
-            Proposed::By(mut proposed) => {
-                proposed.declarations.retain(|one| *one != itself);
-                Some(vec![proposed])
-            }
-            Proposed::Unknown => None,
-            Proposed::No => Some(Vec::new()),
-        })
+        let fits = fits.all.into_iter().flatten();
+        Ok(fits.map(|fit| fit.property).collect())
     }
 
     /// A property can be declared by a key. That means something else in turn.

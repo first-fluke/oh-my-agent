@@ -18,15 +18,7 @@ pub enum Bound {
     Unknown,
 }
 
-/// What a key should be when the type that is expected there is made from the object itself.
-pub enum Proposed {
-    By(Symbol),
-    /// Nothing but the object has it.
-    No,
-    Unknown,
-}
-
-/// See [`Proposed::Unknown`].
+/// For a key when nobody can say everything that its object has to fit.
 pub const UNSAID: &str = "the compiler does not say if anything else declares this key";
 
 /// What a pattern without a declaration takes apart: `cart` in `({ total } = cart)`, together with
@@ -316,27 +308,16 @@ impl Checker<'_> {
         Ok(found)
     }
 
-    /// `const carts: Cart[] = totals.map((total) => ({ total }))`: the type that the compiler expects of the object
-    /// is the one of the object. What it proposes for the key leaves that out.
-    pub fn proposed(&self, file: &File, name: Node) -> Reply<Proposed> {
+    /// The property that the compiler would propose at this key. Of a union it only takes the parts that the object can still become.
+    pub fn proposed(&self, file: &File, name: Node) -> Reply<Option<Symbol>> {
         // In front of the name it takes the end of a comment for what stands there.
         let found = match self.proposed_at(file, name.word().end) {
-            // In a `switch` it wants to propose the cases that are missing, too, and fails. Everywhere else it fails
-            // only when it knows no key.
-            Err(NoAnswer::Failed(_)) => {
-                let mut above = name.above();
-                let is_in_switch = above.any(|outer| outer.kind() == Kind::CASE_BLOCK);
-                return Ok(if is_in_switch {
-                    Proposed::Unknown
-                } else {
-                    Proposed::No
-                });
-            }
+            // It fails when it knows no key, and in a `switch`, because it wants to propose the cases that are missing, too.
+            Err(NoAnswer::Failed(_)) => return Ok(None),
             found => found?,
         };
         let mut found = found.into_iter();
-        let found = found.find(|symbol| symbol.name == name.text());
-        Ok(found.map_or(Proposed::No, Proposed::By))
+        Ok(found.find(|symbol| symbol.name == name.text()))
     }
 
     /// What a name means that is found by itself. `this` in `listen(function () { this.total; })` can be a

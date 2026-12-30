@@ -181,6 +181,27 @@ export const apart: ({ [name: string]: Paid; } & { [tag: string]: Taxed | Large;
 export const undone: ((by: string) => { by: Large; two: 1; }) | ((by: number) => string) | ((by: 1) => { by: Large; two: 1; }) = () => ({ by: { total: 1 } }); // more:Large/total
 export const unsure: ((by: string) => { by: unknown; two: 1; }) | ((by: number) => { by: Large; two: 1; }) = () => ({ by: { total: 1 } }); // more:Large/total
 export const unfit: { cart?: string; } & { [name: string]: Large; } = { cart: { total: 1 } }; // more:Large/total
+// Nobody could call the second form of this one like that.
+declare function signal<T>(first: T): { (): T; (next: T): void; };
+export const unset: () => Paid = signal({ total: 1 }); // more:Paid/total
+// Neither form of it gives back a text yet, and both can be called like that.
+export const untold: (next: Paid) => string = signal({ total: 1 }); // open:Paid/total
+declare function pay(one: Paid): void;
+// No list of this function begins with that word.
+declare function called<T>(by: (one: T) => void, ...all: ["one", T] | ["two", string]): void;
+called(pay, "three", { total: 1, [TAX]: 1 }); // more:Paid/total
+// After the word this one can pass any number of them.
+declare function passes<T>(one: T, by: (...all: ["one", ...T[]]) => void): void;
+passes({ total: 1, [TAX]: 1 }, (kind: string, one: unknown, two: Paid) => {}); // more:Paid/total
+// The title is still missing.
+declare function titled<T>(one: T, by: (one: T) => void, title: string): T;
+export const untitled = titled({ total: 1, [TAX]: 1 }, pay); // more:Paid/total
+// Each member is compared with the one of the same name.
+declare function picked<T>(one: T): <K extends keyof T>(...keys: K[]) => { [N in K]: T[N]; };
+export const each: (...keys: ("first" | "second")[]) => { first: Cart; second: Paid; } = picked({
+  first: { total: 1 }, // open:Cart/total
+  second: { total: 1, [TAX]: 1 }, // open:Paid/total
+});
 // This function says itself what it gives back.
 export const says: (() => Cart)[] = [...[(): Large => ({ total: 1 })]]; // use:Large/total other:Cart/total
 // The compiler knows these names only as names, and a search for uses does not find them.

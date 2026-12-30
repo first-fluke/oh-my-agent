@@ -583,6 +583,23 @@ fn references_beside_a_function() {
     renamed(include_str!("../traps/beside.txt"));
 }
 
+/// Functions with several forms or with type parameters of their own, members that can be missing, and types that are made with the
+/// same alias. It is about how two types are compared, not about what is loaded, so no line is asked alone.
+#[test]
+fn references_between_two_types() {
+    check(include_str!("../traps/facing.txt"), false);
+    renamed(include_str!("../traps/facing.txt"));
+}
+
+/// `omitted(cart, { total: 1 })` for a `<T, S extends Omit<T, "id">>(of: T, by: S)`: another value says what the object has to
+/// fit. And what a template with a tag gets goes to a function as well.
+#[test]
+fn references_with_a_bound_from_another_type() {
+    check(include_str!("../traps/extends.txt"), false);
+    each_alone(include_str!("../traps/extends.txt"));
+    renamed(include_str!("../traps/extends.txt"));
+}
+
 /// Somebody is still writing these objects. They have no `name` yet, and so they fit nothing.
 #[test]
 fn references_in_objects_that_are_not_ready() {
@@ -617,9 +634,9 @@ fn references_beside_other_objects() {
 #[test]
 fn references_beside_very_many_functions() {
     let all =
-        |member: &str| -> String { (0..1100).map(|at| format!("by{at}{member}; ")).collect() };
+        |member: &str| -> String { (0..5100).map(|at| format!("by{at}{member}; ")).collect() };
     let (takes, gives) = (all(": (...all: A) => void"), all("(one: unknown): void"));
-    let objects = "{ total: 1 }, ".repeat(1100);
+    let objects = "{ total: 1 }, ".repeat(2600);
     let nested = "gather(asking({ total: 1 }, show), ".repeat(20);
     let ends = ")".repeat(20);
     let text = format!(

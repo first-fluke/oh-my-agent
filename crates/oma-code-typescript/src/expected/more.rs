@@ -89,7 +89,7 @@ impl Checker<'_> {
             return Ok(false);
         };
         let parts = self.something(&function)?;
-        let forms = all(parts.iter().map(|part| self.signatures(part, false)))?.concat();
+        let forms = all(parts.iter().map(|part| self.all_forms(part, false)))?.concat();
         let results = each(&forms, |form| self.result(form))?;
         let is_one = results.iter().all(|of| Some(of) == results.first());
         // `((name: string) => Cart) | ((id: number) => Cart)`: here it says nothing.
@@ -117,7 +117,7 @@ impl Checker<'_> {
         let by_name = |of: &Type| self.by_name(of, &name);
         let in_list = |of: &Type| Ok(Vec::from_iter(self.in_list(of, file, outer, node)?));
         let given_back = |of: &Type| {
-            let results = each(&self.signatures(of, false)?, |form| self.result(form))?;
+            let results = each(&self.all_forms(of, false)?, |form| self.result(form))?;
             self.wanted_back([part, node], results)
         };
         match part.kind() {

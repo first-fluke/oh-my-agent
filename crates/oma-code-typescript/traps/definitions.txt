@@ -164,7 +164,7 @@ make(() => {
   return { ^~total: 2 };
 });
 ##### a key in a call inside of a switch over texts
-open: Undecided: the compiler does not say if anything else declares this key
+searches all files
 loads the library
 declare const kind: "a" | "b";
 declare function make<T extends object>(value: T): T;
@@ -1496,7 +1496,7 @@ declare function made<T>(make: () => T, by: (one: T) => void): void;
 made(() => (first ? { total: 1 } : second ? { total: 2, sent: true } : { ~total: 3 }), show);
 ##### a key that a function makes for one of two types, and something else is missing for the second one
 interface Cart { ^total: number; tax?: number; }
-interface Order { ^total: number; sent: boolean; }
+interface Order { total: number; sent: boolean; }
 declare function state<T>(one: T): { get(): T };
 const one: { get(): Cart | Order } = state({ ~total: 1 });
 ##### a key that a function beside it takes, and next to it a key of another object
@@ -1558,6 +1558,23 @@ interface Cart { total: number; }
 declare function show(cart: Pick<Kit & Cart, "total">): void;
 declare function run<T>(one: T, by: (one: T) => void): void;
 run({ ^~total: 1 }, show);
+##### a key for one of two types that a function beside it takes, and a part of the other one comes from a package that is not installed
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import type { Kit } from "kit";
+interface Cart { ^total: number; }
+declare function show(cart: Cart | Pick<Kit & Cart, "total">): void;
+declare function run<T>(one: T, by: (one: T) => void): void;
+run({ ~total: 1 }, show);
+##### the same where all of the other one comes from there
+open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+lists all files
+loads the project
+import type { Kit } from "kit";
+interface Cart { ^total: number; }
+declare function hold<T>(one: T): { of: T };
+declare function run<T>(one: T, by: (one: T) => void): void;
+run(hold({ ~total: 1 }), (held: { of: Cart } | { of: Kit }) => {});
 ##### a key that can mean the same as one for which a part comes from a package that is not installed
 open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
 lists all files
@@ -1582,6 +1599,20 @@ export declare function props<T>(cart: T): { cart: T };
 import type { Base } from "./base";
 interface Register extends Base {}
 export interface Props { cart: Register extends { rich: true } ? { ^total: number } : { total: number }; }
+##### a key for a bound that is a condition
+open: Undecided: the compiler does not say if anything else declares this key
+lists all files
+loads the project
+interface Cart { ^total: number } interface Order { total: number }
+declare function chosen<T, S extends (T extends string ? Order : Cart)>(of: T, by: S): S;
+chosen(1, { ~total: 1 });
+##### a key for a bound in which a condition stands
+open: Undecided: the compiler does not say if anything else declares this key
+lists all files
+loads the project
+interface Cart { total: number }
+declare function said<T, S extends { is: T extends Cart ? "yes" : "no" }>(of: T, by: S): S;
+said({ ^~total: 1 }, { is: "yes" });
 ##### a type that two files declare in the same module
 lists all files
 loads the project

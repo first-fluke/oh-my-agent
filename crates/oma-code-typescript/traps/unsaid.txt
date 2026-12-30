@@ -48,6 +48,7 @@ export declare function asks<T>(one: T, by: (one: T) => unknown): void;
 export declare function wait<T>(one: T): Promise<T>;
 export declare function tells<T>(one: T, by: { (one: T): unknown; (name: string): unknown; }): void;
 export declare function takes<T>(one: T): (by?: unknown, last?: T) => unknown;
+export declare function takesLast<T>(one: T): (...by: [...unknown[], T]) => unknown;
 export declare function hears<T>(one: T): (by: (one: T) => unknown) => unknown;
 export declare function pair<A, B>(one: A, two: B): { (by: string): A; (by: number): B; };
 === src/keys.ts
@@ -212,7 +213,7 @@ export const drained: Hollow = { [ONE]: [...[{ total: 1, extra: 1 }]] }; // more
 /** This goes back to the function inside. */
 export const inner: (() => Cart)[] = [...[() => { const one = function () { return { total: "one" }; }; return one() && cart; }]];
 === src/named.ts
-import { asks, cart, hears, hold, isFull, ONE, order, pair, same, takes, tells, wait, type Cart, type Later, type Makers, type Order, type Paid } from "./cart";
+import { asks, cart, hears, hold, isFull, ONE, order, pair, same, takes, takesLast, tells, wait, type Cart, type Later, type Makers, type Order, type Paid } from "./cart";
 import { KEY } from "./key";
 /** What stands behind a name has to fit what the type says about all names, too. The compiler speaks only of the object. */
 type Stocked = { cart?: object; } & { [name: string]: Order; };
@@ -248,16 +249,17 @@ export const wider: { cart?: Cart; } & { [name: string]: Cart | Order; } = { car
 export const held: Makers = { 1: hold({ total: 1, tax: 1 }) }; // more:Cart/total more:Paid/total
 export const waited: Later = { 1: wait({ total: 1, tax: 1 }) }; // more:Cart/total more:Paid/total
 export const both: { (): Cart; (name: string): Order; } = hold({ total: 1 }); // more:Cart/total more:Order/total
-export const mixed: { (): Order | Paid; (name: string): Cart | Paid; } = hold({ total: 1 }); // more:Cart/total more:Order/total open:Paid/total
+export const mixed: { (): Order | Paid; (name: string): Cart | Paid; } = hold({ total: 1 }); // more:Cart/total more:Order/total other:Paid/total
 tells({ total: 1 }, (one: string | Cart) => one); // more:Cart/total
 export const less: { [name: string]: () => Cart | Order; } & { [id: number]: () => Cart; } = { 1: hold({ total: 1 }) }; // more:Cart/total other:Order/total
 export const parts: { of: Promise<Cart | Order> & Promise<Cart>; } = { of: wait({ total: 1 }) }; // more:Cart/total other:Order/total
-export const forms: { (by: string): Cart; (by: number): Cart | Order; }[] = [...[pair(cart, { total: 1, tax: "one" })]]; // open:Cart/total open:Order/total
+export const forms: { (by: string): Cart; (by: number): Cart | Order; }[] = [...[pair(cart, { total: 1, tax: "one" })]]; // more:Order/total other:Cart/total
 /** Who can take anything may still want a cart. And only one of both types gives something at the second place. */
 type Gives<G> = { one?: G; };
 export const anyone: Gives<(by: Cart, last: any) => unknown> & { [name: string]: (by: Cart, last: Cart) => unknown; } = { one: takes({ total: 1 }) }; // more:Cart/total
 export const last: Gives<(by: Cart) => unknown> & { [name: string]: (by: Cart, last: Order) => unknown; } = { one: takes({ total: 1 }) }; // more:Order/total
 export const rest: Gives<(by: Cart) => unknown> & { [name: string]: (...by: Cart[]) => unknown; } = { one: takes({ total: 1 }) }; // more:Cart/total
+export const ends: Gives<(...by: [...Cart[], Order]) => unknown> & { [name: string]: (...by: [...Order[], Cart]) => unknown; } = { one: takesLast({ total: 1 }) }; // more:Cart/total more:Order/total
 export const heard: Gives<(by: (one: any) => unknown) => unknown> & { [name: string]: (by: (one: Cart) => unknown) => unknown; } = { one: hears({ total: 1 }) }; // more:Cart/total
 /** A function that has to give back nothing can give back everything. Here it has to be an order. */
 export const nothing: Gives<() => void> & { [name: string]: () => void | Order; } = { one: hold({ total: 1 }) }; // more:Order/total
@@ -336,10 +338,12 @@ declare function inParts<A>(by: Promise<Box<A>> & Promise<unknown>, one: A): voi
 declare function inMore<A, B, C>(by: Promise<A> & Promise<B> & Promise<Box<C>>, one: A, two: B, last: C): void;
 declare function inForms<A>(by: { (): Box<A>; (name: string): unknown; }, one: A): void;
 declare function inNames<A>(by: { cart?: object; } & { [name: string]: Box<A>; }, one: A): void;
+declare function inMissing<A, T>(by: T & { by?: () => Box<A>; }, one: A): void;
 inParts(null! as Promise<Boxes>, same({ total: 1 })); // more:Cart/total more:Order/total
 inMore(null! as Promise<Boxes>, boxes, boxes, same({ total: 1 })); // more:Cart/total more:Order/total
 inForms(() => boxes, same({ total: 1 })); // more:Cart/total more:Order/total
 inNames({ cart: boxes }, same({ total: 1 })); // more:Cart/total more:Order/total
+inMissing({ by: () => boxes }, same({ total: 1 })); // more:Cart/total more:Order/total
 /** What a function gives back can have a key too many, and then an order is enough. */
 export const orPaid: ((by: string) => Paid) | ((by: number) => Paid | Order) = () => ({ total: 1, tax: 1 }); // other:Paid/total
 /** Nobody knows which one of two functions takes it, but it has to fit the third one, too. */

@@ -243,7 +243,7 @@ impl Checker<'_> {
             let parts = all(takers.iter().map(|of| self.something(of)))?.concat();
             // `{ (): Cart; (name: string): Order }` and `(() => Cart) & (() => Order)`: it has to fit each of the two.
             let asks = |part: &Type| {
-                let forms = self.signatures(part, false)?;
+                let forms = self.all_forms(part, false)?;
                 let results = all(forms.iter().map(|form| self.result(form)))?;
                 Ok(results.into_iter().flatten().collect())
             };
