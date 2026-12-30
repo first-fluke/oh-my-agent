@@ -10,7 +10,7 @@ use std::rc::Rc;
 use oma_code_core::{Context, Language, ProjectPath, parallel};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{File, Front, Graph, Paths, Seen, Sought, Written, key, quoted};
+use super::{File, Front, Graph, Paths, Relative, Seen, Sought, Written, key, quoted};
 use crate::config::Built;
 use crate::disk::{folder, is_absolute, is_installed, join};
 use crate::statements::{ALL, DEFAULT, Statements, declared, taken_from};
@@ -36,14 +36,20 @@ impl Sources {
         self.known.get(path)
     }
 
+    /// The import paths of all that it makes.
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.known.keys().map(String::as_str)
+    }
+
     /// Does this file take from anywhere what is not in the source?
     pub fn has_more(&self, importer: &ProjectPath) -> bool {
         self.more.iter().any(|(file, _)| file == importer)
     }
 
     /// Can this file take something from there that is not in the source?
-    pub fn is_more(&self, importer: &ProjectPath, path: &str) -> bool {
-        !self.more.is_empty() && self.more.contains(&(importer.clone(), path.to_owned()))
+    pub fn is_more(&self, importer: &ProjectPath, written: &Written) -> bool {
+        let is_one = |path: &String| self.more.contains(&(importer.clone(), path.clone()));
+        !self.more.is_empty() && matches!(written, Written::Relative(path) if is_one(path))
     }
 }
 
@@ -132,30 +138,32 @@ impl Missing {
 impl Graph<'_> {
     /// Adds the files that a build has made to the others, and says which ones they are. Those of which the source is
     /// known are not among them, because an import of one leads there. When the question is over, it stops, and whoever
-    /// checks that next says so.
+    /// checks that next says so. `relative`: see [`look_up`](Self::look_up).
     pub(super) fn add_made(
         &self,
         files: &mut Vec<File>,
         paths: &mut Paths,
+        relative: &mut Vec<Option<Relative>>,
     ) -> (BTreeSet<ProjectPath>, Sources) {
         let sought = Sought {
             tools: self.tools,
             ..Sought::new(self.name.as_deref())
         };
         let mut made = BTreeSet::new();
-        // By the number of a path: does it lead beside the files of the list, and only a text can say where?
-        let mut missing = Vec::new();
         let mut folders = Missing::default();
         let (mut sources, mut offers) = (Sources::default(), Offers::default());
         let mut begin = 0;
         while begin < files.len() && self.context.check().is_ok() {
             // The absolute paths to which imports lead beside the files of the list.
             let mut beside = BTreeSet::new();
-            for (written, _) in paths.all().skip(missing.len()) {
-                missing.push(self.leads_beside(written, &mut beside, &mut folders));
+            for (written, _) in paths.all().skip(relative.len()) {
+                self.leads_beside(written, &mut beside, &mut folders);
             }
+            self.look_up(paths, relative);
+            // Where a relative path leads beside them, only a text can say what that means.
+            let is_missing = |at: usize| relative[at].is_some_and(|found| !found.is_there);
             let new = files[begin..].iter();
-            let new = new.filter(|file| file.imports.iter().any(|(at, ..)| missing[*at]));
+            let new = new.filter(|file| file.imports.iter().any(|(at, ..)| is_missing(*at)));
             let new: Vec<_> = new.map(|file| &file.path).collect();
             self.find_sources(&new, &mut beside, (&mut sources, &mut offers));
             let new = beside.iter().filter_map(|at| self.made_at(at));
@@ -178,38 +186,32 @@ impl Graph<'_> {
         (made, sources)
     }
 
-    /// Adds where an import path leads beside the files of the list. Does it lead there, and is it a relative one? What that
-    /// means stands only in the text.
+    /// Adds where an import path without a dot in front leads beside the files of the list.
     fn leads_beside(
         &self,
         written: &Written,
         beside: &mut BTreeSet<String>,
         folders: &mut Missing,
-    ) -> bool {
+    ) {
+        let Written::Other(spec) = written else {
+            return;
+        };
         let is_missing = |path: &str| {
             let path = key(path);
             !self.known.contains_key(&path) && !self.is_plain(&path)
         };
-        match written {
-            // What is built is no better than nothing, when its source is known.
-            Written::Relative(path) => return !self.is_there(path),
-            Written::Other(spec) => {
-                let by_config = self.aliases.targets(spec);
-                let by_config = by_config.iter().map(|(_, path)| path);
-                let absent = |at: &str| self.disk.folders().absent(&join(self.disk.root(), at));
-                let by_config =
-                    by_config.filter(|path| !folders.rules_out(path, absent) && is_missing(path));
-                beside.extend(by_config.map(|path| join(self.disk.root(), path)));
-                let own = self.own.leads(spec);
-                let own = own.iter().filter(|path| {
-                    let inside = self.disk.inside(path);
-                    inside.is_none_or(|path| is_missing(path.as_str()))
-                });
-                beside.extend(own.cloned());
-            }
-            _ => {}
-        }
-        false
+        let by_config = self.aliases.targets(spec);
+        let by_config = by_config.iter().map(|(_, path)| path);
+        let absent = |at: &str| self.disk.folders().absent(&join(self.disk.root(), at));
+        let by_config =
+            by_config.filter(|path| !folders.rules_out(path, absent) && is_missing(path));
+        beside.extend(by_config.map(|path| join(self.disk.root(), path)));
+        let own = self.own.leads(spec);
+        let own = own.iter().filter(|path| {
+            let inside = self.disk.inside(path);
+            inside.is_none_or(|path| is_missing(path.as_str()))
+        });
+        beside.extend(own.cloned());
     }
 
     /// The sources of what these files import by relative paths and only a build makes. Where none is known, the path goes

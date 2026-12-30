@@ -3,6 +3,7 @@
 //! A large repository has hundreds of thousands of imports, and most of them say the same as others. So each path has a
 //! number, and what it stands for is worked out once for all files that have it.
 
+use std::mem;
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap as HashMap;
@@ -22,7 +23,8 @@ pub(super) fn add(importers: &mut Importers, file: usize, sort: Sort) {
     }
 }
 
-/// Who imports what, by the keys of the import paths. Each of these lists of files has a number.
+/// Who imports what, by the keys of the import paths. Each of these lists of files has a number. Those of the
+/// [relative paths](Paths::move_to) have no key.
 #[derive(Default)]
 pub(super) struct Keys {
     numbers: HashMap<String, usize>,
@@ -75,6 +77,8 @@ impl Keys {
 pub(super) struct Paths {
     numbers: HashMap<Rc<Written>, usize>,
     all: Vec<(Rc<Written>, Importers)>,
+    /// The list of the first path in [`Keys`]. Those of the others stand behind it.
+    first: usize,
 }
 
 impl Paths {
@@ -104,6 +108,23 @@ impl Paths {
     /// All paths, in the order of their numbers.
     pub fn all(&self) -> impl Iterator<Item = (&Written, &Importers)> {
         self.all.iter().map(|(written, files)| (&**written, files))
+    }
+
+    /// Gives the lists of the relative paths to the others. All paths are there now.
+    pub fn move_to(&mut self, keys: &mut Keys) {
+        self.first = keys.len();
+        for (written, files) in &mut self.all {
+            keys.add(match **written {
+                Written::Relative(_) => mem::take(files),
+                // They are still needed here, see [`free`](Self::free).
+                _ => Importers::new(),
+            });
+        }
+    }
+
+    /// The number that the list of a relative path has there.
+    pub fn list(&self, number: usize) -> usize {
+        self.first + number
     }
 
     /// Those without a dot in front, each with its number.

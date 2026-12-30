@@ -100,10 +100,8 @@ impl Graph<'_> {
         let (exact, parts): (Vec<_>, Vec<_>) =
             names.iter().partition(|(form, _)| self.is_exact(*form));
         let lists = |names: Vec<&(Form, String)>| {
-            let lists = names
-                .into_iter()
-                .map(|(_, name)| self.importers.number(name));
-            lists.flatten().collect::<Vec<_>>()
+            let lists = names.into_iter().flat_map(|(_, name)| self.lists(name));
+            lists.collect::<Vec<_>>()
         };
         let mut own = lists(exact);
         own.extend(

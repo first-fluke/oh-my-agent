@@ -560,6 +560,8 @@ pub struct Configs<'d> {
     /// The folders of the project with a config that an editor opens for the files in them, and which. This is
     /// for questions that need a list of all files anyway.
     opened: OnceCell<HashMap<String, String>>,
+    /// See [`all`](Self::all).
+    all: OnceCell<BTreeSet<String>>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
     written: RefCell<HashMap<String, Written>>,
@@ -594,6 +596,7 @@ impl<'d> Configs<'d> {
             disk,
             own,
             opened: OnceCell::new(),
+            all: OnceCell::new(),
             exact,
             written: RefCell::default(),
             configs: RefCell::default(),
@@ -614,8 +617,9 @@ impl<'d> Configs<'d> {
 
     /// Every config of the repository, whether a file belongs to it or not, those above it, and those that they refer
     /// to, which can have any name.
-    pub fn all(&self) -> impl Iterator<Item = String> {
-        self.with_referred(self.usual().collect()).into_iter()
+    pub fn all(&self) -> impl Iterator<Item = &str> {
+        let all = || self.with_referred(self.usual().collect());
+        self.all.get_or_init(all).iter().map(String::as_str)
     }
 
     /// The same without those that only another one names.
@@ -647,7 +651,8 @@ impl<'d> Configs<'d> {
     /// is there for others to extend.
     pub fn with_files(&self) -> BTreeSet<String> {
         let mut all = self.projects();
-        all.extend(self.all().filter(|config| self.read(config).names_files));
+        let others = self.all().filter(|config| self.read(config).names_files);
+        all.extend(others.map(str::to_owned));
         all
     }
 
@@ -893,6 +898,15 @@ impl<'d> Configs<'d> {
             asked.referred.extend(self.config_in(&at));
             asked.above = folder(&at).map(str::to_owned);
         }
+    }
+
+    /// Can [`with_gaps`](Self::with_gaps) say anything about any file?
+    pub fn has_gaps(&self) -> bool {
+        let files = self.disk.files();
+        let opened = self.opened.get_or_init(|| self.opened_among(files));
+        // One around the repository counts for all of it.
+        let mut folders = opened.keys().map(String::as_str).chain([self.disk.root()]);
+        folders.any(|folder| self.is_near_gap(folder))
     }
 
     /// Can a config that nobody could read completely have a say in the files of this folder? That is
@@ -2738,6 +2752,7 @@ mod tests {
         assert_eq!(open("lib/app/a.ts"), ["lib/tsconfig.json:4:1 Syntax"]);
         // Nobody knows whether the project of `web` has this file.
         assert_eq!(open("gone/a.ts"), ["web/tsconfig.json:2:14 Missing"]);
+        assert!(configs.has_gaps());
         assert_eq!(owner(&configs, "gone/a.ts"), "tsconfig.json");
         // A package says nothing about the files of others.
         let is_vague = |file| configs.read(&join(disk.root(), file)).is_vague();
@@ -2801,6 +2816,7 @@ mod tests {
                 both => panic!("{both:?} for {text}"),
             };
             assert_eq!(found, hidden, "{text}");
+            assert_eq!(configs.has_gaps(), config.has_gaps(), "{text}");
         }
     }
 
