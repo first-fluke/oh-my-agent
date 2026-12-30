@@ -138,7 +138,10 @@ impl Graph<'_> {
         files: &mut Vec<File>,
         paths: &mut Paths,
     ) -> (BTreeSet<ProjectPath>, Sources) {
-        let sought = Sought::new(self.name.as_deref());
+        let sought = Sought {
+            tools: self.tools,
+            ..Sought::new(self.name.as_deref())
+        };
         let mut made = BTreeSet::new();
         // By the number of a path: does it lead beside the files of the list, and only a text can say where?
         let mut missing = Vec::new();

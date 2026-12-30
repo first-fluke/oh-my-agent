@@ -192,6 +192,12 @@ pub trait Engine: Sync {
         });
         Ok(Found::new(Vec::new(), open.collect()))
     }
+
+    /// Can [`dependents`](Self::dependents) work on another thread while the compiler takes its first look at the changed
+    /// files, see [`Context::beside`]? For a language in which nobody has measured what both take together it waits.
+    fn searches_beside(&self) -> bool {
+        false
+    }
 }
 
 /// A file that was written, or that is gone or new.

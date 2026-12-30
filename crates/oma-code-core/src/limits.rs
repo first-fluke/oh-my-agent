@@ -26,13 +26,24 @@ impl Default for Limits {
     }
 }
 
-/// The limits of a question that is on its way. All copies mean the same question.
+/// The limits of a question that is on its way. All copies mean the same question, and the same work on it.
 #[derive(Debug, Clone)]
-pub(crate) struct Bounds(Arc<Shared>);
+pub(crate) struct Bounds(Arc<Shared>, Arc<Work>);
+
+/// Something that goes on for the question on threads of its own.
+#[derive(Debug, Default)]
+struct Work {
+    /// It was given up, for good.
+    is_left: AtomicBool,
+    /// More urgent work goes on at the same time.
+    is_beside: AtomicBool,
+}
 
 /// All threads ask for each file whether the question may go on. So nobody waits for a lock here.
 #[derive(Debug)]
 struct Shared {
+    /// This process has more than half of the memory that it may have.
+    is_short: AtomicBool,
     memory_mb: AtomicU32,
     /// In nanoseconds, like `before`.
     time: AtomicU64,
@@ -47,7 +58,8 @@ struct Shared {
 
 impl Bounds {
     pub fn new(limits: Limits) -> Self {
-        Self(Arc::new(Shared {
+        let shared = Shared {
+            is_short: AtomicBool::new(false),
             memory_mb: AtomicU32::new(limits.memory_mb),
             time: AtomicU64::new(nanos(limits.time)),
             since: Instant::now(),
@@ -55,7 +67,44 @@ impl Bounds {
             over: OnceLock::new(),
             answered: AtomicBool::new(false),
             lasting: OnceLock::new(),
-        }))
+        };
+        Self(Arc::new(shared), Arc::default())
+    }
+
+    /// The same limits for other work on the question, which is given up when memory runs short.
+    pub fn beside(&self) -> Self {
+        let work = Work::default();
+        work.is_beside.store(true, Ordering::Relaxed);
+        Self(self.0.clone(), Arc::new(work))
+    }
+
+    /// Nothing more urgent goes on any more.
+    pub fn set_urgent(&self) {
+        self.1.is_beside.store(false, Ordering::Relaxed);
+    }
+
+    /// This work is given up, and the question goes on.
+    pub fn leave(&self) {
+        self.1.is_left.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_left(&self) -> bool {
+        self.1.is_left.load(Ordering::Relaxed)
+    }
+
+    /// This process has so much memory now. Is that too much? Then the question ends here. Work beside it is given up long
+    /// before that, because the more urgent work may need the rest.
+    pub fn weigh(&self, mb: u32) -> bool {
+        let limit = self.limits().memory_mb;
+        if mb > limit / 2 {
+            self.0.is_short.store(true, Ordering::Relaxed);
+        }
+        let is_too_large = mb > limit;
+        if is_too_large {
+            let message = format!("`oma-code` needs more than {limit} MB");
+            self.end(Refusal::new(Reason::MemoryLimit, message));
+        }
+        is_too_large
     }
 
     pub fn limits(&self) -> Limits {
@@ -84,6 +133,13 @@ impl Bounds {
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
+        }
+        if self.1.is_beside.load(Ordering::Relaxed) && self.0.is_short.load(Ordering::Relaxed) {
+            self.leave();
+        }
+        if self.is_left() {
+            let message = "this work on the question was given up";
+            return Err(Refusal::new(Reason::Cancelled, message));
         }
         let time = self.limits().time;
         if self.elapsed() > time {
@@ -142,6 +198,40 @@ mod tests {
         copy.end(first.clone());
         copy.end(Refusal::new(Reason::Cancelled, "second"));
         assert_eq!(bounds.check(), Err(first));
+    }
+
+    #[test]
+    fn work_that_nobody_needs() {
+        let bounds = Bounds::new(Limits::default());
+        let beside = bounds.beside();
+        beside.leave();
+        assert_eq!(beside.check().unwrap_err().reason, Reason::Cancelled);
+        assert_eq!(bounds.check(), Ok(()));
+        let over = Refusal::new(Reason::MemoryLimit, "over");
+        bounds.end(over.clone());
+        assert_eq!(beside.check(), Err(over));
+    }
+
+    #[test]
+    fn work_beside_the_question_gives_way_first() {
+        let limits = Limits {
+            memory_mb: 100,
+            ..Limits::default()
+        };
+        let bounds = Bounds::new(limits);
+        let [beside, awaited] = [(); 2].map(|()| bounds.beside());
+        awaited.set_urgent();
+        let all = [&bounds, &awaited, &beside];
+        assert!(!bounds.weigh(50));
+        assert!(all.iter().all(|one| one.check().is_ok()));
+        assert!(!bounds.weigh(51));
+        assert_eq!(all.map(|one| one.check().is_ok()), [true, true, false]);
+        // It does not go on when nothing is more urgent any more. Somebody can have missed something meanwhile.
+        beside.set_urgent();
+        assert!(beside.is_left() && beside.check().is_err());
+        assert!(bounds.weigh(101));
+        let why = all.map(|one| one.check().unwrap_err().message);
+        assert_eq!(why, ["`oma-code` needs more than 100 MB"; 3]);
     }
 
     #[test]

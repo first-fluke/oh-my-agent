@@ -21,14 +21,9 @@ pub(crate) fn guard(
         let mut end = None;
         loop {
             thread::sleep(LOOK);
-            let limit = bounds.limits().memory_mb;
             let mb = own_memory_mb();
             programs.weigh(mb);
-            let is_too_large = mb > limit;
-            if is_too_large {
-                let message = format!("`oma-code` needs more than {limit} MB");
-                bounds.end(Refusal::new(Reason::MemoryLimit, message));
-            }
+            let is_too_large = bounds.weigh(mb);
             if !bounds.is_answered() && nobody_reads() {
                 bounds.end(Refusal::new(Reason::Cancelled, "nobody reads the answer"));
             }

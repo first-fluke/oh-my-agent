@@ -9,7 +9,10 @@ mod tests;
 mod uses;
 
 use std::cell::RefCell;
+use std::mem;
+use std::panic::resume_unwind;
 use std::rc::Rc;
+use std::thread;
 
 use oma_code_core::dependents::{Links, Surface, dependents as reached, differences};
 use oma_code_core::{
@@ -33,25 +36,44 @@ pub fn dependents(context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPa
     let disk = Disk::new(context);
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, osvfs::fs().use_case_sensitive_file_names());
-    let mut scanned = graph::scan(context, None)?;
+    // The list of files already says which names can import each of them. Only what they import has to wait for their texts.
+    let (finish, scanned) = thread::scope(|scope| {
+        let scan = scope.spawn(|| graph::scan_imports(context));
+        let finish = Graph::prepare(context, &disk, &own, &configs);
+        let scanned = scan.join().unwrap_or_else(|panic| resume_unwind(panic));
+        (finish, scanned)
+    });
+    let mut scanned = scanned?;
     for change in changes {
         // Whoever imports a file that is gone still says where it was.
         if let Before::Text(text) = &change.before {
             scanned.add_gone(&change.path, text.as_str());
         }
     }
-    let graph = Graph::new(context, &disk, &own, &configs, scanned);
+    // The graph takes most of the memory.
+    context.check()?;
+    let graph = finish(scanned);
     let files = Files {
         context,
         graph: &graph,
         modules: RefCell::default(),
     };
     let found = reached(context, Language::TypeScript, &files, &changed)?;
+    let mut is_last = context.ends_with_question();
     let found = found.map(|mut all| {
         all.retain(|file| is_checked(context, &configs, file));
+        is_last &= all.is_empty();
         all
     });
     open.extend(graph.open().iter().cloned());
+    if is_last {
+        // To give all of it back piece by piece takes a while in a large repository. Now nothing comes that needs the memory,
+        // and the system takes it back at once.
+        mem::forget(graph);
+        mem::forget(configs);
+        mem::forget(own);
+        mem::forget(disk);
+    }
     Ok(found.with_open(open))
 }
 
