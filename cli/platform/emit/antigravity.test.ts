@@ -228,6 +228,9 @@ describe("emitAntigravityPlugin", () => {
     expect(mcp.mcpServers["good-stdio"]).not.toHaveProperty("available_tools");
     expect(existsSync(path.join(outDir, "hooks.json"))).toBe(false);
     expect(existsSync(path.join(outDir, "README.md"))).toBe(true);
+    expect(readFileSync(path.join(outDir, "README.md"), "utf8")).toContain(
+      "**Ship 600+ contributions a day, safely and maintainably.**",
+    );
 
     // The fixture repo has no logo, so the manifest must not point at one.
     const manifest = JSON.parse(

@@ -210,6 +210,9 @@ describe("emitClaudePlugin", () => {
     expect(existsSync(path.join(root, "scripts"))).toBe(false);
     expect(existsSync(path.join(root, "hooks"))).toBe(false);
     const readme = readFileSync(path.join(root, "README.md"), "utf8");
+    expect(readme).toContain(
+      "**Ship 600+ contributions a day, safely and maintainably.**",
+    );
     expect(readme).toContain("no hooks, no MCP servers, and no install step");
     expect(readme.split(/\s+/).filter(Boolean).length).toBeGreaterThan(40);
   });

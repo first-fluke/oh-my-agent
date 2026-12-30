@@ -276,7 +276,7 @@ function emitDirectoryPlugin(repoRoot: string, root: string): void {
     join(root, "README.md"),
     `# oh-my-agent
 
-**Ship 400+ contributions a day.**
+**Ship 600+ contributions a day, safely and maintainably.**
 
 oh-my-agent turns Claude into a team. A planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 

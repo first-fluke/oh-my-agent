@@ -1,6 +1,6 @@
 # oh-my-agent
 
-**Ship 400+ contributions a day.**
+**Ship 600+ contributions a day, safely and maintainably.**
 
 > Follow [@gracefullight](https://github.com/gracefullight) for oh-my-agent releases and agent tooling build logs.
 
