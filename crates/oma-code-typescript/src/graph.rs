@@ -49,7 +49,7 @@ mod sure;
 use climb::{Above, Around, Guesses};
 pub use inside::Wanted;
 use inside::{Abroad, Census, Listing, Orders, Projects, Runs, Shared};
-pub use inside::{Ambient, Foreign, Rivals, can_count};
+pub use inside::{Ambient, Foreign, Rivals, Share, Waiting, can_count};
 use made::Sources;
 use page::Page;
 use paths::{Importers, Keys, Paths, add};

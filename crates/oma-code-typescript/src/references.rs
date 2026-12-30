@@ -26,7 +26,7 @@ use crate::demand::{Demand, Met};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
 use crate::engine::Failure;
-use crate::graph::{self, Graph, Rivals, is_mixed};
+use crate::graph::{self, Graph, Rivals, Share, Waiting, is_mixed};
 use crate::judge::{Judge, MADE, Places, UNSEEN, Verdict, member};
 use crate::kin::{can_be_overridden, can_override, declared_by};
 use crate::kind::kind;
@@ -745,6 +745,12 @@ impl<'q> Search<'q> {
                     let nearest = || around.configs.of(file);
                     (config.clone().or_else(nearest), file)
                 });
+                if level == Level::Late {
+                    let (open, known) = self.late(compiler, question, files, places, &moved)?;
+                    left.insert(config.clone(), open);
+                    found.join(known);
+                    continue;
+                }
                 let projects = self.projects(question, level, files)?;
                 let check = |compiler: &Compiler, places: &Places, later: Option<&mut Places>| {
                     judge(
@@ -757,33 +763,6 @@ impl<'q> Search<'q> {
                         later,
                     )
                 };
-                if level == Level::Late {
-                    let rest = left.entry(config.clone()).or_default();
-                    for mut project in projects {
-                        let mut places = places.clone();
-                        places.retain(|file, _| project.files.contains(file));
-                        project.places = places.values().map(Vec::len).sum();
-                        let whole = self.at_once(compiler, question, &project, &places, &moved)?;
-                        if let Some(whole) = whole {
-                            found.join(whole);
-                            continue;
-                        }
-                        for part in divided(question, project, compiler.at_a_time)? {
-                            let mut places = places.clone();
-                            places.retain(|file, _| part.files.contains(file));
-                            match self.on_demand(compiler, question, part, &places, &moved)? {
-                                Some(more) => {
-                                    let doubts = more.doubts.iter();
-                                    let open = places_of(doubts.filter(|doubt| !doubt.is_final));
-                                    rest.extend(open);
-                                    found.join(more);
-                                }
-                                None => rest.extend(places),
-                            }
-                        }
-                    }
-                    continue;
-                }
                 let (mut pending, mut waiting) = (Vec::new(), &projects[..]);
                 while !waiting.is_empty() {
                     let many = match level {
@@ -846,6 +825,77 @@ impl<'q> Search<'q> {
             known.join(found);
         }
         Ok(())
+    }
+
+    /// Asks about places in these files, while most others of a project come only when the checker asks for them. Which places
+    /// need the whole project, and what is known about the rest?
+    fn late<'f>(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        files: impl Iterator<Item = (Option<Rc<str>>, &'f ProjectPath)>,
+        places: &Places,
+        moved: &Places,
+    ) -> Result<(Places, Known), Failure> {
+        let Question {
+            around, subject, ..
+        } = question;
+        let mut waiting = Waiting::new(files);
+        let (mut left, mut known) = (Places::new(), Known::default());
+        // The orders of a hundred projects are too much to keep, so one project comes after the other.
+        loop {
+            let together = around.graph.together(&mut waiting, &subject.file)?;
+            if together.is_empty() {
+                return Ok((left, known));
+            }
+            let (open, more) = self.as_one(compiler, question, &together, places, moved)?;
+            left.extend(open);
+            known.join(more);
+        }
+    }
+
+    /// The same for files of projects that can be asked together, see [`Graph::together`].
+    fn as_one(
+        &self,
+        compiler: &mut Compiler,
+        question: Question<'_, 'q>,
+        projects: &[Share],
+        places: &Places,
+        moved: &Places,
+    ) -> Result<(Places, Known), Failure> {
+        let files = projects.iter().flat_map(|(_, files)| files.iter().copied());
+        let files = files.filter(|file| places.contains_key(file));
+        let files = files.map(|file| (projects[0].0.clone(), file));
+        let (mut left, mut known) = (Places::new(), Known::default());
+        for mut project in self.projects(question, Level::Late, files)? {
+            let mut places = places.clone();
+            places.retain(|file, _| project.files.contains(file));
+            project.places = places.values().map(Vec::len).sum();
+            if let Some(whole) = self.at_once(compiler, question, &project, &places, moved)? {
+                known.join(whole);
+                continue;
+            }
+            for part in divided(question, project, compiler.at_a_time)? {
+                let mut places = places.clone();
+                places.retain(|file, _| part.files.contains(file));
+                if let Some(more) = self.on_demand(compiler, question, part, &places, moved)? {
+                    let doubts = more.doubts.iter();
+                    left.extend(places_of(doubts.filter(|doubt| !doubt.is_final)));
+                    known.join(more);
+                } else if projects.len() == 1 {
+                    left.extend(places);
+                } else {
+                    // Perhaps only one of them needs all of its files.
+                    for project in projects.chunks(1) {
+                        let (open, more) =
+                            self.as_one(compiler, question, project, &places, moved)?;
+                        left.extend(open);
+                        known.join(more);
+                    }
+                }
+            }
+        }
+        Ok((left, known))
     }
 
     /// Asks about places in a whole project that is there at once. Nothing when it is too large for that, see
@@ -1023,16 +1073,19 @@ impl<'q> Search<'q> {
                 false => None,
             };
             let is_stray = graph.is_stray(config.as_deref(), file)?;
-            let is_elsewhere = config != configs.of(file);
             let apart = names.apart.get(file);
-            let group = groups.entry((key, ambient, apart, is_stray, is_elsewhere));
-            let (_, files) = group.or_insert((config, BTreeSet::new()));
+            let is_elsewhere = config != configs.of(file);
+            // When all files have the same config, it does not matter for which of them another one is nearer.
+            let key = (key, ambient, apart, is_stray, by_meaning && is_elsewhere);
+            let group = groups.entry(key);
+            let (_, files, is_one_elsewhere) = group.or_insert((config, BTreeSet::new(), false));
             files.insert(file.clone());
+            *is_one_elsewhere |= is_elsewhere;
         }
 
         let mut large = Vec::new();
         let mut projects = Vec::new();
-        for ((_, ambient, apart, _, is_elsewhere), (config, files)) in groups {
+        for ((_, ambient, apart, ..), (config, files, is_elsewhere)) in groups {
             let mut others = BTreeSet::from([subject.file.clone()]);
             let mut packages = Vec::new();
             if level == Level::Files {
@@ -2015,6 +2068,51 @@ mod tests {
                 ("uses.ts", uses),
             ];
             assert_eq!(follow(&files, &["total"]), [(1, true, level)], "{refers}");
+        }
+    }
+
+    /// Two apps take what they say from one config, and the compiler goes the same way behind their files. So one project answers
+    /// for both, as long as not all of its files are needed.
+    #[test]
+    fn projects_that_are_asked_as_one() {
+        let two = "export interface Shop { total: string } export interface Cart { total: number }";
+        let shelf = "import type { Inner } from \"./inner\"; export interface Shelf { box: Inner }
+            export declare function get(from: Shelf, by: 1): Shelf[\"box\"];
+            export declare function get(from: Shelf, by: 2): number;";
+        let uses = "import { get, type Shelf } from \"../shelf\";
+            export const sum = (shelf: Shelf) => get(shelf, null! as any).total;";
+        let a = "import \"./b\"; import type { Cart } from \"./two\";
+            declare global { var opened: Cart }";
+        let refers = "/// <reference path=\"./a.ts\" />";
+        let strict = r#", "compilerOptions": {"strict": true}"#;
+        for (refers, more, level, asked) in [
+            ("", "", Level::Late, 2),
+            ("", strict, Level::Late, 1),
+            (refers, "", Level::Everything, 1),
+        ] {
+            let b = format!(
+                "{refers}
+                import type {{ Shop }} from \"./two\";
+                declare global {{ var opened: Shop }}"
+            );
+            let web = format!(r#"{{"extends": "../base.json"{more}}}"#);
+            let files = [
+                ("two.ts", two),
+                (
+                    "base.json",
+                    r#"{"include": ["*", "*/*"], "compilerOptions": {"types": []}}"#,
+                ),
+                ("a.ts", a),
+                ("b.ts", &b),
+                ("shelf.ts", shelf),
+                ("inner.ts", "export type Inner = typeof opened;"),
+                ("app/tsconfig.json", r#"{"extends": "../base.json"}"#),
+                ("app/uses.ts", uses),
+                ("web/tsconfig.json", &web),
+                ("web/uses.ts", uses),
+            ];
+            let found = follow_with(&files, &["total"], |compiler| compiler.at_once = 0);
+            assert_eq!(found, [((2, true, level), (1, asked))], "{refers} {more}");
         }
     }
 

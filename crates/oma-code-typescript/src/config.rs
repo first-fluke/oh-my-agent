@@ -21,6 +21,7 @@ use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::graph::is_mixed;
 use crate::own::{self, Own, package};
+use crate::program::TOLD;
 
 mod built;
 mod settings;
@@ -231,6 +232,23 @@ impl Config {
     /// The same text for projects in which an import leads to the same file. They can be looked at as one.
     pub fn meaning(&self) -> &str {
         &self.meaning
+    }
+
+    /// Does another config say the same to the compiler, wherever the two lie? Of what it is told for every question nothing
+    /// counts.
+    pub fn says_like(&self, other: &Self) -> bool {
+        let is_told = |option: &String| TOLD.iter().any(|(told, _)| told == option);
+        let [this, that] = [self, other].map(|config| {
+            let options = config.options.iter();
+            options.filter(|(option, _)| !is_told(option))
+        });
+        self.choice == other.choice
+            && self.number_of_paths() == other.number_of_paths()
+            && self.is_pieced == other.is_pieced
+            && self.root() == other.root()
+            && self.references == other.references
+            && self.types().all(|name| !name.starts_with('.'))
+            && this.eq(that)
     }
 
     /// All options but [`paths`](Self::paths), with the paths in them absolute.
@@ -1454,6 +1472,11 @@ impl<'d> Configs<'d> {
                 let mut absent = absent.by_ref().filter(|config| !self.disk.is_file(config));
                 out.take_usual(absent.find_map(|config| usual::paths(self.disk, config)));
             }
+        }
+        if disk::name(path) == "jsconfig.json" {
+            // Nobody writes this, but for the compiler every config with this name says it.
+            out.options
+                .insert("maxNodeModuleJsDepth".to_owned(), 2.into());
         }
         if let Some(Value::Object(own)) = raw.get("compilerOptions") {
             out.hidden.retain(|name| !own.contains_key(*name));
@@ -2719,6 +2742,59 @@ mod tests {
         assert_ne!(a.meaning(), c.meaning());
         assert_ne!(a.meaning(), d.meaning());
         assert_eq!(d.options["strict"], true);
+    }
+
+    /// Configs that take all they say from one are the same for the compiler, wherever they lie. Is it so with one that says no
+    /// more, and with one in another folder that says as much?
+    #[test]
+    fn configs_that_say_the_same_to_the_compiler() {
+        let base = r#"{"include": ["src"], "compilerOptions": {"allowJs": true, "paths": {"@/*": ["./src/*"]}}}"#;
+        let says = |more: &str| format!(r#"{{"extends": "../base.json"{more}}}"#);
+        let plain = says("");
+        for (more, is_plain, is_alike) in [
+            ("", true, true),
+            // What the compiler is told in any case does not count.
+            (
+                r#", "compilerOptions": {"composite": true, "noEmit": false}"#,
+                true,
+                true,
+            ),
+            (r#", "compilerOptions": {"strict": true}"#, false, true),
+            (r#", "compilerOptions": {"paths": {}}"#, false, true),
+            (r#", "references": [{"path": "../c"}]"#, false, true),
+            (r#", "include": ["."]"#, false, false),
+            // Without `rootDir` that is the folder of the config.
+            (r#", "compilerOptions": {"outDir": "../out"}"#, false, false),
+            (
+                r#", "compilerOptions": {"outDir": "../out", "rootDir": ".."}"#,
+                false,
+                true,
+            ),
+            (r#", "compilerOptions": {"types": ["./kit"]}"#, false, false),
+            (r#", "compilerOptions": {"types": ["kit"]}"#, false, true),
+        ] {
+            let text = says(more);
+            let project = Project::new(&[
+                ("base.json", base),
+                ("a/tsconfig.json", &plain),
+                ("b/tsconfig.json", &text),
+                ("c/tsconfig.json", &text),
+                ("d/jsconfig.json", &text),
+            ]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            let names = ["a/tsconfig", "b/tsconfig", "c/tsconfig", "d/jsconfig"];
+            let [a, b, c, d] =
+                names.map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
+            // The compiler adds something to one with the last name.
+            assert_eq!(
+                [&a, &c, &d].map(|other| b.says_like(other)),
+                [is_plain, is_alike, false],
+                "{more}"
+            );
+        }
     }
 
     #[test]

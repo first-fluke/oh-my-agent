@@ -209,6 +209,28 @@ impl Order {
         is_needed
     }
 
+    /// Does the compiler go from these files as it does in another project: to the same ones, by the same configs, and so that
+    /// it takes them in the same order?
+    pub fn goes_like(&self, other: &Self, files: &[usize]) -> bool {
+        let is_needed = self.behind(files);
+        let mut taken = Vec::new();
+        for (stop, file) in self.files().filter(|(stop, _)| is_needed[*stop]) {
+            let there = other.met(file).filter(|there| {
+                let is_certain = other.is_certain(*there) == self.is_certain(stop);
+                is_certain && self.next(stop).eq(other.next(*there))
+            });
+            let Some(there) = there else {
+                return false;
+            };
+            taken.push((self.stops[stop].taken, other.stops[there].taken));
+        }
+        taken.sort_unstable();
+        let mut files = files.iter();
+        files.all(|file| self.has(*file) == other.has(*file))
+            && self.guests == other.guests
+            && taken.is_sorted_by_key(|(_, there)| *there)
+    }
+
     /// Where the compiler has to begin to read these files, and all that they import, in the same order as in the
     /// whole project.
     ///
@@ -286,6 +308,50 @@ mod tests {
         assert_eq!(order.starts(&[4, 2]), [2, 4]);
         assert_eq!(order.starts(&[0]), [3, 0]);
         assert_eq!(order.leading(&[4]), [true, false, true, true, true]);
+    }
+
+    /// Two projects can have the same files and begin with others. Then the compiler goes the same way only behind some of them.
+    #[test]
+    fn the_same_way_in_two_projects() {
+        let imports: [&[usize]; 6] = [&[1, 2], &[3], &[3], &[], &[2, 1], &[]];
+        let one = order(&imports, &[0, 4]);
+        let turned = order(&imports, &[4, 0]);
+        let small = order(&imports, &[1]);
+        let mut led = imports;
+        led[2] = &[];
+        let led = order(&led, &[0, 4]);
+        let mut unsure = order(&imports, &[0]);
+        unsure.doubt();
+        unsure.meet(4, None);
+        unsure.take(4, [2, 1].into_iter());
+        let mut guided = order(&imports, &[0, 4]);
+        guided.guests.insert("kit.json".into(), BTreeSet::from([4]));
+        for (other, files, expected) in [
+            (&turned, &[1][..], true),
+            (&turned, &[2], true),
+            // To these two it comes in another order.
+            (&turned, &[1, 2], false),
+            (&turned, &[0], false),
+            // Neither has the last one.
+            (&turned, &[5, 1], true),
+            (&small, &[1], true),
+            (&small, &[2], false),
+            (&small, &[1, 2], false),
+            // An import leads elsewhere.
+            (&led, &[1], true),
+            (&led, &[2], false),
+            (&unsure, &[0], true),
+            (&unsure, &[4], false),
+            // Another config explains the imports of a file.
+            (&guided, &[1], false),
+        ] {
+            assert_eq!(one.goes_like(other, files), expected, "{other:?} {files:?}");
+            assert_eq!(
+                other.goes_like(&one, files),
+                expected,
+                "{other:?} {files:?}"
+            );
+        }
     }
 
     /// Those that nobody has asked for the longest time go first, and never the last one.

@@ -12,6 +12,7 @@ use rustc_hash::FxHashMap as HashMap;
 
 use super::super::{Graph, Sort, Written, can_have_tags, is_mixed};
 use super::order::Order;
+use crate::config::Config;
 use crate::packages::{Places, speaks};
 use crate::program::Project;
 
@@ -242,6 +243,11 @@ impl Graph<'_> {
         let mut known = self.abroad.speaks.borrow_mut();
         let known = known.entry((self.place(file), number));
         *known.or_insert_with_key(|(place, _)| speaks(self.disk, place, path))
+    }
+
+    /// Where the compiler finds the packages that a config names.
+    pub fn place_of(&self, config: &Config) -> Rc<str> {
+        self.abroad.places.of(self.disk, config.home())
     }
 
     /// Where a file finds its packages.

@@ -9,7 +9,6 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -17,7 +16,7 @@ use std::sync::Arc;
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use oma_code_memory::free_mb;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
     ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, SubstitutionType,
@@ -92,6 +91,17 @@ impl Level {
         self == Self::Small || self >= Self::Everything
     }
 }
+
+/// What the compiler is told for every question but one about errors, whatever a config says.
+pub const TOLD: [(&str, bool); 7] = [
+    ("allowJs", true),
+    ("composite", false),
+    ("disableReferencedProjectLoad", true),
+    ("disableSolutionSearching", true),
+    ("incremental", false),
+    ("noEmit", true),
+    ("skipLibCheck", true),
+];
 
 /// What the compiler needs instead of the real library when it sees only some files. The first part stays
 /// also beside the real one, because the browser's is not there.
@@ -1080,23 +1090,13 @@ impl<'q> Compiler<'q> {
             files.push(path);
         }
         let told = |options: &Options| {
-            let mut all = match level {
-                Level::Errors => json!({}),
-                _ => json!({
-                    "allowJs": true,
-                    "composite": false,
-                    "disableReferencedProjectLoad": true,
-                    "disableSolutionSearching": true,
-                    "incremental": false,
-                    "noEmit": true,
-                    "skipLibCheck": true,
-                }),
-            };
-            let object = all.as_object_mut().expect("it is written above");
-            object.extend(options.others.clone());
-            object.extend(level.options().as_object().cloned().unwrap_or_default());
+            let told = TOLD.iter().filter(|_| level != Level::Errors);
+            let told = told.map(|(option, value)| ((*option).to_owned(), (*value).into()));
+            let mut others: Map<_, _> = told.collect();
+            others.extend(options.others.clone());
+            others.extend(level.options().as_object().cloned().unwrap_or_default());
             Options {
-                others: mem::take(object),
+                others,
                 paths: options.paths.clone(),
             }
         };

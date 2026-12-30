@@ -177,7 +177,8 @@ text, because it can need a hundred of them. Those with thousands of asked place
 checker gets each file only when it asks for it (`oma-code-typescript/src/late.rs`), and the project is loaded again with
 these files in their order, until no other one comes. So it looks at each place twice. When very many files have a name like
 `id`, they are looked at a few at a time, with about 10 MB of text, and so are the projects of a repository with hundreds of
-configs.
+configs. Where many configs take all they say from one, their projects have the same files and options. As long as the compiler
+goes the same way behind the asked files, one of them answers for all (`oma-code-typescript/src/graph/inside/alike.rs`).
 
 What is wrong in a file can depend on any other one in its project. Each can declare something for everyone, and where two
 declare the same, the one counts that the compiler has read first. But a large project has thousands of files, and one question
