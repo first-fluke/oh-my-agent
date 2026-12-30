@@ -20,11 +20,22 @@ use crate::statements::{ALL, DEFAULT, Statements, declared, taken_from};
 pub(super) struct Sources {
     /// By the import paths: those of the sources, and what is known about these.
     known: HashMap<String, (String, Rc<Built>)>,
-    /// Files, and such an import path in each. They take a name from there that the source does not have, or nobody
-    /// sees which ones they take. So a build can make that file of more than this source.
-    more: HashSet<(ProjectPath, String)>,
+    pub more: More,
     /// The sources of those files.
     pub parts: BTreeSet<ProjectPath>,
+}
+
+/// Files, and such an import path in each. They take a name from there that the source does not have, or nobody sees which
+/// ones they take. So a build can make that file of more than this source.
+#[derive(Default)]
+pub(super) struct More(HashSet<(ProjectPath, String)>);
+
+impl More {
+    /// Can this file take something from there that is not in the source?
+    pub fn has(&self, importer: &ProjectPath, written: &Written) -> bool {
+        let is_one = |path: &String| self.0.contains(&(importer.clone(), path.clone()));
+        !self.0.is_empty() && matches!(written, Written::Relative(path) if is_one(path))
+    }
 }
 
 impl Sources {
@@ -43,13 +54,7 @@ impl Sources {
 
     /// Does this file take from anywhere what is not in the source?
     pub fn has_more(&self, importer: &ProjectPath) -> bool {
-        self.more.iter().any(|(file, _)| file == importer)
-    }
-
-    /// Can this file take something from there that is not in the source?
-    pub fn is_more(&self, importer: &ProjectPath, written: &Written) -> bool {
-        let is_one = |path: &String| self.more.contains(&(importer.clone(), path.clone()));
-        !self.more.is_empty() && matches!(written, Written::Relative(path) if is_one(path))
+        self.more.0.iter().any(|(file, _)| file == importer)
     }
 }
 
@@ -277,7 +282,7 @@ impl Graph<'_> {
         for (((file, _), found), taken) in importers.into_iter().zip(found).zip(all_taken) {
             for ((target, built), taken) in found.into_iter().zip(taken) {
                 if self.takes_more(&taken, &built.source, offers) {
-                    sources.more.insert((file.clone(), target.clone()));
+                    sources.more.0.insert((file.clone(), target.clone()));
                     sources.parts.insert(built.source.clone());
                 }
                 let source = key(built.source.as_str());

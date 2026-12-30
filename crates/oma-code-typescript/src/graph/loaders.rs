@@ -6,10 +6,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use oma_code_core::ProjectPath;
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::paths::{Importers, Keys, add};
-use super::{Graph, Sort, Written, name};
+use super::paths::{Importers, Keys};
+use super::{Patterns, Sort, Written, name};
 use crate::config::fits_name;
 use crate::disk::{folder, join};
 
@@ -109,8 +109,6 @@ pub(super) struct Loaders {
     files: Vec<Importers>,
     /// The list there of the first pattern. Those of the others stand behind it.
     first: usize,
-    /// What stands for something, by the text of it. Many files have the same ones, and nearly all of these are nothing.
-    known: HashMap<Written, Rc<[usize]>>,
     /// The steps to which each folder leads, see [`folder`](Self::folder).
     folders: RefCell<HashMap<String, Rc<[usize]>>>,
 }
@@ -142,24 +140,16 @@ impl Default for Loaders {
             numbers: HashMap::default(),
             files: Vec::new(),
             first: 0,
-            known: HashMap::default(),
             folders: RefCell::default(),
         }
     }
 }
 
 impl Loaders {
-    pub fn add(&mut self, graph: &Graph, written: &Written, file: usize) {
-        let known = self.known.get(written).cloned();
-        let patterns = known.unwrap_or_else(|| {
-            let patterns = patterns_of(graph, written).into_iter();
-            let numbers: Rc<[_]> = patterns.map(|pattern| self.number(pattern)).collect();
-            self.known.insert(written.clone(), numbers.clone());
-            numbers
-        });
-        for number in patterns.iter() {
-            add(&mut self.files[*number], file, Sort::Quoted);
-        }
+    /// These files use this pattern.
+    pub fn add(&mut self, pattern: String, files: &[(usize, Sort)]) {
+        let number = self.number(pattern);
+        self.files[number].extend(files);
     }
 
     /// The number of a pattern.
@@ -221,7 +211,10 @@ impl Loaders {
     /// Gives the lists of the files to the others. All patterns are there now.
     pub fn move_to(&mut self, keys: &mut Keys) {
         self.first = keys.len();
-        for files in self.files.drain(..) {
+        for mut files in self.files.drain(..) {
+            // Several texts can say the same.
+            files.sort_unstable();
+            files.dedup();
             keys.add(files);
         }
     }
@@ -288,15 +281,20 @@ fn choices(name: &str) -> impl Iterator<Item = String> {
     whole.into_iter().chain(choices)
 }
 
-/// What a text in quotation marks can collect, as patterns from the root.
-fn patterns_of(graph: &Graph, written: &Written) -> Vec<String> {
+/// What a text in quotation marks can collect, as patterns from the root. `folders`: see [`Graph::folders`](super::Graph::folders).
+/// `rules`: what the configs say.
+pub(super) fn patterns_of(
+    folders: &HashSet<String>,
+    rules: &Patterns,
+    written: &Written,
+) -> Vec<String> {
     let mut found = Vec::new();
     let mut add = |path: &str| {
         let path = path.replace("//", "/").to_lowercase();
         let path = path.trim_start_matches('/').to_owned();
         if path.contains(WILD) {
             found.push(path);
-        } else if path.is_empty() || graph.folders().contains(&path) {
+        } else if path.is_empty() || folders.contains(&path) {
             found.push(join(&path, "**"));
         }
     };
@@ -305,7 +303,7 @@ fn patterns_of(graph: &Graph, written: &Written) -> Vec<String> {
         Written::Other(spec) => {
             add(spec);
             if spec.contains(WILD) || spec.starts_with(['@', '#', '~']) {
-                for (_, path) in graph.aliases.targets(spec).iter() {
+                for (_, path) in rules.targets(spec).iter() {
                     add(path);
                 }
             }

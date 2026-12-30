@@ -53,5 +53,5 @@ pub use root::Root;
 pub use server::{Asked, Notice, Protocol, Server};
 pub use system::{clone_file, own_folder, own_memory_mb};
 pub use text::{Line, SourceText};
-pub use threads::{both, parallel, parallel_from, parallel_while, with_room};
+pub use threads::{both, in_parts, parallel, parallel_from, parallel_while, with_room};
 pub use word::{Word, name_at};
