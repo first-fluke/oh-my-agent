@@ -26,9 +26,10 @@ impl Default for Limits {
     }
 }
 
-/// The limits of a question that is on its way. All copies mean the same question.
+/// The limits of a question that is on its way. All copies mean the same question, and the same work on it: does nobody
+/// need that any more?
 #[derive(Debug, Clone)]
-pub(crate) struct Bounds(Arc<Shared>);
+pub(crate) struct Bounds(Arc<Shared>, Arc<AtomicBool>);
 
 /// All threads ask for each file whether the question may go on. So nobody waits for a lock here.
 #[derive(Debug)]
@@ -47,7 +48,7 @@ struct Shared {
 
 impl Bounds {
     pub fn new(limits: Limits) -> Self {
-        Self(Arc::new(Shared {
+        let shared = Shared {
             memory_mb: AtomicU32::new(limits.memory_mb),
             time: AtomicU64::new(nanos(limits.time)),
             since: Instant::now(),
@@ -55,7 +56,18 @@ impl Bounds {
             over: OnceLock::new(),
             answered: AtomicBool::new(false),
             lasting: OnceLock::new(),
-        }))
+        };
+        Self(Arc::new(shared), Arc::default())
+    }
+
+    /// The same limits for other work on the question.
+    pub fn beside(&self) -> Self {
+        Self(self.0.clone(), Arc::default())
+    }
+
+    /// This work ends, and the question goes on.
+    pub fn leave(&self) {
+        self.1.store(true, Ordering::Relaxed);
     }
 
     pub fn limits(&self) -> Limits {
@@ -84,6 +96,10 @@ impl Bounds {
     pub fn check(&self) -> Result<(), Refusal> {
         if let Some(refusal) = self.over() {
             return Err(refusal);
+        }
+        if self.1.load(Ordering::Relaxed) {
+            let message = "nobody needs the answer any more";
+            return Err(Refusal::new(Reason::Cancelled, message));
         }
         let time = self.limits().time;
         if self.elapsed() > time {
@@ -142,6 +158,18 @@ mod tests {
         copy.end(first.clone());
         copy.end(Refusal::new(Reason::Cancelled, "second"));
         assert_eq!(bounds.check(), Err(first));
+    }
+
+    #[test]
+    fn work_that_nobody_needs() {
+        let bounds = Bounds::new(Limits::default());
+        let beside = bounds.beside();
+        beside.leave();
+        assert_eq!(beside.check().unwrap_err().reason, Reason::Cancelled);
+        assert_eq!(bounds.check(), Ok(()));
+        let over = Refusal::new(Reason::MemoryLimit, "over");
+        bounds.end(over.clone());
+        assert_eq!(beside.check(), Err(over));
     }
 
     #[test]

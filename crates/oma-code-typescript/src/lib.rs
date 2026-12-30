@@ -116,6 +116,10 @@ impl Engine for TypeScript {
         dependents::dependents(context, changes)
     }
 
+    fn searches_beside(&self) -> bool {
+        true
+    }
+
     fn diagnostics(&self, context: &Context, first: Look, next: &mut Next) -> Answer<()> {
         diagnostics::diagnostics(context, first, next)
     }

@@ -354,6 +354,10 @@ impl Engine for Engines {
         Ok(Found::new((), vec![]))
     }
 
+    fn searches_beside(&self) -> bool {
+        self.0 == Language::Python
+    }
+
     /// Those that want something of a changed file which is only in one of its texts. For Dart nobody knows them.
     fn dependents(&self, context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPath>> {
         if self.0 == Language::Dart {

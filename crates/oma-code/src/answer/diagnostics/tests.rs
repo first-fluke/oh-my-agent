@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::answer::tests::{LOOKS, Toy, ask};
-use crate::answer::{answer, without_end};
+use crate::answer::{Experts, answer, without_end};
 
 /// The question with the texts that files had before.
 fn since(paths: &[&str], before: &[(&str, Option<&str>)]) -> Value {
@@ -239,6 +239,21 @@ fn when_there_is_no_time() {
     let expected = "There was no time left to find all files that use what has changed.";
     assert_eq!(text(&reply), expected);
     assert_eq!(LOOKS.take(), [["cart.py", ""], ["cart.py", "cart.py"]]);
+}
+
+/// The compiler has its first look meanwhile. When this computer is slow, the search waits until that is done.
+#[test]
+fn a_search_beside_that_begins_too_late() {
+    let shop = shop();
+    let question = since(&["cart.py"], &[("cart.py", Some("def total"))]);
+    let question = serde_json::from_value(question).unwrap();
+    let mut context = shop.context();
+    let usual = Toy.engine(Language::Python).limits(Operation::Diagnostics);
+    context.has_waited(usual.time / 4);
+    let reply = answer(&question, &mut context, &Toy, None, &|_, _| {});
+    let reply = serde_json::to_value(reply).unwrap();
+    assert_eq!(reply["status"], "complete", "{reply}");
+    assert_eq!(found(&reply), ["*both.py:2", "*old.py:1"]);
 }
 
 /// Nobody has asked about these files, so what cannot be known of them takes no answer away.

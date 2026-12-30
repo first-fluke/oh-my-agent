@@ -36,7 +36,7 @@ pub fn having(
     let everywhere = configs.with_files();
     let graph = match everywhere.is_empty() {
         true => None,
-        false => Some(graph::scan(context, None)?),
+        false => Some(graph::scan_imports(context)?),
     };
     let graph = graph.map(|scanned| Graph::new(context, disk, own, configs, scanned));
     for file in files {

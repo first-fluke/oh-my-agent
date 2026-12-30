@@ -9,14 +9,16 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::mem;
+use std::panic::resume_unwind;
 use std::sync::Arc;
+use std::thread::{self, Scope, ScopedJoinHandle};
 use std::time::Duration;
 
 use oma_code_core::question;
 use oma_code_core::{
     About, Answer, Before, Change, Checked, Context, Diagnostic, Elsewhere, Engine, Found,
     Language, Look, Open, Operation, Problem, ProjectPath, Reason, Refusal, Reply, Severity,
-    SourceText, Why, search,
+    SourceText, Why, search, with_room,
 };
 
 use super::{Desk, Results, in_doubt, invalid, leaves_open, one_each, parts, unsupported};
@@ -430,28 +432,37 @@ impl Desk<'_> {
         known: &mut Known,
     ) -> Result<(), Refusal> {
         let engine = self.engine(language);
-        let mut visit = Visit {
-            context: self.context,
-            engine,
-            asked,
-            known,
-            early: self.early,
-            language,
-            changes: if goes_on { &part.changes } else { &[] },
-            is_own_done: !has_own,
-            step: Step::Own,
-            files: Vec::new(),
-            begin: Duration::ZERO,
-            is_before: false,
-            pace: None,
-        };
-        let first = match has_own {
-            true => Ok(Some(visit.look(part.own.clone(), false))),
-            false => visit.others(),
-        };
-        let said = first.and_then(|first| match first {
-            Some(first) => engine.diagnostics(self.context, first, &mut |found| visit.hear(found)),
-            None => Ok(Found::new((), Vec::new())),
+        let (said, is_own_done) = thread::scope(|scope| {
+            let mut visit = Visit {
+                context: self.context,
+                engine,
+                asked,
+                known,
+                early: self.early,
+                language,
+                changes: if goes_on { &part.changes } else { &[] },
+                search: None,
+                is_own_done: !has_own,
+                step: Step::Own,
+                files: Vec::new(),
+                begin: Duration::ZERO,
+                is_before: false,
+                pace: None,
+            };
+            let first = match has_own {
+                true => {
+                    visit.search_beside(scope);
+                    Ok(Some(visit.look(part.own.clone(), false)))
+                }
+                false => visit.others(),
+            };
+            let said = first.and_then(|first| match first {
+                Some(first) => {
+                    engine.diagnostics(self.context, first, &mut |found| visit.hear(found))
+                }
+                None => Ok(Found::new((), Vec::new())),
+            });
+            (said, visit.is_own_done)
         });
         match said {
             Ok(said) => {
@@ -459,7 +470,7 @@ impl Desk<'_> {
                 Ok(())
             }
             // What is known about the files of the question stays.
-            Err(refusal) if visit.is_own_done && refusal.reason != Reason::Cancelled => {
+            Err(refusal) if is_own_done && refusal.reason != Reason::Cancelled => {
                 known.give_up(language, &refusal);
                 Ok(())
             }
@@ -489,6 +500,8 @@ struct Visit<'v> {
     language: Language,
     /// Those for which others are looked at, too.
     changes: &'v [Change],
+    /// Somebody looks for these others already, see [`search_beside`](Self::search_beside).
+    search: Option<(Needed, ScopedJoinHandle<'v, Answer<Vec<ProjectPath>>>)>,
     is_own_done: bool,
     step: Step,
     /// The files of this look, and when it began.
@@ -500,7 +513,32 @@ struct Visit<'v> {
     pace: Option<(usize, Duration)>,
 }
 
-impl Visit<'_> {
+/// Work beside other work ends when this is gone.
+struct Needed(Arc<Context>);
+
+impl Drop for Needed {
+    fn drop(&mut self) {
+        self.0.leave();
+    }
+}
+
+impl<'v> Visit<'v> {
+    /// To find the files that use something, the search reads all files of the project. The compiler has its first look
+    /// meanwhile, and that takes one thread for the most part. After an edit inside of a body the search ends at once.
+    fn search_beside(&mut self, scope: &'v Scope<'v, '_>) {
+        let (engine, changes) = (self.engine, self.changes);
+        if changes.is_empty() || !engine.searches_beside() || self.left().is_zero() {
+            return;
+        }
+        // What is wrong in the files of the question is more urgent.
+        let context = Arc::new(self.context.beside(self.asked.until / 5));
+        let needed = Needed(context.clone());
+        let search = move || with_room(|| engine.dependents(&context, changes));
+        // Without another thread it only takes longer.
+        let search = thread::Builder::new().spawn_scoped(scope, search);
+        self.search = search.ok().map(|search| (needed, search));
+    }
+
     fn look(&mut self, files: Vec<ProjectPath>, is_before: bool) -> Look {
         self.files.clone_from(&files);
         self.begin = self.context.elapsed();
@@ -682,7 +720,16 @@ impl Visit<'_> {
     }
 
     fn find_users(&mut self) -> Result<(), Refusal> {
-        let found = self.engine.dependents(self.context, self.changes)?;
+        let beside = self.search.take().map(|(needed, search)| {
+            let found = search.join().unwrap_or_else(|panic| resume_unwind(panic));
+            self.context.join(&needed.0);
+            found
+        });
+        let found = match beside {
+            Some(Ok(found)) => found,
+            // Beside the other work it came to nothing. When the question is over, it says so once more.
+            _ => self.engine.dependents(self.context, self.changes)?,
+        };
         let (users, open) = parts(found);
         self.known.add_open(open);
         let changed: HashSet<_> = self.changes.iter().map(|change| &change.path).collect();

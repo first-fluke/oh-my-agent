@@ -58,6 +58,8 @@ const MIXED: [&str; 4] = ["astro", "mdx", "svelte", "vue"];
 /// What a pass over the files found.
 pub struct Scanned {
     name: Option<String>,
+    /// See [`Sought::tools`].
+    tools: bool,
     files: Vec<(ProjectPath, Seen)>,
     open: Vec<Open>,
 }
@@ -66,7 +68,11 @@ impl Scanned {
     /// Include the old path in module resolution so its importers can still be found.
     pub fn add_gone(&mut self, path: &ProjectPath, text: &str) {
         if let Err(at) = self.files.binary_search_by(|(file, _)| file.cmp(path)) {
-            let seen = Seen::new(path, text, &Sought::new(self.name.as_deref()));
+            let sought = Sought {
+                tools: self.tools,
+                ..Sought::new(self.name.as_deref())
+            };
+            let seen = Seen::new(path, text, &sought);
             self.files.insert(at, (path.clone(), seen));
         }
     }
@@ -175,8 +181,10 @@ impl Written {
     }
 }
 
-/// Names that the scan looks for in each file.
+/// What the scan looks for in each file.
 struct Sought<'n> {
+    /// Whatever some tool can take for an import path. No compiler follows it.
+    tools: bool,
     called: Option<&'n str>,
     name: Option<Word<'n>>,
     /// The type of all elements that a tag can name.
@@ -213,6 +221,7 @@ impl<'n> Sought<'n> {
     fn new(name: Option<&'n str>) -> Self {
         let word = |name| Word::new(name, Language::TypeScript);
         Self {
+            tools: true,
             called: name,
             name: name.map(word),
             elements: word("IntrinsicElements"),
@@ -252,7 +261,8 @@ impl Seen {
             let at = spec.as_ptr().addr() - text.as_ptr().addr();
             page.as_ref().is_some_and(|page| page.is_shown(at))
         };
-        for (spec, front) in quoted(text) {
+        let other = |rest| sought.tools.then(|| path_until_mark(rest)).flatten();
+        for (spec, front) in in_marks(text, other) {
             // An example imports nothing.
             if is_shown(spec) {
                 continue;
@@ -269,6 +279,8 @@ impl Seen {
                     true => Some(Sort::Quoted),
                     false => before.sort(spec, front),
                 };
+                // `{ /* none */ "./cart": 1 }`
+                let sort = sort.filter(|sort| sought.tools || *sort != Sort::Quoted);
                 let has_names = front.is_import() && front != Front::Alone;
                 if sort == Some(Sort::Noted) {
                     noted.push(spec.as_ptr().addr() - text.as_ptr().addr());
@@ -291,7 +303,7 @@ impl Seen {
                     }
                     // In other marks `import("./${name}")` is a part of a text that has code in it.
                     let before = &text[..spec.as_ptr().addr() - text.as_ptr().addr()];
-                    let is_computed = front.is_import() && before.ends_with('`');
+                    let is_computed = sought.tools && front.is_import() && before.ends_with('`');
                     if let Some(spec) = loaders::computed(spec).filter(|_| is_computed) {
                         texts.push((Written::pattern(&spec, path), Sort::Quoted));
                     }
@@ -345,15 +357,31 @@ impl Seen {
 /// # Errors
 /// The question is over.
 pub fn scan(context: &Context, name: Option<&str>) -> Result<Scanned, Refusal> {
-    let sought = Sought::new(name);
-    let look =
-        |path: &ProjectPath, text: &SourceText| Some(Seen::new(path, text.as_str(), &sought));
+    scan_for(context, &Sought::new(name))
+}
+
+/// The same where only the compiler counts. What a bundler or a test tool can take for an import path is left out. In a large
+/// repository that is about every third path.
+///
+/// # Errors
+/// The question is over.
+pub fn scan_imports(context: &Context) -> Result<Scanned, Refusal> {
+    let sought = Sought {
+        tools: false,
+        ..Sought::new(None)
+    };
+    scan_for(context, &sought)
+}
+
+fn scan_for(context: &Context, sought: &Sought) -> Result<Scanned, Refusal> {
+    let look = |path: &ProjectPath, text: &SourceText| Some(Seen::new(path, text.as_str(), sought));
     // Whoever follows the symbol reads the files that have its name, and hardly any others.
     let found = each(context, look, |seen: &Seen| seen.named)?;
     // Mixed files now take part in the same ordered pass.
     let (files, open) = parts(found);
     Ok(Scanned {
-        name: name.map(str::to_owned),
+        name: sought.called.map(str::to_owned),
+        tools: sought.tools,
         files,
         open,
     })
@@ -599,6 +627,8 @@ pub struct Graph<'q> {
     unsure: BTreeMap<ProjectPath, Vec<String>>,
     /// The lists of these files by such a key.
     unsure_lists: HashMap<String, usize>,
+    /// See [`Sought::tools`].
+    tools: bool,
     /// The name that was looked for, and the files that have it.
     name: Option<String>,
     named: BTreeSet<ProjectPath>,
@@ -702,6 +732,7 @@ impl<'q> Graph<'q> {
             around: Projects::default(),
             read: RefCell::default(),
             built: Sources::default(),
+            tools: true,
             name: None,
             named: BTreeSet::new(),
             has_elements: false,
@@ -717,9 +748,16 @@ impl<'q> Graph<'q> {
         }
     }
 
-    fn finish(self, Scanned { name, files, open }: Scanned) -> Self {
+    fn finish(self, scanned: Scanned) -> Self {
+        let Scanned {
+            name,
+            tools,
+            files,
+            open,
+        } = scanned;
         let mut graph = self;
         graph.name = name;
+        graph.tools = tools;
         graph.open = open;
         let (own, configs) = (graph.own, graph.configs);
         let mut paths = Paths::default();
@@ -2417,13 +2455,21 @@ impl<'t> Before<'t> {
 /// Every import path in a text, every name behind `declare module`, and whatever else in quotation marks
 /// looks like an import path.
 fn quoted(text: &str) -> impl Iterator<Item = (&str, Front)> {
+    in_marks(text, path_until_mark)
+}
+
+/// The same with what `other` takes for a path in the text behind a quotation mark, where no import stands.
+fn in_marks<'t>(
+    text: &'t str,
+    other: impl Fn(&'t str) -> Option<&'t str>,
+) -> impl Iterator<Item = (&'t str, Front)> {
     let bytes = text.as_bytes();
     // Nobody knows here which marks are the first of a pair: `'` stands in comments, too.
     let marks = memchr3_iter(b'\'', b'"', b'`', bytes);
-    marks.filter_map(|mark| {
+    marks.filter_map(move |mark| {
         let (before, rest) = (&text[..mark], &text[mark + 1..]);
         match Front::new(before) {
-            Front::Other => path_until_mark(rest).map(|path| (path, Front::Other)),
+            Front::Other => other(rest).map(|path| (path, Front::Other)),
             front => {
                 // `from "./my file"`
                 let mut near = rest.bytes().take(LONGEST);
@@ -3132,15 +3178,24 @@ mod tests {
             ("a.tsx", "<a>\n  // {import('./b')}\n</a>", NOTED),
             ("a.ts", "`\n/* @a ${import('./b')} */`", NOTED),
         ] {
-            let seen = Seen::new(&path(file), text, &Sought::new(None));
-            let imports = seen.imports.iter().map(|(path, sort, _)| (path, *sort));
-            let texts = seen.texts.iter().map(|(path, sort)| (path, *sort));
-            let is_wanted = |(written, _): &(&Written, Sort)| match written {
-                Written::Relative(path) => path == "b",
-                _ => false,
+            let found = |tools| {
+                let sought = Sought {
+                    tools,
+                    ..Sought::new(None)
+                };
+                let seen = Seen::new(&path(file), text, &sought);
+                let imports = seen.imports.iter().map(|(path, sort, _)| (path, *sort));
+                let texts = seen.texts.iter().map(|(path, sort)| (path, *sort));
+                let is_wanted = |(written, _): &(&Written, Sort)| match written {
+                    Written::Relative(path) => path == "b",
+                    _ => false,
+                };
+                let found = imports.chain(texts).find(is_wanted);
+                found.map(|(_, sort)| sort)
             };
-            let found = imports.chain(texts).find(is_wanted);
-            assert_eq!(found.map(|(_, sort)| sort), expected, "{file}: {text}");
+            assert_eq!(found(true), expected, "{file}: {text}");
+            let followed = expected.filter(|sort| *sort != Sort::Quoted);
+            assert_eq!(found(false), followed, "{file}: {text}");
         }
     }
 
