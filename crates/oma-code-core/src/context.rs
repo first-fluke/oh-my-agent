@@ -926,21 +926,25 @@ impl Context {
     /// The question is over.
     pub fn scan_files<T: Send>(
         &self,
-        files: Vec<impl Borrow<ProjectPath> + Sync>,
+        files: Vec<impl Borrow<ProjectPath> + Into<ProjectPath> + Sync>,
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
         keeps: impl Fn(&T) -> bool + Sync,
     ) -> Answer<Vec<(ProjectPath, T)>> {
         // Most files have nothing. A list of these would take more memory than what is found in the others.
-        let seen = self.pass(&files, look, keeps, |path, seen| match seen {
-            Ok(what) => what.map(|what| Ok((path.clone(), what))),
+        let seen = self.pass(&files, look, keeps, |number, seen| match seen {
+            Ok(what) => what.map(|what| Ok((number, what))),
             // It was listed a moment ago and is gone now.
             Err(unread) if unread.reason == Reason::NoSuchFile => None,
             Err(unread) => Some(Err(unread)),
         })?;
-        let (mut found, mut open) = (Vec::new(), Vec::new());
+        let (mut found, mut open) = (Vec::with_capacity(seen.len()), Vec::new());
+        let mut files = files.into_iter().enumerate();
         for seen in seen {
             match seen {
-                Ok(what) => found.push(what),
+                Ok((number, what)) => {
+                    let path = files.find(|(at, _)| *at == number);
+                    found.extend(path.map(|(_, path)| (path.into(), what)));
+                }
                 Err(unread) => open.push(unread.into()),
             }
         }
@@ -960,23 +964,24 @@ impl Context {
         self.pass(files, look, |_| true, |_, seen| Some(seen))
     }
 
-    /// One pass over files. `take` gets what [`look_at`](Self::look_at) has for each of them, and says what stays of it.
+    /// One pass over files. `take` gets what [`look_at`](Self::look_at) has for each of them, by the number of the file, and
+    /// says what stays of it.
     fn pass<T, R: Send>(
         &self,
         files: &[impl Borrow<ProjectPath> + Sync],
         look: impl Fn(&ProjectPath, &SourceText) -> Option<T> + Sync,
         keeps: impl Fn(&T) -> bool + Sync,
-        take: impl Fn(&ProjectPath, Result<Option<T>, Unread>) -> Option<R> + Sync,
+        take: impl Fn(usize, Result<Option<T>, Unread>) -> Option<R> + Sync,
     ) -> Result<Vec<R>, Refusal> {
         if self.is_too_late() {
             self.leave();
             self.check()?;
         }
         self.texts.expect(files.len());
-        let seen = parallel_with(files, |room, path| {
+        let seen = parallel_with(files, |room, number, path| {
             let path = path.borrow();
             match self.check() {
-                Ok(()) => take(path, self.look_at(path, &look, &keeps, room)).map(Ok),
+                Ok(()) => take(number, self.look_at(path, &look, &keeps, room)).map(Ok),
                 Err(refusal) => Some(Err(refusal)),
             }
         });

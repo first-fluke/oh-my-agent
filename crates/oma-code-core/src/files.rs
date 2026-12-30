@@ -514,7 +514,7 @@ impl<'a> Walk<'a> {
                 None => all.open.push(self.without_index(at)),
             }
         }
-        let more = parallel_with(&more, |(): &mut (), path| {
+        let more = parallel_with(&more, |(): &mut (), _, path| {
             // It can be deleted. And where the system does not care about upper and lower case, the disk
             // can have another spelling than Git: then the walk has found the file under that one.
             let root = self.context.root();

@@ -62,6 +62,9 @@ const VALUES: [&str; 18] = [
 /// Options by which an import like `./cart` leads to a file that is called or lies otherwise.
 const FINDING: [&str; 2] = ["moduleSuffixes", "rootDirs"];
 
+/// So begins the name of every config, whether an editor opens it or not.
+const CALLED: [&str; 2] = ["tsconfig", "jsconfig"];
+
 /// What the config of a folder is called for an editor. The first one counts more.
 const OPENED: [&str; 2] = ["tsconfig.json", "jsconfig.json"];
 
@@ -557,6 +560,8 @@ pub struct Area {
 pub struct Configs<'d> {
     disk: &'d Disk<'d>,
     own: &'d Own<'d>,
+    /// Everything in the list of files that is called like a config.
+    called: OnceCell<Vec<ProjectPath>>,
     /// The folders of the project with a config that an editor opens for the files in them, and which. This is
     /// for questions that need a list of all files anyway.
     opened: OnceCell<HashMap<String, String>>,
@@ -595,6 +600,7 @@ impl<'d> Configs<'d> {
         Self {
             disk,
             own,
+            called: OnceCell::new(),
             opened: OnceCell::new(),
             all: OnceCell::new(),
             exact,
@@ -629,7 +635,8 @@ impl<'d> Configs<'d> {
             let begins = name.starts_with("tsconfig") || name.starts_with("jsconfig");
             begins && path.extension() == Some("json")
         };
-        let all = self.disk.files().iter().filter(is_config);
+        let all = self.called_like_one(self.disk.files());
+        let all = all.iter().filter(is_config);
         // Those that Git ignores are for the files around them, and no projects that somebody opens.
         let all = all.filter(|path| !self.disk.is_ignored(path));
         let above = upward(self.disk.root()).skip(1);
@@ -676,7 +683,21 @@ impl<'d> Configs<'d> {
         configs.into_iter().find(|config| self.disk.is_file(config))
     }
 
+    /// Those of all files that are called like a config, in whatever letters. There can be a hundred thousand files, and with
+    /// this somebody looks at them only once.
+    fn called_like_one(&self, files: &[ProjectPath]) -> &[ProjectPath] {
+        self.called.get_or_init(|| {
+            let is_one = |path: &&ProjectPath| {
+                let begin = path.name().get(..CALLED[0].len());
+                let is = |begin: &str| CALLED.iter().any(|name| begin.eq_ignore_ascii_case(name));
+                begin.is_some_and(is)
+            };
+            files.iter().filter(is_one).cloned().collect()
+        })
+    }
+
     fn opened_among(&self, files: &[ProjectPath]) -> HashMap<String, String> {
+        let files = self.called_like_one(files);
         let mut opened = HashMap::default();
         for name in OPENED.iter().rev() {
             let is_it = |path: &&ProjectPath| match self.exact {
@@ -828,7 +849,7 @@ impl<'d> Configs<'d> {
 
     /// The configs with a say in what this file imports that nobody could read completely.
     pub fn with_gaps(&self, file: &ProjectPath) -> Vec<Rc<Config>> {
-        if !self.is_near_gap(&self.disk.full(&file.folder())) {
+        if !self.is_near_gap(file) {
             return Vec::new();
         }
         let configs = self.asked(file).into_iter();
@@ -906,12 +927,17 @@ impl<'d> Configs<'d> {
         let opened = self.opened.get_or_init(|| self.opened_among(files));
         // One around the repository counts for all of it.
         let mut folders = opened.keys().map(String::as_str).chain([self.disk.root()]);
-        folders.any(|folder| self.is_near_gap(folder))
+        folders.any(|folder| self.has_gap_near(folder))
     }
 
-    /// Can a config that nobody could read completely have a say in the files of this folder? That is
-    /// certain only file by file, but nearly every folder is far away from such a config.
-    fn is_near_gap(&self, folder: &str) -> bool {
+    /// Can a config that nobody could read completely have a say in this file, or in another one of its folder?
+    pub fn is_near_gap(&self, file: &ProjectPath) -> bool {
+        self.has_gap_near(&self.disk.full(&file.folder()))
+    }
+
+    /// Can such a config have a say in the files of this folder? That is certain only file by file, but nearly every folder
+    /// is far away from such a config.
+    fn has_gap_near(&self, folder: &str) -> bool {
         if let Some(known) = self.near_gaps.borrow().get(folder) {
             return *known;
         }
@@ -929,7 +955,7 @@ impl<'d> Configs<'d> {
             at += 1;
         }
         let above = disk::folder(folder);
-        is_near |= above.is_some_and(|above| self.is_near_gap(above));
+        is_near |= above.is_some_and(|above| self.has_gap_near(above));
         let mut known = self.near_gaps.borrow_mut();
         known.insert(folder.to_owned(), is_near);
         is_near

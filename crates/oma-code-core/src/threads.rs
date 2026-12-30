@@ -51,20 +51,31 @@ pub fn with_room<R: Send>(work: impl FnOnce() -> R + Send) -> R {
 /// first argument of `work` is the number of the item. Threads take the items in their order.
 pub fn parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(usize, &T) -> R + Sync) -> Vec<R> {
     let work = |_: &mut (), number, item: &T| Some(work(number, item));
-    in_order(MOST, items, work)
+    in_order(MOST, STEP, items, work)
+}
+
+/// The same where the work for one item is next to nothing, and there are very many of them.
+pub fn parallel_quick<T: Sync, R: Send>(
+    items: &[T],
+    work: impl Fn(usize, &T) -> R + Sync,
+) -> Vec<R> {
+    let work = |_: &mut (), number, item: &T| Some(work(number, item));
+    in_order(READERS, part_of(items.len()), items, work)
 }
 
 /// The same for a pass over files, in which `work` can also have nothing for an item. Each thread gets its own scratch space
 /// for as long as it takes.
 pub(crate) fn parallel_with<T: Sync, R: Send, S: Default>(
     items: &[T],
-    work: impl Fn(&mut S, &T) -> Option<R> + Sync,
+    work: impl Fn(&mut S, usize, &T) -> Option<R> + Sync,
 ) -> Vec<R> {
-    in_order(READERS, items, |state, _, item| work(state, item))
+    in_order(READERS, STEP, items, work)
 }
 
+/// A thread takes `step` items at a time.
 fn in_order<T: Sync, R: Send, S: Default>(
     most: usize,
+    step: usize,
     items: &[T],
     work: impl Fn(&mut S, usize, &T) -> Option<R> + Sync,
 ) -> Vec<R> {
@@ -73,16 +84,16 @@ fn in_order<T: Sync, R: Send, S: Default>(
         let mut state = S::default();
         let mut done = Vec::new();
         loop {
-            let from = next.fetch_add(STEP, Ordering::Relaxed);
+            let from = next.fetch_add(step, Ordering::Relaxed);
             let Some(rest) = items.get(from..).filter(|rest| !rest.is_empty()) else {
                 return done;
             };
-            let step = (from..).zip(rest.iter().take(STEP));
-            let step = step.filter_map(|(number, item)| work(&mut state, number, item));
-            done.push((from, step.collect::<Vec<_>>()));
+            let rest = (from..).zip(rest.iter().take(step));
+            let rest = rest.filter_map(|(number, item)| work(&mut state, number, item));
+            done.push((from, rest.collect::<Vec<_>>()));
         }
     };
-    let most = most.min(items.len().div_ceil(STEP));
+    let most = most.min(items.len().div_ceil(step));
     let done = on_threads(threads().min(most), STACK, run);
     let mut done: Vec<_> = done.into_iter().flatten().collect();
     done.sort_unstable_by_key(|(from, _)| *from);
@@ -91,16 +102,21 @@ fn in_order<T: Sync, R: Send, S: Default>(
     results
 }
 
+/// So many of so many items are one part.
+fn part_of(count: usize) -> usize {
+    // Some parts take longer than others, so there are more of them than threads.
+    count.div_ceil(4 * threads().min(READERS)).max(PART)
+}
+
 /// Does `work` for all items, several parts of them at once, and gives the results in the order of the parts. The items of a
-/// part stand together. The first argument of `work` is the number of the first one.
+/// part stand together. The first argument of `work` is the number of the first one. As many items always make the same
+/// parts.
 pub fn in_parts<T: Send, R: Send>(
     items: &mut [T],
     work: impl Fn(usize, &mut [T]) -> R + Sync,
 ) -> Vec<R> {
-    let most = threads().min(READERS);
-    // Some parts take longer than others, so there are more of them than threads.
-    let size = items.len().div_ceil(4 * most).max(PART);
-    let most = most.min(items.len().div_ceil(size));
+    let size = part_of(items.len());
+    let most = threads().min(READERS).min(items.len().div_ceil(size));
     let parts = Mutex::new(items.chunks_mut(size).enumerate());
     let next = || {
         let mut parts = parts.lock().unwrap_or_else(PoisonError::into_inner);
@@ -248,7 +264,7 @@ pub(crate) fn parallel_while_with<T: Sync, R: Send, S: Default>(
     thread::scope(|scope| {
         let others = thread::Builder::new().stack_size(STACK);
         let others = others.spawn_scoped(scope, move || {
-            in_order(MOST, items, |state, number, item| {
+            in_order(MOST, STEP, items, |state, number, item| {
                 tell.send((number, work(state, item))).ok()
             });
         });
@@ -291,6 +307,8 @@ mod tests {
             let items: Vec<usize> = (0..count).collect();
             let doubled = parallel(&items, |number, item| number + item);
             assert!(doubled.iter().copied().eq((0..count).map(|item| item * 2)));
+            let quickly = parallel_quick(&items, |number, item| number + item);
+            assert_eq!(quickly, doubled);
             let mut taken = Vec::new();
             parallel_while(
                 &items,
@@ -298,7 +316,10 @@ mod tests {
                 |item, next| taken.push(item + next),
             );
             assert!(taken.into_iter().eq((0..count).map(|item| item * 2 + 1)));
-            let third = |_: &mut (), item: &usize| item.is_multiple_of(3).then_some(*item);
+            let third = |_: &mut (), number: usize, item: &usize| {
+                assert_eq!(number, *item);
+                item.is_multiple_of(3).then_some(*item)
+            };
             assert!(
                 parallel_with(&items, third)
                     .into_iter()

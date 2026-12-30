@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use oma_code_core::{Context, Language, ProjectPath, in_parts, parallel};
+use oma_code_core::{Context, Language, ProjectPath, in_parts, parallel, parallel_quick};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::{File, Front, Graph, Paths, Relative, Seen, Sought, Written, is_in, key, quoted};
@@ -164,12 +164,12 @@ impl Graph<'_> {
             // Where a relative path leads beside them, only a text can say what that means.
             let is_missing = |at: usize| relative[at].is_some_and(|found| !found.is_there);
             let new = &files[begin..];
-            let is_new = parallel(new, |_, file| {
-                let mut imports = file.imports.iter();
+            let is_new = parallel_quick(new, |_, (_, seen)| {
+                let mut imports = seen.numbered.iter();
                 imports.any(|(at, ..)| is_missing(*at))
             });
             let new = new.iter().zip(is_new).filter(|(_, is_new)| *is_new);
-            let new: Vec<_> = new.map(|(file, _)| &file.path).collect();
+            let new: Vec<_> = new.map(|((path, _), _)| path).collect();
             self.find_sources(&new, &mut beside, (&mut sources, &mut offers));
             let (disk, beside) = (self.disk, Vec::from_iter(beside));
             let new = parallel(&beside, |_, at| made_at(disk, at)).into_iter();
@@ -182,14 +182,15 @@ impl Graph<'_> {
             });
             for (file, seen) in new.into_iter().zip(seen) {
                 // One that nobody can read is as good as none.
-                if let Some(seen) = seen {
+                if let Some(mut seen) = seen {
                     made.insert(file.clone());
-                    files.push(File::new(file, seen, paths));
+                    seen.number(paths);
+                    files.push((file, seen));
                 }
             }
         }
         if !made.is_empty() {
-            files.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+            files.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
         }
         (made, sources)
     }
@@ -198,8 +199,7 @@ impl Graph<'_> {
     /// repository has ten thousand of them, so several threads look for that.
     fn leads_beside(&self, paths: &Paths, first: usize) -> BTreeSet<String> {
         let (disk, own, known, plain) = (self.disk, self.own, &self.known, self.plain());
-        let (expanded, patterns) = (self.aliases.known.borrow(), &self.aliases.patterns);
-        let expanded = &*expanded;
+        let aliases = &self.aliases;
         let is_missing = |path: &str| {
             let path = key(path);
             !known.contains_key(&path) && !is_in(plain, &path)
@@ -210,10 +210,7 @@ impl Graph<'_> {
         let beside = in_parts(&mut specs, |_, specs| {
             let (mut beside, mut folders) = (Vec::new(), Missing::default());
             for spec in specs {
-                // Those of a file that a build has made are not expanded yet.
-                let targets = expanded.get(*spec).map(|known| known.targets.clone());
-                let targets = targets.unwrap_or_else(|| patterns.targets(spec));
-                for (_, path) in &*targets {
+                for (_, path) in &*aliases.targets(spec) {
                     if !folders.rules_out(path, absent) && is_missing(path) {
                         beside.push(join(disk.root(), path));
                     }
@@ -391,22 +388,21 @@ mod tests {
         let mut graph = Graph::empty(&context, &disk, &own, &configs);
         let alias = ("@/*".to_owned(), "src/*".to_owned());
         graph.aliases = Aliases::new(BTreeSet::from([alias]), &disk);
-        let mut paths = Paths::default();
-        let mut file = |path: &str| {
+        let file = |path: &str| {
             let path = ProjectPath::new(path).unwrap();
             let seen = Seen::new(&path, "", &Sought::new(None));
-            File::new(path, seen, &mut paths)
+            (path, seen)
         };
 
         // `add_made` follows `export *` in the source of a build before it knows what else a build has made.
         let mut files = vec![file("src/index.ts")];
         graph.know(&files);
         let stars = ["@/made/chart", "@/made/graph"].map(str::to_owned);
-        let offer = graph.offer(&files[0].path, (HashSet::default(), stars.to_vec()));
+        let offer = graph.offer(&files[0].0, (HashSet::default(), stars.to_vec()));
         assert_eq!(offer.stars, []);
 
-        files.extend(["src/made/chart.js", "src/made/graph.ts"].map(&mut file));
-        graph.made = files[1..].iter().map(|file| file.path.clone()).collect();
+        files.extend(["src/made/chart.js", "src/made/graph.ts"].map(file));
+        graph.made = files[1..].iter().map(|(path, _)| path.clone()).collect();
         graph.know(&files);
         let [chart, graph] = stars.map(|spec| graph.keys(&Written::Other(spec)));
         assert_eq!(graph, ["src/made/graph"]);
