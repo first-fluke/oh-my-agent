@@ -5,7 +5,7 @@
 
 use std::mem;
 
-use oma_code_core::{ProjectPath, in_parts};
+use oma_code_core::in_parts;
 use rustc_hash::FxHashMap as HashMap;
 
 use super::loaders::patterns_of;
@@ -33,50 +33,40 @@ pub(super) struct Text {
     pub files: Importers,
 }
 
-impl File {
-    /// All files that were read, and the paths that they import.
-    pub(super) fn all(mut files: Vec<(ProjectPath, Seen)>) -> (Vec<Self>, Paths) {
-        let parts = in_parts(&mut files, |_, files| {
-            let mut paths = Paths::default();
-            let files = files.iter_mut();
-            let imports: Vec<_> = files.map(|(_, seen)| numbered(seen, &mut paths)).collect();
-            (imports, paths.into_all())
-        });
-        let mut paths = Paths::with_room(parts.iter().map(|(_, paths)| paths.len()).sum());
-        let (mut all, mut files) = (Vec::with_capacity(files.len()), files.into_iter());
-        for (imports, others) in parts {
-            let numbers = others.into_iter().map(|path| paths.number_of(path));
-            let numbers: Vec<_> = numbers.collect();
-            for (mut imports, (path, seen)) in imports.into_iter().zip(files.by_ref()) {
-                for (at, ..) in &mut imports {
-                    *at = numbers[*at];
-                }
-                all.push(Self {
-                    path,
-                    seen,
-                    imports,
-                });
+impl Paths {
+    /// The paths that these files import. The files get the numbers of theirs.
+    pub(super) fn of(files: &mut [File]) -> Self {
+        // First each part has numbers of its own.
+        let parts = in_parts(files, |first, files| {
+            let mut paths = Self::default();
+            for (_, seen) in files {
+                seen.number(&mut paths);
             }
-        }
-        (all, paths)
-    }
-
-    pub(super) fn new(path: ProjectPath, mut seen: Seen, paths: &mut Paths) -> Self {
-        let imports = numbered(&mut seen, paths);
-        Self {
-            path,
-            seen,
-            imports,
-        }
+            (first, paths.into_all())
+        });
+        let mut paths = Self::with_room(parts.iter().map(|(_, paths)| paths.len()).sum());
+        let numbers = parts.into_iter().map(|(first, others)| {
+            let numbers = others.into_iter().map(|path| paths.number_of(path));
+            (first, numbers.collect::<Vec<_>>())
+        });
+        let numbers: HashMap<_, _> = numbers.collect();
+        in_parts(files, |first, files| {
+            let numbers = &numbers[&first];
+            let imports = files.iter_mut().flat_map(|(_, seen)| &mut seen.numbered);
+            imports.for_each(|(at, ..)| *at = numbers[*at]);
+        });
+        paths
     }
 }
 
-/// What a file imports, by the numbers of the paths.
-fn numbered(seen: &mut Seen, paths: &mut Paths) -> Vec<(usize, Sort, bool)> {
-    let imports = mem::take(&mut seen.imports).into_iter();
-    let imports =
-        imports.map(|(written, sort, has_names)| (paths.number(written), sort, has_names));
-    imports.collect()
+impl Seen {
+    /// Its import paths get numbers.
+    pub(super) fn number(&mut self, paths: &mut Paths) {
+        let imports = mem::take(&mut self.imports).into_iter();
+        let numbered =
+            imports.map(|(written, sort, has_names)| (paths.number(written), sort, has_names));
+        self.numbered = numbered.collect();
+    }
 }
 
 impl Graph<'_> {
@@ -97,10 +87,10 @@ impl Graph<'_> {
             let mut part = Part::default();
             let mut with_path: HashMap<_, Importers> = HashMap::default();
             let mut texts: HashMap<_, (usize, Importers)> = HashMap::default();
-            for (number, file) in (first..).zip(files) {
-                let imports = mem::take(&mut file.imports);
+            for (number, (path, seen)) in (first..).zip(files) {
+                let imports = mem::take(&mut seen.numbered);
                 let mut found = Vec::with_capacity(imports.len());
-                if can_have_tags(&file.path) && file.seen.tags_from.is_none() {
+                if can_have_tags(path) && seen.tags_from().is_none() {
                     for (spec, added) in runtimes {
                         // Not every config adds it.
                         let files = with_path.entry(*spec).or_default();
@@ -111,7 +101,7 @@ impl Graph<'_> {
                 for (at, sort, has_names) in imports {
                     add(with_path.entry(at).or_default(), number, sort);
                     if let Some(place) = relative[at] {
-                        if has_names && (!place.is_there || more.has(&file.path, paths.at(at))) {
+                        if has_names && (!place.is_there || more.has(path, paths.at(at))) {
                             part.lost.push((number, at, sort));
                         }
                         if !place.is_known {
@@ -121,7 +111,7 @@ impl Graph<'_> {
                     found.push((at, sort));
                 }
                 part.imports.push(found);
-                for (written, sort) in mem::take(&mut file.seen.texts) {
+                for (written, sort) in mem::take(&mut seen.texts) {
                     let new = texts.len();
                     let known = texts.entry((written, sort == Sort::Quoted));
                     let (_, files) = known.or_insert_with(|| (new, Importers::new()));
@@ -154,6 +144,8 @@ impl Graph<'_> {
 
 #[cfg(test)]
 mod tests {
+    use oma_code_core::ProjectPath;
+
     use super::super::Sought;
     use super::*;
 
@@ -167,22 +159,22 @@ mod tests {
             let seen = Seen::new(&path, &text, &Sought::new(None));
             (path, seen)
         };
+        let [mut all, mut alone] = [(); 2].map(|()| (0..2000).map(read).collect::<Vec<_>>());
         let mut paths = Paths::default();
-        let alone = (0..2000).map(read);
-        let alone = alone.map(|(path, seen)| File::new(path, seen, &mut paths));
-        let alone: Vec<_> = alone.collect();
-        let (all, all_paths) = File::all((0..2000).map(read).collect());
+        for (_, seen) in &mut alone {
+            seen.number(&mut paths);
+        }
+        let all_paths = Paths::of(&mut all);
         let written = |paths: &Paths| -> Vec<_> {
             let written = paths.all().map(|(written, _)| written.clone());
             written.collect()
         };
         assert_eq!(written(&all_paths), written(&paths));
         assert!(written(&paths).len() > 1000);
-        for (one, other) in all.iter().zip(&alone) {
-            assert_eq!((&one.path, &one.imports), (&other.path, &other.imports));
-            assert_eq!(one.imports.len(), 3);
+        for ((_, one), (_, other)) in all.iter().zip(&alone) {
+            assert_eq!(one.numbered, other.numbered);
+            assert_eq!(one.numbered.len(), 3);
         }
-        assert_eq!(all.len(), alone.len());
     }
 
     #[test]

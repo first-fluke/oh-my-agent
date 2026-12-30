@@ -158,6 +158,10 @@ impl Paths {
         if known.is_empty() {
             *known = files;
         } else if let Some((first, _)) = files.first() {
+            if known.last().is_some_and(|(last, _)| last < first) {
+                known.extend(files);
+                return;
+            }
             let mut both = known.split_off(known.partition_point(|(file, _)| file < first));
             both.extend(files);
             both.sort_by_key(|(file, _)| *file);

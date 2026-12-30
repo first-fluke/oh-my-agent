@@ -105,7 +105,7 @@ impl Graph<'_> {
         self.orders.take();
         self.around.take();
         self.near.take();
-        self.leads.take();
+        self.leads.forget();
         self.meant.take();
         self.read.take();
         self.census.take();
