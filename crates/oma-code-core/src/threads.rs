@@ -1,6 +1,7 @@
 //! Work on many files at once.
 
 use std::collections::{HashMap, VecDeque};
+use std::iter;
 use std::num::NonZero;
 use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -16,6 +17,9 @@ const READERS: usize = if cfg!(windows) { 12 } else { MOST };
 
 /// A thread takes so many items at a time.
 const STEP: usize = 16;
+
+/// The same where the work for one item is next to nothing, and what a thread finds in all of them is put together.
+const PART: usize = 256;
 
 /// The stack of a thread, in bytes. Whoever follows a syntax tree goes one call deeper for each level, and
 /// generated files have thousands of them. Only what is used of it takes memory.
@@ -85,6 +89,30 @@ fn in_order<T: Sync, R: Send, S: Default>(
     let mut results = Vec::with_capacity(done.iter().map(|(_, step)| step.len()).sum());
     done.into_iter().for_each(|(_, step)| results.extend(step));
     results
+}
+
+/// Does `work` for all items, several parts of them at once, and gives the results in the order of the parts. The items of a
+/// part stand together. The first argument of `work` is the number of the first one.
+pub fn in_parts<T: Send, R: Send>(
+    items: &mut [T],
+    work: impl Fn(usize, &mut [T]) -> R + Sync,
+) -> Vec<R> {
+    let most = threads().min(READERS);
+    // Some parts take longer than others, so there are more of them than threads.
+    let size = items.len().div_ceil(4 * most).max(PART);
+    let most = most.min(items.len().div_ceil(size));
+    let parts = Mutex::new(items.chunks_mut(size).enumerate());
+    let next = || {
+        let mut parts = parts.lock().unwrap_or_else(PoisonError::into_inner);
+        parts.next()
+    };
+    let done = on_threads(most, STACK, || {
+        let done = iter::from_fn(next).map(|(number, part)| (number, work(number * size, part)));
+        done.collect::<Vec<_>>()
+    });
+    let mut done: Vec<_> = done.into_iter().flatten().collect();
+    done.sort_unstable_by_key(|(number, _)| *number);
+    done.into_iter().map(|(_, result)| result).collect()
 }
 
 /// Does two things at once, the first one on another thread.
@@ -276,6 +304,21 @@ mod tests {
                     .into_iter()
                     .eq((0..count).step_by(3))
             );
+        }
+    }
+
+    #[test]
+    fn parts_keep_the_order() {
+        for count in [0, 1, PART, 100 * PART + 1] {
+            let mut items: Vec<usize> = (0..count).collect();
+            let parts = in_parts(&mut items, |first, items| {
+                assert_eq!(items[0], first);
+                items.iter_mut().for_each(|item| *item += 1);
+                items.to_vec()
+            });
+            assert!(parts.iter().all(|part| !part.is_empty()));
+            assert_eq!(parts.concat(), items);
+            assert!(items.into_iter().eq(1..=count));
         }
     }
 

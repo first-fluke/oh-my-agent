@@ -3,10 +3,11 @@
 //! A large repository has hundreds of thousands of imports, and most of them say the same as others. So each path has a
 //! number, and what it stands for is worked out once for all files that have it.
 
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::mem;
-use std::rc::Rc;
+use std::sync::Arc;
 
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxBuildHasher, FxHashMap as HashMap};
 
 use super::{Sort, Written};
 use crate::own::without_file_ending;
@@ -72,37 +73,98 @@ impl Keys {
     }
 }
 
+/// A path with the hash of its text. When the paths of several threads come together, nobody has to read all texts again for
+/// that, which are still in the memory of other processors.
+#[derive(Clone)]
+pub(super) struct Hashed {
+    hash: u64,
+    written: Arc<Written>,
+}
+
+impl Hashed {
+    /// One without a dot in front loses the ending of a file, as all others have already.
+    pub fn new(mut written: Written) -> Self {
+        if let Written::Other(spec) = &mut written {
+            spec.truncate(without_file_ending(spec).len());
+        }
+        Self {
+            hash: FxBuildHasher.hash_one(&written),
+            written: Arc::new(written),
+        }
+    }
+}
+
+impl Hash for Hashed {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.hash);
+    }
+}
+
+impl PartialEq for Hashed {
+    fn eq(&self, other: &Self) -> bool {
+        self.hash == other.hash && self.written == other.written
+    }
+}
+
+impl Eq for Hashed {}
+
 /// The paths, and who has them.
 #[derive(Default)]
 pub(super) struct Paths {
-    numbers: HashMap<Rc<Written>, usize>,
-    all: Vec<(Rc<Written>, Importers)>,
+    numbers: HashMap<Hashed, usize>,
+    all: Vec<(Arc<Written>, Importers)>,
     /// The list of the first path in [`Keys`]. Those of the others stand behind it.
     first: usize,
 }
 
 impl Paths {
-    /// The number of a path. One without a dot in front loses the ending of a file, as all others have already.
-    pub fn number(&mut self, mut written: Written) -> usize {
-        if let Written::Other(spec) = &mut written {
-            spec.truncate(without_file_ending(spec).len());
+    /// With room for so many.
+    pub fn with_room(count: usize) -> Self {
+        Self {
+            numbers: HashMap::with_capacity_and_hasher(count, FxBuildHasher),
+            all: Vec::with_capacity(count),
+            first: 0,
         }
-        if let Some(known) = self.numbers.get(&written) {
-            return *known;
-        }
-        let (number, written) = (self.all.len(), Rc::new(written));
-        self.all.push((written.clone(), Importers::new()));
-        self.numbers.insert(written, number);
-        number
     }
 
-    pub fn at(&self, number: usize) -> &Rc<Written> {
+    /// The number of a path.
+    pub fn number(&mut self, written: Written) -> usize {
+        self.number_of(Hashed::new(written))
+    }
+
+    pub fn number_of(&mut self, path: Hashed) -> usize {
+        let number = self.numbers.entry(path);
+        *number.or_insert_with_key(|path| {
+            self.all.push((path.written.clone(), Importers::new()));
+            self.all.len() - 1
+        })
+    }
+
+    /// The paths alone, in the order of their numbers.
+    pub fn into_all(self) -> Vec<Hashed> {
+        let mut all: Vec<_> = self.numbers.into_iter().collect();
+        all.sort_unstable_by_key(|(_, number)| *number);
+        all.into_iter().map(|(path, _)| path).collect()
+    }
+
+    pub fn at(&self, number: usize) -> &Arc<Written> {
         &self.all[number].0
     }
 
-    /// This file has the path with this number.
-    pub fn add(&mut self, number: usize, file: usize, sort: Sort) {
-        add(&mut self.all[number].1, file, sort);
+    /// These files have the path with this number, too. They come in the order of their numbers, and hardly ever is one of
+    /// them in front of another one that is there already.
+    pub fn extend(&mut self, number: usize, files: Importers) {
+        let known = &mut self.all[number].1;
+        if known.is_empty() {
+            *known = files;
+        } else if let Some((first, _)) = files.first() {
+            let mut both = known.split_off(known.partition_point(|(file, _)| file < first));
+            both.extend(files);
+            both.sort_by_key(|(file, _)| *file);
+            for (file, sort) in both {
+                add(known, file, sort);
+            }
+        }
     }
 
     /// All paths, in the order of their numbers.

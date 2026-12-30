@@ -33,6 +33,7 @@ use crate::statements::{Comments, Reader, Token, in_name, line_end};
 use crate::tree::Tree;
 
 mod climb;
+mod collect;
 mod inside;
 mod loaders;
 mod made;
@@ -420,22 +421,6 @@ struct File {
     imports: Vec<(usize, Sort, bool)>,
 }
 
-impl File {
-    fn new(path: ProjectPath, mut seen: Seen, paths: &mut Paths) -> Self {
-        let imports = std::mem::take(&mut seen.imports).into_iter();
-        let imports = imports.map(|(written, sort, has_names)| {
-            let number = paths.number(written);
-            (number, sort, has_names)
-        });
-        let imports = imports.collect();
-        Self {
-            path,
-            seen,
-            imports,
-        }
-    }
-}
-
 /// The files of one folder that belong to the same projects.
 #[derive(Debug, Clone, Copy)]
 struct Group {
@@ -686,11 +671,11 @@ impl<'q> Graph<'q> {
             let sources = all.iter().filter(|file| is_source(file));
             let (made, is_ignored) = (BTreeSet::new(), |path: &_| context.is_ignored(path));
             index(&mut files, &mut known, sources, &made, is_ignored);
-            (files, known)
+            (files, known, OnceCell::from(folders_of(all)))
         };
         // No config says anything about these names.
         let (names, mut graph) = both(names, || Self::empty(context, disk, own, configs));
-        (graph.files, graph.known) = names;
+        (graph.files, graph.known, graph.folders) = names;
         move |scanned| graph.finish(scanned)
     }
 
@@ -780,10 +765,7 @@ impl<'q> Graph<'q> {
         graph.tools = tools;
         graph.open = open;
         let (own, configs) = (graph.own, graph.configs);
-        let mut paths = Paths::default();
-        let files = files.into_iter();
-        let files = files.map(|(path, seen)| File::new(path, seen, &mut paths));
-        let mut files: Vec<_> = files.collect();
+        let (mut files, mut paths) = File::all(files);
         graph.know(&files);
         graph.aliases.prepare(&paths, &graph.known, Batch::Imports);
         let mut relative = Vec::new();
@@ -837,13 +819,37 @@ impl<'q> Graph<'q> {
             (paths.number(Written::Other(spec)), added)
         });
         let runtimes: Vec<_> = runtimes.collect();
+        for file in &mut files {
+            if let Some(from) = &file.seen.tags_from {
+                // Whatever the configs say about this counts less.
+                let config = configs.of(&file.path).map(|config| configs.read(&config));
+                let spec = config.unwrap_or_default().runtime_from(from);
+                let runtime = paths.number(Written::new(&spec, &file.path));
+                file.imports.insert(0, (runtime, Sort::Import, false));
+            }
+        }
+        graph.look_up(&paths, &mut relative);
         let mut loaders = loaders::Loaders::default();
+        for part in graph.collect(&mut files, &paths, &relative, &runtimes) {
+            graph.imports.extend(part.imports);
+            for (at, files) in part.files {
+                paths.extend(at, files);
+            }
+            for (number, at, sort) in part.lost {
+                for key in graph.lost(paths.at(at), &files[number].path) {
+                    add(graph.importers.list(key), number, sort);
+                }
+            }
+            for text in part.texts {
+                for pattern in text.patterns {
+                    loaders.add(pattern, &text.files);
+                }
+                let at = paths.number_of(text.path);
+                paths.extend(at, text.files);
+            }
+        }
         for (number, file) in files.into_iter().enumerate() {
-            let File {
-                path,
-                seen,
-                mut imports,
-            } = file;
+            let File { path, seen, .. } = file;
             if seen.takes_data {
                 graph.routes.add(number, path.folder().as_str());
             }
@@ -867,48 +873,6 @@ impl<'q> Graph<'q> {
                 if seen.describes.iter().any(is_blind) {
                     graph.adding_blindly.insert(path.clone());
                 }
-            }
-            let mut found = Vec::new();
-            if let Some(from) = seen.tags_from {
-                // Whatever the configs say about this counts less.
-                let config = configs.of(&path).map(|config| configs.read(&config));
-                let spec = config.unwrap_or_default().runtime_from(&from);
-                let runtime = paths.number(Written::new(&spec, &path));
-                imports.insert(0, (runtime, Sort::Import, false));
-            } else if can_have_tags(&path) {
-                for (spec, added) in &runtimes {
-                    // Not every config adds it.
-                    paths.add(*spec, number, Sort::Likely);
-                    found.push((*added, Sort::Import));
-                }
-            }
-            for (at, sort, has_names) in imports {
-                paths.add(at, number, sort);
-                let written = paths.at(at);
-                // Nobody has looked up what came after all others.
-                let place = relative.get(at).copied();
-                if let Some(place) = place.unwrap_or_else(|| graph.relative(written)) {
-                    if has_names && (!place.is_there || graph.built.is_more(&path, written)) {
-                        for key in graph.lost(written, &path) {
-                            add(graph.importers.list(key), number, sort);
-                        }
-                    }
-                    if !place.is_known {
-                        continue;
-                    }
-                }
-                found.push((at, sort));
-            }
-            graph.imports.push(found);
-            for (mut written, sort) in seen.texts {
-                if sort == Sort::Quoted {
-                    loaders.add(&graph, &written, number);
-                    if let Written::Relative(path) = &mut written {
-                        *path = key(path);
-                    }
-                }
-                let at = paths.number(written);
-                paths.add(at, number, sort);
             }
             for name in seen.declares {
                 let files = graph.declared.entry(name).or_default();
@@ -1256,7 +1220,7 @@ impl<'q> Graph<'q> {
             return Vec::new();
         }
         // What a build makes can have more in it than the source.
-        let is_more = self.built.is_more(importer, written);
+        let is_more = self.built.more.has(importer, written);
         let paths = match written {
             // Not for a text that has code in it: "import './${name}'".
             Written::Relative(path) if !path.contains("${") => {
@@ -1411,15 +1375,7 @@ impl<'q> Graph<'q> {
 
     /// All folders in which there is something, in lower case.
     fn folders(&self) -> &HashSet<String> {
-        self.folders.get_or_init(|| {
-            let folders: HashSet<_> = self.disk.files().iter().map(ProjectPath::folder).collect();
-            let mut all = HashSet::default();
-            for at in &folders {
-                let above = std::iter::successors(Some(at.as_str()), |path| folder(path));
-                all.extend(above.map(str::to_lowercase));
-            }
-            all
-        })
+        self.folders.get_or_init(|| folders_of(self.disk.files()))
     }
 
     /// Is there a file at this path that says itself what it has, or one without source? What a build has made does not
@@ -1722,19 +1678,27 @@ impl<'q> Graph<'q> {
 
     /// Does a pattern like `./pages/*.ts`, or a folder, have one of these modules in it?
     pub fn collects(&self, spec: &str, importer: &ProjectPath, modules: &Modules) -> bool {
-        let mut one = loaders::Loaders::default();
-        one.add(self, &Written::pattern(spec, importer), 0);
+        let one = self.loader(spec, importer);
         modules
             .files
             .iter()
             .any(|file| one.of(file).next().is_some())
     }
 
+    /// What collects the files that fit such a pattern.
+    fn loader(&self, spec: &str, importer: &ProjectPath) -> loaders::Loaders {
+        let written = Written::pattern(spec, importer);
+        let mut one = loaders::Loaders::default();
+        for pattern in loaders::patterns_of(self.folders(), &self.aliases.patterns, &written) {
+            one.add(pattern, &[]);
+        }
+        one
+    }
+
     /// The files of the repository to which this import path can lead, as far as it says which.
     pub fn targets(&self, spec: &str, importer: &ProjectPath) -> Vec<&ProjectPath> {
         if let Some(pattern) = loaders::computed(spec) {
-            let mut one = loaders::Loaders::default();
-            one.add(self, &Written::pattern(&pattern, importer), 0);
+            let one = self.loader(&pattern, importer);
             let files = self.files.iter();
             return files.filter(|file| one.of(file).next().is_some()).collect();
         }
@@ -1991,6 +1955,26 @@ fn joined(mut edges: Vec<(usize, Edge)>) -> Vec<(usize, Edge)> {
         is_same
     });
     edges
+}
+
+/// See [`Graph::folders`].
+fn folders_of(files: &[ProjectPath]) -> HashSet<String> {
+    let files = files.iter().map(ProjectPath::as_str);
+    let folders = files.map(|file| file.rsplit_once('/').map_or("", |(at, _)| at));
+    let (mut all, mut last) = (HashSet::default(), None);
+    for at in folders {
+        // The files of a folder stand together.
+        if last.replace(at) == Some(at) {
+            continue;
+        }
+        for at in std::iter::successors(Some(at), |path| folder(path)) {
+            // Where one is known, so are those above it.
+            if !all.insert(at.to_lowercase()) {
+                break;
+            }
+        }
+    }
+    all
 }
 
 /// Those of these patterns, see [`Graph::patterns`], that an import path fits.
@@ -4045,6 +4029,17 @@ mod tests {
             let text = context.read(&path(file)).unwrap();
             assert_eq!(text.as_str() == "changed", file == "a.js", "{file}");
         }
+    }
+
+    #[test]
+    fn folders_with_all_above_them() {
+        let files = ["Lib/a/b/c.ts", "lib/a/d.ts", "src/f/g/h.ts", "top.ts"];
+        let folders = folders_of(&files.map(path));
+        let folders: BTreeSet<_> = folders.iter().map(String::as_str).collect();
+        let expected = ["", "lib", "lib/a", "lib/a/b", "src", "src/f", "src/f/g"];
+        assert_eq!(folders, BTreeSet::from(expected));
+        // Without a file at the top nothing lies in the root itself.
+        assert!(!folders_of(&[path("lib/a.ts")]).contains(""));
     }
 
     #[test]
