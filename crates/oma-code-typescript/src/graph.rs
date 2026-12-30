@@ -9,7 +9,7 @@
 //! Files like `cart.vue` are part of it, too. They use what TypeScript declares, and only the compiler of
 //! their framework can say what a name in them means.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
@@ -47,6 +47,7 @@ mod routes;
 mod sure;
 
 use climb::{Above, Around, Guesses};
+pub use inside::Wanted;
 use inside::{Abroad, Census, Listing, Orders, Projects, Runs, Shared};
 pub use inside::{Ambient, Foreign, Rivals, can_count};
 use made::Sources;
@@ -628,6 +629,10 @@ pub struct Graph<'q> {
     orders: RefCell<Orders>,
     /// The same for all projects, once somebody has asked for many of them.
     census: RefCell<Option<Rc<Census>>>,
+    /// The configs of all projects, once somebody has asked for them.
+    projects: OnceCell<Vec<Rc<str>>>,
+    /// So many steps a question has gone without knowing all projects, see [`has_one`](Self::has_one).
+    gone: Cell<usize>,
     /// Where import paths lead.
     shared: Shared,
     /// Those that lead out of the repository.
@@ -755,6 +760,8 @@ impl<'q> Graph<'q> {
             meant: RefCell::default(),
             orders: RefCell::default(),
             census: RefCell::default(),
+            projects: OnceCell::new(),
+            gone: Cell::default(),
             shared: Shared::default(),
             abroad: Abroad::default(),
             runs: OnceCell::new(),

@@ -52,6 +52,9 @@ impl Orders {
     }
 }
 
+/// The files whose imports the compiler follows by other configs than that of the project, by these.
+pub type Guests = BTreeMap<Rc<str>, BTreeSet<usize>>;
+
 /// How the compiler goes through the files of a project. It comes to a file, goes on to all that this one imports,
 /// and takes the file itself only then. Where it has been already, it does not go again.
 ///
@@ -70,8 +73,7 @@ pub struct Order {
     /// So many of the first ones are certain. The others are there because nobody can say what an import means. Nothing
     /// when there are none of these.
     certain: Option<u32>,
-    /// The files whose imports it follows by other configs than that of the project, by these.
-    pub guests: BTreeMap<Rc<str>, BTreeSet<usize>>,
+    pub guests: Guests,
     /// The import that it adds to files with tags.
     pub runtime: Option<String>,
 }

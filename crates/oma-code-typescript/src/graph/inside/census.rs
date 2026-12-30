@@ -31,8 +31,7 @@ impl Census {
     /// # Errors
     /// The question is over.
     pub fn new(graph: &Graph) -> Result<Self, Refusal> {
-        let configs = graph.configs.projects().into_iter();
-        let configs: Vec<_> = configs.map(Rc::<str>::from).collect();
+        let configs = graph.all_projects().to_vec();
         let mut pass = Pass::new(graph, &configs)?;
         pass.go()?;
         let mut sure = None;
@@ -65,13 +64,7 @@ impl Census {
         self.sets(is_sure).has(file, project)
     }
 
-    /// The configs of the projects that have a file, in their order.
-    pub fn having(&self, file: usize, is_sure: bool) -> impl Iterator<Item = &Rc<str>> {
-        let projects = numbers(self.sets(is_sure).of(file));
-        projects.map(|project| &self.configs[project])
-    }
-
-    /// The same for those that have one of several files.
+    /// The configs of the projects that have one of these files, in their order.
     pub fn having_one(&self, files: &[usize], is_sure: bool) -> impl Iterator<Item = &Rc<str>> {
         let sets = self.sets(is_sure);
         let mut all = vec![0; sets.width];

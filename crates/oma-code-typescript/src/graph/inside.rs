@@ -31,17 +31,19 @@ mod order;
 mod resolver;
 mod rivals;
 mod runs;
+mod wanted;
 
 pub use census::Census;
 use census::FEW;
 pub use foreign::{Abroad, Foreign};
 pub use listing::Listing;
-use order::Order;
 pub use order::Orders;
+use order::{Guests, Order};
 pub use resolver::Shared;
 use resolver::{Import, Resolver};
 pub use rivals::{Rivals, can_count};
 pub use runs::Runs;
+pub use wanted::Wanted;
 
 /// A project by its config, and by whether only its own files count.
 type Home = (Option<String>, bool);
@@ -109,6 +111,7 @@ impl Graph<'_> {
         self.meant.take();
         self.read.take();
         self.census.take();
+        self.gone.take();
         self.shared.release();
     }
 
@@ -537,46 +540,6 @@ impl Graph<'_> {
         Ok(found.cloned().collect())
     }
 
-    /// The first one of these projects that has a file. `is_sure` as for [`projects`](Self::projects).
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn one_with(
-        &self,
-        projects: &BTreeSet<Rc<str>>,
-        file: &ProjectPath,
-        is_sure: bool,
-    ) -> Result<Option<Rc<str>>, Refusal> {
-        let Ok(number) = self.files.binary_search(file) else {
-            return Ok(None);
-        };
-        if let Some(census) = &*self.census.borrow() {
-            let mut having = census.having(number, is_sure);
-            return Ok(having.find(|config| projects.contains(*config)).cloned());
-        }
-        for config in projects {
-            if self.having(Some(config), true)?.has(number, is_sure) {
-                return Ok(Some(config.clone()));
-            }
-        }
-        Ok(None)
-    }
-
-    /// Does the project with this config surely have a file, because it lists it or by an import? `leading` is what
-    /// [`loading`](Self::loading) says about the file.
-    ///
-    /// # Errors
-    /// The question is over.
-    pub fn comes_to(
-        &self,
-        config: &str,
-        file: &ProjectPath,
-        leading: &Reached,
-    ) -> Result<bool, Refusal> {
-        let leading: Vec<_> = leading.numbers().collect();
-        Ok(self.begins(config, &leading) && self.surely_has(Some(config), true, file)?)
-    }
-
     /// Does a project begin with one of these files? Hardly any does, and that is quick to see.
     fn begins(&self, config: &str, leading: &[usize]) -> bool {
         self.lists_one(config, leading) || {
@@ -905,7 +868,8 @@ impl<'f, 'q> Follower<'f, 'q> {
         let mut next = Vec::new();
         // The files between the first one and this one, each with the imports that are left, and where its part of these
         // begins.
-        let mut way = vec![(start, self.imports(start, order).into_iter(), 0)];
+        let imports = self.imports(start, &mut order.guests);
+        let mut way = vec![(start, imports.into_iter(), 0)];
         while let Some((file, imports, begin)) = way.last_mut() {
             let file = *file;
             let Some(import) = imports.next() else {
@@ -926,8 +890,8 @@ impl<'f, 'q> Follower<'f, 'q> {
                 next.push(import.to);
                 if is_new {
                     order.meet(import.to, Some(file));
-                    let imports = self.imports(import.to, order).into_iter();
-                    way.push((import.to, imports, next.len()));
+                    let imports = self.imports(import.to, &mut order.guests);
+                    way.push((import.to, imports.into_iter(), next.len()));
                 }
             } else if is_new && (!self.is_part || is_mixed(&graph.files[import.to])) {
                 later.push(import.to);
@@ -936,8 +900,9 @@ impl<'f, 'q> Follower<'f, 'q> {
         Ok(())
     }
 
-    /// Where the imports of a file lead, in the order in which the compiler follows them.
-    fn imports(&mut self, file: usize, order: &mut Order) -> Vec<Import<'f>> {
+    /// Where the imports of a file lead, in the order in which the compiler follows them. It is one of the `guests` when
+    /// another config says that.
+    fn imports(&mut self, file: usize, guests: &mut Guests) -> Vec<Import<'f>> {
         let graph = self.graph;
         let here = self.resolver.imports(file);
         let path = self.path.as_deref();
@@ -967,7 +932,7 @@ impl<'f, 'q> Follower<'f, 'q> {
         if there == here && (here.is_empty() || is_same()) {
             return here;
         }
-        order.guests.entry(own).or_default().insert(file);
+        guests.entry(own).or_default().insert(file);
         there
     }
 

@@ -17,7 +17,7 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use crate::config::Configs;
 use crate::filled::Filled;
-use crate::graph::{Graph, Modules, Reached, given_in, is_mixed};
+use crate::graph::{Graph, Modules, Reached, Wanted, given_in, is_mixed};
 use crate::kin::Kin;
 use crate::mixed::other_names;
 use crate::program::Handle;
@@ -365,8 +365,8 @@ impl Finder<'_> {
         let mut apart = Apart::default();
         let modules = names.through.files().iter();
         for module in modules.filter(|module| self.graph.speaks_for_everyone(module)) {
-            let certain = Told::new(self, vec![module.clone()], true)?;
-            let possible = Told::new(self, vec![module.clone()], false)?;
+            let certain = Told::new(self, vec![module.clone()], true);
+            let possible = Told::new(self, vec![module.clone()], false);
             for file in names.files.iter().filter(|file| *file != module) {
                 if certain.both(file)?.is_some() {
                     continue;
@@ -986,12 +986,8 @@ impl<'f> Sight<'f> {
         if !self.is_wide() {
             return Ok(false);
         }
-        if self.told.get().is_none() {
-            let told = Told::new(self.finder, self.speaking.clone(), false)?;
-            self.told.set(told).ok();
-        }
-        let told = self.told.get();
-        told.map_or(Ok(false), |told| Ok(told.both(file)?.is_some()))
+        let new = || Told::new(self.finder, self.speaking.clone(), false);
+        Ok(self.told.get_or_init(new).both(file)?.is_some())
     }
 }
 
@@ -1001,11 +997,10 @@ type Home = (Option<Rc<str>>, bool);
 /// Where does it hold what some files declare for everyone?
 struct Told<'f> {
     finder: &'f Finder<'f>,
-    files: Vec<ProjectPath>,
-    /// All files that can lead to one of these.
-    leading: Reached,
-    /// The configs of all projects that have one of these files.
-    projects: BTreeSet<Rc<str>>,
+    /// Those files.
+    wanted: Wanted,
+    /// Does the project with this config have one of these files? As far as somebody has asked.
+    projects: RefCell<HashMap<Rc<str>, bool>>,
     /// The nearest configs of those that lead there, once somebody has asked for them; nothing stands for no config.
     near: OnceCell<BTreeSet<Option<Rc<str>>>>,
     /// Does it not count what a project only can have, because nobody can read its config?
@@ -1015,35 +1010,27 @@ struct Told<'f> {
 }
 
 impl<'f> Told<'f> {
-    fn new(
-        finder: &'f Finder<'f>,
-        files: Vec<ProjectPath>,
-        is_certain: bool,
-    ) -> Result<Self, Refusal> {
-        let graph = finder.graph;
-        let leading = graph.loading(files.iter().cloned())?;
-        Ok(Self {
+    fn new(finder: &'f Finder<'f>, files: Vec<ProjectPath>, is_certain: bool) -> Self {
+        Self {
             finder,
-            projects: graph.projects(&files, &leading, is_certain)?,
-            files,
-            leading,
+            wanted: finder.graph.wanted(files),
+            projects: RefCell::default(),
             near: OnceCell::new(),
             is_certain,
             beside: RefCell::default(),
-        })
+        }
     }
 
-    fn is_in(
-        &self,
-        config: Option<&str>,
-        is_part: bool,
-        file: &ProjectPath,
-    ) -> Result<bool, Refusal> {
-        let graph = self.finder.graph;
-        match self.is_certain {
-            true => graph.surely_has(config, is_part, file),
-            false => graph.has(config, is_part, file),
+    /// Does the project with this config have one of the files?
+    fn is_told_in(&self, config: &Rc<str>) -> Result<bool, Refusal> {
+        if let Some(known) = self.projects.borrow().get(config) {
+            return Ok(*known);
         }
+        let graph = self.finder.graph;
+        let is_told =
+            graph.is_project(config) && graph.has_one(config, &self.wanted, self.is_certain)?;
+        self.projects.borrow_mut().insert(config.clone(), is_told);
+        Ok(is_told)
     }
 
     /// Do the files around this config have one of the files when they are no part of its project?
@@ -1052,10 +1039,14 @@ impl<'f> Told<'f> {
         if let Some(known) = self.beside.borrow().get(&own) {
             return Ok(*known);
         }
+        let (graph, config) = (self.finder.graph, own.as_deref());
         let mut is_told = false;
-        for file in &self.files {
-            if self.is_in(own.as_deref(), false, file)? {
-                is_told = true;
+        for file in &self.wanted.files {
+            is_told = match self.is_certain {
+                true => graph.surely_has(config, false, file)?,
+                false => graph.has(config, false, file)?,
+            };
+            if is_told {
                 break;
             }
         }
@@ -1070,22 +1061,27 @@ impl<'f> Told<'f> {
         // Nobody can say which files a project has when its config cannot be read.
         let is_vague = |config| !self.is_certain && configs.read(config).is_vague();
         if let Some(config) = &own
-            && (self.projects.contains(config) || is_vague(config))
+            && (is_vague(config) || self.is_told_in(config)?)
         {
             return Ok(Some((own, true)));
         }
         // A file can be in several, like one that a config at the root lists together with those of all
         // packages.
         let graph = self.finder.graph;
-        if let Some(config) = graph.one_with(&self.projects, file, self.is_certain)? {
+        let wanted = graph.wanted(vec![file.clone()]);
+        let is_told = |config: &Rc<str>| self.is_told_in(config);
+        if let Some(config) = graph.first_with(&wanted, self.is_certain, is_told)? {
             return Ok(Some((Some(config), true)));
         }
         // A file that is no part of its project sees also others that are none.
-        let own_path = own.as_deref();
-        let near = || self.leading.iter().map(|file| configs.of(file)).collect();
-        let has_both = self.near.get_or_init(near).contains(&own)
-            && !self.is_in(own_path, true, file)?
-            && self.is_told_beside(own.as_ref())?;
+        let is_part = |config: &Rc<str>| graph.has_one(config, &wanted, self.is_certain);
+        if own.as_ref().map_or(Ok(false), is_part)? {
+            return Ok(None);
+        }
+        let leading = self.wanted.leading(graph)?.iter();
+        let near = || leading.map(|file| configs.of(file)).collect();
+        let has_both =
+            self.near.get_or_init(near).contains(&own) && self.is_told_beside(own.as_ref())?;
         Ok(has_both.then_some((own, false)))
     }
 }
