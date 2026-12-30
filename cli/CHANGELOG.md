@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.23.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.23.0...cli-v29.23.1) (2026-12-30)
+
+
+### Performance
+
+* **hooks:** route eligible foreground calls through verified oma-code ([#1954](https://github.com/first-fluke/oh-my-agent/issues/1954)) ([42ca448](https://github.com/first-fluke/oh-my-agent/commit/42ca448172e8765cc357c0798f5a6c9f26a87df4))
+
 ## [29.23.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.22.2...cli-v29.23.0) (2026-12-30)
 
 
