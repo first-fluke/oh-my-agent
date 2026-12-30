@@ -2,8 +2,9 @@
 //!
 //! The compiler says that, but not for what stands in a list that is spread. In
 //! `const all: Cart[] = [...(is_full ? [{ total: 1 }] : [])]` it refuses the object as soon as its key has another name,
-//! and yet it says that it expects nothing of it. The same holds for some keys, and in front of `satisfies` it only speaks of the
-//! type there, see [`is_unsaid`]. So from there the way goes on here, by the same steps that the compiler takes everywhere else.
+//! and yet it says that it expects nothing of it. The same holds for some keys and for a `get`, and in front of `satisfies` it only
+//! speaks of the type there, see [`is_unsaid`]. So from there the way goes on here, by the same steps that the compiler takes
+//! everywhere else.
 
 mod more;
 
@@ -372,7 +373,7 @@ impl Checker<'_> {
             return self.one_of(all(parts.iter().map(asks))?, is_each);
         };
         // Behind a written name the compiler decides between the parts of a union.
-        let told = match is_unsaid(entry) {
+        let told = match has_value_as_key(entry) {
             true => all(parts.iter().map(|part| self.each_of(part)))?.concat(),
             false => takers,
         };
@@ -391,18 +392,21 @@ fn each<T>(of: &[T], ask: impl Fn(&T) -> Reply<Option<Type>>) -> Reply<Vec<Type>
     Ok(all(of.iter().map(ask))?.into_iter().flatten().collect())
 }
 
-/// Does the compiler look into this without a word about all that it expects there? That is a list that is spread, and
-/// `{ [name]: { total: 1 } }`, also when a method or a `get` has such a name. And in front of `satisfies` it only speaks of the
-/// type there.
+/// `{ [name]: 1 }`, and not `{ ["name"]: 1 }`.
+fn has_value_as_key(entry: Node) -> bool {
+    let key = bare_key(entry);
+    key.parent() != entry && !key.is_quoted()
+}
+
+/// Does the compiler look into this without a word about all that it expects there? That is a list that is spread, a `get`, and
+/// `{ [name]: { total: 1 } }`, also when a method has such a name. And in front of `satisfies` it only speaks of the type there.
 pub fn is_unsaid(outer: Node) -> bool {
-    let key = bare_key(outer);
-    let is_value = key.parent() != outer && !key.is_quoted();
+    // A class can have them, too.
+    let is_entry = || outer.parent().kind() == Kind::OBJECT_LITERAL_EXPRESSION;
     match outer.kind() {
-        Kind::PROPERTY_ASSIGNMENT => is_value,
-        // A class can have them, too.
-        Kind::GET_ACCESSOR | Kind::METHOD_DECLARATION => {
-            is_value && outer.parent().kind() == Kind::OBJECT_LITERAL_EXPRESSION
-        }
+        Kind::PROPERTY_ASSIGNMENT => has_value_as_key(outer),
+        Kind::GET_ACCESSOR => is_entry(),
+        Kind::METHOD_DECLARATION => is_entry() && has_value_as_key(outer),
         Kind::SATISFIES_EXPRESSION => {
             let mut around = outer.above();
             let around = around.find(|around| around.kind() != Kind::PARENTHESIZED_EXPRESSION);
