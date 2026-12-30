@@ -24,6 +24,7 @@ use crate::program::{Came, Project};
 use crate::statements::{Reader, Statements, Token};
 use crate::ways::Followed;
 
+mod alike;
 mod census;
 mod foreign;
 mod listing;
@@ -33,6 +34,7 @@ mod rivals;
 mod runs;
 mod wanted;
 
+pub use alike::{Share, Waiting};
 pub use census::Census;
 use census::FEW;
 pub use foreign::{Abroad, Foreign};
@@ -611,6 +613,11 @@ impl Graph<'_> {
         file: &ProjectPath,
     ) -> Result<Rc<Ambient>, Refusal> {
         let is_part = self.has(config, true, file)?;
+        self.ambient(config, is_part)
+    }
+
+    /// The same for all files of a project, or without `is_part` for those that only lie beside it, see [`has`](Self::has).
+    fn ambient(&self, config: Option<&str>, is_part: bool) -> Result<Rc<Ambient>, Refusal> {
         let project = (config.map(str::to_owned), is_part);
         if let Some(known) = self.around.borrow().get(&project) {
             return Ok(known.clone());

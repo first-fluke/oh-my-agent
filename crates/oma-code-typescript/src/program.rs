@@ -9,7 +9,6 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::mem;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -92,6 +91,17 @@ impl Level {
         self == Self::Small || self >= Self::Everything
     }
 }
+
+/// What the compiler is told for every question but one about errors, whatever a config says.
+pub const TOLD: [(&str, bool); 7] = [
+    ("allowJs", true),
+    ("composite", false),
+    ("disableReferencedProjectLoad", true),
+    ("disableSolutionSearching", true),
+    ("incremental", false),
+    ("noEmit", true),
+    ("skipLibCheck", true),
+];
 
 /// What the compiler needs instead of the real library when it sees only some files. The first part stays
 /// also beside the real one, because the browser's is not there.
@@ -1080,23 +1090,14 @@ impl<'q> Compiler<'q> {
             files.push(path);
         }
         let told = |options: &Options| {
-            let mut all = match level {
-                Level::Errors => json!({}),
-                _ => json!({
-                    "allowJs": true,
-                    "composite": false,
-                    "disableReferencedProjectLoad": true,
-                    "disableSolutionSearching": true,
-                    "incremental": false,
-                    "noEmit": true,
-                    "skipLibCheck": true,
-                }),
-            };
-            let object = all.as_object_mut().expect("it is written above");
-            object.extend(options.others.clone());
-            object.extend(level.options().as_object().cloned().unwrap_or_default());
+            let told = TOLD.iter().filter(|_| level != Level::Errors);
+            let told = told.map(|(option, value)| ((*option).to_owned(), (*value).into()));
+            // These can be all that a config says, see [`Config::is_pieced`](crate::config::Config::is_pieced).
+            let mut others = options.others.clone();
+            others.extend(told);
+            others.extend(level.options().as_object().cloned().unwrap_or_default());
             Options {
-                others: mem::take(object),
+                others,
                 paths: options.paths.clone(),
             }
         };
@@ -2447,6 +2448,32 @@ mod tests {
             };
             let found = compiler.load(Level::Errors, vec![project]).unwrap();
             assert_eq!(found, is_there, "{has_limit} {at_once}");
+        }
+    }
+
+    /// Where the compiler does not find what a config extends, it is told all options of that one. Some hold for every question
+    /// all the same, but what is wrong in a file depends on those of the project.
+    #[test]
+    fn what_the_compiler_is_told_for_every_question() {
+        let folder = Folder::new(&[("a.ts", "export const total = 1;")]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let says =
+            json!({"allowJs": false, "composite": true, "skipLibCheck": false, "strict": true});
+        for level in [Level::Files, Level::Late, Level::Everything, Level::Errors] {
+            let project = Project {
+                files: [path("a.ts")].into(),
+                options: says.as_object().unwrap().clone().into(),
+                ..Project::default()
+            };
+            compiler.load(level, vec![project]).unwrap();
+            let options = compiler.programs()[0].loaded.program.options();
+            let is_own = level == Level::Errors;
+            assert_eq!(options.allow_js.is_false(), is_own, "{level:?}");
+            assert_eq!(options.composite.is_true(), is_own, "{level:?}");
+            assert_eq!(options.skip_lib_check.is_false(), is_own, "{level:?}");
+            assert!(options.strict.is_true(), "{level:?}");
         }
     }
 

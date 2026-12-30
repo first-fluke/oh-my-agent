@@ -21,6 +21,7 @@ use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::graph::is_mixed;
 use crate::own::{self, Own, package};
+use crate::program::TOLD;
 
 mod built;
 mod settings;
@@ -195,6 +196,9 @@ pub struct Config {
     has_usual_paths: bool,
     is_vague: bool,
     is_pieced: bool,
+    /// Is it called `jsconfig.json`, or one that it extends? To each of these the compiler adds options, and they count more
+    /// than those that this one extends.
+    is_jsconfig: bool,
 }
 
 impl Config {
@@ -231,6 +235,25 @@ impl Config {
     /// The same text for projects in which an import leads to the same file. They can be looked at as one.
     pub fn meaning(&self) -> &str {
         &self.meaning
+    }
+
+    /// Does another config say the same to the compiler, wherever the two lie? Of what it is told for every question nothing
+    /// counts. Nobody can say it of one that is not known completely, or to which the compiler adds options itself.
+    pub fn says_like(&self, other: &Self) -> bool {
+        let is_told = |option: &String| TOLD.iter().any(|(told, _)| told == option);
+        let is_clear = |config: &Self| !config.has_gaps() && !config.is_jsconfig;
+        let [this, that] = [self, other].map(|config| {
+            let options = config.options.iter();
+            options.filter(|(option, _)| !is_told(option))
+        });
+        [self, other].into_iter().all(is_clear)
+            && self.choice == other.choice
+            && self.number_of_paths() == other.number_of_paths()
+            && self.is_pieced == other.is_pieced
+            && self.root() == other.root()
+            && self.references == other.references
+            && self.types().all(|name| !name.starts_with('.'))
+            && this.eq(that)
     }
 
     /// All options but [`paths`](Self::paths), with the paths in them absolute.
@@ -422,6 +445,8 @@ struct Written {
     /// See [`Config::has_usual_paths`].
     has_usual_paths: bool,
     is_pieced: bool,
+    /// The same for this: see [`Config::is_jsconfig`].
+    is_jsconfig: bool,
 }
 
 impl Written {
@@ -1304,6 +1329,7 @@ impl<'d> Configs<'d> {
             open: written.open,
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
+            is_jsconfig: written.is_jsconfig,
         }
     }
 
@@ -1361,7 +1387,10 @@ impl<'d> Configs<'d> {
             return known.clone();
         }
         let home = folder(path).unwrap_or_default();
-        let mut out = Written::default();
+        let mut out = Written {
+            is_jsconfig: disk::name(path) == "jsconfig.json",
+            ..Written::default()
+        };
         let text = self.disk.text(path);
         let raw = match &text {
             Ok(text) => object(text.as_str()).unwrap_or_else(|at| {
@@ -1414,6 +1443,7 @@ impl<'d> Configs<'d> {
             out.open.extend(base.open);
             out.is_vague |= base.is_vague;
             out.is_pieced |= base.is_pieced || !by_compiler;
+            out.is_jsconfig |= base.is_jsconfig;
             out.files = base.files.or(out.files);
             out.include = base.include.or(out.include);
             out.exclude = base.exclude.or(out.exclude);
@@ -2719,6 +2749,102 @@ mod tests {
         assert_ne!(a.meaning(), c.meaning());
         assert_ne!(a.meaning(), d.meaning());
         assert_eq!(d.options["strict"], true);
+    }
+
+    /// Configs that take all they say from one are the same for the compiler, wherever they lie. Is it so with one that says no
+    /// more, and with one in another folder that says as much?
+    #[test]
+    fn configs_that_say_the_same_to_the_compiler() {
+        let base = r#"{"include": ["src"], "compilerOptions": {"allowJs": true, "paths": {"@/*": ["./src/*"]}}}"#;
+        let says = |more: &str| format!(r#"{{"extends": "../base.json"{more}}}"#);
+        let plain = says("");
+        for (more, is_plain, is_alike) in [
+            ("", true, true),
+            // What the compiler is told in any case does not count.
+            (
+                r#", "compilerOptions": {"composite": true, "noEmit": false}"#,
+                true,
+                true,
+            ),
+            (r#", "compilerOptions": {"strict": true}"#, false, true),
+            (r#", "compilerOptions": {"paths": {}}"#, false, true),
+            (r#", "references": [{"path": "../c"}]"#, false, true),
+            (r#", "include": ["."]"#, false, false),
+            // Without `rootDir` that is the folder of the config.
+            (r#", "compilerOptions": {"outDir": "../out"}"#, false, false),
+            (
+                r#", "compilerOptions": {"outDir": "../out", "rootDir": ".."}"#,
+                false,
+                true,
+            ),
+            (r#", "compilerOptions": {"types": ["./kit"]}"#, false, false),
+            (r#", "compilerOptions": {"types": ["kit"]}"#, false, true),
+        ] {
+            let text = says(more);
+            let project = Project::new(&[
+                ("base.json", base),
+                ("a/tsconfig.json", &plain),
+                ("b/tsconfig.json", &text),
+                ("c/tsconfig.json", &text),
+                ("d/jsconfig.json", &text),
+            ]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            let names = ["a/tsconfig", "b/tsconfig", "c/tsconfig", "d/jsconfig"];
+            let [a, b, c, d] =
+                names.map(|name| configs.read(&join(disk.root(), &format!("{name}.json"))));
+            // The compiler adds something to one with the last name.
+            assert_eq!(
+                [&a, &c, &d].map(|other| b.says_like(other)),
+                [is_plain, is_alike, false],
+                "{more}"
+            );
+        }
+    }
+
+    /// The options are the same in all of these. But the compiler finds a base or not, it adds some to a `jsconfig.json`, and of
+    /// one that is broken or not there nobody knows what it says.
+    #[test]
+    fn configs_that_only_seem_to_say_the_same() {
+        let kit = "@shop/kit/base.json";
+        let told =
+            r#", "compilerOptions": {"allowJs": false, "composite": true, "skipLibCheck": false}"#;
+        let depth = r#", "compilerOptions": {"maxNodeModuleJsDepth": 2}"#;
+        for (one, other, expected) in [
+            (("../base.json", ""), ("../base.json", told), true),
+            // What it is told in any case counts here, too.
+            ((kit, ""), (kit, told), true),
+            ((kit, ""), ("../base.json", ""), false),
+            (("../jsconfig.json", ""), ("../base.json", ""), false),
+            (("../jsconfig.json", ""), ("../base.json", depth), false),
+            (("../broken.json", ""), ("../base.json", ""), false),
+            (("../broken.json", ""), ("../torn.json", ""), false),
+            (("../none.json", ""), ("@shop/none", ""), false),
+        ] {
+            let [this, that] = [one, other].map(|(base, more)| {
+                format!(r#"{{"extends": "{base}", "include": ["../src"]{more}}}"#)
+            });
+            let project = Project::new(&[
+                ("a/tsconfig.json", &this),
+                ("b/tsconfig.json", &that),
+                ("base.json", "{}"),
+                ("jsconfig.json", "{}"),
+                ("broken.json", "{"),
+                ("torn.json", "{"),
+                ("kit/package.json", r#"{"name": "@shop/kit"}"#),
+                ("kit/base.json", "{}"),
+            ]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            let read = |name| configs.read(&join(disk.root(), name));
+            let [a, b] = ["a/tsconfig.json", "b/tsconfig.json"].map(read);
+            assert_eq!(a.says_like(&b), expected, "{one:?} {other:?}");
+            assert_eq!(b.says_like(&a), expected, "{one:?} {other:?}");
+        }
     }
 
     #[test]
