@@ -194,7 +194,10 @@ impl Checker<'_> {
                 Kind::AS_EXPRESSION | Kind::TYPE_ASSERTION_EXPRESSION
                     if is_const(outer.child(Part::Type)) => {}
                 // It gives back the object with its own type, whatever it asks for.
-                Kind::SATISFIES_EXPRESSION => is_expected = true,
+                Kind::SATISFIES_EXPRESSION => {
+                    is_expected = true;
+                    is_asked = is_unsaid(outer);
+                }
                 Kind::RETURN_STATEMENT | Kind::YIELD_EXPRESSION => {
                     let function = outer.above().find(|at| is_function(*at));
                     outer = function.unwrap_or(outer.missing());
