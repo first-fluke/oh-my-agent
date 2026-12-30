@@ -22,7 +22,7 @@ use oma_code_core::{
 };
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use crate::config::{Built, Config, Configs};
+use crate::config::{self, Built, Config, Configs};
 use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
@@ -633,6 +633,8 @@ pub struct Graph<'q> {
     projects: OnceCell<Vec<Rc<str>>>,
     /// So many steps a question has gone without knowing all projects, see [`has_one`](Self::has_one).
     gone: Cell<usize>,
+    /// See [`told`](Self::told).
+    told: OnceCell<Rc<config::Told>>,
     /// Where import paths lead.
     shared: Shared,
     /// Those that lead out of the repository.
@@ -762,6 +764,7 @@ impl<'q> Graph<'q> {
             census: RefCell::default(),
             projects: OnceCell::new(),
             gone: Cell::default(),
+            told: OnceCell::new(),
             shared: Shared::default(),
             abroad: Abroad::default(),
             runs: OnceCell::new(),
@@ -1851,21 +1854,25 @@ impl<'q> Graph<'q> {
         &self.open
     }
 
-    /// The import paths that begin with a package of the repository, without endings, and the folders with files that have
-    /// them.
-    pub fn own_paths(&self) -> BTreeMap<String, BTreeSet<ProjectPath>> {
-        let (own, all) = (self.own, &self.files);
-        let paths: Vec<_> = self.paths.free().collect();
-        // In a large repository that is nearly a hundred thousand folders.
-        let paths = parallel_quick(&paths, |_, (_, spec, files)| {
-            own.folder(package(spec))?;
-            let mut files: Vec<_> = files.iter().map(|(file, _)| &all[*file]).collect();
-            // Those of a folder come one after the other.
-            files.dedup_by_key(|file| folder(file.as_str()));
-            let folders = files.into_iter().map(ProjectPath::folder);
-            Some(((*spec).to_owned(), folders.collect()))
-        });
-        paths.into_iter().flatten().collect()
+    /// What the compiler is told about the import paths that begin with a package of the repository.
+    pub fn told(&self) -> &Rc<config::Told> {
+        self.told.get_or_init(|| {
+            let (own, all) = (self.own, &self.files);
+            let paths: Vec<_> = self.paths.free().collect();
+            let files = parallel_quick(&paths, |_, (_, spec, files)| {
+                own.folder(package(spec))?;
+                let files = files.iter().map(|(file, _)| &all[*file]);
+                let mut last = None;
+                // Most of the time nobody has to go through them. In a large repository they are nearly a hundred thousand.
+                let folders = files.filter_map(|file| {
+                    let folder = folder(file.as_str());
+                    // The files of a folder stand together.
+                    (last.replace(folder) != Some(folder)).then(|| file.folder())
+                });
+                Some(((*spec).to_owned(), own.untold(spec, folders)?))
+            });
+            Rc::new(config::Told::new(files.into_iter().flatten().collect()))
+        })
     }
 
     /// The sources of which a build makes a file that can have more in it, because somebody takes from it what they do

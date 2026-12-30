@@ -8,11 +8,10 @@ use std::time::Duration;
 use oma_code_core::{Context, Limits, Place, ProjectPath, SourceText};
 
 use crate::class::is_made;
-use crate::config::{Configs, Told};
+use crate::config::Configs;
 use crate::disk::Disk;
 use crate::graph::{Graph, is_mixed};
 use crate::kin::home;
-use crate::own::Own;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
 use crate::property::Proposed;
@@ -63,12 +62,10 @@ impl<'q> Complete<'q> {
     pub fn with_sources(
         context: &'q Context,
         disk: &'q Disk<'q>,
-        own: &Own,
         configs: &Configs,
         graph: &Graph,
     ) -> Self {
-        let told = Told::new(own.paths(&graph.own_paths()));
-        let options = |config: &str| configs.told(Some(config), &told);
+        let options = |config: &str| configs.told(Some(config), graph.told());
         let projects = configs.projects().into_iter().map(|config| {
             let mut guests: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
             for file in graph.files().iter().filter(|file| !is_mixed(file)) {

@@ -579,8 +579,8 @@ import "@acme/tools"; import "@acme/told"; import "@acme/made";
         let scripts = ["packages/tools/index.js", "packages/tools/tool.js"];
         let of_app = [&["app/a.ts"], &of_both[..], &scripts].concat();
         assert_eq!(files("app/tsconfig.json"), of_app);
-        let Graph { own, configs, .. } = graph;
-        let complete = Complete::with_sources(graph.context, disk, own, configs, graph);
+        let Graph { configs, .. } = graph;
+        let complete = Complete::with_sources(graph.context, disk, configs, graph);
         assert_eq!(complete.differences(configs, graph), [""; 0]);
     });
 }
@@ -590,8 +590,8 @@ import "@acme/tools"; import "@acme/told"; import "@acme/made";
 fn files_with_imports_that_another_config_explains() {
     let text = include_str!("../../../traps/aliases.txt");
     with_graph(text, |disk, graph| {
-        let Graph { own, configs, .. } = graph;
-        let complete = Complete::with_sources(graph.context, disk, own, configs, graph);
+        let Graph { configs, .. } = graph;
+        let complete = Complete::with_sources(graph.context, disk, configs, graph);
         assert_eq!(complete.differences(configs, graph), [""; 0]);
         let guests = |app: &str| {
             let [config, file] = ["tsconfig.json", "src/main.ts"]

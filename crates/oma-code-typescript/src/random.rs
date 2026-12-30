@@ -90,7 +90,7 @@ fn references_to_random_declarations() {
     let configs = Configs::new(&disk, &own, true);
     let scanned = scan(&context, None).unwrap();
     let graph = Graph::new(&context, &disk, &own, &configs, scanned);
-    let complete = Complete::with_sources(&context, &disk, &own, &configs, &graph);
+    let complete = Complete::with_sources(&context, &disk, &configs, &graph);
     let differences = complete.differences(&configs, &graph);
     asked.retain(|(symbol, _)| complete.has(&symbol.place.path));
     let places: Vec<_> = asked.iter().map(|(symbol, _)| &symbol.place).collect();

@@ -197,7 +197,7 @@ fn truth(
     let configs = Configs::new(&disk, &own, true);
     let scanned = scan(&context, None).unwrap();
     let graph = Graph::new(&context, &disk, &own, &configs, scanned);
-    let complete = Complete::with_sources(&context, &disk, &own, &configs, &graph);
+    let complete = Complete::with_sources(&context, &disk, &configs, &graph);
     let mut asked = Vec::new();
     for path in files {
         let checkers: Vec<_> = complete.checkers(path).collect();

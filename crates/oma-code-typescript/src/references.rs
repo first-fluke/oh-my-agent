@@ -22,7 +22,7 @@ use rustc_hash::FxHashSet as HashSet;
 
 use crate::alone::{MISTAKE, Past};
 use crate::class::{heir, is_class, is_made, makes_itself, selves, supers};
-use crate::config::{Configs, Options, Told};
+use crate::config::{Configs, Options};
 use crate::demand::{Demand, Met};
 use crate::disk::Disk;
 use crate::doubt::MOVED;
@@ -124,7 +124,6 @@ pub(crate) struct Repository<'q> {
     configs: OnceCell<Configs<'q>>,
     graph: OnceCell<Graph<'q>>,
     ways: OnceCell<Ways<'q>>,
-    told: OnceCell<Told>,
 }
 
 /// The same, once it is read.
@@ -322,7 +321,7 @@ impl<'q> Search<'q> {
         let graph = known.graph.get_or_init(|| finish(scanned));
         let ways = known.ways.get_or_init(|| {
             let ways = Ways::new(self.disk, own, configs, self.texts);
-            ways.add_paths(graph.own_paths());
+            ways.add_told(graph.told());
             ways.add_built(graph.built());
             ways
         });
@@ -1113,10 +1112,7 @@ impl<'q> Search<'q> {
     fn options(&self, around: Around<'q>, config: Option<&str>) -> Options {
         // Where the packages of the repository are. Also the first step needs it: an import leads to a file
         // that is loaded because it has the name.
-        let told = || Told::new(around.own.paths(&around.graph.own_paths()));
-        around
-            .configs
-            .told(config, self.known.told.get_or_init(told))
+        around.configs.told(config, around.graph.told())
     }
 
     /// Finds `new Cart()` and `super()`, also those of classes that take over the constructor.

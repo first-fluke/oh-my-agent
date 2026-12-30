@@ -38,7 +38,7 @@ fn with(text: &str, check: impl FnOnce(Around, &mut Compiler)) {
     let ways = Ways::new(&disk, &own, &configs, &texts);
     let scanned = scan(&context, None).unwrap();
     let graph = Graph::new(&context, &disk, &own, &configs, scanned);
-    ways.add_paths(graph.own_paths());
+    ways.add_told(graph.told());
     ways.add_built(graph.built());
     let around = Around {
         context: &context,

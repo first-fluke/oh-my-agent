@@ -669,34 +669,36 @@ impl<'d> Own<'d> {
         })
     }
 
-    /// Entries of `paths` for the import paths of own packages that the compiler would not find, or find
-    /// only as built files. `specs` are such import paths without their endings, and the folders with files that have
-    /// them.
-    pub fn paths(&self, specs: &BTreeMap<String, BTreeSet<ProjectPath>>) -> Paths {
-        let mut out = Paths::new();
-        for (spec, folders) in specs {
-            let Some(source) = self.file(spec) else {
-                continue;
-            };
-            let name = package(spec);
-            let sees = |folder: &str| self.installed(name, folder).is_some();
-            // A link at the root serves everyone.
-            let is_there = || {
-                sees(self.disk.root()) || folders.iter().all(|folder| sees(&self.disk.full(folder)))
-            };
-            if !(source.plain && is_there()) {
-                let endings = match spec == name {
-                    true => BTreeSet::new(),
-                    false => endings(&source.file),
-                };
-                for ending in endings {
-                    out.insert(format!("{spec}{ending}"), vec![source.file.clone()]);
-                }
-                out.insert(spec.clone(), vec![source.file]);
-            }
-        }
-        out
+    /// The file that an import path of an own package means, when the compiler has to be told that. Otherwise it would find
+    /// nothing from one of these folders, or only what a build has made. `spec` is such a path without its ending, and the
+    /// folders are those with files that have it.
+    pub fn untold(
+        &self,
+        spec: &str,
+        folders: impl IntoIterator<Item = ProjectPath>,
+    ) -> Option<String> {
+        let source = self.file(spec)?;
+        let sees = |folder: &str| self.installed(package(spec), folder).is_some();
+        let mut folders = folders.into_iter();
+        // A link at the root serves everyone.
+        let mut is_there =
+            || sees(self.disk.root()) || folders.all(|folder| sees(&self.disk.full(&folder)));
+        let is_found = source.plain && is_there();
+        (!is_found).then_some(source.file)
     }
+}
+
+/// Entries of `paths` for import paths of own packages, each with the file that it means, see [`Own::untold`].
+pub fn paths(files: &BTreeMap<String, String>) -> Paths {
+    let paths = files.iter().flat_map(|(spec, file)| {
+        let endings = match spec == package(spec) {
+            true => BTreeSet::new(),
+            false => endings(file),
+        };
+        let endings = endings.into_iter().chain([String::new()]);
+        endings.map(move |ending| (format!("{spec}{ending}"), vec![file.clone()]))
+    });
+    paths.collect()
 }
 
 /// The endings with which an import can name this file: its own one, and that of what is made from it.
@@ -931,13 +933,13 @@ mod tests {
         }
     }
 
-    fn specs(all: &[(&str, &str)]) -> BTreeMap<String, BTreeSet<ProjectPath>> {
-        let mut specs: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
-        for (spec, file) in all {
-            let folders = specs.entry((*spec).to_owned()).or_default();
-            folders.insert(ProjectPath::new(file).unwrap().folder());
-        }
-        specs
+    /// What the compiler is told about import paths, each with a file that has it.
+    fn told(own: &Own, all: &[(&str, &str)]) -> Paths {
+        let told = all.iter().filter_map(|(spec, file)| {
+            let folder = ProjectPath::new(file).unwrap().folder();
+            Some(((*spec).to_owned(), own.untold(spec, [folder])?))
+        });
+        paths(&told.collect())
     }
 
     #[test]
@@ -1290,12 +1292,15 @@ mod tests {
     #[test]
     fn a_worktree_in_which_nothing_is_installed() {
         with_own(&Project::new(&files()), |disk, own| {
-            let paths = own.paths(&specs(&[
-                ("@acme/ui", "apps/web/a.ts"),
-                ("@acme/ui/kinds/part", "apps/web/a.ts"),
-                ("@acme/ui/gone", "apps/web/a.ts"),
-                ("react", "apps/web/a.ts"),
-            ]));
+            let paths = told(
+                own,
+                &[
+                    ("@acme/ui", "apps/web/a.ts"),
+                    ("@acme/ui/kinds/part", "apps/web/a.ts"),
+                    ("@acme/ui/gone", "apps/web/a.ts"),
+                    ("react", "apps/web/a.ts"),
+                ],
+            );
             let entry = |spec: &str, file| (spec.to_owned(), vec![join(disk.root(), file)]);
             let expected = [
                 entry("@acme/ui", "packages/ui/src/index.ts"),
@@ -1327,7 +1332,7 @@ mod tests {
         let count = |spec: &str, file: &str| {
             let mut count = 0;
             with_own(&project, |_, own| {
-                count = own.paths(&specs(&[(spec, file)])).len();
+                count = told(own, &[(spec, file)]).len();
             });
             count
         };
