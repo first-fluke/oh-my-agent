@@ -38,6 +38,11 @@ impl Reached {
         }
     }
 
+    /// The same for a file of the graph, by its number.
+    pub(super) fn has(&self, number: usize) -> bool {
+        self.has[number]
+    }
+
     /// Adds a file. Is it new?
     pub fn insert(&mut self, file: ProjectPath) -> bool {
         match self.all.binary_search(&file) {

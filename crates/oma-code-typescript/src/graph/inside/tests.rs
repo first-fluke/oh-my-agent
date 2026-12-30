@@ -39,18 +39,27 @@ pub fn with_graph(text: &str, check: impl FnOnce(&Disk, &Graph)) {
 }
 
 impl Graph<'_> {
-    /// Where a project alone has other files than together with all others.
+    /// Where a project alone has other files than together with all others, or than somebody finds who looks only for one.
     pub fn differences(&self) -> Vec<String> {
         let census = Census::new(self).unwrap();
         let mut found = Vec::new();
+        let files = self.files.iter();
+        let wanted = files.map(|file| self.wanted(vec![file.clone()]));
+        let wanted: Vec<_> = wanted.collect();
         for config in self.configs.projects() {
             let order = self.order(Some(&config), true).unwrap();
             let project = census.number(&config).unwrap();
             for (number, file) in self.files.iter().enumerate() {
                 let alone = [order.has(number), order.surely_has(number)];
                 let together = [false, true].map(|is_sure| census.has(project, number, is_sure));
-                if alone != together {
-                    found.push(format!("{config}: {file} {alone:?}, but {together:?}"));
+                let single = [false, true].map(|is_sure| {
+                    self.gone.take();
+                    let follower = Follower::new(self, Some(&config), true);
+                    follower.finds(&wanted[number], is_sure).unwrap().unwrap()
+                });
+                if [together, single] != [alone; 2] {
+                    let others = format!("{together:?} and {single:?}");
+                    found.push(format!("{config}: {file} {alone:?}, but {others}"));
                 }
             }
         }
@@ -327,7 +336,7 @@ fn projects_alone_and_together() {
             let census = Census::new(graph).unwrap();
             for (number, _) in graph.files.iter().enumerate() {
                 let [all, sure] =
-                    [false, true].map(|is_sure| census.having(number, is_sure).count());
+                    [false, true].map(|is_sure| census.having_one(&[number], is_sure).count());
                 some += sure;
                 open += all - sure;
             }
@@ -381,10 +390,25 @@ export {};
         assert!(graph.census.borrow().is_some());
         assert_eq!(projects("alone/own.ts"), own("alone"));
         assert_eq!(projects("apps/a69/main.ts"), own("apps/a69"));
-        let total = ProjectPath::new("shared/total.ts").unwrap();
-        for (some, expected) in [(&all, all.first()), (&own("alone"), None)] {
-            let found = graph.one_with(some, &total, true).unwrap();
-            assert_eq!(found.as_ref(), expected);
+        let total = graph.wanted(vec![ProjectPath::new("shared/total.ts").unwrap()]);
+        let alone = own("alone");
+        for is_known in [true, false] {
+            for (some, expected) in [(&all, all.first()), (&alone, None)] {
+                let is_one = |config: &Rc<str>| Ok(some.contains(config));
+                let found = graph.first_with(&total, true, is_one).unwrap();
+                assert_eq!(found.as_ref(), expected);
+            }
+            let has = |config| graph.has_one(config, &total, true).unwrap();
+            assert!(!has(alone.first().unwrap()) && all.iter().all(|config| has(config)));
+            assert_eq!(graph.census.borrow().is_some(), is_known);
+            graph.release_traversals();
+        }
+        // Whoever has gone far gets all projects, and the same answers.
+        for config in all.iter().chain(&alone) {
+            graph.gone.set(1 << 20);
+            let has = graph.has_one(config, &total, true).unwrap();
+            assert_eq!(has, !alone.contains(config));
+            assert!(graph.census.borrow().is_some());
         }
     });
 }

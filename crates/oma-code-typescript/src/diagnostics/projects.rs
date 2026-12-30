@@ -56,9 +56,9 @@ fn having_one(
     everywhere: &BTreeSet<String>,
     file: &ProjectPath,
 ) -> Result<Vec<Rc<str>>, Refusal> {
-    let leading = graph.loading([file.clone()])?;
+    let wanted = graph.wanted(vec![file.clone()]);
     for config in configs.asked(file) {
-        if graph.comes_to(&config, file, &leading)? {
+        if graph.has_one(&config, &wanted, true)? {
             return Ok(vec![Rc::from(config)]);
         }
     }
@@ -68,7 +68,7 @@ fn having_one(
     let mut found: Vec<_> = listing.collect();
     if found.is_empty() {
         for config in everywhere {
-            if graph.comes_to(config, file, &leading)? {
+            if graph.has_one(config, &wanted, true)? {
                 found.push(config);
             }
         }
