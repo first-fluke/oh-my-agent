@@ -5,14 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-27 · 1 unstarred
+## 2026-12-30 · 1 unstarred
 
-- **@einsoft** · Einsoft Microsistemas Integrados · Brazil · 0 repos · 1 followers
-  - Sistemas integrados, automação de processos e aplicações web para empresas. Criadores do Einflow, atendimento com IA no WhatsApp.
+- **@h1xy** · 0 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1552)
+## Current (1555)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -328,6 +327,7 @@ summaries to spot which persona is churning.
 - @devprogetc — 2026-09-27
 - @devSohee — 2026-10-12
 - @devsosin — 2026-02-02
+- @devupkim — 2026-12-29
 - @Dewey1230 — 2026-02-04
 - @dhparkz — 2026-03-23
 - @digital-goblin — 2026-12-14
@@ -512,6 +512,7 @@ summaries to spot which persona is churning.
 - @greenfhGFH — 2026-12-20
 - @greeninsightidea-ctrl — 2026-04-15
 - @griffinshim — 2026-06-20
+- @grok345 — 2026-11-09
 - @groo-yeogi — 2026-07-08
 - @grsh50 — 2026-05-27
 - @gsbad — 2026-09-12
@@ -533,7 +534,6 @@ summaries to spot which persona is churning.
 - @h0130jk2-heo — 2026-03-30
 - @H0onnn — 2026-02-01
 - @H1GHR — 2026-02-09
-- @h1xy — 2026-11-09
 - @haena-j — 2026-06-09
 - @haengyi9090 — 2026-06-29
 - @haesookimDev — 2026-03-16
@@ -1341,6 +1341,7 @@ summaries to spot which persona is churning.
 - @tae2089 — 2026-04-24
 - @taewangim-alt — 2026-11-13
 - @tarakim95 — 2026-05-03
+- @tavancuongcdsk48 — 2026-12-30
 - @taybin — 2026-03-18
 - @tdjordan — 2026-03-18
 - @TeamConceptKR — 2026-09-12
@@ -1378,6 +1379,7 @@ summaries to spot which persona is churning.
 - @tommy-ca — 2026-06-20
 - @tonglil — 2026-03-19
 - @tooooo1 — 2026-07-19
+- @topherchung — 2026-12-29
 - @totalox — 2026-08-14
 - @totoroyyb — 2026-02-19
 - @toughCSB — 2026-05-20
