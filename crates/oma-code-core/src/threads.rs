@@ -87,8 +87,8 @@ fn in_order<T: Sync, R: Send, S: Default>(
     results
 }
 
-/// Does two things at once.
-pub(crate) fn both<A: Send, B>(one: impl Fn() -> A + Sync, other: impl FnOnce() -> B) -> (A, B) {
+/// Does two things at once, the first one on another thread.
+pub fn both<A: Send, B>(one: impl Fn() -> A + Sync, other: impl FnOnce() -> B) -> (A, B) {
     thread::scope(|scope| {
         let Ok(one) = thread::Builder::new().spawn_scoped(scope, &one) else {
             return (one(), other());

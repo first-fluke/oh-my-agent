@@ -16,7 +16,7 @@ use std::{iter, mem};
 
 use oma_code_core::{
     Answer, Context, Found, Language, Open, Place, ProjectPath, Refusal, Symbol, Use, UseKind, Why,
-    Word,
+    Word, both,
 };
 use rustc_hash::FxHashSet as HashSet;
 
@@ -311,15 +311,11 @@ impl<'q> Search<'q> {
         let (own, configs) = self.configs(compiler);
         // This needs the list of files, but only the imports have to wait for their texts.
         let (context, name) = (self.context, self.name);
-        let (finish, scanned) = std::thread::scope(|scope| {
-            let scan = scope.spawn(move || graph::scan(context, name));
+        let prepare = || {
             compiler.know(self.disk.files());
-            let finish = Graph::prepare(context, self.disk, own, configs);
-            (
-                finish,
-                scan.join().unwrap_or_else(|panic| resume_unwind(panic)),
-            )
-        });
+            Graph::prepare(context, self.disk, own, configs)
+        };
+        let (scanned, finish) = both(|| graph::scan(context, name), prepare);
         let scanned = scanned?;
         // Later steps only read individual files. Windows can start reclaiming the pages of Git's packs.
         context.has_seen_all();

@@ -1410,7 +1410,10 @@ impl<'d> Configs<'d> {
             })
         };
         let name = package(base);
-        let mut installed = upward(home).map(|at| join(at, &format!("node_modules/{name}")));
+        let installed = upward(home).map(|at| join(at, "node_modules"));
+        // Most folders have none. The list of all files knows that, and else the disk is asked in each of them.
+        let installed = installed.filter(|at| self.disk.is_folder(at));
+        let mut installed = installed.map(|at| join(&at, name));
         if let Some(config) = installed.find_map(|folder| inside(&folder)) {
             return Some((config, true));
         }
@@ -2809,6 +2812,10 @@ mod tests {
             ("web/tsconfig.test.json", r#"{"extends": "./tsconfig"}"#),
             ("node/tsconfig.json", r#"{"extends": "@acme/config/base"}"#),
             (
+                "node/app/tsconfig.json",
+                r#"{"extends": "@acme/config/base"}"#,
+            ),
+            (
                 "config/package.json",
                 r#"{"name": "@acme/config", "exports": {"./*": "./*.json", "./base": "./shared/base.json"}}"#,
             ),
@@ -2844,8 +2851,10 @@ mod tests {
             assert_eq!(paths, ["config/shared/src", "config/shared/types"]);
             assert!(config.is_pieced && config.open.is_empty(), "{path}");
         }
-        let config = configs.read(&join(disk.root(), "node/tsconfig.json"));
-        assert!(!config.is_pieced && config.open.is_empty());
+        for path in ["node/tsconfig.json", "node/app/tsconfig.json"] {
+            let config = configs.read(&join(disk.root(), path));
+            assert!(!config.is_pieced && config.open.is_empty(), "{path}");
+        }
         // The compiler finds only the first one of the two. It has to know that its paths do not hold.
         let shop = join(disk.root(), "shop/tsconfig.json");
         assert!(configs.read(&shop).is_pieced);
