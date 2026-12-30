@@ -126,16 +126,18 @@ export function buildOmaHookCmd(
   return `${basePath} ${buildOmaHookArgs(variant.vendor, nativeEvent, matcher)}`;
 }
 
+export const quotePowerShell = (value: string) =>
+  `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`;
+
 /** Codex runs Windows hooks in PowerShell, which cannot execute a .sh directly. */
 export function buildCodexWindowsHookCmd(
   hookDir: string,
   nativeEvent: string,
   matcher?: string,
 ): string {
-  const quote = (value: string) => `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`;
   const wrapperPath = `${hookDir.replaceAll("\\", "/")}/${OMA_HOOK_WRAPPER_FILENAME}`;
-  const command = `bash -- ${quote(wrapperPath)} --vendor 'codex' --event ${quote(nativeEvent)}`;
-  return matcher ? `${command} --matcher ${quote(matcher)}` : command;
+  const command = `bash -- ${quotePowerShell(wrapperPath)} --vendor 'codex' --event ${quotePowerShell(nativeEvent)}`;
+  return matcher ? `${command} --matcher ${quotePowerShell(matcher)}` : command;
 }
 
 /**

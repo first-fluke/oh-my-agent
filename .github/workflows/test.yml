@@ -197,6 +197,8 @@ jobs:
           doctor/profile.test agentmemory-isolation.test
           platform/workflow-symlinks.test platform/old-host-entries.test
           platform/workflow-dependencies.test
+          platform/hooks-composer/foreground-launch.test
+          platform/hooks-composer/foreground-hooks.test io/oma-code-install-leftover.test
           platform/serena-retirement.test io/self-update.test
           io/backup.test utils/safe-write.test utils/safe-write-win32.test
           io/owned-process.test

@@ -65,6 +65,7 @@ import { migrateAskBeforeScripts } from "./047-ask-before-scripts.js";
 import { migrateJudgeRole } from "./048-judge-role.js";
 import { migrateLoginServiceRestart } from "./049-login-service-restart.js";
 import { migrateBackgroundHooks } from "./050-background-hooks.js";
+import { migrateForegroundHooks } from "./051-foreground-hooks.js";
 
 const migrations: Migration[] = [
   migrateRemoveRetiredFiles,
@@ -75,6 +76,7 @@ const migrations: Migration[] = [
   migrateJudgeRole,
   migrateLoginServiceRestart,
   migrateBackgroundHooks,
+  migrateForegroundHooks,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;
