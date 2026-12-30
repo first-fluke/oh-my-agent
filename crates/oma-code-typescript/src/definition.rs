@@ -778,7 +778,7 @@ impl<'q> Search<'q> {
     ) -> Result<(), Failure> {
         let graph = self.graph()?;
         compiler.know(self.disk.files());
-        self.ways.add_paths(graph.own_paths());
+        self.ways.add_told(graph.told());
         self.ways.add_built(graph.built());
         let mut groups: BTreeMap<_, Vec<Asked>> = BTreeMap::new();
         for one in left {

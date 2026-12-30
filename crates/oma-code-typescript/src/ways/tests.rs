@@ -1,6 +1,7 @@
 use oma_code_core::testing::Project;
 
 use super::*;
+use crate::graph::{Graph, scan};
 
 /// Follows `import { name } from "path"` in a file: the files on the way, and the import paths that lead
 /// nowhere. A link is written as `folder -> folder`.
@@ -174,6 +175,48 @@ fn by_paths_and_own_packages() {
         found(&files, "@shop/core", "total"),
         ["packages/core/src/main.ts", "src/cart.ts"]
     );
+}
+
+/// Where a package is installed the compiler finds it by itself. The others do not see it there.
+#[test]
+fn what_the_compiler_is_told_about_own_packages() {
+    let by_web = [
+        (
+            "packages/ui/package.json",
+            r#"{"name": "@acme/ui", "exports": {"./*": "./src/*.ts"}}"#,
+        ),
+        ("packages/ui/src/cart.ts", "export interface Cart {}"),
+        ("apps/web/node_modules/@acme/ui/index.d.ts", ""),
+        ("apps/web/a.ts", "import \"@acme/ui/cart\";"),
+        ("apps/web/parts/a.ts", "import \"@acme/ui/cart.js\";"),
+    ];
+    let by_shop = [("apps/shop/a.ts", "import \"@acme/ui/cart\";")];
+    let by_both = [&by_web[..], &by_shop].concat();
+    for (files, is_told) in [(&by_web[..], false), (&by_both, true)] {
+        let project = Project::new(files);
+        let context = project.context();
+        let disk = Disk::new(&context);
+        let own = Own::new(&disk);
+        let configs = Configs::new(&disk, &own, true);
+        let texts = Texts::new(&context);
+        let ways = Ways::new(&disk, &own, &configs, &texts);
+        let scanned = scan(&context, None).unwrap();
+        let graph = Graph::new(&context, &disk, &own, &configs, scanned);
+        ways.add_told(graph.told());
+        // Somebody follows an import in a file that nobody knows yet.
+        for (file, is_told) in [("apps/web/b.ts", is_told), ("apps/shop/b.ts", true)] {
+            ways.follow(&Import::new(
+                &join(disk.root(), file),
+                "@acme/ui/cart",
+                "Cart",
+            ));
+            let told = ways.options(None).paths.unwrap_or_default();
+            let expected = ["@acme/ui/cart", "@acme/ui/cart.js", "@acme/ui/cart.ts"];
+            let expected = if is_told { &expected[..] } else { &[] };
+            assert_eq!(Vec::from_iter(told.keys()), expected, "{file}");
+        }
+        assert_eq!(graph.told().files().is_empty(), !is_told);
+    }
 }
 
 #[test]

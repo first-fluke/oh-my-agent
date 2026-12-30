@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::str::Chars;
 use std::sync::Arc;
 
-use oma_code_core::{Open, Position, ProjectPath, Reason, Why};
+use oma_code_core::{Open, Position, ProjectPath, Reason, Why, parallel_quick};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Map, Value, from_value};
 use tsrs_core::collections::OrderedMap;
@@ -20,7 +20,7 @@ use tsrs_core::collections::OrderedMap;
 use crate::defaults::OF_NODE;
 use crate::disk::{self, Disk, folder, join, upward};
 use crate::graph::is_mixed;
-use crate::own::{Own, package};
+use crate::own::{self, Own, package};
 
 mod built;
 mod settings;
@@ -132,18 +132,36 @@ fn leads(paths: Paths) -> Leads {
     Arc::new(paths.collect())
 }
 
-/// Where import paths of packages of the repository lead, and what the compiler is told because of that.
+/// What the compiler is told about import paths of packages of the repository.
 #[derive(Default)]
 pub struct Told {
+    /// See [`files`](Self::files).
+    files: BTreeMap<String, String>,
+    /// The same as entries of `paths`.
     own: Paths,
     /// All paths that hold together with those of a config, by the number of these, see [`Config::number_of_paths`].
     known: RefCell<HashMap<Option<usize>, Option<Leads>>>,
 }
 
 impl Told {
-    pub fn new(own: Paths) -> Self {
-        let known = RefCell::default();
-        Self { own, known }
+    pub fn new(files: BTreeMap<String, String>) -> Self {
+        Self {
+            own: own::paths(&files),
+            files,
+            known: RefCell::default(),
+        }
+    }
+
+    /// The import paths without their endings, each with the file that it means.
+    pub fn files(&self) -> &BTreeMap<String, String> {
+        &self.files
+    }
+
+    /// The same with more of them.
+    pub fn with(&self, more: BTreeMap<String, String>) -> Self {
+        let mut files = self.files.clone();
+        files.extend(more);
+        Self::new(files)
     }
 }
 
@@ -334,13 +352,9 @@ impl Config {
         self.scripts
     }
 
-    /// The absolute paths that `paths` and `baseUrl` give an import path. Of the patterns that it fits only the
-    /// one with the longest text in front of its star counts, also when nothing lies where that leads.
+    /// The absolute paths that `paths` and `baseUrl` give an import path.
     pub fn leads(&self, path: &str) -> Vec<String> {
-        let fitting = self.paths.fitting(path);
-        let (targets, star) = fitting.unwrap_or_default();
-        let leads = targets.iter().map(|target| target.replace('*', star));
-        leads.collect()
+        self.paths.leads(path)
     }
 
     /// Does the compiler look for modules like Node does? Then an import in an ES module has to name the ending of the
@@ -477,7 +491,7 @@ impl Hash for OwnPaths {
 /// The finished `paths` of all configs that say the same with them.
 #[derive(Debug, Default)]
 struct Shared {
-    all: Rc<Paths>,
+    all: Arc<Paths>,
     /// See [`Config::number_of_paths`].
     number: usize,
     /// The patterns with a star: by the text in front of it all that can stand behind it.
@@ -487,7 +501,7 @@ struct Shared {
 }
 
 impl Shared {
-    fn new(all: Rc<Paths>, number: usize) -> Self {
+    fn new(all: Arc<Paths>, number: usize) -> Self {
         let mut begun: HashMap<String, Vec<String>> = HashMap::default();
         for (begin, end) in all.keys().filter_map(|pattern| pattern.split_once('*')) {
             let ends = begun.entry(begin.to_owned()).or_default();
@@ -518,6 +532,42 @@ impl Shared {
                 })
             })
         })
+    }
+
+    /// Where they lead with an import path. Of the patterns that it fits only the one with the longest text in front of its
+    /// star counts, also when nothing lies where that leads.
+    fn leads(&self, path: &str) -> Vec<String> {
+        let (targets, star) = self.fitting(path).unwrap_or_default();
+        let leads = targets.iter().map(|target| target.replace('*', star));
+        leads.collect()
+    }
+}
+
+/// Where a config leads with import paths. Several threads can ask that.
+struct Leading<'d, 'c> {
+    disk: &'d Disk<'d>,
+    own: &'d Own<'d>,
+    paths: &'c Shared,
+}
+
+impl Leading<'_, '_> {
+    /// See [`Configs::leads`].
+    fn leads(&self, path: &str) -> Vec<String> {
+        let name = package(path);
+        let source = |lead: &str| {
+            let inside = lead.strip_prefix(self.disk.root()).unwrap_or(lead);
+            let is_package = || self.disk.is_file(&join(lead, "package.json"));
+            // Nearly every path is another one, and to know all packages costs more than this.
+            if !disk::is_in_output(&join(inside, "*")) && !(name == path && is_package()) {
+                return None;
+            }
+            let home = self.own.folder(name)?;
+            let source = self.own.is_made(lead, &home).then(|| self.own.file(path));
+            source.flatten().map(|source| source.file)
+        };
+        let leads = self.paths.leads(path).into_iter();
+        let leads = leads.flat_map(|lead| source(&lead).into_iter().chain([lead]));
+        leads.collect()
     }
 }
 
@@ -573,7 +623,7 @@ pub struct Configs<'d> {
     configs: RefCell<HashMap<String, Rc<Config>>>,
     paths: RefCell<HashMap<PathsOf, Rc<Shared>>>,
     /// By what they say.
-    different: RefCell<HashMap<Rc<Paths>, Rc<Shared>>>,
+    different: RefCell<HashMap<Arc<Paths>, Rc<Shared>>>,
     /// See [`Config::choice`].
     choices: RefCell<HashMap<Choice, usize>>,
     /// By the folder, see [`Asked`].
@@ -805,21 +855,15 @@ impl<'d> Configs<'d> {
     /// Where a config leads with an import path, see [`Config::leads`]. It can name the folder of a package of the
     /// repository, or what a build makes in there. An answer goes to the source, so that comes in front.
     pub fn leads(&self, config: &Config, path: &str) -> Vec<String> {
-        let name = package(path);
-        let source = |lead: &str| {
-            let inside = lead.strip_prefix(self.disk.root()).unwrap_or(lead);
-            let is_package = || self.disk.is_file(&join(lead, "package.json"));
-            // Nearly every path is another one, and to know all packages costs more than this.
-            if !disk::is_in_output(&join(inside, "*")) && !(name == path && is_package()) {
-                return None;
-            }
-            let home = self.own.folder(name)?;
-            let source = self.own.is_made(lead, &home).then(|| self.own.file(path));
-            source.flatten().map(|source| source.file)
-        };
-        let leads = config.leads(path).into_iter();
-        let leads = leads.flat_map(|lead| source(&lead).into_iter().chain([lead]));
-        leads.collect()
+        self.leading(config).leads(path)
+    }
+
+    fn leading<'c>(&self, config: &'c Config) -> Leading<'d, 'c> {
+        Leading {
+            disk: self.disk,
+            own: self.own,
+            paths: &config.paths,
+        }
     }
 
     /// The configs of all projects to which this one refers, also by way of others.
@@ -1161,19 +1205,23 @@ impl<'d> Configs<'d> {
         if let Some(known) = all.known.borrow().get(&same) {
             return known.clone();
         }
-        let mut paths = all.own.clone();
-        if let Some(config) = config {
-            // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
-            // counts more here than the package, wherever a file lies at the path that it names.
-            for (path, sources) in &mut paths {
-                let mut leads = self.leads(config, path);
-                leads.append(sources);
-                *sources = leads;
+        let paths = match config {
+            Some(config) => {
+                // Of `"@acme/*": ["./stubs/*"]` and an entry for `@acme/ui` the compiler takes the second one. But the config
+                // counts more here than the package, wherever a file lies at the path that it names.
+                let (own, leading) = (Vec::from_iter(&all.own), self.leading(config));
+                let paths = parallel_quick(&own, |_, (path, sources)| {
+                    let leads = leading.leads(path).into_iter();
+                    ((*path).clone(), leads.chain((*sources).clone()).collect())
+                });
+                let mut paths = Paths::from_iter(paths);
+                for (path, leads) in config.paths() {
+                    paths.entry(path.clone()).or_insert_with(|| leads.clone());
+                }
+                paths
             }
-            for (path, leads) in config.paths() {
-                paths.entry(path.clone()).or_insert_with(|| leads.clone());
-            }
-        }
+            None => all.own.clone(),
+        };
         let paths = (!paths.is_empty()).then(|| leads(paths));
         all.known.borrow_mut().insert(same, paths.clone());
         paths
@@ -1296,7 +1344,7 @@ impl<'d> Configs<'d> {
                 });
                 out.insert(spec.clone(), targets.collect());
             }
-            let all = Rc::new(out);
+            let all = Arc::new(out);
             let mut different = self.different.borrow_mut();
             let number = different.len();
             let shared = different.entry(all.clone());
@@ -2314,7 +2362,10 @@ mod tests {
         let own_paths = ["", "/parts", "/none", "/lib/cart", "/shelf"];
         let own_paths =
             own_paths.map(|path| (format!("@acme/ui{path}"), vec!["source".to_owned()]));
-        let all = Told::new(own_paths.into());
+        let all = Told {
+            own: own_paths.into(),
+            ..Told::default()
+        };
         let at = |path| join(disk.root(), path);
         let told = |path| configs.told(Some(&at(path)), &all);
         let shared = told("packages/ui/tsconfig.json").paths;
@@ -2480,7 +2531,7 @@ mod tests {
             .iter()
             .map(|pattern| ((*pattern).to_owned(), targets(pattern)));
         let config = Config {
-            paths: Rc::new(Shared::new(Rc::new(all.collect()), 0)),
+            paths: Rc::new(Shared::new(Arc::new(all.collect()), 0)),
             ..Config::default()
         };
         // The first one is empty.

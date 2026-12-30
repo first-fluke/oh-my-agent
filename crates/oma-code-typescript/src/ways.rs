@@ -89,10 +89,10 @@ pub struct Ways<'q> {
     packed: RefCell<HashMap<String, Rc<Statements>>>,
     /// Which file an import path means in a folder.
     modules: RefCell<HashMap<(String, String), Option<String>>>,
-    /// Import paths of own packages, without their endings, and the folders with files that have them.
-    own_paths: RefCell<BTreeMap<String, BTreeSet<ProjectPath>>>,
-    /// What the compiler is told because of them, until there is a new one.
-    told: RefCell<Option<Told>>,
+    /// What the compiler is told about import paths of own packages.
+    told: RefCell<Rc<Told>>,
+    /// Others that somebody has met since then, see [`Told::files`].
+    met: RefCell<BTreeMap<String, String>>,
     /// Files with an import of what a build makes.
     built: RefCell<BTreeMap<ProjectPath, BTreeSet<Rc<Built>>>>,
     ways: RefCell<HashMap<Import, Rc<Way>>>,
@@ -117,8 +117,8 @@ impl<'q> Ways<'q> {
             texts,
             packed: RefCell::default(),
             modules: RefCell::default(),
-            own_paths: RefCell::default(),
             told: RefCell::default(),
+            met: RefCell::default(),
             built: RefCell::default(),
             ways: RefCell::default(),
             places: Places::default(),
@@ -144,18 +144,14 @@ impl<'q> Ways<'q> {
         &self.parts
     }
 
-    /// Adds import paths that begin with a package of the repository, without their endings, and the folders with files that
-    /// have them.
-    pub fn add_paths(&self, paths: BTreeMap<String, BTreeSet<ProjectPath>>) {
-        let mut own_paths = self.own_paths.borrow_mut();
-        if own_paths.is_empty() {
-            *own_paths = paths;
+    /// Adds what the compiler is told because of all files of the repository.
+    pub fn add_told(&self, more: &Rc<Told>) {
+        let mut told = self.told.borrow_mut();
+        if told.files().is_empty() {
+            *told = more.clone();
         } else {
-            for (path, folders) in paths {
-                own_paths.entry(path).or_default().extend(folders);
-            }
+            self.met.borrow_mut().extend(more.files().clone());
         }
-        self.told.take();
     }
 
     /// Adds files with an import of what a build makes.
@@ -278,11 +274,11 @@ impl<'q> Ways<'q> {
     /// they say where those are that were on a way.
     pub fn options(&self, config: Option<&str>) -> Options {
         let mut told = self.told.borrow_mut();
-        let told = told.get_or_insert_with(|| {
-            let own_paths = self.own_paths.borrow();
-            Told::new(self.own.paths(&own_paths))
-        });
-        self.configs.told(config, told)
+        let met = self.met.take();
+        if !met.is_empty() {
+            *told = Rc::new(told.with(met));
+        }
+        self.configs.told(config, &told)
     }
 
     /// The files of a project whose imports the compiler has to follow by other configs than that of the project.
@@ -449,10 +445,10 @@ impl<'q> Ways<'q> {
         }
         let path = without_file_ending(path);
         let source = self.own.source(path)?;
-        let mut paths = self.own_paths.borrow_mut();
-        let folders = paths.entry(path.to_owned()).or_default();
-        if folders.insert(file.folder()) {
-            self.told.take();
+        let mut met = self.met.borrow_mut();
+        let is_told = self.told.borrow().files().contains_key(path) || met.contains_key(path);
+        if !is_told && let Some(file) = self.own.untold(path, [file.folder()]) {
+            met.insert(path.to_owned(), file);
         }
         Some(source.file)
     }
