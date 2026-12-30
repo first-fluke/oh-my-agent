@@ -755,6 +755,24 @@ export {};
     });
 }
 
+/// Each program costs something, and so does the text of its files. But one that several of them have is there only once.
+#[test]
+fn programs_that_are_there_at_the_same_time() {
+    let long = " ".repeat(TEXT_OF_PROGRAM);
+    let text = format!("=== shared.ts\n{long}\n=== a.ts\n=== b.ts\n=== c.ts\n{long}\n=== d.ts\n");
+    with_graph(&text, |_, graph| {
+        let set = |file: &str| BTreeSet::from([ProjectPath::new(file).unwrap()]);
+        let projects = ["a.ts", "b.ts", "c.ts", "d.ts"].map(|file| Project {
+            files: set(file),
+            others: set("shared.ts"),
+            ..Project::default()
+        });
+        let many = |most| graph.how_many(projects.iter(), most * TEXT_OF_PROGRAM + 1000);
+        assert_eq!([0, 1, 2, 3, 4, 5, 6].map(many), [1, 1, 1, 2, 2, 3, 4]);
+        assert_eq!(graph.how_many(projects[3..].iter(), usize::MAX), 1);
+    });
+}
+
 /// Starting a new compiler for each group must not lose the ambient file, the subject, a cycle of imports
 /// or the order in the config. Even files that do not need the large package must still be checked.
 #[test]

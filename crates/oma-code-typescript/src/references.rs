@@ -3,8 +3,7 @@
 //! The texts say where a name of it stands, and the compiler says what the name means there. What stays in its
 //! file is answered from that file, see `alone.rs`. For all else the compiler gets at first only the files
 //! with a name. What depends on types it is asked again with few others, see `narrow.rs`. For what is open then it
-//! gets everything that these files import, and at last the whole project. Most files of that come only when the compiler
-//! asks for them, see `late.rs`.
+//! gets the whole project, but most files of that come only when the compiler asks for them, see `late.rs`.
 
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell};
@@ -47,7 +46,7 @@ mod pages;
 mod unimported;
 
 /// What is loaded, one step after the other. A small project is there at once instead of [`Level::Late`].
-const STEPS: [Level; 4] = [Level::Files, Level::Imports, Level::Late, Level::Everything];
+const STEPS: [Level; 3] = [Level::Files, Level::Late, Level::Everything];
 
 /// When more files than these have a place that is open, one of them needs the next step in any case.
 const MOST_OPEN: usize = 10;
@@ -586,7 +585,7 @@ impl<'q> Search<'q> {
         }
         // What a member means depends on types, and they come from what the files import.
         let mut first = if subject.adds || subject.is_member || stays {
-            Level::Imports
+            Level::Late
         } else {
             Level::Files
         };
@@ -747,11 +746,6 @@ impl<'q> Search<'q> {
                     (config.clone().or_else(nearest), file)
                 });
                 let projects = self.projects(question, level, files)?;
-                // One whole project after the other, because each can need nearly all the memory there is.
-                let at_once = match level {
-                    Level::Everything => 1,
-                    _ => projects.len(),
-                };
                 let check = |compiler: &Compiler, places: &Places, later: Option<&mut Places>| {
                     judge(
                         compiler,
@@ -790,8 +784,18 @@ impl<'q> Search<'q> {
                     }
                     continue;
                 }
-                let mut pending = Vec::new();
-                for projects in projects.chunks(at_once) {
+                let (mut pending, mut waiting) = (Vec::new(), &projects[..]);
+                while !waiting.is_empty() {
+                    let many = match level {
+                        // One whole project after the other, because each can need nearly all the memory there is.
+                        Level::Everything => 1,
+                        _ => {
+                            let graph = around.graph;
+                            graph.how_many(waiting.iter(), compiler.at_a_time)
+                        }
+                    };
+                    let (projects, rest) = waiting.split_at(many);
+                    waiting = rest;
                     compiler.load(level, projects.to_vec())?;
                     if let [project] = projects
                         && project.separate
@@ -829,13 +833,12 @@ impl<'q> Search<'q> {
                     places_of(doubts.filter(|doubt| !doubt.is_final)),
                 );
             }
-            if level == Level::Files && !found.doubts.is_empty() {
-                if let Some(narrowed) = self.by_types(compiler, question, &found)? {
-                    found.doubts.retain(|doubt| doubt.is_final);
-                    known.join(found);
-                    asked = narrowed.settle(known);
-                }
-                // Otherwise all places are looked at again with what the files import.
+            if level == Level::Files
+                && let Some(narrowed) = self.by_types(compiler, question, &found)?
+            {
+                found.doubts.retain(|doubt| doubt.is_final);
+                known.join(found);
+                asked = narrowed.settle(known);
                 continue;
             }
             asked = left;
@@ -940,7 +943,7 @@ impl<'q> Search<'q> {
             turn,
         } = question;
         let open = places_of(found.doubts.iter().filter(|doubt| !doubt.is_final));
-        if turn.is_some() || subject.adds || open.len() > MOST_OPEN {
+        if turn.is_some() || subject.adds || open.is_empty() || open.len() > MOST_OPEN {
             return Ok(None);
         }
         for (path, places) in &open {
@@ -1694,12 +1697,15 @@ mod tests {
             export const sum = (shelf: Shelf) => get(shelf, null! as any).cart.total;";
         // These say something else about imports in each folder. Otherwise all projects would be one here.
         let options = r#"{"compilerOptions": {"paths": {"own/*": ["./*"]}}}"#;
-        for (uses, is_one, at_a_time, loaded, level) in [
-            (near, false, 0, (1, 1), Level::Files),
-            (near, false, usize::MAX, (5, 1), Level::Files),
-            (far, true, 0, (1, 1), Level::Late),
-            (far, true, 2 * far.len(), (1, 1), Level::Late),
-            (far, true, usize::MAX, (1, 5), Level::Late),
+        for (name, uses, is_one, at_a_time, loaded, level) in [
+            ("total", near, false, 0, (1, 1), Level::Files),
+            ("total", near, false, usize::MAX, (5, 1), Level::Files),
+            ("total", far, true, 0, (1, 1), Level::Late),
+            ("total", far, true, 2 * far.len(), (1, 1), Level::Late),
+            ("total", far, true, usize::MAX, (1, 5), Level::Late),
+            // The first of these six is that of `inner.ts`, which has no config.
+            ("Cart", near, false, 0, (1, 1), Level::Files),
+            ("Cart", near, false, usize::MAX, (6, 1), Level::Files),
         ] {
             let folder = |one| format!("app{}", if is_one { 0 } else { one });
             let path = |one| format!("{}/uses{one}.ts", folder(one));
@@ -1713,11 +1719,36 @@ mod tests {
             for (path, config) in &paths {
                 files.extend([(path.as_str(), uses), (config, options)]);
             }
-            let found = follow_with(&files, &["total"], |compiler| {
+            let found = follow_with(&files, &[name], |compiler| {
                 (compiler.at_once, compiler.at_a_time) = (0, at_a_time);
             });
-            assert_eq!(found, [((5, true, level), loaded)], "{uses} {at_a_time}");
+            let count = if name == "Cart" { 12 } else { 5 };
+            assert_eq!(
+                found,
+                [((count, true, level), loaded)],
+                "{name} {uses} {at_a_time}"
+            );
         }
+    }
+
+    /// Only the type of `take` says what the key in `take({ cart: 2 })` means, and the file with that comes in the last step.
+    /// What is certain before, nobody asks again there, however many places are open.
+    #[test]
+    fn only_open_places_go_on() {
+        let takes = "import type * as shop from \"./shop\";
+            export declare function take(from: Partial<typeof shop>): void;";
+        let mut files = vec![
+            ("shop.ts".to_owned(), "export const cart = 1;"),
+            ("takes.ts".to_owned(), takes),
+        ];
+        let open = "import { take } from \"./takes\"; take({ cart: 2 });";
+        files.extend((0..=MOST_OPEN).map(|one| (format!("open{one}.ts"), open)));
+        let certain = "import { cart } from \"./shop\"; export const sum = cart;";
+        files.extend((0..3).map(|one| (format!("certain{one}.ts"), certain)));
+        let files: Vec<_> = files.iter().map(|(path, text)| (&**path, *text)).collect();
+        let found = follow_with(&files, &["cart"], |compiler| compiler.at_once = 0);
+        let open = MOST_OPEN + 1;
+        assert_eq!(found, [((open + 6, true, Level::Late), (1, open))]);
     }
 
     /// The first lines of each program in `traps/ways.txt`, and two types without a name when it has none of its own.

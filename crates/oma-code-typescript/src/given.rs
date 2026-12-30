@@ -1,8 +1,7 @@
 //! The files as the compiler finds them: those on the disk, and in front of them what the question knows better.
 
-use std::mem;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::SystemTime;
 
 use oma_code_core::{Context, Reader};
@@ -31,8 +30,6 @@ pub struct Files {
     given: RwLock<Given>,
     /// See [`Files::moves`].
     moves: AtomicUsize,
-    /// The files of packages that counted as empty since somebody has asked.
-    emptied: Mutex<Vec<String>>,
 }
 
 /// What is not as on the disk.
@@ -46,8 +43,6 @@ struct Given {
     made: HashMap<String, String>,
     /// What a load writes for itself. The next one has its own.
     written: Written,
-    /// Does the code of packages count as empty?
-    has_empty_packages: bool,
 }
 
 impl Given {
@@ -86,7 +81,6 @@ impl Files {
             kept: AtomicUsize::default(),
             given: RwLock::default(),
             moves: AtomicUsize::default(),
-            emptied: Mutex::default(),
         }
     }
 
@@ -137,21 +131,14 @@ impl Files {
         !given.hidden.is_empty() && given.hidden.contains(&key_of(path, self.is_exact()))
     }
 
-    /// What the next load has written for itself, and whether the code of packages counts as empty for it.
-    pub fn prepare(&self, written: Written, has_empty_packages: bool) {
-        let mut given = self.change();
-        given.written = written;
-        given.has_empty_packages = has_empty_packages;
+    /// What the next load has written for itself.
+    pub fn prepare(&self, written: Written) {
+        self.change().written = written;
     }
 
     /// Where import paths lead for a config, when that counts more than what it says itself.
     pub fn paths(&self, config: &str) -> Option<Leads> {
         self.given().written.paths.get(config).cloned()
-    }
-
-    /// The files of packages that counted as empty since the last call.
-    pub fn emptied(&self) -> Vec<String> {
-        mem::take(&mut *lock(&self.emptied))
     }
 
     fn given(&self) -> RwLockReadGuard<'_, Given> {
@@ -202,20 +189,11 @@ impl Files {
             return Some(text.clone());
         }
         if path.contains("/node_modules/") {
-            let is_code = [".ts", ".tsx", ".mts", ".cts"];
-            let is_code = is_code.iter().any(|ending| path.ends_with(ending));
-            return (given.has_empty_packages && is_code).then(|| {
-                lock(&self.emptied).push(path.to_owned());
-                String::new()
-            });
+            return None;
         }
         let text = self.texts.read(&inside(self.root(), path)?);
         text.ok().map(|text| text.as_str().to_owned())
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl FS for Files {
@@ -303,7 +281,7 @@ mod tests {
         let config = "tsconfig.oma1.json";
         let mut written = Written::default();
         written.texts.insert(at(config), "{}".to_owned());
-        files.prepare(written, false);
+        files.prepare(written);
         let texts = ["src/a.ts", "src/b.ts", "new/c.ts", config, "src/no.ts"].map(read);
         let expected = [Some("new"), Some("b"), Some("c"), Some("{}"), None];
         assert_eq!(texts.each_ref().map(Option::as_deref), expected);
@@ -315,7 +293,7 @@ mod tests {
         assert!(!files.directory_exists(&at("ne")) && !files.file_exists(&at("src/no.ts")));
         assert_eq!(files.get_accessible_entries(&at("new")).files, ["c.ts"]);
         // The next load has files of its own.
-        files.prepare(Written::default(), false);
+        files.prepare(Written::default());
         assert!(!files.file_exists(&at(config)) && read(config).is_none());
         assert_eq!(read("new/c.ts").as_deref(), Some("c"));
     }
@@ -347,26 +325,6 @@ mod tests {
         files.write(&at("src/a.ts"), "new");
         assert_eq!(there(), ["a.ts", "b.ts"]);
         assert_eq!(files.read_file(&at("src/a.ts")).as_deref(), Some("new"));
-    }
-
-    #[test]
-    fn packages_that_count_as_empty() {
-        let [code, about] = [
-            "node_modules/kit/index.d.ts",
-            "node_modules/kit/package.json",
-        ];
-        let project = Project::new(&[(code, "export {};"), (about, "{}"), ("a.ts", "a")]);
-        let context = project.context();
-        let disk = Disk::new(&context);
-        let files = Files::new(&context, disk.folders());
-        let at = |path: &str| join(disk.root(), path);
-        let read = |path: &str| files.read_file(&at(path)).unwrap();
-        files.prepare(Written::default(), true);
-        assert_eq!([code, about, "a.ts"].map(read), ["", "{}", "a"]);
-        assert_eq!(files.emptied(), [at(code)]);
-        files.prepare(Written::default(), false);
-        assert_eq!(read(code), "export {};");
-        assert!(files.emptied().is_empty());
     }
 
     #[test]

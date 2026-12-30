@@ -45,6 +45,9 @@ pub use rivals::{Rivals, can_count};
 pub use runs::Runs;
 pub use wanted::Wanted;
 
+/// A program needs as much memory as so much text, whatever its files are.
+const TEXT_OF_PROGRAM: usize = 1 << 20;
+
 /// A project by its config, and by whether only its own files count.
 type Home = (Option<String>, bool);
 pub type Projects<T> = RefCell<HashMap<Home, T>>;
@@ -449,6 +452,24 @@ impl Graph<'_> {
     pub fn length(&self, file: &ProjectPath) -> usize {
         let number = self.files.binary_search(file);
         number.map_or(0, |number| self.lengths[number])
+    }
+
+    /// How many of these projects can be loaded at a time with only their own files, when that is to be no more text than
+    /// this? One in any case.
+    pub fn how_many<'p>(
+        &self,
+        mut projects: impl ExactSizeIterator<Item = &'p Project>,
+        most: usize,
+    ) -> usize {
+        let all = projects.len();
+        let (mut length, mut known) = (0, HashSet::default());
+        let is_too_much = |project: &'p Project| {
+            let files = project.files.iter().chain(&project.others);
+            let files = files.filter(|file| known.insert(*file));
+            length += TEXT_OF_PROGRAM + files.map(|file| self.length(file)).sum::<usize>();
+            length > most
+        };
+        projects.position(is_too_much).unwrap_or(all).max(1)
     }
 
     /// How much text the files of the repository have that the compiler reads for this project.

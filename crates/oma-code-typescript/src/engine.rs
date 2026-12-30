@@ -954,7 +954,7 @@ mod tests {
                 (Load::Late(HashSet::default()), false, false),
                 (Load::ForErrors(usize::MAX), true, true),
             ] {
-                files.prepare(written(), false);
+                files.prepare(written());
                 let loaded = engine.load(&join(disk.root(), config), how);
                 let loaded = loaded.unwrap().unwrap();
                 let all = loaded.program.get_source_files().iter();
