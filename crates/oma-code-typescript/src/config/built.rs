@@ -91,7 +91,7 @@ impl Configs<'_> {
     fn outputs(&self) -> &[(String, Option<String>)] {
         self.outputs.get_or_init(|| {
             let mut outputs = Vec::new();
-            for config in self.all().map(|config| self.read(&config)) {
+            for config in self.all().map(|config| self.read(config)) {
                 let option = |name| config.options().get(name);
                 let writes = option("noEmit") != Some(&Value::Bool(true));
                 let from = option("rootDir").filter(|_| writes).and_then(Value::as_str);
