@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.22.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.22.1...cli-v29.22.2) (2026-12-30)
+
+
+### Documentation
+
+* **readme:** update tagline to 600+ contributions safely and maintainably ([#1973](https://github.com/first-fluke/oh-my-agent/issues/1973)) ([9a163b9](https://github.com/first-fluke/oh-my-agent/commit/9a163b908f7e5f70f27e8affc342f61e058fb5e7))
+
 ## [29.22.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.22.0...cli-v29.22.1) (2026-12-29)
 
 
