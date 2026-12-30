@@ -6,9 +6,8 @@
 //! answered from the `package.json` files of the repository: such an import path gets the source file it
 //! stands for, as an entry of `paths` in the config that exists only for the question.
 
-use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 use oma_code_core::ProjectPath;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -18,6 +17,7 @@ use crate::config::Paths;
 use crate::disk::{
     self, Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, upward,
 };
+use crate::known::Known;
 
 /// Endings of files with source, in the order in which they are tried.
 const SOURCES: [&str; 4] = ["ts", "tsx", "mts", "cts"];
@@ -79,27 +79,27 @@ pub struct Own<'d> {
     /// For a question about a few files, look for new packages around them. A search for uses needs the whole list.
     near: Vec<ProjectPath>,
     /// See [`packages`](Self::packages).
-    packages: OnceCell<Vec<String>>,
-    names: OnceCell<HashMap<String, Vec<String>>>,
+    packages: OnceLock<Vec<String>>,
+    names: OnceLock<HashMap<String, Vec<String>>>,
     /// The folders of those that have `imports`, for paths like `#inner`.
-    importing: OnceCell<Vec<Rc<str>>>,
+    importing: OnceLock<Vec<Arc<str>>>,
     /// The folders of those that nobody can read.
-    nameless: OnceCell<Vec<Rc<str>>>,
-    folders: RefCell<HashMap<String, Option<Rc<str>>>>,
+    nameless: OnceLock<Vec<Arc<str>>>,
+    folders: Known<Option<Arc<str>>>,
     /// By folder, that of the package around it.
-    around: RefCell<HashMap<String, Option<Rc<str>>>>,
+    around: Known<Option<Arc<str>>>,
     /// By the folder of a package, whether others get what a build makes of it.
-    built: RefCell<HashMap<String, bool>>,
+    built: Known<bool>,
     /// By folder, each `node_modules` that a file in it can use, the nearest first.
-    modules: RefCell<HashMap<String, Rc<[String]>>>,
-    abouts: RefCell<HashMap<String, Rc<About>>>,
+    modules: Known<Arc<[String]>>,
+    abouts: Known<Arc<About>>,
     /// Does any `package.json` ask for a tool that brings names in?
-    has_suppliers: OnceCell<bool>,
+    has_suppliers: OnceLock<bool>,
     /// By import path, see [`leads`](Self::leads).
-    leads: RefCell<HashMap<String, Rc<[String]>>>,
-    sources: RefCell<HashMap<String, Option<Source>>>,
+    leads: Known<Arc<[String]>>,
+    sources: Known<Option<Source>>,
     /// The same with packages that have no source.
-    files: RefCell<HashMap<String, Option<Source>>>,
+    files: Known<Option<Source>>,
 }
 
 /// Does a file lie at one of these places, see [`Own::outputs`]?
@@ -174,62 +174,58 @@ impl<'d> Own<'d> {
         Self {
             disk,
             near: Vec::new(),
-            packages: OnceCell::new(),
-            names: OnceCell::new(),
-            importing: OnceCell::new(),
-            nameless: OnceCell::new(),
-            folders: RefCell::default(),
-            around: RefCell::default(),
-            built: RefCell::default(),
-            modules: RefCell::default(),
-            abouts: RefCell::default(),
-            has_suppliers: OnceCell::new(),
-            leads: RefCell::default(),
-            sources: RefCell::default(),
-            files: RefCell::default(),
+            packages: OnceLock::new(),
+            names: OnceLock::new(),
+            importing: OnceLock::new(),
+            nameless: OnceLock::new(),
+            folders: Known::default(),
+            around: Known::default(),
+            built: Known::default(),
+            modules: Known::default(),
+            abouts: Known::default(),
+            has_suppliers: OnceLock::new(),
+            leads: Known::default(),
+            sources: Known::default(),
+            files: Known::default(),
         }
     }
 
     /// What the `package.json` in a folder says; nothing when there is none.
-    pub fn about(&self, folder: &str) -> Rc<About> {
-        if let Some(known) = self.abouts.borrow().get(folder) {
-            return known.clone();
-        }
-        let file = join(folder, "package.json");
-        let is_broken = self.disk.is_file(&file);
-        let text = is_broken.then(|| self.disk.text(&file).ok()).flatten();
-        let about = text.and_then(|text| About::of(text.as_str()));
-        let about = Rc::new(about.unwrap_or(About {
-            is_broken,
-            ..About::default()
-        }));
-        let mut abouts = self.abouts.borrow_mut();
-        abouts.insert(folder.to_owned(), about.clone());
-        about
+    pub fn about(&self, folder: &str) -> Arc<About> {
+        self.abouts.get(folder, || {
+            let file = join(folder, "package.json");
+            let is_broken = self.disk.is_file(&file);
+            let text = is_broken.then(|| self.disk.text(&file).ok()).flatten();
+            let about = text.and_then(|text| About::of(text.as_str()));
+            Arc::new(about.unwrap_or(About {
+                is_broken,
+                ..About::default()
+            }))
+        })
     }
 
     /// The folder in which a package of this repository lies; nothing for all others.
-    pub fn folder(&self, package: &str) -> Option<Rc<str>> {
+    pub fn folder(&self, package: &str) -> Option<Arc<str>> {
         if package.starts_with('#') {
             // This is something that a package calls so for itself. And colours look like it.
             return None;
         }
-        if let Some(known) = self.folders.borrow().get(package) {
-            return known.clone();
-        }
-        let folder = self.look(package).map(Rc::from);
-        let mut folders = self.folders.borrow_mut();
-        folders.insert(package.to_owned(), folder.clone());
-        folder
+        let look = || self.look(package).map(Arc::from);
+        self.folders.get(package, look)
     }
 
     fn look(&self, package: &str) -> Option<String> {
-        let installed = join(self.disk.root(), &format!("node_modules/{package}"));
-        if self.disk.is_folder(&installed) {
+        if let Some(installed) = self.at_root(package) {
             // A link leads to a package of the repository. What really lies there comes from elsewhere.
             return self.linked(&installed);
         }
         self.names().get(package)?.first().cloned()
+    }
+
+    /// The folder of a package that is installed at the root. Many texts that look like an import path name none.
+    fn at_root(&self, package: &str) -> Option<String> {
+        let at = join(self.disk.root(), &format!("node_modules/{package}"));
+        (self.disk.can_have(&at) && self.disk.is_folder(&at)).then_some(at)
     }
 
     /// The folder of the repository that a link in `node_modules` leads to.
@@ -253,9 +249,9 @@ impl<'d> Own<'d> {
             let homes: Vec<_> = homes.collect();
             let abouts = self.disk.look_into(&files, About::of).into_iter();
             let abouts = homes.iter().zip(abouts.map(Option::flatten));
-            let abouts = abouts.filter_map(|(home, about)| Some((home.clone(), Rc::new(about?))));
+            let abouts = abouts.filter_map(|(home, about)| Some((home.clone(), Arc::new(about?))));
             // Those that somebody has asked for before say the same.
-            self.abouts.borrow_mut().extend(abouts);
+            self.abouts.extend(abouts.collect());
             homes
         })
     }
@@ -305,43 +301,36 @@ impl<'d> Own<'d> {
     }
 
     /// The folder of the package around this one. Without a name it is none.
-    pub fn around(&self, folder: &str) -> Option<Rc<str>> {
-        if let Some(known) = self.around.borrow().get(folder) {
-            return known.clone();
-        }
-        let mut above = self.above(folder);
-        let home = above.find(|at| self.about(at).name.is_some()).map(Rc::from);
-        let mut around = self.around.borrow_mut();
-        around.insert(folder.to_owned(), home.clone());
-        home
+    pub fn around(&self, folder: &str) -> Option<Arc<str>> {
+        self.around.get(folder, || {
+            let mut above = self.above(folder);
+            let home = above.find(|at| self.about(at).name.is_some());
+            home.map(Arc::from)
+        })
     }
 
     /// Do others get what a build makes of the package in this folder? Otherwise its `package.json` names the source.
     pub fn is_built(&self, home: &str) -> bool {
-        if let Some(known) = self.built.borrow().get(home) {
-            return *known;
-        }
-        let about = self.about(home);
-        let mut targets = about.targets.iter();
-        let is_built = targets.any(|(key, target)| match target.path.split_once('*') {
-            _ if key.starts_with('#') => false,
-            // `./dist/parts/*.js`
-            Some((begin, _)) => {
-                let ending = target.path[bare(&target.path).len()..].trim_start_matches('.');
-                let is_code = !ending.is_empty() || target.path.ends_with('*');
-                let (within, _) = begin.rsplit_once('/').unwrap_or_default();
-                let is_there = || self.disk.is_folder(&join(home, within));
-                let is_output = || !is_there() || self.is_made(&join(home, &target.path), home);
-                is_code && !SOURCES.contains(&ending) && is_output()
-            }
-            None => {
-                let source = self.source_of(home, &self.ways(home, key));
-                source.is_some_and(|source| !source.plain)
-            }
-        });
-        let mut built = self.built.borrow_mut();
-        built.insert(home.to_owned(), is_built);
-        is_built
+        self.built.get(home, || {
+            let about = self.about(home);
+            let mut targets = about.targets.iter();
+            targets.any(|(key, target)| match target.path.split_once('*') {
+                _ if key.starts_with('#') => false,
+                // `./dist/parts/*.js`
+                Some((begin, _)) => {
+                    let ending = target.path[bare(&target.path).len()..].trim_start_matches('.');
+                    let is_code = !ending.is_empty() || target.path.ends_with('*');
+                    let (within, _) = begin.rsplit_once('/').unwrap_or_default();
+                    let is_there = || self.disk.is_folder(&join(home, within));
+                    let is_output = || !is_there() || self.is_made(&join(home, &target.path), home);
+                    is_code && !SOURCES.contains(&ending) && is_output()
+                }
+                None => {
+                    let source = self.source_of(home, &self.ways(home, key));
+                    source.is_some_and(|source| !source.plain)
+                }
+            })
+        })
     }
 
     /// Does an absolute path lead to what others get of the package in this folder, and not to its source? The folder
@@ -369,27 +358,26 @@ impl<'d> Own<'d> {
     }
 
     /// The folders of the packages whose `package.json` is like this.
-    fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Rc<str>> {
+    fn folders(&self, is: impl Fn(&About) -> bool) -> Vec<Arc<str>> {
         let homes = self.packages().iter();
         homes
             .filter(|home| is(&self.about(home)))
-            .map(|home| Rc::from(home.as_str()))
+            .map(|home| Arc::from(home.as_str()))
             .collect()
     }
 
-    fn importing(&self) -> &[Rc<str>] {
+    fn importing(&self) -> &[Arc<str>] {
         self.importing.get_or_init(|| {
             self.folders(|about| about.targets.iter().any(|(key, _)| key.starts_with('#')))
         })
     }
 
     /// The folders of the packages that can have this name, because nobody can read what they are called.
-    pub fn nameless(&self, package: &str) -> &[Rc<str>] {
+    pub fn nameless(&self, package: &str) -> &[Arc<str>] {
         let nameless = self
             .nameless
             .get_or_init(|| self.folders(|about| about.is_broken));
-        let installed = || join(self.disk.root(), &format!("node_modules/{package}"));
-        if nameless.is_empty() || self.disk.is_folder(&installed()) {
+        if nameless.is_empty() || self.at_root(package).is_some() {
             return &[];
         }
         nameless
@@ -412,8 +400,7 @@ impl<'d> Own<'d> {
             let is_own = home.is_some();
             if let Some(home) = home {
                 // Now nobody has to go through all packages to find it.
-                let mut folders = self.folders.borrow_mut();
-                folders.entry(name.to_owned()).or_insert(Some(home.into()));
+                self.folders.get(name, || Some(home.into()));
             }
             return !is_own;
         }
@@ -466,26 +453,16 @@ impl<'d> Own<'d> {
         places.find(|at| self.disk.is_folder(at))
     }
 
-    fn modules(&self, folder: &str) -> Rc<[String]> {
-        if let Some(known) = self.modules.borrow().get(folder) {
-            return known.clone();
-        }
-        let modules = self.above(folder).map(|at| join(at, "node_modules"));
-        let modules: Rc<[_]> = modules.filter(|at| self.disk.is_folder(at)).collect();
-        let mut all = self.modules.borrow_mut();
-        all.insert(folder.to_owned(), modules.clone());
-        modules
-    }
-
-    /// Is there a folder in which something can lie at this path? Most of the paths that are tried here lead into one
-    /// that nobody has made.
-    fn is_possible(&self, path: &str) -> bool {
-        folder(path).is_some_and(|at| self.disk.is_folder(at))
+    fn modules(&self, folder: &str) -> Arc<[String]> {
+        self.modules.get(folder, || {
+            let modules = self.above(folder).map(|at| join(at, "node_modules"));
+            modules.filter(|at| self.disk.is_folder(at)).collect()
+        })
     }
 
     /// The file with source that a path stands for, whatever its ending is, or a folder.
     fn source_at(&self, path: &str) -> Option<String> {
-        if !self.is_possible(path) {
+        if !self.disk.can_have(path) {
             return None;
         }
         // Perhaps all files are listed already.
@@ -499,7 +476,7 @@ impl<'d> Own<'d> {
 
     /// The same for a file with one of these endings, but not for one that a build has made.
     fn written_at(&self, path: &str, endings: &[&'static str]) -> Option<String> {
-        if !self.is_possible(path) {
+        if !self.disk.can_have(path) {
             return None;
         }
         without_ending(&self.disk.inside(path)?).find_map(|name| {
@@ -547,23 +524,15 @@ impl<'d> Own<'d> {
 
     /// The source file that an import path of an own package means.
     pub fn source(&self, spec: &str) -> Option<Source> {
-        if let Some(known) = self.sources.borrow().get(spec) {
-            return known.clone();
-        }
         let home = self.folder(package(spec))?;
-        let source = self.source_of(&home, &self.ways(&home, spec));
-        let mut sources = self.sources.borrow_mut();
-        sources.insert(spec.to_owned(), source.clone());
-        source
+        let find = || self.source_of(&home, &self.ways(&home, spec));
+        self.sources.get(spec, find)
     }
 
     /// The file that an import path of an own package means, also when that has no source. Then it is one that
     /// somebody has written with only declarations, or in JavaScript. This is for questions that need a list of
     /// all files anyway.
     pub fn file(&self, spec: &str) -> Option<Source> {
-        if let Some(known) = self.files.borrow().get(spec) {
-            return known.clone();
-        }
         let without_source = || {
             let home = self.folder(package(spec))?;
             let ways = self.ways(&home, spec);
@@ -578,10 +547,8 @@ impl<'d> Own<'d> {
             };
             at(&DECLARATIONS).or_else(script)
         };
-        let file = self.source(spec).or_else(without_source);
-        let mut files = self.files.borrow_mut();
-        files.insert(spec.to_owned(), file.clone());
-        file
+        let find = || self.source(spec).or_else(without_source);
+        self.files.get(spec, find)
     }
 
     fn source_of(&self, home: &str, ways: &[Target]) -> Option<Source> {
@@ -646,27 +613,22 @@ impl<'d> Own<'d> {
     /// Every path that an import path can lead to in the repository, without its ending: each one that a
     /// `package.json` names for it, built or not, and the source behind them. For a path like `#inner`
     /// those of all packages, because only the compiler knows whose it is.
-    pub fn leads(&self, spec: &str) -> Rc<[String]> {
-        if let Some(known) = self.leads.borrow().get(spec) {
-            return known.clone();
-        }
-        let is_inner = spec.starts_with('#');
-        let homes = match is_inner {
-            true => self.importing().to_vec(),
-            false => Vec::from_iter(self.folder(package(spec))),
-        };
-        let leads = homes.iter().flat_map(|home| self.leads_in(home, spec));
-        let leads: Rc<[_]> = leads.collect();
-        let mut all = self.leads.borrow_mut();
-        all.insert(spec.to_owned(), leads.clone());
-        leads
+    pub fn leads(&self, spec: &str) -> Arc<[String]> {
+        self.leads.get(spec, || {
+            let homes = match spec.starts_with('#') {
+                true => self.importing().to_vec(),
+                false => Vec::from_iter(self.folder(package(spec))),
+            };
+            let leads = homes.iter().flat_map(|home| self.leads_in(home, spec));
+            leads.collect()
+        })
     }
 
     fn leads_in(&self, home: &str, spec: &str) -> Vec<String> {
         let ways = self.ways(home, spec);
         let source = match spec.starts_with('#') {
             true => self.source_of(home, &ways),
-            false => self.source(spec),
+            false => self.sources.get(spec, || self.source_of(home, &ways)),
         };
         let source = source.map(|source| source.file);
         let named = ways.iter().map(|way| join(home, &way.path));

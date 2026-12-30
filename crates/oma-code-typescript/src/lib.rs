@@ -26,6 +26,7 @@ mod inferred;
 mod judge;
 mod kin;
 mod kind;
+mod known;
 mod late;
 mod lookups;
 mod mixed;

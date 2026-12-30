@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use oma_code_core::Reader;
-use rustc_hash::FxHashMap as HashMap;
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use tsrs_vfs::{FS, osvfs};
 
 use crate::disk::{folder, inside, is_absolute, is_below, join, name};
@@ -42,6 +42,8 @@ struct Folder {
     asked: AtomicUsize,
     /// Nothing where nobody may list it.
     names: OnceLock<Option<Names>>,
+    /// How these names begin, see [`begin_of`], once somebody has asked for that.
+    begins: OnceLock<HashSet<String>>,
     /// Its path without links.
     real: OnceLock<String>,
 }
@@ -89,6 +91,26 @@ impl Folders {
         Some(names.keys().cloned().collect())
     }
 
+    /// Can something lie at this path, whatever its ending is? Most paths that somebody tries lead to nothing, and a folder
+    /// that is listed already says so at once.
+    pub fn can_have(&self, full: &str) -> bool {
+        let (home, name) = (folder(full), name(full));
+        // On Windows `cart.ts:notes` belongs to `cart.ts`. Nearly every path with such a sign is no path at all.
+        let name = match cfg!(windows) {
+            true => name.split(':').next().unwrap_or(name),
+            false => name,
+        };
+        let Some(home) = home.filter(|_| !is_odd(name)) else {
+            return true;
+        };
+        let folder = self.folder(home);
+        let Some(Some(names)) = self.names_of(home, &folder) else {
+            return true;
+        };
+        let begins = || names.keys().map(|name| begin_of(name)).collect();
+        folder.begins.get_or_init(begins).contains(&begin_of(name))
+    }
+
     /// Absence from a directory listing is conclusive. A failed stat can also mean lack of access.
     pub fn absent(&self, full: &str) -> bool {
         self.listed(full) == Some(Kind::Nothing)
@@ -132,12 +154,9 @@ impl Folders {
             return None;
         }
         let folder = self.folder(home);
-        if folder.names.get().is_none() {
-            if let Some(names) = self.seen(home) {
-                folder.names.get_or_init(|| Some(names));
-            } else if folder.asked.fetch_add(1, Ordering::Relaxed) < FEW {
-                return None;
-            }
+        let is_known = self.names_of(home, &folder).is_some();
+        if !is_known && folder.asked.fetch_add(1, Ordering::Relaxed) < FEW {
+            return None;
         }
         let names = folder.names.get_or_init(|| list(home)).as_ref()?;
         match names.get(&name.to_ascii_lowercase()) {
@@ -145,6 +164,14 @@ impl Folders {
             Some(_) => None,
             None => Some(Kind::Nothing),
         }
+    }
+
+    /// Everything in a folder, when somebody has listed it, or the walk over the project has seen all of it.
+    fn names_of<'f>(&self, path: &str, folder: &'f Folder) -> Option<&'f Option<Names>> {
+        folder.names.get().or_else(|| {
+            let names = self.seen(path)?;
+            Some(folder.names.get_or_init(|| Some(names)))
+        })
     }
 
     /// Everything in a folder, when the walk over the project has seen all of it.
@@ -156,6 +183,11 @@ impl Folders {
             names.map(|(name, is_folder)| (name, Some(kind(is_folder)))),
         ))
     }
+}
+
+/// A name in lower case, up to its first dot.
+pub fn begin_of(name: &str) -> String {
+    name.split('.').next().unwrap_or_default().to_lowercase()
 }
 
 /// Can the disk find something by this name that has another one in its list?
@@ -218,6 +250,7 @@ fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use oma_code_core::testing::Project;
+    use oma_code_core::{Context, Limits, Root, Tools};
 
     use super::*;
     use crate::disk::with_slashes;
@@ -344,6 +377,34 @@ mod tests {
             let full = format!("{root}/src/{name}");
             assert_eq!(all.kind(&full), on_the_disk(&full), "{name}");
         }
+    }
+
+    #[test]
+    fn a_list_says_that_nothing_begins_so() {
+        let root = Root::open(&std::env::temp_dir()).unwrap();
+        let context = Context::new(root, Tools::in_folder(""), Limits::default());
+        let folders = Folders::new("/r".to_owned(), context.reader());
+        let names = ["Cart.test.ts", "shop"].map(|name| (name.to_owned(), Some(Kind::File)));
+        let src = folders.folder("/r/src");
+        src.names.get_or_init(|| Some(by_name(names.into_iter())));
+        for (name, can_have) in [
+            ("Cart.test", true),
+            // Another ending can be there, and some disks take small letters for the same.
+            ("cart.js", true),
+            ("shop", true),
+            ("car", false),
+            ("carts", false),
+            ("test", false),
+            ("Cart.test.ts:notes", true),
+            ("{\"a\": 1, \"b\": 2}", false),
+            // Only the disk knows which other letters are the same for it.
+            ("c\u{e4}rt", true),
+        ] {
+            let full = format!("/r/src/{name}");
+            assert_eq!(folders.can_have(&full), can_have, "{name}");
+        }
+        // Nobody has listed this one yet.
+        assert!(folders.can_have("/r/lib/car"));
     }
 
     #[test]
