@@ -41,6 +41,8 @@ pub struct Abroad {
     /// Does a path lead to such a package from this place?
     speaks: RefCell<HashMap<(Rc<str>, usize), bool>>,
     places: Places,
+    /// See [`Graph::has_packages`].
+    has_packages: OnceCell<bool>,
 }
 
 #[derive(Default)]
@@ -243,6 +245,16 @@ impl Graph<'_> {
         let mut known = self.abroad.speaks.borrow_mut();
         let known = known.entry((self.place(file), number));
         *known.or_insert_with_key(|(place, _)| speaks(self.disk, place, path))
+    }
+
+    /// Can the compiler come to a package from any file of the repository, because somebody has installed some?
+    pub fn has_packages(&self) -> bool {
+        *self.abroad.has_packages.get_or_init(|| {
+            let mut folders: Vec<_> = self.files.iter().map(ProjectPath::folder).collect();
+            folders.dedup();
+            let mut folders = folders.iter().map(|folder| self.disk.full(folder));
+            folders.any(|home| !self.abroad.places.of(self.disk, &home).is_empty())
+        })
     }
 
     /// Where the compiler finds the packages that a config names.

@@ -16,7 +16,7 @@ use std::sync::Arc;
 use oma_code_core::{Context, ProjectPath, Refusal, Severity, SourceText, own_memory_mb};
 use oma_code_memory::free_mb;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
     ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, SubstitutionType,
@@ -1092,8 +1092,9 @@ impl<'q> Compiler<'q> {
         let told = |options: &Options| {
             let told = TOLD.iter().filter(|_| level != Level::Errors);
             let told = told.map(|(option, value)| ((*option).to_owned(), (*value).into()));
-            let mut others: Map<_, _> = told.collect();
-            others.extend(options.others.clone());
+            // These can be all that a config says, see [`Config::is_pieced`](crate::config::Config::is_pieced).
+            let mut others = options.others.clone();
+            others.extend(told);
             others.extend(level.options().as_object().cloned().unwrap_or_default());
             Options {
                 others,
@@ -2447,6 +2448,32 @@ mod tests {
             };
             let found = compiler.load(Level::Errors, vec![project]).unwrap();
             assert_eq!(found, is_there, "{has_limit} {at_once}");
+        }
+    }
+
+    /// Where the compiler does not find what a config extends, it is told all options of that one. Some hold for every question
+    /// all the same, but what is wrong in a file depends on those of the project.
+    #[test]
+    fn what_the_compiler_is_told_for_every_question() {
+        let folder = Folder::new(&[("a.ts", "export const total = 1;")]);
+        let context = folder.context();
+        let disk = Disk::new(&context);
+        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let says =
+            json!({"allowJs": false, "composite": true, "skipLibCheck": false, "strict": true});
+        for level in [Level::Files, Level::Late, Level::Everything, Level::Errors] {
+            let project = Project {
+                files: [path("a.ts")].into(),
+                options: says.as_object().unwrap().clone().into(),
+                ..Project::default()
+            };
+            compiler.load(level, vec![project]).unwrap();
+            let options = compiler.programs()[0].loaded.program.options();
+            let is_own = level == Level::Errors;
+            assert_eq!(options.allow_js.is_false(), is_own, "{level:?}");
+            assert_eq!(options.composite.is_true(), is_own, "{level:?}");
+            assert_eq!(options.skip_lib_check.is_false(), is_own, "{level:?}");
+            assert!(options.strict.is_true(), "{level:?}");
         }
     }
 

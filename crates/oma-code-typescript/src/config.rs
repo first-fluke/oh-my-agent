@@ -196,6 +196,9 @@ pub struct Config {
     has_usual_paths: bool,
     is_vague: bool,
     is_pieced: bool,
+    /// Is it called `jsconfig.json`, or one that it extends? To each of these the compiler adds options, and they count more
+    /// than those that this one extends.
+    is_jsconfig: bool,
 }
 
 impl Config {
@@ -235,14 +238,16 @@ impl Config {
     }
 
     /// Does another config say the same to the compiler, wherever the two lie? Of what it is told for every question nothing
-    /// counts.
+    /// counts. Nobody can say it of one that is not known completely, or to which the compiler adds options itself.
     pub fn says_like(&self, other: &Self) -> bool {
         let is_told = |option: &String| TOLD.iter().any(|(told, _)| told == option);
+        let is_clear = |config: &Self| !config.has_gaps() && !config.is_jsconfig;
         let [this, that] = [self, other].map(|config| {
             let options = config.options.iter();
             options.filter(|(option, _)| !is_told(option))
         });
-        self.choice == other.choice
+        [self, other].into_iter().all(is_clear)
+            && self.choice == other.choice
             && self.number_of_paths() == other.number_of_paths()
             && self.is_pieced == other.is_pieced
             && self.root() == other.root()
@@ -440,6 +445,8 @@ struct Written {
     /// See [`Config::has_usual_paths`].
     has_usual_paths: bool,
     is_pieced: bool,
+    /// The same for this: see [`Config::is_jsconfig`].
+    is_jsconfig: bool,
 }
 
 impl Written {
@@ -1322,6 +1329,7 @@ impl<'d> Configs<'d> {
             open: written.open,
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
+            is_jsconfig: written.is_jsconfig,
         }
     }
 
@@ -1379,7 +1387,10 @@ impl<'d> Configs<'d> {
             return known.clone();
         }
         let home = folder(path).unwrap_or_default();
-        let mut out = Written::default();
+        let mut out = Written {
+            is_jsconfig: disk::name(path) == "jsconfig.json",
+            ..Written::default()
+        };
         let text = self.disk.text(path);
         let raw = match &text {
             Ok(text) => object(text.as_str()).unwrap_or_else(|at| {
@@ -1432,6 +1443,7 @@ impl<'d> Configs<'d> {
             out.open.extend(base.open);
             out.is_vague |= base.is_vague;
             out.is_pieced |= base.is_pieced || !by_compiler;
+            out.is_jsconfig |= base.is_jsconfig;
             out.files = base.files.or(out.files);
             out.include = base.include.or(out.include);
             out.exclude = base.exclude.or(out.exclude);
@@ -1472,11 +1484,6 @@ impl<'d> Configs<'d> {
                 let mut absent = absent.by_ref().filter(|config| !self.disk.is_file(config));
                 out.take_usual(absent.find_map(|config| usual::paths(self.disk, config)));
             }
-        }
-        if disk::name(path) == "jsconfig.json" {
-            // Nobody writes this, but for the compiler every config with this name says it.
-            out.options
-                .insert("maxNodeModuleJsDepth".to_owned(), 2.into());
         }
         if let Some(Value::Object(own)) = raw.get("compilerOptions") {
             out.hidden.retain(|name| !own.contains_key(*name));
@@ -2794,6 +2801,49 @@ mod tests {
                 [is_plain, is_alike, false],
                 "{more}"
             );
+        }
+    }
+
+    /// The options are the same in all of these. But the compiler finds a base or not, it adds some to a `jsconfig.json`, and of
+    /// one that is broken or not there nobody knows what it says.
+    #[test]
+    fn configs_that_only_seem_to_say_the_same() {
+        let kit = "@shop/kit/base.json";
+        let told =
+            r#", "compilerOptions": {"allowJs": false, "composite": true, "skipLibCheck": false}"#;
+        let depth = r#", "compilerOptions": {"maxNodeModuleJsDepth": 2}"#;
+        for (one, other, expected) in [
+            (("../base.json", ""), ("../base.json", told), true),
+            // What it is told in any case counts here, too.
+            ((kit, ""), (kit, told), true),
+            ((kit, ""), ("../base.json", ""), false),
+            (("../jsconfig.json", ""), ("../base.json", ""), false),
+            (("../jsconfig.json", ""), ("../base.json", depth), false),
+            (("../broken.json", ""), ("../base.json", ""), false),
+            (("../broken.json", ""), ("../torn.json", ""), false),
+            (("../none.json", ""), ("@shop/none", ""), false),
+        ] {
+            let [this, that] = [one, other].map(|(base, more)| {
+                format!(r#"{{"extends": "{base}", "include": ["../src"]{more}}}"#)
+            });
+            let project = Project::new(&[
+                ("a/tsconfig.json", &this),
+                ("b/tsconfig.json", &that),
+                ("base.json", "{}"),
+                ("jsconfig.json", "{}"),
+                ("broken.json", "{"),
+                ("torn.json", "{"),
+                ("kit/package.json", r#"{"name": "@shop/kit"}"#),
+                ("kit/base.json", "{}"),
+            ]);
+            let context = project.context();
+            let disk = Disk::new(&context);
+            let own = Own::new(&disk);
+            let configs = Configs::new(&disk, &own, true);
+            let read = |name| configs.read(&join(disk.root(), name));
+            let [a, b] = ["a/tsconfig.json", "b/tsconfig.json"].map(read);
+            assert_eq!(a.says_like(&b), expected, "{one:?} {other:?}");
+            assert_eq!(b.says_like(&a), expected, "{one:?} {other:?}");
         }
     }
 

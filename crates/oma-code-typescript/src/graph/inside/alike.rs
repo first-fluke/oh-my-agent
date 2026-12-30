@@ -5,8 +5,9 @@
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use oma_code_core::{ProjectPath, Refusal};
+use oma_code_core::{ProjectPath, Refusal, SourceText};
 
 use super::super::{Graph, is_script};
 use crate::config::Config;
@@ -69,6 +70,7 @@ impl Graph<'_> {
         let heard = ambient.files.iter().filter(|file| self.is_heard(file));
         let heard: Vec<_> = heard.filter_map(number).collect();
         let own = Vec::from_iter(number(own));
+        let has_packages = self.has_packages();
         for other in others {
             if *looks == 0 {
                 break;
@@ -87,7 +89,17 @@ impl Graph<'_> {
             let is_part = |file: &&ProjectPath| number(file).is_some_and(|file| there.has(file));
             let alike: Vec<_> = files.iter().copied().filter(is_part).collect();
             let begins = alike.iter().filter_map(|file| number(file));
-            let begins: Vec<_> = begins.chain(heard.iter().copied()).collect();
+            let mut begins: Vec<_> = begins.chain(heard.iter().copied()).collect();
+            if has_packages {
+                // What these say to everyone counts in the order in which they come, and that can be from each file with which the
+                // compiler begins.
+                let asked = together.iter().flat_map(|(_, files)| files);
+                begins.extend(
+                    asked
+                        .filter_map(|file| number(file))
+                        .chain(own.iter().copied()),
+                );
+            }
             // Nothing leads from these files to the declaration, or it is one of those behind them. So it can come at another turn.
             let mut both = [&begins, &own].into_iter();
             if !alike.is_empty() && both.all(|files| there.goes_like(&here, files)) {
@@ -123,14 +135,16 @@ impl Graph<'_> {
             && speaking(one) == speaking(other)
     }
 
-    /// Does a file say anything to those that do not import it? If not, it does not matter when the compiler reads it.
+    /// Does a file say anything to those that do not import it? If not, it does not matter when the compiler reads it. A file of
+    /// the repository to which it leads is one of these itself, or counts only for those who import it. But a package can say
+    /// something, and the order of a project does not have it.
     fn is_heard(&self, file: &ProjectPath) -> bool {
-        let text = self.context.read(file).ok();
-        text.is_none_or(|text| {
+        let says = |text: Arc<SourceText>| {
             let (path, text) = (file.as_str(), text.as_str());
             text.contains("<reference")
                 || self.speaks_for_everyone(file) && !declares_nothing(path, text)
-        })
+        };
+        self.has_packages() || self.context.read(file).ok().is_none_or(says)
     }
 }
 
@@ -251,6 +265,12 @@ export {};
             ),
             // Which of these declarations comes first is not the same in the two.
             ("interface Kind {}", "apps/lib/x.ts", apart),
+            // This one says nothing, and the file to which it leads counts only for those who import it.
+            (
+                "describe('a', () => import('../lib/both'));",
+                "apps/lib/x.ts",
+                together,
+            ),
             // Nothing leads to these declarations. Behind the second one there are files in another order.
             ("", "far/x.ts", together),
             ("", "apps/lib/both.ts", apart),
@@ -259,6 +279,52 @@ export {};
                 let asked = asked(graph, &files, own).join(", ");
                 let asked = asked.replace("apps/", "").replace(".ts", "");
                 assert_eq!(asked, expected, "{kinds} {own}");
+            });
+        }
+    }
+
+    /// A package can say something to everyone, and it comes with the first file that leads to it. So as soon as there is any, all
+    /// files have to come in the same order with which the compiler begins.
+    #[test]
+    fn projects_with_packages() {
+        let text = r#"
+=== base.json
+{ "include": ["all.ts", "apps"] }
+=== all.ts
+ALL
+=== own.ts
+export {};
+=== apps/a/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/a/one.ts
+export {};
+=== apps/a/one.test.ts
+TEST
+=== apps/b/tsconfig.json
+{ "extends": "../../base.json" }
+=== apps/b/one.ts
+export {};
+=== apps/b/one.test.ts
+TEST
+"#;
+        let kit =
+            "=== node_modules/kit/index.d.ts\ndeclare global { interface Kind {} } export {};\n";
+        let ones = "import './apps/a/one'; import './apps/b/one';";
+        let tests = "import './apps/a/one.test'; import './apps/b/one.test';";
+        let test = "describe('one', () => { let kit: typeof import('kit') });";
+        for (all, test, more, expected) in [
+            ("", test, "", "a b"),
+            // Each project takes its own one first.
+            ("", "export {};", kit, "a, b"),
+            // Only the tests come in another order, and by the first one the package.
+            (ones, test, kit, "a, b"),
+            (&format!("{ones} {tests}"), test, kit, "a b"),
+        ] {
+            let text = text.replace("ALL", all).replace("TEST", test) + more;
+            with_graph(&text, |_, graph| {
+                let asked = asked(graph, &["apps/a/one.ts", "apps/b/one.ts"], "own.ts");
+                let asked = asked.join(", ").replace("apps/", "").replace("/one.ts", "");
+                assert_eq!(asked, expected, "{all} {test} {more}");
             });
         }
     }
