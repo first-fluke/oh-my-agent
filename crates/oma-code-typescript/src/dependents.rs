@@ -50,6 +50,8 @@ pub fn dependents(context: &Context, changes: &[Change]) -> Answer<Vec<ProjectPa
             scanned.add_gone(&change.path, text.as_str());
         }
     }
+    // The graph takes most of the memory.
+    context.check()?;
     let graph = finish(scanned);
     let files = Files {
         context,

@@ -720,10 +720,9 @@ impl<'v> Visit<'v> {
     }
 
     fn find_users(&mut self) -> Result<(), Refusal> {
-        let beside = self.search.take().map(|(needed, search)| {
-            let found = search.join().unwrap_or_else(|panic| resume_unwind(panic));
-            self.context.join(&needed.0);
-            found
+        let beside = self.search.take().and_then(|(needed, search)| {
+            let wait = || search.join().unwrap_or_else(|panic| resume_unwind(panic));
+            self.context.join(&needed.0, wait)
         });
         let found = match beside {
             Some(Ok(found)) => found,

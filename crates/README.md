@@ -72,7 +72,7 @@ A language fills the trait `Engine` with `references`, `definition`, `diagnostic
 | `work(usual_mb)` | Memory for a compiler that works in this process, see below |
 | `changed(files)` | Files written since the question began, for programs that read the disk themselves |
 | `check()` | May the question go on? For long work of its own |
-| `beside(until)`, `join(beside)`, `leave()` | The same question for work on another thread, which can end before the question does. Both have one set of limits, texts and lists, but what an answer says cannot depend on who of the two was faster |
+| `beside(until)`, `join(beside, wait)`, `leave()` | The same question for work on another thread, which can end before the question does. Both have one set of limits, texts and lists, but what an answer says cannot depend on who of the two was faster. The work beside is given up when time or memory run short, and then `join` has no result |
 | `afterwards(work)` | Something that can wait until the answer is out |
 | `set_lasting(what)` | A program keeps what is worked out from here on, so the work goes on when the caller can wait no longer |
 
@@ -101,7 +101,8 @@ imports, re-exports and the signatures of declarations that use them.
 
 This search reads all files of the project on several threads, while the compiler takes its first look on one. So in
 TypeScript both go on at the same time, see `Engine::searches_beside`. What is wrong in the files of the question is more
-urgent. When a fifth of the time is over before the search can read, it waits for the end of that look.
+urgent. The search is given up, and done once more after that look, when a fifth of the time is over before it can read,
+or when both together have more than half of the memory that the question may have.
 
 `references_of_files` has the uses of whole files: each import that names one of them, and each use of a name that
 stands for it. A language that does not have it yet leaves it out. The refusal then names the languages that do.

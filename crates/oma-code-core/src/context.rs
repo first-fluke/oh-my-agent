@@ -95,17 +95,34 @@ pub struct Context {
     is_followed: AtomicBool,
     programs: Arc<Programs>,
     later: Arc<Later>,
-    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
+    listed: Arc<Once<Listed>>,
     /// See [`is_listed`](Self::is_listed).
     has_listed: AtomicBool,
     /// The list of a part of the project, when nobody has needed all of it before.
     part: Arc<OnceLock<Listed>>,
-    ignored: Arc<OnceLock<Result<Vec<ProjectPath>, Refusal>>>,
+    ignored: Arc<Once<Vec<ProjectPath>>>,
     index: Arc<OnceLock<Option<Arc<Index>>>>,
     texts: Arc<Texts>,
     outside: Arc<Store<PathBuf, Result<Arc<SourceText>, Refusal>>>,
     /// Only for work [beside](Self::beside) another: when its first pass over files has to begin.
     until: Mutex<Option<Duration>>,
+}
+
+/// What takes long and is found out once for the question, by whoever needs it first. That it cannot be found stays, too.
+#[derive(Debug)]
+struct Once<T> {
+    found: OnceLock<Result<T, Refusal>>,
+    /// One at a time looks for it.
+    turn: Mutex<()>,
+}
+
+impl<T> Default for Once<T> {
+    fn default() -> Self {
+        Self {
+            found: OnceLock::new(),
+            turn: Mutex::default(),
+        }
+    }
 }
 
 /// What was found out once and stays so for the question.
@@ -299,7 +316,7 @@ impl Texts {
 pub struct Reader {
     root: Root,
     texts: Arc<Texts>,
-    listed: Arc<OnceLock<Result<Listed, Refusal>>>,
+    listed: Arc<Once<Listed>>,
     part: Arc<OnceLock<Listed>>,
 }
 
@@ -341,7 +358,8 @@ impl Reader {
     /// with this folder, and only when the walk can account for every entry. Without a list also when somebody looks for the
     /// texts of files [on his way](Context::expect_a_walk). For a link or an omitted file the caller must ask the disk.
     pub fn names_in(&self, folder: &ProjectPath) -> Option<Vec<(String, bool)>> {
-        let whole = self.listed.get().and_then(|listed| listed.as_ref().ok());
+        let whole = self.listed.found.get();
+        let whole = whole.and_then(|listed| listed.as_ref().ok());
         let mut lists = whole.into_iter().chain(self.part.get());
         let names = lists.find_map(|listed| listed.names_in(folder));
         names.or_else(|| self.texts.unlisted.states()?.names_in(folder))
@@ -410,8 +428,9 @@ impl Context {
     /// again what the other one has already. But an answer cannot depend on who of the two was faster: what the other has
     /// [listed](Self::is_listed) changes nothing here before [`join`](Self::join).
     ///
-    /// The work beside is the less urgent one. When this computer is so slow at the moment that its first pass over files does
-    /// not even begin `until` this time, counted from the question on, that is refused, and nobody has to wait for it.
+    /// The work beside is the less urgent one. It is given up when this computer is so slow at the moment that its first pass
+    /// over files does not even begin `until` this time, counted from the question on. And it is given up when both together
+    /// have more than half of the memory that the question may have.
     pub fn beside(&self, until: Duration) -> Self {
         let copy = |is: &AtomicBool| AtomicBool::new(is.load(Ordering::Relaxed));
         Self {
@@ -420,7 +439,8 @@ impl Context {
             bounds: self.bounds.beside(),
             began: self.began,
             ends_with_question: copy(&self.ends_with_question),
-            is_followed: copy(&self.is_followed),
+            // The other work goes on, and both count towards the same limit.
+            is_followed: AtomicBool::new(true),
             programs: self.programs.clone(),
             later: self.later.clone(),
             listed: self.listed.clone(),
@@ -434,8 +454,8 @@ impl Context {
         }
     }
 
-    /// Nobody needs what is worked out here any more. It ends when it asks [`check`](Self::check), and the work
-    /// [beside](Self::beside) it goes on.
+    /// Gives up what is worked out here. It ends when it asks [`check`](Self::check), and the work [beside](Self::beside) it
+    /// goes on.
     pub fn leave(&self) {
         self.bounds.leave();
     }
@@ -446,11 +466,20 @@ impl Context {
         until.take().is_some_and(|until| self.elapsed() > until)
     }
 
-    /// The work [beside](Self::beside) this one is done. From now on it counts here, too, whether that has listed all files.
-    pub fn join(&self, beside: &Self) {
+    /// Nothing is left to do here but to `wait` for the work [beside](Self::beside), so nothing is more urgent than that any
+    /// more. When it was given up there is no result: whoever could not go on can have left something out. Else it counts
+    /// here, too, from now on whether that has listed all files.
+    pub fn join<T>(&self, beside: &Self, wait: impl FnOnce() -> T) -> Option<T> {
+        beside.set_followed(!self.ends_with_question());
+        beside.bounds.set_urgent();
+        let result = wait();
+        if beside.bounds.is_left() {
+            return None;
+        }
         if beside.is_listed() {
             self.has_listed.store(true, Ordering::Relaxed);
         }
+        Some(result)
     }
 
     pub fn root(&self) -> &Root {
@@ -749,10 +778,29 @@ impl Context {
     }
 
     fn ignored(&self) -> Result<&[ProjectPath], Refusal> {
-        let ignored = self
-            .ignored
-            .get_or_init(|| files::ignored(self, self.listed()?));
-        ignored.as_deref().map_err(Clone::clone)
+        let ignored = self.once(&self.ignored, || files::ignored(self, self.listed()?))?;
+        Ok(ignored)
+    }
+
+    fn once<'o, T>(
+        &self,
+        once: &'o Once<T>,
+        find: impl FnOnce() -> Result<T, Refusal>,
+    ) -> Result<&'o T, Refusal> {
+        let known = |found: &'o Result<T, Refusal>| found.as_ref().map_err(Clone::clone);
+        if let Some(found) = once.found.get() {
+            return known(found);
+        }
+        let _turn = once.turn.lock().unwrap_or_else(PoisonError::into_inner);
+        // Somebody else can have found it meanwhile.
+        if let Some(found) = once.found.get() {
+            return known(found);
+        }
+        match find() {
+            // The question goes on without this work, and whoever needs it next looks for it once more.
+            Err(refusal) if self.bounds.is_left() => Err(refusal),
+            found => known(once.found.get_or_init(|| found)),
+        }
     }
 
     pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
@@ -761,7 +809,7 @@ impl Context {
 
     /// The same for somebody who reads all files of a language `next`.
     fn listed_for(&self, next: Option<Language>) -> Result<&Listed, Refusal> {
-        let listed = self.listed.get_or_init(|| {
+        let listed = self.once(&self.listed, || {
             let mut listed = files::list(self, &[], false, next)?;
             if let Some(packs) = listed.packs.take() {
                 let _ = self.texts.packs.set(packs);
@@ -769,7 +817,7 @@ impl Context {
             Ok(listed)
         });
         self.has_listed.store(true, Ordering::Relaxed);
-        listed.as_ref().map_err(Clone::clone)
+        listed
     }
 
     /// Those of [`files`](Self::files) that lie at these places, and some that lie on the way there. A place is a file, or a
@@ -921,8 +969,8 @@ impl Context {
         take: impl Fn(&ProjectPath, Result<Option<T>, Unread>) -> Option<R> + Sync,
     ) -> Result<Vec<R>, Refusal> {
         if self.is_too_late() {
-            let message = "it is too late to look into files beside other work";
-            return Err(Refusal::new(Reason::TimeLimit, message));
+            self.leave();
+            self.check()?;
         }
         self.texts.expect(files.len());
         let seen = parallel_with(files, |room, path| {
@@ -1260,22 +1308,24 @@ mod tests {
     fn work_beside_the_question() {
         let project = Project::new(&[("a.ts", "one")]);
         let context = project.context();
+        // Nobody inherits that somebody else gave up the list.
+        let left = context.beside(Duration::MAX);
+        left.leave();
+        assert!(left.files().is_err());
         let beside = context.beside(Duration::MAX);
+        assert!(beside.files().is_ok());
         assert_eq!(beside.read(&path("a.ts")).unwrap().as_str(), "one");
         project.write("a.ts", "two");
         assert_eq!(context.read(&path("a.ts")).unwrap().as_str(), "one");
-        beside.listed().unwrap();
         assert!(beside.is_listed() && !context.is_listed());
-        context.join(&beside);
+        assert_eq!(context.join(&beside, || context.is_listed()), Some(false));
         assert!(context.is_listed());
 
+        // Nobody can use what comes out after somebody could not read a file.
         let late = context.beside(Duration::ZERO);
-        let mut passes = (0..2).map(|_| late.look_into(&[path("a.ts")], |_, _| Some(())));
-        assert_eq!(
-            passes.next().unwrap().unwrap_err().reason,
-            Reason::TimeLimit
-        );
-        assert!(passes.next().unwrap().is_ok());
+        let look = |context: &Context| context.look_into(&[path("a.ts")], |_, _| Some(()));
+        assert!(look(&late).is_err() && look(&context).is_ok());
+        assert_eq!(context.join(&late, || "found"), None);
     }
 
     /// In a built file a line can be as long as the file, and an answer can have hundreds of places in it.
@@ -1548,6 +1598,11 @@ mod tests {
         assert!(!context.ends_with_question());
         context.set_followed(false);
         assert!(context.ends_with_question());
+        // Nor with work beside it, until nothing else is left to do.
+        let beside = context.beside(Duration::MAX);
+        assert!(!beside.ends_with_question());
+        let ends = context.join(&beside, || beside.ends_with_question());
+        assert_eq!(ends, Some(true));
     }
 
     #[test]
