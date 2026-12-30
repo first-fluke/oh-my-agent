@@ -2,8 +2,7 @@
 //! alone cannot see this edge. Look it up when following a file, without expanding a
 //! pattern such as `src/**/*.ts` into thousands of edges.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use oma_code_core::ProjectPath;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -12,6 +11,7 @@ use super::paths::{Importers, Keys};
 use super::{Patterns, Sort, Written, name};
 use crate::config::fits_name;
 use crate::disk::{folder, join};
+use crate::known::Known;
 
 /// A relative or rooted path can name a directory on its own. Bare paths are also common in
 /// settings such as `entry: ["src/*.ts"]`. A dot on its own is often punctuation, as in
@@ -110,7 +110,7 @@ pub(super) struct Loaders {
     /// The list there of the first pattern. Those of the others stand behind it.
     first: usize,
     /// The steps to which each folder leads, see [`folder`](Self::folder).
-    folders: RefCell<HashMap<String, Rc<[usize]>>>,
+    folders: Known<Arc<[usize]>>,
 }
 
 /// A place in patterns, behind as many of their folders. A large repository has many hundreds of patterns, and one step is there
@@ -127,7 +127,7 @@ struct Step {
     is_any: bool,
     /// The patterns that can end here, each with what the name of the file has to fit for that. Without such a name every
     /// file fits.
-    ends: Vec<(Option<Rc<str>>, usize)>,
+    ends: Vec<(Option<Arc<str>>, usize)>,
 }
 
 /// With these a part of a pattern stands for more than itself.
@@ -140,7 +140,7 @@ impl Default for Loaders {
             numbers: HashMap::default(),
             files: Vec::new(),
             first: 0,
-            folders: RefCell::default(),
+            folders: Known::default(),
         }
     }
 }
@@ -221,17 +221,18 @@ impl Loaders {
 
     /// The lists for the patterns that files in this folder can fit, each with what the name of the file has to fit for
     /// that. Without such a name every file fits. `at` is in lower case.
-    pub fn around(&self, at: &str) -> impl Iterator<Item = (Option<&Rc<str>>, usize)> {
+    pub fn around(&self, at: &str) -> impl Iterator<Item = (Option<&Arc<str>>, usize)> {
         let steps = self.folder(at);
         let ends = (0..steps.len()).flat_map(move |at| &self.steps[steps[at]].ends);
         ends.map(|(name, number)| (name.as_ref(), self.first + number))
     }
 
     /// The steps to which this folder leads, from those of the folder around it. All patterns are there now.
-    fn folder(&self, at: &str) -> Rc<[usize]> {
-        if let Some(known) = self.folders.borrow().get(at) {
-            return known.clone();
-        }
+    fn folder(&self, at: &str) -> Arc<[usize]> {
+        self.folders.get(at, || self.steps(at).into())
+    }
+
+    fn steps(&self, at: &str) -> Vec<usize> {
         let mut steps = Vec::new();
         if at.is_empty() {
             steps.push(0);
@@ -249,9 +250,6 @@ impl Loaders {
         steps.extend(any);
         steps.sort_unstable();
         steps.dedup();
-        let steps: Rc<[_]> = steps.into();
-        let mut folders = self.folders.borrow_mut();
-        folders.insert(at.to_owned(), steps.clone());
         steps
     }
 
