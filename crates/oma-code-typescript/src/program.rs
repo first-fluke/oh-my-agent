@@ -50,8 +50,6 @@ pub enum Level {
     Library,
     /// The same with that part.
     Browser,
-    /// Also what they import, and the real library. Packages are read as empty files.
-    Imports,
     /// All of the project, with every file from the beginning, as long as that is not much, see [`Compiler::at_once`].
     Small,
     /// All of the project, but most of its files come only when the checker asks for them, see [`crate::late`].
@@ -69,7 +67,7 @@ impl Level {
         match self {
             Self::Files => 15,
             Self::Library => 30,
-            Self::Browser | Self::Imports | Self::Late => 60,
+            Self::Browser | Self::Late => 60,
             Self::Small | Self::Everything => 120,
             Self::Errors => 200,
         }
@@ -85,7 +83,6 @@ impl Level {
                 let library = ["esnext", "dom"];
                 json!({ "noResolve": true, "noLib": false, "lib": library, "types": [] })
             }
-            Self::Imports => json!({ "types": [] }),
             Self::Small | Self::Late | Self::Everything | Self::Errors => json!({}),
         }
     }
@@ -887,7 +884,7 @@ impl<'q> Compiler<'q> {
             configs.push(self.config(level, project, &mut written));
             self.count += 1;
         }
-        self.given.prepare(written, level == Level::Imports);
+        self.given.prepare(written);
         self.forget_changed();
         let mut is_there = true;
         for (path, project) in configs.into_iter().zip(projects) {
@@ -928,8 +925,6 @@ impl<'q> Compiler<'q> {
             programs.iter().any(has_it) && file.path.as_ref() == paths.get(&file.key)
         });
         self.files = RefCell::new(known);
-        // The next load can have the texts of these.
-        self.hidden = self.given.emptied();
         self.engine.tidy();
         Ok(is_there)
     }
@@ -956,7 +951,7 @@ impl<'q> Compiler<'q> {
         let mut written = Written::default();
         let path = self.config(Level::Errors, project, &mut written);
         self.count += 1;
-        self.given.prepare(written, false);
+        self.given.prepare(written);
         self.forget_changed();
         self.engine.walk(&path, asked, parts, go)
     }
@@ -1009,7 +1004,7 @@ impl<'q> Compiler<'q> {
             path
         });
         let paths: Vec<_> = paths.collect();
-        self.given.prepare(written, false);
+        self.given.prepare(written);
         let programs = paths.into_iter().zip(projects).map(|(path, project)| {
             Ok::<_, Failure>(Program {
                 loaded: self.engine.load(&path, Load::Whole)?.expect("it is there"),
@@ -2219,7 +2214,7 @@ impl<'c> Checker<'c> {
         {
             return Ok(true);
         }
-        if self.program.level < Level::Imports {
+        if self.program.level < Level::Small {
             return Ok(false);
         }
         // From there on the compiler finds files by itself.
@@ -2535,7 +2530,7 @@ mod tests {
             found.into_iter().map(Result::unwrap).collect::<Vec<_>>()
         };
         let small = forms(Level::Files, json!({}));
-        let real = forms(Level::Imports, json!({ "lib": ["esnext"] }));
+        let real = forms(Level::Everything, json!({ "lib": ["esnext"] }));
         let all = names.iter().zip(small.iter().zip(&real));
         for (name, (small, real)) in all {
             // The other form takes an `Iterable`, which is no name of the small library. Such a call has the
@@ -2580,8 +2575,7 @@ mod tests {
         assert_eq!(said[0].pos as usize, text.find("total").unwrap());
     }
 
-    /// Packages are empty files until everything is loaded, and nothing of that stays. In between another
-    /// compiler can take over.
+    /// Packages are there when everything is loaded, and nothing of that stays. In between another compiler can take over.
     #[test]
     fn a_package_from_level_to_level() {
         let folder = Folder::new(&[
@@ -2615,10 +2609,10 @@ mod tests {
             found.unwrap()[0].is_some()
         };
         let steps = [
-            (Level::Imports, false),
-            (Level::Everything, false),
-            (Level::Imports, true),
             (Level::Files, false),
+            (Level::Everything, false),
+            (Level::Files, true),
+            (Level::Library, false),
             (Level::Everything, true),
         ];
         assert_eq!(steps.map(&mut total), [false, true, false, false, true]);

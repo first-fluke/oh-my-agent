@@ -156,7 +156,7 @@ fn how_long_it_is_known() {
         let mut written = Written::default();
         let config = json!({"extends": "./tsconfig.json"});
         written.config(&at("tsconfig.oma1.json"), config, Options::default());
-        files.prepare(written, false);
+        files.prepare(written);
         let of = |config| {
             let (line, _) = sources.line(&at(config), true).unwrap();
             sources.lookups(&line)
