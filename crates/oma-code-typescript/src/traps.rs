@@ -703,7 +703,7 @@ export const others: Shelf[] = [...(isFull ? [{ "": { total: 1 } }] : [])]; // m
     );
 }
 
-/// The same behind some keys that are values.
+/// The same behind some keys that are values, and in what a `get` gives back.
 #[test]
 fn references_where_the_compiler_says_nothing() {
     check(include_str!("../traps/unsaid.txt"), false);

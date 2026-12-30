@@ -8,6 +8,8 @@ export interface Order { total: number; sent?: boolean; } // is:Order/total
 export type Numbered = { [id: number]: Cart; };
 export type Shaped = { [name: `cart${string}`]: Cart; };
 export interface Paid { total: number; tax: number; } // is:Paid/total
+export interface Shop { cart: Cart; }
+export declare function sell(shop: Shop): void;
 /** Something with any name has to fit both. */
 export type Both = { [name: string]: Cart; } & { [id: number]: Paid; };
 /** Only the one for numbers asks for something. */
@@ -387,3 +389,18 @@ asks({ total: 1 } satisfies Order, show); // more:Cart/total use:Order/total
 export const alone = { total: 1 } satisfies Order; // use:Order/total
 export const anything: unknown = { total: 1 } satisfies Order; // use:Order/total
 export const aloneKey = { 1: same({ total: 1 }) } satisfies Record<string, Order | object> & { [id: number]: Cart; }; // more:Cart/total open:Order/total
+=== src/gets.ts
+import { cart, isFull, same, sell, type Cart, type Order, type Paid, type Shop } from "./cart";
+/** Of what a `get` gives back nothing is expected, but of the object around it. */
+export const first: Shop = { get cart() { return { total: 1 }; } }; // more:Cart/total
+export const second: Shop = { get cart() { return isFull ? cart : { total: 1 }; } }; // more:Cart/total
+export const third: Shop = { get cart() { return (() => ({ total: 1 }))(); } }; // more:Cart/total
+export const fourth: Shop = { get cart() { if (isFull) { return cart; } return { total: 1 }; } }; // more:Cart/total
+export const fifth: { cart: Cart; }[] = [...[{ get cart() { return { total: 1 }; } }]]; // more:Cart/total
+sell(same({ get cart() { return isFull ? { total: 1 } : cart; } })); // more:Cart/total
+sell({ get cart() { return same({ total: 1 }); } }); // more:Cart/total
+export const sat: Shop = { get cart() { return { total: 1 } satisfies Order; } }; // more:Cart/total use:Order/total
+export const chosen: { cart: Paid; } | { cart: Order; } = { get cart() { return { total: 1 }; } }; // more:Order/total other:Paid/total
+/** It says itself what it gives back. */
+export const told: { cart: Cart | Order; } = { get cart(): Order { return { total: 1 }; } }; // use:Order/total other:Cart/total
+export const loose: { cart: object; } = { get cart() { return { total: 1 }; } };
