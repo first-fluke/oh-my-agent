@@ -38,9 +38,34 @@ fn words(context: &Context, path: &ProjectPath) -> Vec<Place> {
     places
 }
 
-/// What is wrong in these cases for the language server.
-fn wrong(context: &Context, cases: &[Case]) -> String {
-    let wrong = cases.iter().filter(|case| !case.is_right(context));
+/// Where the thing stands that these marks are about.
+fn declared(marks: &Marks) -> Option<Declaration> {
+    let place = marks.is.clone()?;
+    Some(Declaration {
+        path: Location::Project(place.path),
+        at: place.at,
+    })
+}
+
+/// What is wrong in these cases for the language server. Where the engine names more, the marks have to say it, too.
+fn wrong(context: &Context, cases: &[Case], marks: &BTreeMap<String, Marks>) -> String {
+    let mut marked: BTreeMap<(&Line, &str), BTreeSet<Declaration>> = BTreeMap::new();
+    for (key, marks) in marks {
+        let Some(declared) = declared(marks) else {
+            continue;
+        };
+        let name = key.rsplit('/').next().unwrap();
+        for line in marks.lines("use").chain(marks.lines("more")) {
+            let marked = marked.entry((line, name)).or_default();
+            marked.insert(declared.clone());
+        }
+    }
+    let is_right = |case: &&Case| {
+        let line = (case.place.path.clone(), case.place.at.line());
+        let marked = marked.get(&(&line, case.word.as_str()));
+        marked.is_some_and(|marked| case.is_marked(marked)) || case.is_right(context)
+    };
+    let wrong = cases.iter().filter(|case| !is_right(case));
     wrong.map(Case::to_string).collect()
 }
 
@@ -56,12 +81,8 @@ fn unlike(cases: &[Case], marks: &BTreeMap<String, Marks>) -> String {
     let mut out = String::new();
     for (key, marks) in marks {
         let name = key.rsplit('/').next().unwrap();
-        let Some(place) = marks.is.clone() else {
+        let Some(declared) = declared(marks) else {
             continue;
-        };
-        let declared = Declaration {
-            path: Location::Project(place.path),
-            at: place.at,
         };
         let there = |line: &Line| {
             let cases = lines.get(line).into_iter().flatten();
@@ -103,7 +124,7 @@ fn judged(text: &str) -> [String; 2] {
     let files = sources(&context);
     let places = files.iter().flat_map(|file| words(&context, file));
     let cases = cases(&folder, folder.root(), places.collect(), false);
-    let found = [wrong(&context, &cases), unlike(&cases, &marks)];
+    let found = [wrong(&context, &cases, &marks), unlike(&cases, &marks)];
     context.finish();
     found
 }
@@ -289,7 +310,7 @@ fn each_alone(text: &str) {
         let parts = parts.into_iter().map(|part| part.join().unwrap());
         parts.flatten().collect()
     });
-    let mut out = wrong(&context, &cases);
+    let mut out = wrong(&context, &cases, &marks);
     for case in &cases {
         let line = (case.place.path.clone(), case.place.at.line());
         // For the key in `({ total: sum } = shape)` the server knows only itself.

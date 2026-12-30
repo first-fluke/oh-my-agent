@@ -260,5 +260,6 @@ impl Checker<'_> {
 
 /// The entries, functions and other values around this one, as far as the compiler says what it expects of them.
 fn told_around<'t>(node: Node<'t>) -> impl Iterator<Item = Node<'t>> {
-    successors(handed_on_by(&node), handed_on_by).take_while(|outer| !is_unsaid(*outer))
+    successors(handed_on_by(&node), handed_on_by)
+        .take_while(|outer| !is_unsaid(*outer) && outer.kind() != Kind::SATISFIES_EXPRESSION)
 }

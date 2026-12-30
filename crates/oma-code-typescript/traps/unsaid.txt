@@ -362,3 +362,28 @@ export const nobody: ({ cart?: Cart; } & { [name: string]: Order; }) | { cart: P
 export const hidden: ({ [name: string]: Order; } | { [id: number]: unknown; })[] = [...[{ 1: same({ total: 1 }) }]]; // open:Order/total
 export const lesser: { [name: string]: { of: Cart; }; } & { [id: number]: { of: Order; } | { of: object; }; } = { [name]: { of: { total: 1 } } }; // use:Cart/total other:Order/total
 export const numbers: { [name: string]: Paid; } & { [id: number]: Order | { [id: number]: string; }; } = { get [name]() { return { total: 1, tax: 1 }; } }; // more:Paid/total other:Order/total
+=== src/satisfied.ts
+import { asks, cart, hold, isFull, name, same, show, type Cart, type Order } from "./cart";
+interface Box<T> { of: T; }
+/** In front of `satisfies` the compiler only speaks of the type there. But the object has to fit what stands around it, too. */
+export const both: Cart = { total: 1 } satisfies Order; // more:Cart/total use:Order/total
+export const wide: Cart = ({ total: 1 } satisfies object); // more:Cart/total
+export const twice: Cart = { total: 1 } satisfies Cart satisfies Order; // use:Cart/total more:Order/total
+export const either: Cart = isFull ? cart : ({ total: 1 } satisfies Order); // more:Cart/total use:Order/total
+export const inner: Box<Cart> = { of: { total: 1 } } satisfies Box<Order>; // more:Cart/total use:Order/total
+export const all: Cart[] = [{ total: 1 }] satisfies Order[]; // more:Cart/total use:Order/total
+/** The list has to fit one type, and what stands in it another one. */
+export const spread: Order[] = [...([{ total: 1 }] satisfies Cart[])]; // more:Order/total use:Cart/total
+export const spreadFn: Cart[] = [...((() => ([{ total: 1 }] satisfies Order[])))()]; // more:Cart/total use:Order/total
+export const keyed: { [name: string]: Cart; } = { [name]: ({ total: 1 } satisfies object) }; // more:Cart/total
+export const made: () => Cart = () => ({ total: 1 }) satisfies Order; // more:Cart/total use:Order/total
+export const maker: () => Cart = (() => ({ total: 1 })) satisfies () => Order; // more:Cart/total use:Order/total
+/** What a call gives back. */
+export const called: Cart = same({ total: 1 }) satisfies Order; // more:Cart/total more:Order/total
+export const held: () => Cart = hold({ total: 1 } satisfies Order); // more:Cart/total use:Order/total
+show({ total: 1 } satisfies Order); // more:Cart/total use:Order/total
+asks({ total: 1 } satisfies Order, show); // more:Cart/total use:Order/total
+/** Nothing else is expected of these. */
+export const alone = { total: 1 } satisfies Order; // use:Order/total
+export const anything: unknown = { total: 1 } satisfies Order; // use:Order/total
+export const aloneKey = { 1: same({ total: 1 }) } satisfies Record<string, Order | object> & { [id: number]: Cart; }; // more:Cart/total open:Order/total

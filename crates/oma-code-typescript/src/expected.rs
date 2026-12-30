@@ -2,8 +2,8 @@
 //!
 //! The compiler says that, but not for what stands in a list that is spread. In
 //! `const all: Cart[] = [...(is_full ? [{ total: 1 }] : [])]` it refuses the object as soon as its key has another name,
-//! and yet it says that it expects nothing of it. The same holds for some keys, see [`is_unsaid`]. So from there the way goes
-//! on here, by the same steps that the compiler takes everywhere else.
+//! and yet it says that it expects nothing of it. The same holds for some keys, and in front of `satisfies` it only speaks of the
+//! type there, see [`is_unsaid`]. So from there the way goes on here, by the same steps that the compiler takes everywhere else.
 
 mod more;
 
@@ -21,7 +21,7 @@ use crate::walk::is_const;
 const MOST_ASKED: usize = 100;
 
 /// What is expected of an expression can go for a part of it, too.
-const WITHIN: [Kind; 11] = [
+const WITHIN: [Kind; 12] = [
     Kind::ARRAY_LITERAL_EXPRESSION,
     Kind::AS_EXPRESSION,
     Kind::BINARY_EXPRESSION,
@@ -30,6 +30,7 @@ const WITHIN: [Kind; 11] = [
     Kind::OBJECT_LITERAL_EXPRESSION,
     Kind::PARENTHESIZED_EXPRESSION,
     Kind::PROPERTY_ASSIGNMENT,
+    Kind::SATISFIES_EXPRESSION,
     Kind::SPREAD_ASSIGNMENT,
     Kind::SPREAD_ELEMENT,
     Kind::TYPE_ASSERTION_EXPRESSION,
@@ -38,10 +39,13 @@ const WITHIN: [Kind; 11] = [
 enum Expected {
     /// What the compiler says about it. That is all that counts.
     Told(Option<Type>),
-    /// All of these. More than one behind a key like `[name]`, see [`behind_key`](Checker::behind_key).
-    Itself(Vec<Type>),
-    /// A list, and this of everything in it.
-    ListOf(Vec<Type>),
+    Found {
+        /// All of these. More than one behind a key like `[name]`, see [`behind_key`](Checker::behind_key), and in front of
+        /// `satisfies`.
+        itself: Vec<Type>,
+        /// A list, and all of these of everything in it.
+        in_list: Vec<Type>,
+    },
 }
 
 impl Expected {
@@ -49,8 +53,7 @@ impl Expected {
     fn of_itself(self) -> Vec<Type> {
         match self {
             Self::Told(said) => Vec::from_iter(said),
-            Self::Itself(all) => all,
-            Self::ListOf(_) => Vec::new(),
+            Self::Found { itself, .. } => itself,
         }
     }
 }
@@ -61,8 +64,7 @@ impl Checker<'_> {
     pub fn expected_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
         let mut found = match self.expected_of(file, node, false)? {
             Expected::Told(said) => return Ok(said),
-            Expected::Itself(found) => found,
-            Expected::ListOf(_) => return Ok(None),
+            Expected::Found { itself, .. } => itself,
         };
         let own = found.len();
         // For `[name]` the compiler only speaks of the cart in `{ [name: string]: Cart } | { [id: number]: Order }`. Its own
@@ -135,8 +137,8 @@ impl Checker<'_> {
     /// Is one of the types missing that this has to fit?
     pub fn is_partly_missing(&self, file: &File, node: Node) -> Reply<bool> {
         Ok(match self.expected_of(file, node, false)? {
-            Expected::Itself(all) => all.iter().any(is_missing),
-            _ => false,
+            Expected::Found { itself, .. } => itself.iter().any(is_missing),
+            Expected::Told(_) => false,
         })
     }
 
@@ -173,51 +175,51 @@ impl Checker<'_> {
         if !is_part && !is_inside_of_one(node) {
             return Ok(Expected::Told(said));
         }
-        let expected = match self.expected_of(file, outer, is_each)? {
+        let (of, in_list) = match self.expected_of(file, outer, is_each)? {
             // Inside of a type that it has told, the compiler also knows which part of a union it is.
             Expected::Told(_) if said.is_some() && !is_unsaid(part) => {
                 return Ok(Expected::Told(said));
             }
             Expected::Told(told) => {
                 let more = self.more_at(file, outer, false)?;
-                Expected::Itself([Vec::from_iter(told), more].concat())
+                ([Vec::from_iter(told), more].concat(), Vec::new())
             }
-            own => own,
+            Expected::Found { itself, in_list } => (itself, in_list),
         };
-        let mut found = match (part.kind(), expected) {
-            (Kind::SPREAD_ELEMENT, Expected::Itself(of)) => return Ok(Expected::ListOf(of)),
-            (Kind::ARRAY_LITERAL_EXPRESSION, Expected::ListOf(of)) => of,
-            (Kind::ARRAY_LITERAL_EXPRESSION, Expected::Itself(lists)) => {
-                let in_list = |list: &Type| match self.in_list(list, file, outer, node)? {
+        let behind_key = |of: Vec<Type>| {
+            let of = of.into_iter();
+            Ok(all(of.map(|of| self.behind_key(of, file, part, is_each)))?.concat())
+        };
+        let (mut found, in_list) = match part.kind() {
+            Kind::SPREAD_ELEMENT => (Vec::new(), of),
+            Kind::ARRAY_LITERAL_EXPRESSION => {
+                let within = |list: &Type| match self.in_list(list, file, outer, node)? {
                     // `carts.concat([...more])`: it has numbers, but the compiler does not know how to go through it.
                     None if is_part => self.in_object(list, "0"),
                     found => Ok(found),
                 };
-                each(&lists, in_list)?
+                ([each(&of, within)?, in_list].concat(), Vec::new())
             }
-            (Kind::GET_ACCESSOR | Kind::PROPERTY_ASSIGNMENT, Expected::Itself(of)) => all(of
-                .into_iter()
-                .map(|of| self.behind_key(of, file, part, is_each)))?
-            .concat(),
-            (Kind::METHOD_DECLARATION, Expected::Itself(of)) => {
-                let methods = all(of
-                    .into_iter()
-                    .map(|of| self.behind_key(of, file, part, is_each)))?;
-                let results = self.results(methods.concat(), file, part, is_each)?;
-                self.wanted_back([part, node], results)?
+            Kind::GET_ACCESSOR | Kind::PROPERTY_ASSIGNMENT => (behind_key(of)?, Vec::new()),
+            Kind::METHOD_DECLARATION => {
+                let results = self.results(behind_key(of)?, file, part, is_each)?;
+                (self.wanted_back([part, node], results)?, Vec::new())
             }
-            (Kind::ARROW_FUNCTION | Kind::FUNCTION_EXPRESSION, Expected::Itself(of)) => {
+            Kind::ARROW_FUNCTION | Kind::FUNCTION_EXPRESSION => {
                 // Of `(() => ({ total: 1 }))()` it is said right away what has to come out of it.
                 let results = match outer == part {
                     true => self.results(of, file, part, is_each)?,
                     false => of,
                 };
-                self.wanted_back([part, node], results)?
+                let in_list = if outer == part { Vec::new() } else { in_list };
+                (self.wanted_back([part, node], results)?, in_list)
             }
-            (_, Expected::Itself(of)) => of,
-            (_, list) => return Ok(list),
+            // `const cart: Cart = { total: 1, tax: 1 } satisfies Paid;`
+            Kind::SATISFIES_EXPRESSION => ([of, Vec::from_iter(said.clone())].concat(), in_list),
+            _ => (of, in_list),
         };
-        if said.is_some() && found.iter().all(|of| Some(of) == said.as_ref()) {
+        let is_said = found.iter().all(|of| Some(of) == said.as_ref());
+        if said.is_some() && is_said && in_list.is_empty() {
             return Ok(Expected::Told(said));
         }
         if let Kind::ARRAY_LITERAL_EXPRESSION | Kind::OBJECT_LITERAL_EXPRESSION = node.kind() {
@@ -226,7 +228,8 @@ impl Checker<'_> {
                 .map(|of| self.taking(of, file, node, is_each));
             found = all(takers)?.concat();
         }
-        Ok(Expected::Itself(found))
+        let itself = found;
+        Ok(Expected::Found { itself, in_list })
     }
 
     /// What this function has to give back when it has to fit all of these.
@@ -389,7 +392,8 @@ fn each<T>(of: &[T], ask: impl Fn(&T) -> Reply<Option<Type>>) -> Reply<Vec<Type>
 }
 
 /// Does the compiler look into this without a word about all that it expects there? That is a list that is spread, and
-/// `{ [name]: { total: 1 } }`, also when a method or a `get` has such a name.
+/// `{ [name]: { total: 1 } }`, also when a method or a `get` has such a name. And in front of `satisfies` it only speaks of the
+/// type there.
 pub fn is_unsaid(outer: Node) -> bool {
     let key = bare_key(outer);
     let is_value = key.parent() != outer && !key.is_quoted();
@@ -398,6 +402,16 @@ pub fn is_unsaid(outer: Node) -> bool {
         // A class can have them, too.
         Kind::GET_ACCESSOR | Kind::METHOD_DECLARATION => {
             is_value && outer.parent().kind() == Kind::OBJECT_LITERAL_EXPRESSION
+        }
+        Kind::SATISFIES_EXPRESSION => {
+            let mut around = outer.above();
+            let around = around.find(|around| around.kind() != Kind::PARENTHESIZED_EXPRESSION);
+            // In `const cart = { total: 1 } satisfies Cart;` nothing else is expected.
+            !around.is_some_and(|around| match around.kind() {
+                Kind::EXPORT_ASSIGNMENT | Kind::EXPRESSION_STATEMENT => true,
+                Kind::VARIABLE_DECLARATION => around.child(Part::Type).is_missing(),
+                _ => false,
+            })
         }
         kind => kind == Kind::SPREAD_ELEMENT,
     }

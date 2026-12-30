@@ -22,78 +22,36 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     object of out override private protected public readonly require return satisfies set static string \
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
-/// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 65] = [
-    // The server knows only one of two signatures.
+/// Lines for which only the engine has an answer, or a better one, without a mark on the key.
+const BETTER: [&str; 25] = [
+    // The server knows only one of two signatures (`tax` has no mark, or the key is open).
     "export const both: Both = { [name]: { total: 1, tax: 1 } };",
     "export const byId: Both = { [id]: { total: 1, tax: 1 } };",
     "export const sides: Both = { [name]: isFull ? { total: 1, tax: 1 } : ({ total: 2, tax: 2 }) };",
-    r#"export const maps: Maps = { [name]: new Map([["one", { total: 1 }]]) };"#,
     "export const three: Three = { [name]: same({ total: 1, tax: 1 }) };",
-    "export const halves: Halves = { [name]: same({ total: 1 }) };",
     "export const shown: Shown = { [id]: shows({ total: 1 }) };",
-    r#"export const sorted: Sorted = { [id]: { kind: "cart", of: { total: 1 } } };"#,
-    r#"export const ordered: Ordered = { [id]: { kind: "order", of: { total: 1 } } };"#,
-    "export const part: { [name: string]: Paid; } | { [id: number]: Cart; } = { [name]: { total: 1 } };",
-    "export const gives: { [name: string]: () => Paid; } | { [id: number]: () => Cart; } = { [name]: () => ({ total: 1 }) };",
     "export const makers: Makers = { [name]: () => ({ total: 1, tax: 1 }) };",
     "export const methods: Makers = { [name]() { return { total: 1, tax: 1 }; } };",
-    "export const gets: Both = { get [name]() { return { total: 1, tax: 1 }; } };",
     "export const yields: Yields = { *[name]() { yield { total: 1, tax: 1 }; } };",
     "export const already: Both = { [name]: (() => ({ total: 1, tax: 1 }))() };",
     "export const later: Later = { [name]: (async () => ({ total: 1, tax: 1 }))() };",
-    "export const rather: Rather = { [name]: () => ({ total: 1, tax: 1 }) };",
     "export const apart: Apart = { [name]: same({ total: 1 }) };",
-    "export const spoken: Spoken = { [name]: same({ total: 1 }) };",
     "export const unasked: Unasked = { [name]: same({ total: 1 }) };",
-    "export const unready: { [name: string]: Cart; } & { [id: number]: Paid | void; } = { [name]: { total: 1 } };",
     // Of a type that says two things about a name the server knows only one.
     "export const named: Named = { cart: { total: 1, tax: 1 } };",
     "export const deeper: { by: { cart?: Cart; }; } & { [name: string]: { [name: string]: Paid; }; } = { by: { cart: { total: 1, tax: 1 } } };",
-    "export const makes: Makes = { cart: () => ({ total: 1 }) };",
-    "export const does: Makes = { cart() { return { total: 1 }; } };",
-    "export const fixed: Fixed = { 1: { total: 1 } };",
-    "export const byOne: Fixed = { [ONE]: { total: 1 } };",
-    "export const either: Either = { kind: 1, cart: { total: 1 } };",
     "export const held: Makers = { 1: hold({ total: 1, tax: 1 }) };",
     "export const waited: Later = { 1: wait({ total: 1, tax: 1 }) };",
-    "export const both: { (): Cart; (name: string): Order; } = hold({ total: 1 });",
     "export const mixed: { (): Order | Paid; (name: string): Cart | Paid; } = hold({ total: 1 });",
-    "export const maker: { cart?: Maker<Order>; } & { [name: string]: () => Cart; } = { cart: hold({ total: 1 }) };",
-    "export const record: { cart?: { a?: Order; }; } & { [name: string]: Record<string, Cart>; } = { cart: same({ a: { total: 1 } }) };",
-    "export const makes: { cart?: new () => Order; } & { [name: string]: { new (): Cart; most?: number; }; } = { cart: made({ total: 1 }) };",
-    "export const wanted: { cart?: (by: string, all: Cart) => void; } & { [name: string]: ((by: string) => void) | ((by: string, all: Order) => void); } = { cart: wants({ total: 1 }) };",
-    "export const ends: Gives<(...by: [...Cart[], Order]) => unknown> & { [name: string]: (...by: [...Order[], Cart]) => unknown; } = { one: takesLast({ total: 1 }) };",
-    "inParts(null! as Promise<Boxes>, same({ total: 1 }));",
-    "inMore(null! as Promise<Boxes>, boxes, boxes, same({ total: 1 }));",
-    "inForms(() => boxes, same({ total: 1 }));",
-    "inNames({ cart: boxes }, same({ total: 1 }));",
-    "inMissing({ by: () => boxes }, same({ total: 1 }));",
-    "runs(() => ({ total: 1 }), order);",
-    "export const placed: { cart?: Cart; } & { [name: string]: Order; } = { cart: (() => ({ total: 1 }))() };",
     "export const lesser: { [name: string]: { of: Cart; }; } & { [id: number]: { of: Order; } | { of: object; }; } = { [name]: { of: { total: 1 } } };",
     "export const nobody: ({ cart?: Cart; } & { [name: string]: Order; }) | { cart: Paid; } = { [KEY]: same({ total: 1, tax: 1 }) };",
-    "export const named: ({ kind?: 1; cart?: Cart; } & { [name: string]: Large | 1; }) | { kind: 2; cart: Paid; } = { [KEY]: { total: 1, [TAX]: 1 } };",
-    // Only one of several types can take this function.
-    r#"export const paid: Kind<"large", () => Large> | Kind<"paid", () => Paid> = { kind: "paid" as const, of: () => ({ total: 1, [TAX]: 1 }) };"#,
-    r#"export const method: Kind<"large", () => Large> | Kind<"paid", () => Paid> = { kind: "paid" as const, of() { return { total: 1, [TAX]: 1 }; } };"#,
-    "export const both: (Large | (() => Large)) & (Paid | (() => Paid)) = () => ({ total: 1, [TAX]: 1 });",
     // A name in a type.
-    r#"const picked: Cart["price" | "total"] = 1;"#,
-    r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,
     r#"export const byIndex = (table: Table) => table["second"].cell;"#,
     // The property that goes into the variable.
-    "({ title } = holding.badge);",
     "({ box } = shelf);",
-    "({ badge: { title } } = holding);",
-    r#"({ title = "x" } = holding.badge);"#,
     "({ shape } = { shape: left });",
-    r#"for ({ title } of [] as Row["cell"][]) title.length;"#,
     // A config that extends another one by the name of a package.
     r#"import { washer } from "~based/a";"#,
-    // A package of the repository that is not built.
-    r#"import { assemble } from "@more/built";"#,
-    "export const bolt = assemble().bolt;",
     // Of one that is built the server knows only what the build has made.
     r#"import { label } from "@acme/built";"#,
     "export const i = label.text;",
@@ -266,6 +224,18 @@ fn package<'p>(context: &Context, path: &'p Location) -> Option<&'p str> {
 }
 
 impl Case {
+    /// Does the engine name all that the server names, and beyond that only what is `marked` in this line? For some keys the
+    /// server names the key itself.
+    pub fn is_marked(&self, marked: &BTreeSet<Declaration>) -> bool {
+        let Self { mine, theirs, .. } = self;
+        let mut named = mine.iter();
+        let mut said = theirs.iter();
+        self.open.is_none()
+            && !mine.is_empty()
+            && named.all(|one| theirs.contains(one) || marked.contains(one))
+            && said.all(|one| mine.contains(one) || self.is_itself(one))
+    }
+
     /// Has the engine the same answer, or a reason for another one?
     pub fn is_right(&self, context: &Context) -> bool {
         let Self { mine, theirs, .. } = self;
@@ -363,9 +333,13 @@ impl Case {
 
     /// Has only the engine an answer? For some keys the server names the key itself.
     fn is_unknown(&self) -> bool {
-        let here = Location::Project(self.place.path.clone());
         let mut theirs = self.theirs.iter();
-        self.mine != self.theirs && theirs.all(|one| one.path == here && one.at == self.place.at)
+        self.mine != self.theirs && theirs.all(|one| self.is_itself(one))
+    }
+
+    /// Is this the place that was asked about?
+    fn is_itself(&self, one: &Declaration) -> bool {
+        one.at == self.place.at && one.path == Location::Project(self.place.path.clone())
     }
 
     /// The line in front of the word, and behind it.
