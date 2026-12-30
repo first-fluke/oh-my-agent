@@ -26,6 +26,7 @@ use crate::disk::{
     Disk, bare, folder, is_below, is_declaration, is_in_output, is_installed, join, name,
 };
 use crate::engine::{Parsed, tried};
+use crate::folders::begin_of;
 use crate::mixed::other_names;
 use crate::own::{Own, is_output, package, without_file_ending};
 use crate::parts;
@@ -671,11 +672,12 @@ impl<'q> Graph<'q> {
             let sources = all.iter().filter(|file| is_source(file));
             let (made, is_ignored) = (BTreeSet::new(), |path: &_| context.is_ignored(path));
             index(&mut files, &mut known, sources, &made, is_ignored);
-            (files, known, OnceCell::from(folders_of(all)))
+            let plain = OnceCell::from(plain_of(all));
+            (files, known, plain, OnceCell::from(folders_of(all)))
         };
         // No config says anything about these names.
         let (names, mut graph) = both(names, || Self::empty(context, disk, own, configs));
-        (graph.files, graph.known, graph.folders) = names;
+        (graph.files, graph.known, graph.plain, graph.folders) = names;
         move |scanned| graph.finish(scanned)
     }
 
@@ -1390,8 +1392,7 @@ impl<'q> Graph<'q> {
 
     /// Is it a file without source, like `./logo.svg?url`?
     fn is_plain(&self, path: &str) -> bool {
-        let without_query = path.split('?').next().unwrap_or_default();
-        self.plain().contains(without_query)
+        is_in(self.plain(), path)
     }
 
     /// Did a build make this file, which Git ignores? Every script counts, but other programs make declarations, too:
@@ -1415,11 +1416,7 @@ impl<'q> Graph<'q> {
 
     /// The files without source, in lower case.
     fn plain(&self) -> &HashSet<String> {
-        self.plain.get_or_init(|| {
-            let files = self.disk.files().iter().map(ProjectPath::as_str);
-            let files = files.filter(|path| bare(path) == *path);
-            files.map(str::to_lowercase).collect()
-        })
+        self.plain.get_or_init(|| plain_of(self.disk.files()))
     }
 
     /// Is a file called like the last part of this path?
@@ -1977,6 +1974,18 @@ fn folders_of(files: &[ProjectPath]) -> HashSet<String> {
     all
 }
 
+/// See [`Graph::plain`].
+fn plain_of(files: &[ProjectPath]) -> HashSet<String> {
+    let files = files.iter().map(ProjectPath::as_str);
+    let files = files.filter(|path| bare(path) == *path);
+    files.map(str::to_lowercase).collect()
+}
+
+/// Is a file one of these, whatever a bundler is told behind it?
+fn is_in(plain: &HashSet<String>, path: &str) -> bool {
+    plain.contains(path.split('?').next().unwrap_or_default())
+}
+
 /// Those of these patterns, see [`Graph::patterns`], that an import path fits.
 fn fitting<'p>(
     patterns: &'p BTreeSet<(String, String)>,
@@ -2254,11 +2263,6 @@ impl Patterns {
             .filter_map(|place| target(&self.all[place], spec))
             .collect()
     }
-}
-
-/// A name in lower case, up to its first dot.
-fn begin_of(name: &str) -> String {
-    name.split('.').next().unwrap_or_default().to_lowercase()
 }
 
 /// Paths are compared without endings and without regard to upper and lower case, because some disks do not

@@ -7,12 +7,12 @@
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use oma_code_core::{Context, Language, ProjectPath, parallel};
+use oma_code_core::{Context, Language, ProjectPath, in_parts, parallel};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-use super::{File, Front, Graph, Paths, Relative, Seen, Sought, Written, key, quoted};
+use super::{File, Front, Graph, Paths, Relative, Seen, Sought, Written, is_in, key, quoted};
 use crate::config::Built;
-use crate::disk::{folder, is_absolute, is_installed, join};
+use crate::disk::{Disk, is_absolute, is_installed, join};
 use crate::statements::{ALL, DEFAULT, Statements, declared, taken_from};
 
 /// What a build makes, and others import it.
@@ -155,24 +155,25 @@ impl Graph<'_> {
             ..Sought::new(self.name.as_deref())
         };
         let mut made = BTreeSet::new();
-        let mut folders = Missing::default();
         let (mut sources, mut offers) = (Sources::default(), Offers::default());
         let mut begin = 0;
         while begin < files.len() && self.context.check().is_ok() {
             // The absolute paths to which imports lead beside the files of the list.
-            let mut beside = BTreeSet::new();
-            for (written, _) in paths.all().skip(relative.len()) {
-                self.leads_beside(written, &mut beside, &mut folders);
-            }
+            let mut beside = self.leads_beside(paths, relative.len());
             self.look_up(paths, relative);
             // Where a relative path leads beside them, only a text can say what that means.
             let is_missing = |at: usize| relative[at].is_some_and(|found| !found.is_there);
-            let new = files[begin..].iter();
-            let new = new.filter(|file| file.imports.iter().any(|(at, ..)| is_missing(*at)));
-            let new: Vec<_> = new.map(|file| &file.path).collect();
+            let new = &files[begin..];
+            let is_new = parallel(new, |_, file| {
+                let mut imports = file.imports.iter();
+                imports.any(|(at, ..)| is_missing(*at))
+            });
+            let new = new.iter().zip(is_new).filter(|(_, is_new)| *is_new);
+            let new: Vec<_> = new.map(|(file, _)| &file.path).collect();
             self.find_sources(&new, &mut beside, (&mut sources, &mut offers));
-            let new = beside.iter().filter_map(|at| self.made_at(at));
-            let new: BTreeSet<_> = new.filter(|file| !made.contains(file)).collect();
+            let (disk, beside) = (self.disk, Vec::from_iter(beside));
+            let new = parallel(&beside, |_, at| made_at(disk, at)).into_iter();
+            let new: BTreeSet<_> = new.flatten().filter(|file| !made.contains(file)).collect();
             begin = files.len();
             let new: Vec<_> = new.into_iter().collect();
             let seen = parallel(&new, |_, file| {
@@ -187,36 +188,46 @@ impl Graph<'_> {
                 }
             }
         }
-        files.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+        if !made.is_empty() {
+            files.sort_unstable_by(|one, other| one.path.cmp(&other.path));
+        }
         (made, sources)
     }
 
-    /// Adds where an import path without a dot in front leads beside the files of the list.
-    fn leads_beside(
-        &self,
-        written: &Written,
-        beside: &mut BTreeSet<String>,
-        folders: &mut Missing,
-    ) {
-        let Written::Other(spec) = written else {
-            return;
-        };
+    /// Where import paths without a dot in front lead beside the files of the list, for all from this number on. A large
+    /// repository has ten thousand of them, so several threads look for that.
+    fn leads_beside(&self, paths: &Paths, first: usize) -> BTreeSet<String> {
+        let (disk, own, known, plain) = (self.disk, self.own, &self.known, self.plain());
+        let (expanded, patterns) = (self.aliases.known.borrow(), &self.aliases.patterns);
+        let expanded = &*expanded;
         let is_missing = |path: &str| {
             let path = key(path);
-            !self.known.contains_key(&path) && !self.is_plain(&path)
+            !known.contains_key(&path) && !is_in(plain, &path)
         };
-        let by_config = self.aliases.targets(spec);
-        let by_config = by_config.iter().map(|(_, path)| path);
-        let absent = |at: &str| self.disk.folders().absent(&join(self.disk.root(), at));
-        let by_config =
-            by_config.filter(|path| !folders.rules_out(path, absent) && is_missing(path));
-        beside.extend(by_config.map(|path| join(self.disk.root(), path)));
-        let own = self.own.leads(spec);
-        let own = own.iter().filter(|path| {
-            let inside = self.disk.inside(path);
-            inside.is_none_or(|path| is_missing(path.as_str()))
+        let absent = |at: &str| disk.folders().absent(&join(disk.root(), at));
+        let specs = paths.free().filter(|(number, ..)| *number >= first);
+        let mut specs: Vec<_> = specs.map(|(_, spec, _)| spec).collect();
+        let beside = in_parts(&mut specs, |_, specs| {
+            let (mut beside, mut folders) = (Vec::new(), Missing::default());
+            for spec in specs {
+                // Those of a file that a build has made are not expanded yet.
+                let targets = expanded.get(*spec).map(|known| known.targets.clone());
+                let targets = targets.unwrap_or_else(|| patterns.targets(spec));
+                for (_, path) in &*targets {
+                    if !folders.rules_out(path, absent) && is_missing(path) {
+                        beside.push(join(disk.root(), path));
+                    }
+                }
+                let leads = own.leads(spec);
+                let leads = leads.iter().filter(|path| {
+                    let inside = disk.inside(path);
+                    inside.is_none_or(|path| is_missing(path.as_str()))
+                });
+                beside.extend(leads.cloned());
+            }
+            beside
         });
-        beside.extend(own.cloned());
+        beside.into_iter().flatten().collect()
     }
 
     /// The sources of what these files import by relative paths and only a build makes. Where none is known, the path goes
@@ -342,16 +353,15 @@ impl Graph<'_> {
             stars: stars.cloned().collect(),
         }
     }
+}
 
-    /// The file with source at an absolute path, unless it is one of the list or a part of an installed package.
-    fn made_at(&self, path: &str) -> Option<ProjectPath> {
-        // Nearly every file that is not there lies in a folder that is not there either.
-        folder(path).filter(|at| self.disk.is_folder(at))?;
-        let file = self.disk.inside(&self.disk.source(path)?)?;
-        let is_source = Language::of(&file) == Some(Language::TypeScript);
-        let is_ours = !is_installed(file.as_str()) && !self.disk.is_listed(&file);
-        (is_source && is_ours).then_some(file)
-    }
+/// The file with source at an absolute path, unless it is one of the list or a part of an installed package.
+fn made_at(disk: &Disk, path: &str) -> Option<ProjectPath> {
+    let source = disk.can_have(path).then(|| disk.source(path));
+    let file = disk.inside(&source.flatten()?)?;
+    let is_source = Language::of(&file) == Some(Language::TypeScript);
+    let is_ours = !is_installed(file.as_str()) && !disk.is_listed(&file);
+    (is_source && is_ours).then_some(file)
 }
 
 #[cfg(test)]

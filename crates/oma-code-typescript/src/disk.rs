@@ -3,15 +3,14 @@
 //! The compiler names every file by its absolute path, with `/` on all systems and without `.` and `..`.
 //! Configs and packages can lie outside of the project, so everything about them uses such paths.
 
-use std::cell::{OnceCell, RefCell};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use memchr::memrchr;
 use oma_code_core::{Context, ProjectPath, Refusal, SourceText};
-use rustc_hash::FxHashMap as HashMap;
 
 use crate::folders::{Folders, Kind};
+use crate::known::Known;
 use crate::parts;
 
 /// The path that `written` means in a folder.
@@ -135,8 +134,8 @@ pub fn bare(path: &str) -> &str {
 pub struct Disk<'c> {
     context: &'c Context,
     folders: Arc<Folders>,
-    links: RefCell<HashMap<String, Option<ProjectPath>>>,
-    files: OnceCell<Vec<ProjectPath>>,
+    links: Known<Option<ProjectPath>>,
+    files: OnceLock<Vec<ProjectPath>>,
 }
 
 /// Endings of files with source, in the order in which the compiler tries them.
@@ -163,8 +162,8 @@ impl<'c> Disk<'c> {
         Self {
             context,
             folders: Arc::new(Folders::new(root, context.reader())),
-            links: RefCell::default(),
-            files: OnceCell::new(),
+            links: Known::default(),
+            files: OnceLock::new(),
         }
     }
 
@@ -238,8 +237,17 @@ impl<'c> Disk<'c> {
         self.folders.names(full)
     }
 
+    /// Can something lie at this path, whatever its ending is? Nearly every file that is not there lies in a folder that is
+    /// not there either.
+    pub fn can_have(&self, path: &str) -> bool {
+        folder(path).is_none_or(|at| self.is_folder(at)) && self.folders.can_have(path)
+    }
+
     /// The source file at a path, which can lack its ending or name a folder.
     pub fn source(&self, path: &str) -> Option<String> {
+        if !self.folders.can_have(path) {
+            return None;
+        }
         let is_file = |path: &String| self.is_file(path);
         source_paths(path).find(is_file).or_else(|| {
             let index = self.is_folder(path).then(|| join(path, "index"))?;
@@ -276,14 +284,11 @@ impl<'c> Disk<'c> {
 
     /// What a link leads to, when that lies in the project. Nothing for what is no link.
     pub fn link(&self, full: &str) -> Option<ProjectPath> {
-        if let Some(known) = self.links.borrow().get(full) {
-            return known.clone();
-        }
-        let is_link = std::fs::symlink_metadata(full).is_ok_and(|data| data.is_symlink());
-        let to = is_link.then(|| self.context.root().locate(full).ok());
-        let to = to.flatten();
-        self.links.borrow_mut().insert(full.to_owned(), to.clone());
-        to
+        self.links.get(full, || {
+            let is_link = std::fs::symlink_metadata(full).is_ok_and(|data| data.is_symlink());
+            let to = is_link.then(|| self.context.root().locate(full).ok());
+            to.flatten()
+        })
     }
 
     /// The path of a file as the disk has it, also where that does not tell upper from lower case.

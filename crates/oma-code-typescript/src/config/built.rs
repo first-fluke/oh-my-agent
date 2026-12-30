@@ -38,8 +38,9 @@ impl Configs<'_> {
             return known.clone();
         }
         // The folder of a package stands for what its `package.json` names.
-        let about = self.own.about(path);
-        let entries = about.entries.iter().map(|entry| join(path, entry));
+        let about = self.disk.is_folder(path).then(|| self.own.about(path));
+        let entries = about.iter().flat_map(|about| &about.entries);
+        let entries = entries.map(|entry| join(path, entry));
         let mut paths = iter::once(path.to_owned()).chain(entries);
         let built = paths.find_map(|path| self.made_of(&path)).map(Rc::new);
         let mut all = self.built.borrow_mut();
@@ -106,6 +107,9 @@ impl Configs<'_> {
     fn with_source(&self, path: &str, to: &str, from: &str, kinds: &[&str]) -> Option<Built> {
         let rest = path.strip_prefix(to)?.trim_start_matches('/');
         let stem = bare(rest);
+        if !self.disk.can_have(&join(from, stem)) {
+            return None;
+        }
         // `cart.mjs` is made of `cart.mts`.
         let kind = match rest[stem.len()..].trim_start_matches(".d").as_bytes() {
             [b'.', b'm', ..] => "m",

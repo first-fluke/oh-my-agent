@@ -581,7 +581,7 @@ pub struct Configs<'d> {
     /// By a config, all to which it refers, also by way of others.
     referred: RefCell<HashMap<String, Rc<BTreeSet<String>>>>,
     /// By the number of `paths` and the folder of a package, whether they lead to the source of that.
-    sources: RefCell<HashMap<(usize, Rc<str>), bool>>,
+    sources: RefCell<HashMap<(usize, Arc<str>), bool>>,
     /// Folders, and whether a config for the files in them could not be read completely.
     near_gaps: RefCell<HashMap<String, bool>>,
     /// The folders into which builds write, each with the one that they read, where a config says that.
@@ -750,7 +750,7 @@ impl<'d> Configs<'d> {
 
     /// Can another config than that of the project decide about files of the package in this folder, see
     /// [`deciding`](Self::deciding)?
-    pub fn can_decide(&self, project: Option<&str>, home: Option<&Rc<str>>) -> bool {
+    pub fn can_decide(&self, project: Option<&str>, home: Option<&Arc<str>>) -> bool {
         let refers = project.is_some_and(|project| !self.referred(project).is_empty());
         refers
             || home.is_some_and(|home| self.own.is_built(home) && !self.has_source(project, home))
@@ -758,7 +758,7 @@ impl<'d> Configs<'d> {
 
     /// Does a project get the source of the package in this folder, also when a build makes something else of it for
     /// others? That is so in the package itself, and where the `paths` of a config lead to the source.
-    pub fn has_source(&self, project: Option<&str>, home: &Rc<str>) -> bool {
+    pub fn has_source(&self, project: Option<&str>, home: &Arc<str>) -> bool {
         let Some(project) = project else {
             return false;
         };
