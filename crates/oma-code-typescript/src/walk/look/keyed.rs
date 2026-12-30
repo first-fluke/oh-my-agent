@@ -447,7 +447,8 @@ impl<'l> Look<'l, '_> {
     /// `{ [N in K]: S[N] }`, as in `Partial<S>` and `Pick<Shelf, K>`.
     fn passed_on(&self, of: &Type) -> Reply<Vec<Type>> {
         let mut found = Vec::new();
-        let mut parts = self.checker.mapped(of)?;
+        let mapped = self.checker.mapped(of)?.into_iter();
+        let mut parts: Vec<_> = mapped.flat_map(|of| [of.names, of.each]).collect();
         while let Some(part) = parts.pop() {
             if part.flags.has(types::UNION) {
                 // `S[N] | undefined`, when each is only perhaps there.

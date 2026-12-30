@@ -1,0 +1,495 @@
+=== package.json
+{ "name": "facing", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "jsx": "preserve", "types": [] }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; } // is:Cart/total
+export interface Order { total: number; } // is:Order/total
+export interface Sent { total: number; sent: boolean; } // is:Sent/total
+export declare function show(cart: Cart): void;
+export declare function single<T>(by: (one: T) => void, one: T): void;
+export declare const cart: Cart;
+export declare const order: Order;
+=== src/forms.ts
+import { type Cart, cart, type Order, order, type Sent, show, single } from "./cart";
+/** One form reads the value, and the other one changes it. */
+declare function signal<T>(first: T): { (): T; (next: T): void; };
+declare function list<T>(all: T[]): { (at: number): T; (at: number, next: T): void; };
+declare function making<T>(one: T): { new (): T; new (name: string): T; };
+export const read: () => Cart = signal({ total: 1 }); // more:Cart/total
+export const whole: { (): Cart; (next: Cart): void; } = signal({ total: 1 }); // more:Cart/total
+export const at: (at: number) => Cart = list([{ total: 1 }]); // more:Cart/total
+export const made: new () => Cart = making({ total: 1 }); // more:Cart/total
+/** What only reads can stand here as well, whatever it gives back. */
+export const change: (next: Cart) => void = signal({ total: 1 }); // open:Cart/total
+/** Both are made from the same type, so each form has to fit its own one. */
+type Says<T> = { (): void; (one: T): void; };
+declare function says<T>(one: T): Says<T>;
+declare function heard<T>(one: T, by: Says<T>): void;
+declare const said: Says<Cart>;
+export const say: Says<Cart> = says({ total: 1 }); // more:Cart/total
+heard({ total: 1 }, said); // more:Cart/total
+/** Each form is for another value. */
+declare function puts<A, B>(by: { (one: A): void; (one: B, name: string): void; }, one: A, two: B): void;
+declare const putting: { (one: Cart): void; (one: Order, name: string): void; };
+puts(putting, { total: 1 }, order); // more:Cart/total
+puts(putting, cart, { total: 1 }); // open:Order/total
+/** The other form needs more than it gets. */
+declare const named: { (one: Order, name: string): void; (one: Cart): void; };
+single(named, { total: 1 }); // more:Cart/total
+/** The other one takes the object, too. */
+declare const each: { (one: Order): void; (one: Cart): void; };
+single(each, { total: 1 }); // open:Cart/total
+/** The compiler goes by the last form, and only the first one can stand there. */
+declare const late: { (one: Cart): void; (one: Order, name: string): void; };
+single(late, { total: 1 }); // open:Cart/total open:Order/total
+/** Nor can these last forms: they need more values than they get, or take fewer. */
+interface After<L extends unknown[]> { (...all: (Cart | undefined)[]): void; (...all: L): void; }
+declare function after<L extends unknown[]>(): After<L>;
+declare const pair: { (...all: Cart[]): void; (one: Order, two: Order): void; };
+declare const dotted: { (...all: Cart[]): void; (one: Order, ...all: [Order] | [string]): void; };
+declare function doubled<T>(by: (one: T, two?: T) => void, one: T): void;
+declare function listed<T>(by: (...all: T[]) => void, one: T): void;
+declare function ending<T>(by: (...all: [...T[], T]) => void, one: T): void;
+declare function choosing<T>(by: (...all: [T] | [T, T]) => void, one: T): void;
+declare function bracketed<T>(by: (...all: [T]) => void, one: T): void;
+single(after<[Order, Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+single(after<[Order, Order] | [Order, string]>(), { total: 1 }); // open:Cart/total open:Order/total
+single(after<[Order, ...Order[], Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+single(dotted, { total: 1 }); // open:Cart/total open:Order/total
+doubled(after<[...unknown[], Order]>(), { total: 1 }); // open:Cart/total
+listed(after<[Order] | [Order, Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+listed(after<[...unknown[], Order]>(), { total: 1 }); // open:Cart/total
+ending(after<[Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+ending(after<[Order, ...Order[], Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+choosing(after<[Order]>(), { total: 1 }); // open:Cart/total open:Order/total
+choosing(pair, { total: 1 }); // open:Cart/total open:Order/total
+bracketed(late, { total: 1 }); // open:Cart/total open:Order/total
+/** And these can. */
+declare const couple: { (one: string): void; (one: Cart, two: Cart): void; };
+declare const generic: { (...all: Cart[]): void; <A extends unknown[]>(...all: A): void; };
+declare function given<T>(one: T): { (...all: [string] | [string, string]): T; (one: number): void; };
+single(after<[] | [Order]>(), { total: 1 }); // open:Order/total
+choosing(after<[]>(), { total: 1 }); // other:Cart/total
+choosing(generic, { total: 1 }); // other:Cart/total
+listed(couple, { total: 1 }); // more:Cart/total
+runsWith(dotted, { total: 1 }); // more:Order/total
+export const gives: () => Cart = given({ total: 1 }); // more:Cart/total
+/** The last form only fits as long as what it gives back is a cart, too. */
+declare function back<A, B>(one: A, two: B, by: (one: B) => A): void;
+declare const lone: { (one: Cart): Cart; (): Sent; };
+back(cart, { total: 1 }, lone); // more:Cart/total
+/** These last forms can stand there whatever a member is called. */
+declare const free: { (one: Cart): Cart; <T extends Sent>(one: object): T; };
+declare function seeks<T>(one: T, by: (one: T, two: Cart) => Cart | Sent): void;
+declare const narrow: { (one: Order, two: Cart): Cart; (one: Cart, two: Cart | Sent): Cart; };
+back(cart, { total: 1 }, free); // other:Cart/total
+seeks({ total: 1 }, narrow); // open:Cart/total
+/** An empty value need not be given. */
+declare const empty: { (one: Cart, two: string | void): void; (one: Order, two: string): void; };
+single(empty, { total: 1 }); // open:Cart/total open:Order/total
+/** A method can take less than what is asked for. */
+declare function shown<T>(one: T, by: { show(one: T | string): void }): void;
+declare const front: { show(one: number, two: string): void; show(one: Cart): void; };
+shown({ total: 1 }, front); // more:Cart/total
+/** The other one gives back something else. */
+declare function finds<T>(one: T): { (id: number): T; (id: number, ...names: string[]): string; };
+export const found: (id: number) => Cart = finds({ total: 1 }); // more:Cart/total
+/** Nobody knows how many there are. */
+declare function words<T>(one: T): { (one: string, two: string): T; (one: number): void; };
+export const word: (...all: string[]) => Cart = words({ total: 1 }); // more:Cart/total
+/** The last value is another one than those before it. */
+declare function runs<A extends unknown[]>(by: (...all: A) => void, ...all: A): void;
+declare const ends: (...all: [...Cart[], Order]) => void;
+declare const stops: (...all: [...Cart[], any]) => void;
+runs(ends, { total: 1 }, order); // more:Cart/total
+runs(ends, cart, { total: 1 }); // more:Order/total
+runs(stops, { total: 1 }, order); // more:Cart/total
+declare function sends<T>(one: T, ...all: [...string[], (one: T) => void, any]): void;
+sends({ total: 1 }, "one", show, 1); // more:Cart/total
+/** Such a list can be one of several. */
+declare const either: (...all: [...Cart[], any] | [string]) => void;
+declare const several: (...all: [...Cart[], any] | [...Order[], string]) => void;
+runs(either, { total: 1 }, order); // more:Cart/total
+runs(several, { total: 1 }, order); // more:Cart/total
+runs(several, { total: 1 }, "one"); // open:Cart/total open:Order/total
+declare function stopping<T>(one: T): (...all: [...T[], any]) => void;
+export const stop: (...all: [Cart, Order] | [Order]) => void = stopping({ total: 1 }); // more:Cart/total
+declare const many: { (...all: [...Cart[], any] | [...Order[], string]): void; (...all: [...Order[], Cart]): void; };
+declare function runsWith<T>(by: (one: T, two: Order) => void, one: T): void;
+runsWith(many, { total: 1 }); // more:Cart/total open:Order/total
+/** A text says which of the lists it is. */
+type Kinds = ["cart", Cart] | ["order", Order];
+declare const kinds: (...all: Kinds) => void;
+declare function hears<T>(by: (kind: "cart", one: T) => void, one: T): void;
+declare function emits<T>(by: (one: T) => void, ...all: ["cart", T] | ["word", string]): void;
+declare function kindly<T>(one: T): (...all: ["cart", T] | ["word", string]) => void;
+hears(kinds, { total: 1 }); // more:Cart/total
+emits(show, "cart", { total: 1 }); // more:Cart/total
+export const kindle: (kind: "cart", one: Cart) => void = kindly({ total: 1 }); // more:Cart/total
+declare function emitsAll<T>(one: T, by: (...all: ["cart", ...T[]]) => void): void;
+emitsAll({ total: 1 }, (...all: ["cart", ...Cart[]] | ["order", ...Order[]]) => {}); // more:Cart/total
+/** The second one takes everything, so nobody knows what has to fit. */
+declare function takesAll<T>(one: T): { (...all: [T] | [object]): void; (one: T): void; };
+export const taker: (one: Cart) => void = takesAll({ total: 1 }); // open:Cart/total
+/** Each of both lists can take these two, and what stands before the dots is the same in both. */
+declare function oneOf<T>(...all: [T, any, (one: T) => void] | [any, number, (one: T) => void]): void;
+declare function before<T>(one: T, by: (one: T) => void, ...all: [any, string] | [string, any]): void;
+declare function beforeAll<T>(one: T): (one: T, ...all: [any, string] | [string, any]) => void;
+oneOf({ total: 1 }, 1, show); // open:Cart/total open:Order/total open:Sent/total
+before({ total: 1 }, show, "one", "two"); // more:Cart/total
+export const ahead: (one: Cart, two: string, three: string) => void = beforeAll({ total: 1 }); // more:Cart/total
+/** In a plain list an `any` stands for all of them, but not where each value has a place of its own. */
+declare function lists<T>(one: T): (...all: T[]) => void;
+declare function tails<T>(one: T): (...all: [Order?, ...T[]]) => void;
+export const plain: (...all: [...Cart[], Order]) => void = lists({ total: 1 }); // more:Cart/total more:Order/total
+export const loose: (...all: [...Cart[], any]) => void = lists({ total: 1 });
+export const loosely: (...all: [Cart, any] | [any, Cart]) => void = lists({ total: 1 });
+export const exact: (one: Cart, two: any) => void = lists({ total: 1 }); // more:Cart/total
+declare function ended<T>(one: T): (...all: [...T[], string]) => void;
+declare function partly<T>(one: T): (...all: [Order, ...T[]] | [string]) => void;
+export const end: (...all: [...Cart[], any]) => void = ended({ total: 1 }); // more:Cart/total
+export const middle: (one: Order, two: Cart, three: any) => void = partly({ total: 1 }); // more:Cart/total
+export const tail: (...all: [...Order[], Cart, any]) => void = tails({ total: 1 }); // more:Cart/total
+export const tailed: (...all: [Order, Cart, any] | [any, Cart]) => void = tails({ total: 1 }); // more:Cart/total
+declare const showing: (...all: Cart[]) => void;
+declare function tells<T>(by: (...all: [...T[], any]) => void, one: T): void;
+tells(showing, { total: 1 }); // more:Cart/total
+declare function reads<T>(one: T): { (...all: string[]): T; (...all: number[]): string; };
+export const reading: (...all: [...Cart[], any]) => Cart = reads({ total: 1 }); // more:Cart/total
+/** The last form does not fit, and yet the compiler makes its type from it. */
+declare function names<T>(by: (name: string, one: T) => void, one: T): void;
+declare const later: { (name: string, one: Cart): void; (...all: [...Order[], string]): void; };
+names(later, { total: 1 }); // open:Cart/total open:Order/total
+/** A type of its own can be each one. */
+declare function keeps<T>(one: T): { <N>(of: N): T; (): void; };
+export const keep: (of: number) => Cart = keeps({ total: 1 }); // more:Cart/total
+/** Whoever is given for a type of its own is asked for each form. */
+declare function heardBy<T, F extends (one: T) => void>(one: T, by: F): void;
+heardBy({ total: 1 }, each); // open:Cart/total open:Order/total
+/** One takes what the other one gives back. */
+declare function turns<T>(one: T, by: (one: T) => T): void;
+declare const turning: { (one: Cart): any; (): Cart; };
+turns({ total: 1 }, turning); // more:Cart/total
+declare function sets<T>(one: T): { (): T; (next: T): any; };
+export const set: (next: Cart) => Cart = sets({ total: 1 }); // more:Cart/total
+/** What is given stands beside each part of these two anew. */
+declare function meets<A, B>(by: { (one: A): void; } & { (name: string, one: B): void; }, one: A, two: B): void;
+declare const meeting: { (one: string): void; (one: Order): void; };
+declare const less: { (): void; (one: Order): void; };
+meets(meeting, { total: 1 }, "one"); // more:Order/total
+meets(less, { total: 1 }, "one"); // open:Order/total
+/** The same member is asked for twice, and once it can be missing. */
+declare function defines<T extends { cart: unknown }>(one: T & { by?: (cart: T["cart"]) => void }): T;
+declare const buys: (one: Cart) => void;
+defines({ cart: { total: 1 }, by: buys }); // more:Cart/total
+/** For the compiler these two are alike, so it only speaks of the first one. */
+type Twins = (() => Cart) & (() => Order);
+declare const key: string;
+declare function holds<T>(one: T): () => T;
+export const both: Twins = () => ({ total: 1 }); // use:Cart/total more:Order/total
+export const inner: { by: Twins } = { by: () => ({ total: 1 }) }; // use:Cart/total more:Order/total
+export const behind: { [name: string]: Twins } = { [key]: () => ({ total: 1 }) }; // use:Cart/total more:Order/total
+export const held: Twins = holds({ total: 1 }); // more:Cart/total more:Order/total
+export const spread: Twins[] = [...[() => ({ total: 1 })]]; // more:Cart/total more:Order/total
+/** A list of parameters can have a part that only a caller knows. */
+declare function endsAt<T>(one: T): (...all: [...unknown[], T]) => void;
+declare function beginsAt<T>(one: T): (...all: [T, ...unknown[]]) => void;
+declare function eitherAt<T>(one: T): { (key: string): void; (...all: [...unknown[], T]): void; };
+declare function makesUnk<T>(one: T): { (): string; (key: string, ...all: [...T[], T]): T; };
+declare function lateEnd<T>(one: T): { (one: string): object; (...all: [...Cart[], Order]): T; };
+export const lateZero: () => Cart = lateEnd({ total: 1 }); // more:Cart/total
+declare const dottedEnd: { (key: string, ...all: Cart[]): void; (key: string, ...all: [Order, Order] | [Order]): void; };
+declare function asksEnd<T>(by: (...all: [string, T, Order] | [string, T]) => void, one: T): void;
+asksEnd(dottedEnd, { total: 1 }); // more:Order/total
+export function openList<L extends unknown[], C extends Cart[], K extends [...Cart[], Cart]>() {
+  const end: (...all: [...L, Cart]) => void = endsAt({ total: 1 }); // more:Cart/total
+  const begin: (...all: [Cart, ...L]) => void = beginsAt({ total: 1 }); // more:Cart/total
+  const both: (...all: [...L, Cart]) => void = eitherAt({ total: 1 }); // more:Cart/total
+  const middle: (...all: [string, ...L, Cart]) => void = endsAt({ total: 1 }); // more:Cart/total
+  const ofCarts: (...all: [...C, Order]) => void = lists({ total: 1 }); // more:Cart/total more:Order/total
+  const unk: (key: string, ...all: K) => Cart = makesUnk({ total: 1 }); // more:Cart/total
+  return [end, begin, both, middle, ofCarts, unk];
+}
+/** Another form only fits as long as a cart is an order, too. */
+interface Box<T> { of: T; }
+declare function falls<T>(one: T): { (one: Order): void; (one: T): void; };
+declare function fallsBack<T>(one: T): { (one: T): void; (one: Order): void; };
+declare function fallsBox<T>(one: T): { (one: Box<Order>): void; (one: Box<T>): void; };
+declare function fallsUnion<T>(one: T): { (one: Order | string): void; (one: T): void; };
+declare function staysAny<T>(one: T): { (one: Order | object): void; (one: T): void; };
+declare function staysOptional<T>(one: T): { (one: { total?: number; sent?: boolean; }): void; (one: T): void; };
+declare function staysList<T>(one: T): { (...all: [Order] | [object]): void; (one: T): void; };
+export const fell: (one: Cart) => void = falls({ total: 1 }); // more:Cart/total
+export const fellBack: (one: Cart) => void = fallsBack({ total: 1 }); // more:Cart/total
+export const fellBox: (one: Box<Cart>) => void = fallsBox({ total: 1 }); // more:Cart/total
+export const fellUnion: (one: Cart) => void = fallsUnion({ total: 1 }); // more:Cart/total
+export const stayed: (one: Cart) => void = staysAny({ total: 1 }); // open:Cart/total
+export const stayedOpt: (one: Sent) => void = staysOptional({ total: 1, sent: true }); // open:Sent/total
+export const stayedList: (one: Cart) => void = staysList({ total: 1 }); // open:Cart/total
+=== src/usual.ts
+import { cart, type Order, single } from "./cart";
+/** Without `sent` the object fits less exactly than the compiler would like, so it goes on to the next form of a function. */
+export interface Parcel { total: number; sent?: boolean; } // is:Parcel/total
+export interface Refund { total: string; } // is:Refund/total
+declare function send(one: Parcel): void;
+declare function book(one: Order | Refund): void;
+declare const parcel: Parcel;
+type Next = { <T extends object>(one: T, by: unknown): void; };
+declare const each: { <T>(all: T[], by: (one: T) => void): void; } & Next;
+declare const turned: { <T>(by: (one: T) => void, one: T): void; <T extends object>(by: unknown, one: T): void; };
+each([{ total: 1 }], send); // open:Parcel/total
+each([{ total: 1 }, { total: 2 }], send); // open:Parcel/total
+turned(send, { total: 1 }); // open:Parcel/total
+/** Here the first form fits, and the book asks for no refund. */
+each([{ total: 1 }], book); // open:Order/total
+/** Nobody knows whether a type without an end is that of the object, so the other one counts, too. */
+type Grown<T> = { total: number; next?: Grown<T[]>; of?: T; };
+single((one: Parcel | Grown<string>) => {}, { total: 1 }); // open:Parcel/total
+/** The next form need not have a type of its own. */
+type First = { <T>(one: T, by: (one: T) => void): void; };
+declare const gives: First & { (one: object, by: unknown): void; };
+declare const calls: First & { (...all: any[]): any; };
+gives({ total: 1 }, send); // open:Parcel/total
+calls({ total: 1 }, send); // open:Parcel/total
+/** Of an interface the last declaration comes first, and a form for one text comes before all others. */
+interface Post { pack<T extends object>(one: T, by: unknown): void; }
+interface Post { pack<T>(one: T, by: (one: T) => void): void; }
+declare const post: Post;
+post.pack({ total: 1 }, send); // open:Parcel/total
+declare function mail<T extends object>(way: string, one: T, by: unknown): void;
+declare function mail<T>(way: "air", one: T, by: (one: T) => void): void;
+mail("air", { total: 1 }, send); // open:Parcel/total
+/** Only one form takes so many values. */
+declare function pipe<T>(one: T, by: (one: T) => void): void;
+declare function pipe<T>(one: T, by: (one: T) => void, too: (one: T) => void): void;
+pipe({ total: 1 }, send); // more:Parcel/total
+pipe({ total: 1 }, send, send); // more:Parcel/total
+declare function fold<S>(...all: [S, S, unknown]): void;
+declare function fold<S>(...all: [S]): void;
+declare function fold<T>(one: T, by: (one: T) => void): void;
+fold({ total: 1 }, send); // more:Parcel/total
+/** The compiler leaves out the last form, because the first one says the same. As long as both only are alike, both count. */
+declare const twice: { (one: Order): void; } & { (one: Parcel): void; } & { (one: Order): void; };
+declare const alike: { (one: { total: number; }): void; } & { (one: Parcel): void; } & { (one: Order): void; };
+single(twice, { total: 1 }); // open:Parcel/total
+single(alike, { total: 1 }); // open:Parcel/total open:Order/total
+/** Nothing comes out of this list. */
+declare function nothing<T>(one: T): [];
+declare function perhaps(one?: Parcel): void;
+perhaps(...nothing({ total: 1 })); // other:Parcel/total
+/** The function can be missing. */
+declare const some: { by?: typeof single; };
+some.by?.(send, { total: 1 }); // more:Parcel/total
+/** What stands for a type when nobody says it. */
+export type Usual<T = Refund> = { key: keyof T; };
+declare function query<T extends object = Parcel>(by: T): T;
+declare function wraps<T = { of: Parcel; }>(by: T): T;
+declare function names<T = { [name: string]: Parcel; }>(by: T): T;
+declare function pairs<A, B = A>(one: A, two: B): [A, B];
+declare function patches<A, B = Partial<A>>(one: A, two: B): [A, B];
+declare class Store<T> { put<U = T>(one: U): U; }
+declare const store: Store<Parcel>;
+export const asked = query({ total: 1 }); // open:Parcel/total
+export const wrapped = wraps({ of: { total: 1 } }); // open:Parcel/total
+export const named = names({ first: { total: 1 } }); // open:Parcel/total
+export const paired = pairs(parcel, { total: 1 }); // open:Parcel/total
+export const patched = patches(parcel, { total: 1 }); // open:Parcel/total
+export const put = store.put({ total: 1 }); // open:Parcel/total
+export const sold: Order = query({ total: 1 }); // more:Order/total
+/** The library's own says what comes out when there is no function. */
+declare function load(): Promise<Parcel>;
+export const loaded = load().then(() => ({ total: 1 }));
+/** What this function gives back has any name, and the compiler does not compare that with a member that can be missing. */
+declare function listed<T>(one: T): { [name: string]: T; };
+export const kept: { parcel?: Parcel; } = listed({ total: 1 }); // open:Parcel/total
+export const mixed: { parcel?: Parcel; } & { [name: string]: Order; } = listed({ total: 1 }); // open:Parcel/total more:Order/total
+/** The other way round nobody could mean one of them. */
+declare function handled<T>(one: T, by: { by?: (one: T) => void; }): void;
+declare const many: { [name: string]: (one: Parcel) => void; };
+handled({ total: 1 }, many);
+=== src/wider.ts
+import type { Cart, Order } from "./cart";
+/** What has to fit a cart fits `Cart | Order` anyway, so that asks for nothing more. */
+declare function table<T>(one: T): { [name: string]: T; };
+declare function giving<T>(one: T): () => T;
+declare function later<T>(one: T): Promise<T>;
+type Table = { [name: string]: Cart | Order; [id: number]: Cart; };
+type Forms = { (): Cart | Order; (name: string): Cart; };
+type Named = { cart: Cart | Order; } & { [name: string]: Cart; };
+export const tables: Table = table({ total: 1 }); // more:Cart/total
+export const forms: Forms = giving({ total: 1 }); // more:Cart/total
+export const parts: Promise<Cart | Order> & Promise<Cart> = later({ total: 1 }); // more:Cart/total
+/** Here it is the other way round: the table, the function and the shop have to fit what the call makes. */
+interface Keeps<T> { keep: (one: T) => void; }
+declare function keepsTable<T>(one: T): Keeps<{ [name: string]: T; }>;
+declare function keepsGiving<T>(one: T): Keeps<() => T>;
+declare function keepsNamed<T>(one: T): Keeps<{ cart: T; }>;
+export const keptTable: Keeps<Table> = keepsTable({ total: 1 }); // more:Cart/total open:Order/total
+export const keptForms: Keeps<Forms> = keepsGiving({ total: 1 }); // more:Cart/total open:Order/total
+export const keptNamed: Keeps<Named> = keepsNamed({ total: 1 }); // more:Cart/total open:Order/total
+/** So of these two each one asks for something. */
+declare function keeps<T>(one: T): Keeps<T>;
+export const kept: { cart?: Keeps<Cart>; } & { [name: string]: Keeps<Cart | Order>; } = { cart: keeps({ total: 1 }) }; // more:Cart/total open:Order/total
+/** What is given has to fit both. */
+declare function holds<T, S extends { [name: string]: T; }>(one: T, by: S): void;
+declare const held: Table;
+holds({ total: 1 }, held); // more:Cart/total open:Order/total
+=== src/aliases.ts
+import type { Cart, Order, Sent } from "./cart";
+import type { Usual } from "./usual";
+/** The compiler goes by what stands in the brackets of an alias, also where nothing else in it says anything of a cart. */
+type Known<T> = { key: keyof T; };
+type Titled<T> = { title: string; };
+type Turn<T> = { [N in keyof T]: { of: Turn<T[N]>; }; };
+interface Box<T> { of: T; }
+declare const known: Known<Cart>;
+declare const titled: Titled<Cart>;
+declare function knows<T>(one: T): Known<T>;
+declare function titles<T>(one: T): Titled<Box<T>>;
+declare function turns<T>(one: T): Turn<T>;
+declare function afterKnown<T>(by: Known<T>, one: T): void;
+declare function afterTitled<T>(by: Titled<T>, one: T): void;
+afterKnown(known, { total: 1 }); // open:Cart/total
+afterTitled(titled, { total: 1 }); // open:Cart/total
+export const keys: Known<Cart> = knows({ total: 1 }); // open:Cart/total
+export const boxed: Titled<Box<Cart> | Box<Order>> = titles({ total: 1 }); // open:Cart/total open:Order/total
+export const deep: Turn<{ first: { second: { third: Cart; }; }; }> = turns({ first: { second: { third: { total: 1 } } } }); // open:Cart/total
+/** No type has to fit the other one there: a name of `Cart | Sent` is one that both have. */
+export const both: Known<Cart | Sent> = knows({ total: 1 }); // open:Cart/total open:Sent/total
+/** Nobody has written in the brackets what is usual. */
+declare const usual: Usual;
+declare function afterUsual<T>(by: Usual<T>, one: T): void;
+afterUsual(usual, { total: "1" }); // open:Refund/total
+/** The parts of a union stand where the union stands. */
+interface Tree { [name: string]: Tree | Cart; }
+declare function tree<T>(one: T): { [name: string]: T; };
+export const trees: Tree = tree(tree(tree({ total: 1 }))); // more:Cart/total
+=== src/own.ts
+import { show, type Cart, type Order, type Sent } from "./cart";
+/** A function that is given or comes back can have type parameters of its own. */
+interface Shelf { first: Cart; }
+declare function reads<T>(all: T, by: <K extends keyof T>(key: K) => T[K]): void;
+declare function surely<T>(all: T, by: <K extends keyof T>(key: K) => NonNullable<T[K]>): void;
+declare function visits<T>(all: T, by: <K extends keyof T>(key: K, one: T[K]) => void): void;
+declare function eachLike<T>(one: T, by: <S extends T>(one: S) => void): void;
+declare const readCart: <K extends keyof Cart>(key: K) => Cart[K];
+declare const readShelf: <K extends keyof Shelf>(key: K) => Shelf[K];
+declare const showBy: (key: string, one: Cart) => void;
+reads({ total: 1 }, readCart); // open:Cart/total
+reads({ first: { total: 1 } }, readShelf); // more:Cart/total
+surely({ total: 1 }, null! as <K extends keyof Cart>(key: K) => NonNullable<Cart[K]>); // open:Cart/total
+visits({ first: { total: 1 } }, showBy); // more:Cart/total
+eachLike({ total: 1 }, show); // more:Cart/total
+/** The same in a bound. */
+declare function readsAll<T, F extends <K extends keyof T>(key: K) => T[K]>(all: T, by: F): void;
+declare function readsBoth<T, F extends <K extends keyof T, L extends keyof T>(key: K, next: L) => T[K] | T[L]>(all: T, by: F): void;
+declare function eachOf<T, F extends <S extends T>(one: S) => void>(one: T, by: F): void;
+declare const readBoth: <K extends keyof Cart, L extends keyof Cart>(key: K, next: L) => Cart[K] | Cart[L];
+readsAll({ total: 1 }, readCart); // open:Cart/total
+readsBoth({ total: 1 }, readBoth); // open:Cart/total
+eachOf({ total: 1 }, show); // more:Cart/total
+/** As long as nobody says the key, no condition is decided. */
+type Way<T, K> = K extends keyof T ? Way<T[K], K> : T;
+declare function asks<T>(one: T, by: <K extends keyof T>(key: K) => T[K] extends number ? "yes" : "no"): void;
+declare function boxed<T>(one: T): <K extends keyof T>(key: K) => T[K] extends number ? { of: T; } : never;
+declare function known<T>(one: T): <K extends keyof T>(key: K) => T[K] extends object ? T[K] : never;
+declare function guards<T>(one: T): <S>(one: S) => S extends T ? "yes" : "no";
+declare function either<T>(one: T, by: <K extends keyof T>(key: K) => T[K] extends object ? T[K] | undefined : T[K]): void;
+declare function way<T>(one: T): <K extends string>(key: K) => Way<T, K>;
+declare function wayOf<T>(one: T, by: <K extends string>(key: K) => K extends keyof T ? Way<T[K], K> : T): void;
+declare const askCart: <K extends keyof Cart>(key: K) => Cart[K] extends number ? "yes" : "no";
+declare const wayCart: <K extends string>(key: K) => K extends keyof Cart ? Way<Cart[K], K> : Cart;
+asks({ total: 1 }, askCart); // open:Cart/total
+either({ total: 1 }, readCart); // open:Cart/total
+wayOf({ total: 1 }, wayCart); // open:Cart/total
+export const box: (key: "total") => { of: Cart; } = boxed({ total: 1 }); // open:Cart/total
+export const first: (key: "first") => Cart = known({ first: { total: 1 } }); // open:Cart/total
+export const guard: <S>(one: S) => S extends Cart ? "yes" : "no" = guards({ total: 1 }); // open:Cart/total
+export const ways: <K extends string>(key: K) => Way<Cart, K> = way({ total: 1 }); // open:Cart/total
+export const ended: (key: string) => unknown = way({ total: 1 });
+/** Nor does anybody know which members there are. */
+type Deep<T> = { [N in keyof T]?: Deep<T[N]>; };
+declare function deep<T>(one: T): <K extends keyof T>(key: K) => Deep<T[K]>;
+declare function picked<T>(one: T): <K extends keyof T>(...keys: K[]) => { [N in K]: T[N]; };
+declare function plain<T>(one: T): (...keys: string[]) => T;
+declare function merges<T extends object>(one: T): <S extends object>(rest: S) => Omit<T, keyof S> & S;
+declare function joined<T>(one: T, by: <S extends T>(one: S & Order) => void): void;
+declare function pickedBy<T, F extends (...keys: "first"[]) => { [name: string]: T; }>(one: T, by: F): void;
+declare const pickShelf: <K extends keyof Shelf>(...keys: K[]) => Pick<Shelf, K>;
+declare const takesBoth: (one: Cart & Order) => void;
+export const picks: <K extends keyof Cart>(...keys: K[]) => { [N in K]: Cart[N]; } = picked({ total: 1 }); // open:Cart/total
+export const some: (...keys: "first"[]) => { first: Cart; } = picked({ first: { total: 1 } }); // open:Cart/total
+export const any: (...keys: "first"[]) => { [name: string]: Cart; } = picked({ first: { total: 1 } }); // open:Cart/total
+export const shelf: <K extends keyof Shelf>(...keys: K[]) => Pick<Shelf, K> = plain({ first: { total: 1 } }); // open:Cart/total
+export const merged: <S extends object>(rest: S) => Omit<Cart, keyof S> & S = merges({ total: 1 }); // open:Cart/total
+export const deeper: <K extends keyof Cart>(key: K) => Deep<Cart[K]> = deep({ total: 1 }); // open:Cart/total
+pickedBy({ total: 1 }, pickShelf); // open:Cart/total
+joined({ total: 1 }, takesBoth); // open:Cart/total open:Order/total
+/** Like the schemas of a library: what a method gives back has more parts each time. */
+interface Schema<T> {
+  readonly out: T;
+  only<F extends (one: T) => unknown>(by: F): F extends (one: any) => one is infer R ? this & Schema<R> : this;
+  mark<F>(by: F): string extends F ? this : this & { mark: F; };
+  also<F>(by: F): F extends object ? this & Schema<F> : this;
+}
+interface Shape<T> extends Schema<T> { shape: T; }
+declare function shape<T>(one: T): Shape<T>;
+export const shapes: Schema<Cart>[] = [...[shape({ total: 1 })]]; // more:Cart/total
+/** Here only what is added has it, and there only the second time. */
+interface Adds<T> { also<F>(by: F): F extends object ? this & { next: T; } : never; }
+interface Added<T> { also<F>(by: F): F extends object ? this & { next: T; } : never; }
+interface Turns<T, U> { of: T; turn<F>(by: F): F extends object ? Turns<U, T> : never; }
+interface Turned<T, U> { of: T; turn<F>(by: F): F extends object ? Turned<U, T> : never; }
+declare function adds<T>(one: T): Adds<T>;
+declare function turns<T>(one: T): Turns<string, T>;
+export const added: Added<Cart>[] = [...[adds({ total: 1 })]]; // open:Cart/total
+export const turned: Turned<string, Cart>[] = [...[turns({ total: 1 })]]; // open:Cart/total
+/** Where both sides have the same method, its own type parameters are `any` for the compiler. */
+interface Reads<T> {
+  size: number;
+  keep<S extends T>(one: S): void;
+  get<K extends keyof T>(key: K): T[K];
+  fits<S>(one: S): S extends T ? "yes" : "no";
+  make: new <S extends T>(one: S) => { of: S; };
+}
+interface Reader<T> extends Reads<T> { reader: number; }
+declare function reader<T>(one: T): Reader<T>;
+declare function readers<T>(one: T): Reader<{ [name: string]: T; }>;
+interface Grows<T> { size: number; grow<S>(one: S): S extends object ? Grows<T & S> : this; either<S>(one: S | T): void; }
+interface Grown<T> extends Grows<T> { grown: number; }
+declare function grown<T>(one: T): Grown<T>;
+export const sames: Reads<Cart>[] = [...[reader({ total: 1 })]];
+export const growing: Grows<Cart>[] = [...[grown({ total: 1 })]];
+export const names: Reads<{ [name: string]: Cart; }>[] = [...[readers({ total: 1 })]]; // more:Cart/total
+/** So they are where a function has several forms, and else they are not. */
+interface Forms<T> { size: number; get<K extends keyof T>(key: K): T[K]; get(key: 1): number; }
+interface Formed<T> { size: number; get<K extends keyof T>(key: K): T[K]; get(key: 1): number; }
+interface Asks<T> { size: number; <S extends T>(one: S): void; (one: string): void; }
+interface Asked<T> extends Asks<T> { asked: number; }
+interface Calls<T> { size: number; <S extends T>(one: S): void; }
+interface Called<T> extends Calls<T> { called: number; }
+declare function formed<T>(one: T): Formed<T>;
+declare function asked<T>(one: T): Asked<T>;
+declare function called<T>(one: T): Called<T>;
+export const forms: Forms<Cart>[] = [...[formed({ total: 1 })]];
+export const asking: Asks<Cart>[] = [...[asked({ total: 1 })]];
+export const calls: Calls<Cart>[] = [...[called({ total: 1 })]]; // more:Cart/total
+/** The one of the function around the call says something, too. */
+declare function take<T, K extends keyof T>(from: T, key: K): T[K];
+export function takeBy<K extends keyof Shelf>(key: K): Shelf[K][] {
+  return [...[take({ first: { total: 1 } }, key)]]; // more:Cart/total
+}
+/** Each of these functions has a `K` of its own, though there is one declaration. */
+type Goes<T> = <K extends keyof T>(key: K) => Goes<T[K]>;
+declare function goes<T>(one: T): Goes<T>;
+export const going: <K extends keyof Cart>(key: K) => Goes<Cart[K]> = goes({ total: 1 }); // open:Cart/total
+/** Conditions that lead to themselves have an end, too, also beside a type with several parts. */
+type Value<T, K> = K extends `${infer F}.${infer R}`
+  ? F extends keyof T ? undefined extends T[F] ? Value<T[F], R> | undefined : Value<T[F], R> : never
+  : K extends keyof T ? T[K] : never;
+type Last<T, K> = K extends keyof T ? Last<T[K], K> : T;
+declare function valued<T>(one: T): <K extends string>(key: K) => Value<T, K>;
+declare function last<T>(one: T): <K extends string>(key: K) => Last<T, K>;
+export const value: <K extends string>(key: K) => Value<Sent, K> = valued({ total: 1, sent: true }); // open:Sent/total
+export const lasts: (key: "a.b") => Cart & { id: number; } = last({ total: 1, id: 1 }); // open:Cart/total

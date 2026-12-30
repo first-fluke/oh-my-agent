@@ -14,7 +14,6 @@ use crate::graph::{Graph, is_mixed};
 use crate::kin::home;
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, Compiler, File, Guests, Handle, Project, Reply, Symbol};
-use crate::property::Proposed;
 use crate::role::{Role, is_pattern};
 use crate::statements::DEFAULT;
 use crate::subject::is_member;
@@ -437,7 +436,7 @@ fn expected(checker: Checker, file: &File, name: Node) -> Reply<Option<Vec<Handl
     // itself. Its completion for that key also knows the property of the expected row.
     if matches!(Role::of(name), Role::Key(_))
         && found.as_slice() == [Handle::new(file, name.parent())]
-        && let Proposed::By(property) = checker.proposed(file, name)?
+        && let Some(property) = checker.proposed(file, name)?
     {
         found.extend(property.declarations);
     }

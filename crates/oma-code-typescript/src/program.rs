@@ -19,8 +19,8 @@ use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
-    ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureKind, SubstitutionType,
-    TypeDataTag, TypeFlags,
+    AccessFlags, AliasArg, ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureFlags,
+    SignatureKind, SubstitutionType, TypeDataTag, TypeFlags,
 };
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
@@ -366,6 +366,41 @@ impl fmt::Debug for Symbol {
     }
 }
 
+/// How many values stand in a list: one or two in `[string, Cart?]`, and two or more in `[string, ...Cart[], string]`.
+#[derive(Clone, Copy)]
+pub struct Size {
+    /// So many have to stand at the begin.
+    pub begin: usize,
+    /// So many have to stand at the end, behind any number of others.
+    pub end: usize,
+    /// So many can stand there, if it says so.
+    pub most: Option<usize>,
+}
+
+impl Size {
+    /// Can so many values stand there?
+    pub fn can_be(&self, count: usize) -> bool {
+        self.begin + self.end <= count && self.most.is_none_or(|most| count <= most)
+    }
+
+    /// Can any number of values stand at its end, as in `Cart[]` and `[Order, ...Cart[]]`?
+    pub fn is_endless(&self) -> bool {
+        self.most.is_none() && self.end == 0
+    }
+
+    /// Does it take a list of that size, however many values that one has? What has to stand at one end here has to do so there.
+    pub fn takes(&self, other: &Self) -> bool {
+        match (self.most, other.most) {
+            (Some(own), Some(most)) => self.begin <= other.begin && most <= own,
+            (Some(_), None) => false,
+            (None, None) => self.begin <= other.begin && self.end <= other.end,
+            (None, Some(most)) => {
+                self.begin + self.end <= other.begin && (self.end == 0 || other.begin == most)
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Type {
     it: P<tsrs_checker::Type>,
@@ -422,6 +457,31 @@ impl Type {
         self.it.is_tuple_type()
     }
 
+    /// How many values stand in it. All but a tuple that is complete can have any number.
+    pub fn size(&self) -> Size {
+        let Some(list) = self.target().filter(|_| self.is_tuple()) else {
+            return Size {
+                begin: 0,
+                end: 0,
+                most: None,
+            };
+        };
+        let list = list.as_tuple_type();
+        let infos = list.element_infos();
+        let has_any_number = list.combined_flags().intersects(ElementFlags::Variable);
+        let end = tsrs_checker::get_end_element_count_exported(list, ElementFlags::Fixed);
+        let end = if has_any_number { end } else { 0 };
+        let begin = infos
+            .iter()
+            .take_while(|one| one.tuple_element_flags().intersects(ElementFlags::Required))
+            .count();
+        Size {
+            begin,
+            end,
+            most: (!has_any_number).then_some(infos.len()),
+        }
+    }
+
     /// Which of the types in its brackets says what stands at this one of so many places? In `[Cart, ...Order[], string]`
     /// the last one stands at the end, and in `Cart[]` the only one stands everywhere.
     pub fn place_for(&self, place: usize, count: usize) -> usize {
@@ -434,7 +494,24 @@ impl Type {
             return place;
         }
         let behind = tsrs_checker::get_end_element_count_exported(list, ElementFlags::Fixed);
-        list.element_infos().len() - 1 - behind.min(count - 1 - place)
+        let last = list.element_infos().len() - 1;
+        let from_end = count.saturating_sub(1 + place);
+        match from_end < behind {
+            true => last - from_end,
+            false => place.min(last - behind),
+        }
+    }
+
+    /// Is the element at this place a spread of another tuple, as `...L` in `[...L, Cart]`?
+    pub fn is_variadic_at(&self, place: usize) -> bool {
+        let Some(list) = self.target().filter(|_| self.is_tuple()) else {
+            return false;
+        };
+        let info = list.as_tuple_type().element_infos().get(place);
+        info.is_some_and(|info| {
+            info.tuple_element_flags()
+                .intersects(ElementFlags::Variadic)
+        })
     }
 
     /// Does only a call say what this is, like `T`, `T["box"]` or `[...T]`?
@@ -449,6 +526,11 @@ impl Type {
     /// Are both written at the same place, like all types that are made from one object?
     pub fn shares_origin(&self, other: &Self) -> bool {
         self.it.symbol().is_some() && self.it.symbol() == other.it.symbol()
+    }
+
+    /// Has somebody named both with the same `type Keys<T> = …`?
+    pub fn shares_alias(&self, other: &Self) -> bool {
+        self.alias().is_some() && self.alias() == other.alias()
     }
 
     /// Has the compiler made it from an object like `{ total: 1 }`?
@@ -473,6 +555,11 @@ impl Type {
                 .intersects(ObjectFlags::PrimitiveUnion)
     }
 
+    /// `void`: nobody looks at what the function gives back, or has to pass a value.
+    pub fn is_void(&self) -> bool {
+        self.it.flags().intersects(TypeFlags::Void)
+    }
+
     /// Is it `object`, `any` or `unknown`? They take every object, whatever stands in it.
     pub fn takes_all(&self) -> bool {
         let kinds = TypeFlags::Any | TypeFlags::Unknown | TypeFlags::NonPrimitive;
@@ -484,7 +571,13 @@ impl Type {
     pub fn repeats(&self, other: &Self) -> bool {
         let written = ObjectFlags::FromTypeNode | ObjectFlags::Mapped;
         let is_filled_in = |one: &Self| !one.it.object_flags().intersects(written);
-        self.shares_origin(other) && is_filled_in(self) && is_filled_in(other)
+        let condition = |one: &Self| {
+            let is_one = one.it.flags().intersects(TypeFlags::Conditional);
+            is_one.then(|| one.it.as_conditional_type().root())?
+        };
+        self == other
+            || condition(self).is_some_and(|mine| condition(other) == Some(mine))
+            || self.shares_origin(other) && is_filled_in(self) && is_filled_in(other)
     }
 
     /// Has the compiler made it before the other one?
@@ -505,12 +598,28 @@ impl Type {
     }
 }
 
+/// `{ [N in keyof S]: S[N] }`, as long as only a call says which names these are. Until then such a type has no member.
+pub struct Mapped {
+    /// The `N`.
+    pub own: Type,
+    pub names: Type,
+    pub each: Type,
+    /// What becomes of each name, as in `[N in keyof S as Uppercase<N>]`.
+    pub renamed: Option<Type>,
+}
+
 #[derive(Clone)]
 pub struct Signature {
     it: P<tsrs_checker::Signature>,
     of: Rc<Loaded>,
     /// Where it is written. Nothing for the constructor of a class that has none.
     pub declaration: Option<Handle>,
+}
+
+impl PartialEq for Signature {
+    fn eq(&self, other: &Self) -> bool {
+        self.it == other.it
+    }
 }
 
 impl Signature {
@@ -1560,10 +1669,18 @@ impl<'c> Checker<'c> {
 
     /// The type that the compiler expects of an expression, see [`expected_at`](Self::expected_at).
     pub fn said_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+        self.said_by(file, node, ContextFlags::None)
+    }
+
+    /// The same if the expression said nothing itself, see [`Checker::is_led`].
+    pub fn said_alone(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+        self.said_by(file, node, ContextFlags::IgnoreNodeInferences)
+    }
+
+    fn said_by(&self, file: &File, node: Node, by: ContextFlags) -> Reply<Option<Type>> {
         let node = self.node(file, node)?;
-        let ask = |checker: &mut tsrs_checker::Checker| {
-            checker.get_contextual_type_exported(node, ContextFlags::None)
-        };
+        let ask =
+            |checker: &mut tsrs_checker::Checker| checker.get_contextual_type_exported(node, by);
         Ok(self.ask("expected type", ask)?.map(|it| self.type_(it)))
     }
 
@@ -1732,6 +1849,27 @@ impl<'c> Checker<'c> {
         Ok(found.map(|it| self.signature(*it)).collect())
     }
 
+    /// These forms in the order in which the compiler tries them. One for a certain text comes before all others, and what the last
+    /// declaration of an interface says before what stands in the ones above it.
+    pub fn tried(&self, forms: Vec<Signature>) -> Reply<Vec<Signature>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            let placed = forms.into_iter().map(|form| {
+                let declared = form.it.declaration();
+                let symbol =
+                    declared.and_then(|one| checker.get_symbol_of_declaration_exported(one));
+                (symbol, declared.and_then(|one| one.parent()), form)
+            });
+            Vec::from_iter(placed)
+        };
+        let forms = self.ask("the order of forms", ask)?;
+        let parts = forms.chunk_by(|one, other| one.0 == other.0);
+        let parts = parts.flat_map(|part| part.chunk_by(|one, other| one.1 == other.1).rev());
+        let mut found: Vec<_> = parts.flatten().map(|(_, _, form)| form.clone()).collect();
+        let of_text = SignatureFlags::HasLiteralTypes;
+        found.sort_by_key(|form| !form.it.flags().intersects(of_text));
+        Ok(found)
+    }
+
     /// The type that a function finds in what it is given: `Text` for `node is Text`.
     pub fn tested(&self, by: &Signature) -> Reply<Option<Type>> {
         let found = self.ask_about(&by.of, "guard", |checker| {
@@ -1818,6 +1956,59 @@ impl<'c> Checker<'c> {
         Some([both.object_type()?, both.index_type()?].map(|it| self.type_(it)))
     }
 
+    /// The type `any`, for the program of this one.
+    pub fn any(&self, of: &Type) -> Reply<Type> {
+        let any = self.ask_about(&of.of, "any", |checker| checker.get_any_type())?;
+        Ok(self.type_(any))
+    }
+
+    /// The type `number`, for the program of this one.
+    pub fn number(&self, of: &Type) -> Reply<Type> {
+        let number = self.ask_about(&of.of, "number", |checker| checker.get_number_type())?;
+        Ok(self.type_(number))
+    }
+
+    /// What `Shop["cart"]` is, or `Shop["cart" | "gift"]`. Nothing when the shop has no such thing.
+    pub fn access(&self, of: &Type, key: &Type) -> Reply<Option<Type>> {
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            let (flags, alias) = (AccessFlags::None, AliasArg::None);
+            checker.get_indexed_access_type_or_undefined(of.it, key.it, flags, None, alias)
+        };
+        let found = self.ask_about(&of.of, "a key", ask)?;
+        Ok(found.map(|it| self.type_(it)))
+    }
+
+    /// The parts of a condition: what it asks about, what that has to fit, what comes out then, and what comes out otherwise.
+    pub fn condition(&self, of: &Type) -> Reply<Option<[Type; 4]>> {
+        let one = self.is_undecided(of).then(|| of.it.as_conditional_type());
+        let both = one.and_then(|one| one.check_type().zip(one.extends_type()));
+        let Some((asked, fitting)) = both else {
+            return Ok(None);
+        };
+        let [then, otherwise] = self.ask_about(&of.of, "a condition", |checker| {
+            let then = checker.get_true_type_of_conditional_type(of.it);
+            [then, checker.get_false_type_of_conditional_type(of.it)]
+        })?;
+        Ok(Some(
+            [asked, fitting, then, otherwise].map(|it| self.type_(it)),
+        ))
+    }
+
+    /// What stands in a type that somebody else has to complete, like the `T` in `<K extends keyof T>(key: K) => T[K]` and in
+    /// `<S extends T>(one: S) => void`.
+    pub fn waiting(&self, of: &Type) -> Reply<Vec<Type>> {
+        if let Some([first, _]) = self.indexed(of).or_else(|| self.behind_condition(of)) {
+            return Ok(vec![first]);
+        }
+        if of.flags.has(types::TYPE_PARAMETER) {
+            return Ok(Vec::from_iter(self.at_least(of)?));
+        }
+        if let Some(parts) = self.condition(of)? {
+            return Ok(parts.into());
+        }
+        Ok(Vec::from_iter(self.mapped(of)?.map(|of| of.each)))
+    }
+
     /// The `S` of `keyof S`, as long as only a call says what it is.
     pub fn named_by(&self, of: &Type) -> Option<Type> {
         let is_named = of.it.flags().intersects(TypeFlags::Index);
@@ -1825,22 +2016,27 @@ impl<'c> Checker<'c> {
         Some(self.type_(it))
     }
 
-    /// The names of a mapped type and what each of them has: `keyof S` and `S[N]` for `{ [N in keyof S]: S[N] }`. Only as long
-    /// as a call says which names these are: until then the type has no member.
-    pub fn mapped(&self, of: &Type) -> Reply<Vec<Type>> {
+    /// See [`Mapped`]. Nothing for a type that is complete already.
+    pub fn mapped(&self, of: &Type) -> Reply<Option<Mapped>> {
         let found = self.ask_about(&of.of, "a mapped type", |checker| {
             if !checker.is_generic_mapped_type(of.it) {
-                return [None, None];
+                return None;
             }
             MappedType::resolve_components(checker, of.it);
             let mapped = of.it.as_mapped_type();
-            [mapped.constraint_type(), mapped.template_type()]
+            let (names, each) = (mapped.constraint_type()?, mapped.template_type()?);
+            Some(([mapped.type_parameter()?, names, each], mapped.name_type()))
         })?;
-        Ok(found
-            .into_iter()
-            .flatten()
-            .map(|it| self.type_(it))
-            .collect())
+        Ok(found.map(|(parts, renamed)| {
+            let [own, names, each] = parts.map(|it| self.type_(it));
+            let renamed = renamed.map(|it| self.type_(it));
+            Mapped {
+                own,
+                names,
+                each,
+                renamed,
+            }
+        }))
     }
 
     /// The type `S` where a condition stands around it, as in `S extends Shop ? S["cart"] : never`, and what that says about
@@ -1957,6 +2153,12 @@ impl<'c> Checker<'c> {
         self.all_types(written.type_parameters())
     }
 
+    /// The same for the function as it is here. For each `T` of a `type Reads<T> = <K extends keyof T>(key: K) => Reads<T[K]>` the
+    /// compiler makes another `K`.
+    pub fn own_parameters(&self, of: &Signature) -> Vec<Type> {
+        self.all_types(of.it.type_parameters())
+    }
+
     /// What comes back from a function.
     pub fn result(&self, of: &Signature) -> Reply<Option<Type>> {
         let ask = |checker: &mut tsrs_checker::Checker| {
@@ -2053,6 +2255,21 @@ impl<'c> Checker<'c> {
         Ok(alias.map_or(Vec::new(), |alias| self.all_types(alias.type_arguments())))
     }
 
+    /// The same for each type parameter, also when nobody gives anything for it: the cart in `type Usual<T = Cart> = …`.
+    pub fn in_brackets(&self, of: &Type) -> Reply<Vec<Type>> {
+        let alias = of.it.alias();
+        let Some((alias, symbol)) = alias.and_then(|alias| Some((alias, alias.symbol()?))) else {
+            return Ok(Vec::new());
+        };
+        let ask = |checker: &mut tsrs_checker::Checker| {
+            let written = checker
+                .get_local_type_parameters_of_class_or_interface_or_type_alias_exported(symbol);
+            let given = alias.type_arguments();
+            checker.fill_missing_type_arguments_exported(given, &written, 0, false)
+        };
+        Ok(self.all_types(&self.ask_about(&of.of, "type arguments", ask)?))
+    }
+
     /// What `T extends Action` says about `T`.
     pub fn constraint(&self, of: &Type) -> Reply<Option<Type>> {
         let ask = |checker: &mut tsrs_checker::Checker| {
@@ -2102,6 +2319,26 @@ impl<'c> Checker<'c> {
             checker.get_type_at_position_exported(of.it, place)
         };
         Ok(self.type_(self.ask_about(&of.of, "a parameter", ask)?))
+    }
+
+    /// So many values a function needs at least: two for `...all: [string, Cart]`. The compiler does not count what one of several
+    /// lists needs, nor what stands behind any number of values.
+    pub fn needs(&self, of: &Signature) -> Reply<usize> {
+        let parameters = self.parameters(of)?;
+        let last = parameters.last().filter(|_| of.has_rest());
+        let rest = last.map_or(Ok(None), |last| self.type_of(last))?;
+        let mut needs = match rest.map_or(0, |rest| rest.size().begin) {
+            0 => of.it.min_argument_count(),
+            begin => parameters.len() - 1 + begin,
+        };
+        while needs > 0 {
+            let last = self.something(&self.taken_at(of, needs - 1)?)?;
+            if !last.iter().any(Type::is_void) {
+                break;
+            }
+            needs -= 1;
+        }
+        Ok(needs)
     }
 
     /// The `this` that a function takes.

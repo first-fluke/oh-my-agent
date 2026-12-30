@@ -23,7 +23,7 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 63] = [
+const BETTER: [&str; 65] = [
     // The server knows only one of two signatures.
     "export const both: Both = { [name]: { total: 1, tax: 1 } };",
     "export const byId: Both = { [id]: { total: 1, tax: 1 } };",
@@ -63,10 +63,12 @@ const BETTER: [&str; 63] = [
     "export const record: { cart?: { a?: Order; }; } & { [name: string]: Record<string, Cart>; } = { cart: same({ a: { total: 1 } }) };",
     "export const makes: { cart?: new () => Order; } & { [name: string]: { new (): Cart; most?: number; }; } = { cart: made({ total: 1 }) };",
     "export const wanted: { cart?: (by: string, all: Cart) => void; } & { [name: string]: ((by: string) => void) | ((by: string, all: Order) => void); } = { cart: wants({ total: 1 }) };",
+    "export const ends: Gives<(...by: [...Cart[], Order]) => unknown> & { [name: string]: (...by: [...Order[], Cart]) => unknown; } = { one: takesLast({ total: 1 }) };",
     "inParts(null! as Promise<Boxes>, same({ total: 1 }));",
     "inMore(null! as Promise<Boxes>, boxes, boxes, same({ total: 1 }));",
     "inForms(() => boxes, same({ total: 1 }));",
     "inNames({ cart: boxes }, same({ total: 1 }));",
+    "inMissing({ by: () => boxes }, same({ total: 1 }));",
     "runs(() => ({ total: 1 }), order);",
     "export const placed: { cart?: Cart; } & { [name: string]: Order; } = { cart: (() => ({ total: 1 }))() };",
     "export const lesser: { [name: string]: { of: Cart; }; } & { [id: number]: { of: Order; } | { of: object; }; } = { [name]: { of: { total: 1 } } };",

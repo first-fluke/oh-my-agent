@@ -1,0 +1,240 @@
+=== package.json
+{ "name": "extends", "private": true }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "jsx": "preserve" }, "include": ["src"] }
+=== src/cart.ts
+export interface Cart { total: number; tax?: number; } // is:Cart/total
+export interface Order { total: number; sent?: boolean; } // is:Order/total
+export interface Paid { total: number; paid?: string; } // is:Paid/total
+export interface Shop { cart: Cart; paid: Paid; within: { paid: Paid; }; }
+export declare const cart: Cart;
+export declare const order: Order;
+export declare const shop: Shop;
+export declare function show(cart: Cart): void;
+export declare function tell(order: Order): void;
+export declare function either(one: Cart | Paid): void;
+export declare function same<T>(one: T): T;
+export declare function run<T>(one: T, by: (one: T) => void): void;
+=== src/make.ts
+import type { Cart, Order, Paid, Shop } from "./cart";
+type By<T> = (one: T) => void;
+type Deep<T> = { paid: T & Paid; };
+/** What the second value has to fit is made from the type of the first one. */
+export declare function omitted<T, S extends Omit<T, "id">>(of: T, by: S): S;
+export declare function mapped<T, S extends { [N in keyof T]: T[N]; }>(of: T, by: S): S;
+export declare function kept<T, S extends Readonly<T>>(of: T, by: S): S;
+export declare function picked<T extends { total: unknown; }, S extends { [N in "total"]: T[N]; }>(of: T, by: S): S;
+export declare function part<T extends { total: unknown; }, S extends Partial<Pick<T, "total">>>(of: T, by: S): S;
+export declare function records<T, S extends Record<keyof T, unknown>>(of: T, by: S): S;
+/** Here a key says which type it is. */
+export declare function keyed<K extends keyof Shop, S extends Shop[K]>(of: K, by: S): S;
+export declare function deep<T, K extends "paid", S extends Deep<T>[K]>(of: T, key: K, by: S): S;
+export declare function inner<T extends Shop, S extends T["within"]["paid"]>(of: T, by: S): S;
+/** What comes out of the first step goes into the second one, and only a member that can be missing says what it is. */
+export interface Step<I, O> { by(one: I): O; types?: { one: I; out: O; }; }
+export declare function step<I, O>(by: (one: I) => O): Step<I, O>;
+export declare function steps<A extends Step<any, unknown>, B extends Step<NonNullable<A["types"]>["out"], unknown>>(one: A, two: B): [A, B];
+/** The second one has nothing but such a member. */
+export type Rule<T> = { by?: { of: T; }; };
+export declare function rule<T>(by: (one: T) => void): Rule<T>;
+export declare function ruled<A extends Step<any, unknown>, B extends Rule<NonNullable<A["types"]>["out"]>>(one: A, two: B): [A, B];
+/** The compiler can leave out parts of what it makes from an expected result, but not of a member. */
+export declare function perhaps<T, R extends T | undefined>(one: T, by?: (one: T) => R): R;
+export declare function member<T, R extends { of?: T; }>(one: T, by?: (one: T) => R): R;
+/** `{ total: 1 }` has no `tax`, so there is nothing that the one of a cart has to fit. */
+export declare function whole<T, R extends Pick<T, keyof T>>(one: T, by?: (one: T) => R): R;
+/** The same, and functions beside it ask something. */
+export declare function omittedBy<T, S extends Omit<T & Paid, "id">>(of: T, by: S, to: By<S>, too: By<S>): void;
+export declare function mappedBy<T, S extends { [N in keyof (T & Paid)]: (T & Paid)[N]; }>(of: T, by: S, to: By<S>, too: By<S>): void;
+export declare function keyedBy<K extends keyof Shop, S extends Shop[K]>(of: K, by: S, to: By<S>, too: By<S>): void;
+export declare function deepBy<T, K extends "paid", S extends Deep<T>[K]>(of: T, key: K, by: S, to: By<S>, too: By<S>): void;
+export declare function innerBy<T extends Shop, S extends T["within"]["paid"]>(of: T, by: S, to: By<S>, too: By<S>): void;
+export declare function plainBy<T, S extends T & Paid>(of: T, by: S, to: By<S>, too: By<S>): void;
+export declare function chosenBy<T, S extends (T extends Cart ? Paid : Order)>(of: T, by: S, to: By<S>, too: By<S>): void;
+=== src/main.ts
+import { cart, either, order, run, same, shop, show, tell, type Cart, type Order } from "./cart";
+import { chosenBy, deep, deepBy, inner, innerBy, kept, keyed, keyedBy, mapped, mappedBy, member, omitted, omittedBy, part, perhaps, picked, plainBy, records, rule, ruled, step, steps, whole } from "./make";
+omitted(cart, { total: 1 }); // open:Cart/total
+mapped(cart, { total: 1 }); // open:Cart/total
+kept(cart, { total: 1 }); // open:Cart/total
+picked(cart, { total: 1 }); // open:Cart/total
+part(cart, { total: 1 }); // open:Cart/total
+records(cart, { total: 1, tax: 1 }); // open:Cart/total
+keyed("cart", { total: 1 }); // more:Cart/total
+keyed("paid", { total: 1 }); // more:Paid/total
+deep(cart, "paid", { total: 1 }); // more:Cart/total more:Paid/total
+inner(shop, { total: 1 }); // more:Paid/total
+steps(step(() => ({ total: 1 })), step(show)); // more:Cart/total
+ruled(step(() => ({ total: 1 })), rule(show)); // more:Cart/total
+/** What is expected of the result counts, too. */
+export const one: Order = omitted(cart, { total: 1 }); // more:Order/total open:Cart/total
+export const two: Order = keyed("cart", { total: 1 }); // more:Cart/total more:Order/total
+export const left: Cart | undefined = perhaps({ total: 1 }); // open:Cart/total
+export const stays: { of?: Cart; } = member({ total: 1 }); // more:Cart/total
+export const chosen: Cart = whole({ total: 1 }); // open:Cart/total
+show(omitted(order, { total: 1 })); // more:Cart/total open:Order/total
+run(keyed("cart", { total: 1 }), tell); // more:Cart/total more:Order/total
+omitted(cart, same({ total: 1 })); // open:Cart/total
+/** One of these functions takes two types. */
+omittedBy(cart, { total: 1 }, show, either); // more:Cart/total more:Paid/total
+mappedBy(cart, { total: 1 }, show, either); // more:Cart/total more:Paid/total
+keyedBy("paid", { total: 1 }, show, either); // more:Cart/total more:Paid/total
+deepBy(cart, "paid", { total: 1 }, show, either); // more:Cart/total more:Paid/total
+innerBy(shop, { total: 1 }, show, either); // more:Cart/total more:Paid/total
+plainBy(cart, { total: 1 }, show, either); // more:Cart/total more:Paid/total
+chosenBy(cart, { total: 1 }, show, either); // more:Cart/total open:Order/total open:Paid/total
+/** What it takes says which of the two forms has to fit, and that is not the last one. */
+declare function askedBy<T, F extends (name: string) => T>(one: T, by: F): void;
+declare const reads: { (name: string): Cart; (id: number): Order; };
+askedBy({ total: 1 }, reads); // more:Cart/total
+/** What the call has put into the bound says it, too. */
+declare function toldBy<T, F extends (one: T) => T | undefined>(one: T, by: F): void;
+declare const keeps: { (one: unknown): string; (one: Cart): Cart; };
+toldBy({ total: 1 }, keeps); // more:Cart/total
+/** What a type is in which it has put something, only the compiler knows. */
+declare function boxedBy<T, F extends (one: { of: T; }) => T>(one: T, by: F): void;
+declare const opens: { (one: { of: Cart; }): Cart; (one: { of: unknown; }): string; };
+boxedBy({ total: 1 }, opens); // more:Cart/total
+/** The last one has two lists of values, and none of them can stand there. */
+declare function heardBy<T, F extends (one: T) => void>(one: T, by: F): void;
+declare const hears: { (one: Cart): void; (...all: [string] | [number]): void; };
+heardBy({ total: 1 }, hears); // more:Cart/total
+/** Nobody knows which of its members this bound means, and the form for the `id` fits, too. */
+declare function besides<T, F extends (one: T[Exclude<keyof T, "id">]) => void>(all: T, by: F): void;
+declare const cartOrId: { (one: Cart): void; (id: number): void; };
+besides({ id: 1, of: { total: 1, tax: 2 } }, cartOrId); // open:Cart/total
+/** Here a text says which list it is, and the second one needs one value more. */
+declare function listedBy<T, F extends (kind: "cart", one: T) => void>(one: T, by: F): void;
+declare const lists: (...all: ["cart", Cart] | ["cart", Order, number] | ["order", Order]) => void;
+listedBy({ total: 1 }, lists); // more:Cart/total
+/** Nothing is made from a bound, so an `any` in a list can stand for all of them. */
+declare function everyBy<T, F extends (...all: [...T[], any]) => void>(one: T, by: F): void;
+declare const every: (...all: Cart[]) => void;
+everyBy({ total: 1 }, every);
+=== src/keys.ts
+import { cart, order, show, tell, type Cart, type Shop } from "./cart";
+type Names<T> = { [N in keyof T]: T[N] extends string ? never : N; }[keyof T];
+type Skip<T, U> = T extends string ? keyof U : Skip<T, U>;
+type Deep<T> = { cart: T; };
+declare const shelf: { [name: string]: Cart; };
+declare const TOTAL: "total";
+/** The key of a bound can be made in many ways. */
+declare function every<T, S extends T[keyof T]>(of: T, by: S): S;
+declare function without<T, S extends T[Exclude<keyof T, "id">]>(of: T, by: S): S;
+declare function known<T, S extends T[Names<T>]>(of: T, by: S): S;
+declare function keyed<T, K extends string, S extends T[K & keyof T]>(of: T, key: K, by: S): S;
+declare function given<T, K extends keyof T, S extends (one: T[Extract<K, string>]) => void>(of: T, key: K, by: S): S;
+declare function needed<T extends { cart?: object; }, S extends Required<T>["cart"]>(of: T, by: S): S;
+declare function taken<T, S extends (one: T[keyof T]) => void>(of: T, by: S): S;
+declare function some<T, S extends (one: T[Names<T>]) => void>(of: T, by: S): S;
+declare function inner<T, S extends (one: Deep<T>[Names<Deep<T>>]) => void>(of: T, by: S): S;
+declare function deepest<T extends { [name: string]: { cart: object; }; }, S extends (one: T[Names<T>]["cart"]) => void>(of: T, by: S): S;
+declare function either<T, U, S extends (one: T[Names<T>] | U) => void>(of: T, one: U, by: S): S;
+every({ cart }, { total: 1 }); // more:Cart/total
+every(shelf, { total: 1 }); // more:Cart/total
+without({ cart, id: "a" }, { total: 1 }); // more:Cart/total
+known({ cart, id: "a" }, { total: 1 }); // more:Cart/total
+keyed({ cart, order }, "cart", { total: 1 }); // more:Cart/total
+given({ cart: { total: 1 } }, "cart", show); // more:Cart/total
+needed({ cart }, { total: 1 }); // more:Cart/total
+taken({ cart: { total: 1 } }, show); // more:Cart/total
+some({ cart: { total: 1 }, id: "a" }, show); // open:Cart/total
+inner({ total: 1 }, show); // open:Cart/total
+deepest({ shop: { cart: { total: 1 } } }, show); // open:Cart/total
+either({ cart: { total: 1 } }, 1, (one: Cart | number) => {}); // open:Cart/total
+/** What a type parameter from outside has behind a key is certain as well. */
+declare function beside<T, K extends keyof T, U, S extends (one: T[K] | U) => void>(of: T, key: K, one: U, by: S): S;
+export function around<U extends Shop>(of: U): void {
+  beside(of, "cart", { total: 1 }, show); // more:Cart/total
+}
+/** No object stands in a name. */
+declare function headed<T, K extends Extract<keyof T, string>, S>(of: T, key: K, one: S, by: (one: S) => void): S;
+headed(cart, "tax", { total: 1 }, tell); // more:Order/total other:Cart/total
+/** Nobody asks for a key that is not there, and nobody knows what a condition has behind a key. */
+declare function absent<T extends { cart?: object; }, S extends T["cart"]>(of: T, one: S, by: (one: S) => void): S;
+declare function first<F extends (one: never) => unknown, S extends Parameters<F>[0]>(by: F, one: S): S;
+absent({}, { total: 1 }, tell); // more:Order/total other:Cart/total
+first(show, { total: 1 }); // open:Cart/total
+/** In both of them something stands behind the key. */
+declare function both<T, K extends "cart", S extends (T & Shop)[K]>(of: T, key: K, by: S): S;
+declare function takes<T, K extends "cart", S extends (one: (T & Shop)[K]) => void>(of: T, key: K, by: S): S;
+both({ cart: order }, "cart", { total: 1 }); // more:Cart/total more:Order/total
+takes({ cart: { total: 1 } }, "cart", show); // open:Cart/total
+/** The names that a value has to have can be made in many ways, too. */
+declare function excluded<T, S extends Record<Exclude<keyof T, "id">, unknown>>(of: T, by: S): S;
+declare function listed<T, const U extends readonly (keyof T)[], S extends { [N in U[number]]?: T[N]; }>(of: T, names: U, by: S): S;
+declare function texts<T, S extends Record<Names<T>, unknown>>(of: T, by: S): S;
+declare function added<T, S extends Record<keyof T | "id", unknown>>(of: T, by: S): S;
+declare function nested<T, S extends Record<{ [N in keyof T]: keyof T[N]; }[keyof T], unknown>>(of: T, by: S): S;
+declare function tagged<K extends string, S extends { [N in keyof (Record<K, unknown> & { [name: string]: unknown; })]?: unknown; }>(key: K, by: S): S;
+declare function skipped<T, U, S extends Record<Skip<T, U>, unknown>>(one: T, of: U, by: S): S;
+declare function byKey<T, K extends keyof T, S extends Record<K, unknown>>(of: T, key: K, by: S): S;
+declare function byText<K extends string, S extends Record<K, unknown>>(key: K, one: S, by: (one: S) => void): S;
+declare function numbered<T extends { id: unknown; }, S extends { [N in "total" | "id"]: T["id"]; }>(of: T, by: S): S;
+declare function amounts<T extends { id: unknown; }, U, S extends { [N in keyof U]: T["id"]; }>(one: T, of: U, by: S): S;
+declare function written<T extends { total?: unknown; tax?: unknown; }, S extends { total: T["total"]; }>(of: T, by: S): S;
+declare function within<T, S extends { [N in keyof T]: { [M in keyof T[N]]: (one: T[N][M]) => void; }; }>(of: T, by: S): S;
+declare function handlers<T, S extends { [N in keyof T & string as `on${Capitalize<N>}`]: (next: T[N]) => void; }>(of: T, by: S): S;
+declare function others<T, S extends { [N in keyof T as Exclude<N, "id">]: (next: T[N]) => void; }>(of: T, by: S): S;
+excluded(cart, { total: 1, tax: 1 }); // open:Cart/total
+listed(cart, [TOTAL], { total: 1 }); // open:Cart/total
+texts(cart, { total: 1, tax: 1 }); // open:Cart/total
+added(cart, { total: 1, tax: 1, id: 1 }); // open:Cart/total
+nested({ cart }, { total: 1, tax: 1 }); // open:Cart/total
+tagged("total", { total: 1 }); // other:Cart/total
+skipped("one", cart, { total: 1, tax: 1 }); // open:Cart/total
+byKey(cart, TOTAL, { total: 1 }); // open:Cart/total
+byText("tax", { total: 1, tax: 1 }, tell); // more:Order/total other:Cart/total
+numbered({ ...cart, id: 1 }, { total: 1, id: 2 }); // other:Cart/total
+amounts({ ...cart, id: 1 }, order, { total: 1 }); // open:Order/total other:Cart/total
+written(cart, { total: 1 }); // other:Cart/total
+within({ shop: { cart: { total: 1 } } }, { shop: { cart: show } }); // more:Cart/total
+handlers({ cart: { total: 1 } }, { onCart: show }); // open:Cart/total
+others({ cart: { total: 1 }, order }, { cart: show, order: () => {} }); // more:Cart/total
+/** The same function can stand behind each name, and of a name that is left out nobody asks anything. */
+within({ shop: { cart, second: { total: 1 } } }, { shop: { cart: show, second: show } }); // more:Cart/total
+others({ id: { total: 1 } }, { id: show }); // other:Cart/total
+=== src/held.ts
+import { same } from "./cart";
+/** What it holds is said by a call, and the total is its own. */
+export interface Held<T> { total: number; of?: T; } // is:Held/total
+interface Box<T> { box: T; }
+interface Wide<T> extends Held<T> { wide?: T; }
+declare function holds<T, S extends Held<T>>(of: T, by: S): S;
+declare function lists<T, S extends { all: readonly Held<T>[]; }>(of: T, by: S): S;
+declare function gives<T, S extends () => Held<T>>(of: T, by: S): S;
+declare function perhaps<T, S extends Box<Held<T>> | undefined>(of: T, by: S): S;
+declare function through<T, U extends Wide<T>, S extends Partial<U>>(of: T, by: S): S;
+declare function each<T, S extends { [N in keyof T]: Held<T[N]>; }>(of: T, by: S): S;
+declare function itself<S extends Held<keyof S>>(by: S): S;
+declare function takes<T, S extends (one: Held<T>) => void>(of: T, by: S): S;
+declare function hears<T>(one: T): (next: T) => void;
+holds(1, { total: 1 }); // more:Held/total
+holds(1, same({ total: 1 })); // more:Held/total
+lists(1, { all: [{ total: 1 }] }); // more:Held/total
+gives(1, () => ({ total: 1 })); // more:Held/total
+perhaps(1, { box: { total: 1 } }); // more:Held/total
+through(1, { total: 1 }); // more:Held/total
+each({ one: 1 }, { one: { total: 1 } }); // more:Held/total
+itself({ total: 1 }); // more:Held/total
+takes(1, hears({ total: 1 })); // more:Held/total
+=== src/texts.ts
+import { cart, show, tell, type Cart } from "./cart";
+declare function css<T extends Cart>(texts: TemplateStringsArray, ...all: T[]): void;
+declare function two<T>(texts: TemplateStringsArray, one: T, too: T): void;
+declare function by<T>(texts: TemplateStringsArray, one: T, by: (one: T) => void): void;
+declare function made<T>(texts: TemplateStringsArray, one: T): T;
+declare function of<T>(one: T): (texts: TemplateStringsArray, too: T) => T;
+declare function plain(texts: TemplateStringsArray, one: Cart): void;
+declare const shelf: { put<T>(this: { by: (one: T) => void; }, texts: TemplateStringsArray, one: T): void; by: (cart: Cart) => void; };
+/** The function in front of a template gets its values behind the texts. */
+css`${{ total: 1 }}`; // more:Cart/total
+two`${{ total: 1 }}${cart}`; // use:Cart/total
+two`${cart}${{ total: 1 }}`; // use:Cart/total
+by`${{ total: 1 }}${show}`; // more:Cart/total
+by`${{ total: 1 }}${tell}`; // more:Order/total
+plain`${{ total: 1 }}`; // use:Cart/total
+shelf.put`${{ total: 1 }}`; // more:Cart/total
+of(cart)`${{ total: 1 }}`; // use:Cart/total
+show(made`${{ total: 1 }}`); // more:Cart/total
+export const result: Cart = made`${{ total: 1 }}`; // more:Cart/total

@@ -74,7 +74,7 @@ impl<'l> Look<'l, '_> {
     ) -> Reply<()> {
         self.belong(found)?;
         let suggested = self.suggested(object, name, found, expected)?;
-        self.belong(&suggested.unwrap_or_default())
+        self.belong(&suggested)
     }
 
     /// Goes on at what this type is made from.

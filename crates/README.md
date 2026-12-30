@@ -508,10 +508,14 @@ the compiler takes.
 In `const cart: Cart = freeze({ total: 1 })` the compiler makes a type from the object itself, so for it the key is the
 only declaration of `total`. An answer goes by what the calls around the object take, like `C extends Cart`, by what is
 expected of their result, and by what the other values of such a call ask: in Node's
-`setTimeout(show, 100, { total: 1 })` it is `show` that has to take the object. When one object of a call has to fit
-another one, what is asked of one of them holds for both. The key is a use when the compiler refuses the object as soon
-as nothing but the property gets another name. The same holds where TypeScript says nothing about what it expects, and
-its own search leaves the key out: in a list that is spread, as in
+`setTimeout(show, 100, { total: 1 })` it is `show` that has to take the object. A template with a tag is such a call,
+too. When one object of a call has to fit another one, what is asked of one of them holds for both. But in
+`run({ total: 1 }, order, show)` for a `run<T>(one: T, two: T, by: (one: T) => void)` the order says what `T` is, so
+the key is one of an order, and `show` has to take the order.
+
+The key is a use when the compiler refuses the object as soon as nothing but the property gets another name. The same
+holds where TypeScript says nothing about what it expects, and its own search leaves the key out: in a list that is
+spread, as in
 `const all: Cart[] = [...(isFull ? [{ total: 1 }] : [])]`, behind a key that is a value, as in
 `{ [name]: { total: 1 } }`, and in what a function gives back for types that take different things, as in
 `((name: string) => Cart) | ((id: number) => Cart)`. When a type says two things about a name, as
@@ -520,8 +524,24 @@ only one of them. The key is open when the compiler can take the object all the 
 
 - the property can be missing, and the object has others of the same type
 - something like `...cart` stands in the object, too
-- another form of the function takes something at this place, too, or the function takes other types beside this one, as
-  in `Cart | object`
+- another form of the function takes these values, too, like the one for all objects of lodash in
+  `some([{ total: 1 }], isBig)`, or the function takes other types beside this one, as in `Cart | object`
+- nothing but the default of a type parameter asks for the property, as in `query<T = Cart>(by: T): T`
+- a function gives back a table with any name, and what is expected has members that can be missing, as in
+  `const all: { cart?: Cart } = Object.fromEntries([["cart", { total: 1 }]])`
+- a function with several forms is given or comes back, and another one of them fits as well, like the one that only
+  reads in `const set: (next: Cart) => void = signal({ total: 1 })` for a
+  `signal<T>(one: T): { (): T; (next: T): void }`
+
+It is open, too, where only the compiler can say what is asked:
+
+- only who calls a function says which member is meant, as in `read({ total: 1 }, readCart)` for a
+  `read<T>(all: T, by: <K extends keyof T>(key: K) => T[K])`
+- what comes back and what is expected are made with the same alias, as in
+  `const keys: Keys<Cart> = keysOf({ total: 1 })` for a `type Keys<T> = (keyof T)[]`: then TypeScript goes by what
+  stands in the brackets
+- a value has to fit a condition, as in `pick<T, S extends (T extends string ? Order : Cart)>(of: T, one: S)`: then
+  every key in such a call is open
 
 An object that has its type before it comes to such a call is not named: in `const cart = { total: 1 }; show(cart);` the
 key declares a property of its own, and TypeScript's own search leaves it out, too.
@@ -650,10 +670,16 @@ of them would cost more than the rest of the answer:
   keys of a mock like `vi.mock("./cart", () => ({ total: … }))` with `"kind": "mock"`. When no type says so, such a text
   is not named as open, either. In a call like `pick(cart, "total")` the text can count when the selected signature
   checks the key against `keyof T` and the compiler says that `T` is `Cart`. Left out are `const key: keyof Cart = "total"`,
-  `cart[key]` with such a key, and the keys of `Record<keyof Cart, string>`. The language server leaves all of them out.
+  `cart[key]` with such a key, the keys of `Record<keyof Cart, string>`, and an object for whose type nothing but such
+  names says something, as in `named({ total: 1, tax: 1 }, keys)` for a `named<T>(one: T, keys: (keyof T)[])` and the
+  keys of a cart. The language server leaves all of them out.
   The same goes for whoever gets a whole module and takes a named export out of it, like a router with
   `lazy: () => import("./cart")`. Only a default export is named there.
   `cart["total"]` and `Cart["total"]` are uses like any other.
+- `references` in TypeScript: what a key has to fit when only the compiler can tell, and another value of the call asks
+  for something else. In `run(show, { total: 1 }, tell)` for a
+  `run<F extends (one: Cart) => void, S extends Parameters<F>[0]>(by: F, one: S, to: (one: S) => void)` the key goes by
+  what `tell` takes, and nothing is said about `show`.
 - `references` in TypeScript: which signature a call takes, when the function has several and nobody knows the type of an
   argument, because a package is not there. The compiler takes the first one that fits. `make(one).total` and
   `make(one).cart.total` are open then. Where the value goes on through a function or a second variable, as in

@@ -7,15 +7,19 @@
 //! once. Here is the way from one key to the calls around it: through lists, functions and other objects.
 
 mod beside;
+mod meant;
+mod places;
 
 use std::borrow::Cow;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use rustc_hash::FxHashSet as HashSet;
 
 use self::beside::Ask;
 pub use self::beside::{About, Asks};
+use self::meant::Called;
+use self::places::Place;
 use crate::definition::made::{Unseen, Unseens};
 use crate::doubt::{is_function, is_missing};
 use crate::expected::is_unsaid;
@@ -23,7 +27,7 @@ use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Reply, Signature, Symbol, Type};
 use crate::role::{Role, bare_key};
 use crate::tree::Node;
-use crate::walk::{Step, is_const, parameters};
+use crate::walk::{Step, given, is_const, parameters};
 
 /// What gives a value a name, so that others can say `typeof cart`.
 const NAMED: [Kind; 5] = [
@@ -46,9 +50,10 @@ const THROUGH: [Kind; 8] = [
     Kind::PARENTHESIZED_EXPRESSION,
 ];
 
-const CALLS: [Kind; 4] = [
+const CALLS: [Kind; 5] = [
     Kind::CALL_EXPRESSION,
     Kind::NEW_EXPRESSION,
+    Kind::TAGGED_TEMPLATE_EXPRESSION,
     Kind::JSX_OPENING_ELEMENT,
     Kind::JSX_SELF_CLOSING_ELEMENT,
 ];
@@ -85,6 +90,8 @@ struct Own<'o> {
     unseens: Option<&'o Unseens>,
     /// See [`Fits::steps`].
     steps: &'o RefCell<HashSet<Step>>,
+    /// Can only the compiler say everything that is asked? See [`Checker::is_led`].
+    is_led: &'o Cell<bool>,
 }
 
 /// The own key, and behind it others that stand for it: of `[{ total: 1 }, { total: 2 }]` the compiler keeps only the type of
@@ -114,6 +121,13 @@ struct Placed<'n> {
     parts: Option<Vec<Type>>,
 }
 
+impl Placed<'_> {
+    /// The number of the parameter behind it.
+    fn next(&self) -> usize {
+        self.first + self.parts.as_ref().map_or(1, Vec::len)
+    }
+}
+
 impl Checker<'_> {
     /// Everything that the key of this entry has to fit. `expected`: what the compiler expects of the object itself. Without
     /// `unseens` nobody wants to know [`Fit::unseen`].
@@ -124,18 +138,22 @@ impl Checker<'_> {
         expected: Option<&Type>,
         unseens: Option<&Unseens>,
     ) -> Reply<Fits> {
-        let steps = RefCell::default();
+        let (steps, is_led) = (RefCell::default(), Cell::default());
         let own = Own {
             file,
             entry,
             unseens,
             steps: &steps,
+            is_led: &is_led,
         };
         let found = self.outwards(own, expected, None)?;
         let is_free = !found.is_empty() && found.iter().all(Option::is_none);
-        let found = found.into_iter().flatten().flatten();
+        let mut found: Vec<_> = found.into_iter().flatten().flatten().collect();
+        if is_led.get() {
+            found.extend(self.alone(own, expected)?);
+        }
         Ok(Fits {
-            all: (!is_free).then(|| found.collect()),
+            all: (!is_free).then_some(found),
             steps: steps.take(),
         })
     }
@@ -161,6 +179,12 @@ impl Checker<'_> {
         let mut found = Vec::new();
         loop {
             let mut outer = inner.parent();
+            if outer.kind() == Kind::TEMPLATE_SPAN {
+                // css`${{ total: 1 }}`: the function in front of the template gets it.
+                let tagged = outer.parent().parent();
+                let is_call = tagged.kind() == Kind::TAGGED_TEMPLATE_EXPRESSION;
+                outer = if is_call { tagged } else { outer };
+            }
             let mut whole = outer;
             // Does the compiler say what it expects here, and not to the value inside?
             let mut is_asked = false;
@@ -200,8 +224,13 @@ impl Checker<'_> {
                     has_spread |= is_entry && spreads(outer) > 1;
                 }
                 _ if until == Some(outer) => break,
-                // Nobody knows the function.
-                kind if CALLS.contains(&kind) && !is_expected => break,
+                kind if CALLS.contains(&kind) && !is_expected => {
+                    if expected.is_some() {
+                        // Nobody knows the function, or it takes everything. But another form of it can be meant.
+                        self.called_with(outer, inner, own)?;
+                    }
+                    break;
+                }
                 kind if CALLS.contains(&kind) => is_asked = true,
                 _ => break,
             }
@@ -231,48 +260,40 @@ impl Checker<'_> {
     /// function.
     fn taken(&self, call: Node, value: Node, own: Own, keys: &mut Keys) -> Reply<Option<Vec<Fit>>> {
         let file = own.file;
-        let is_tag = value.kind() == Kind::JSX_ATTRIBUTES;
-        let arguments = call.child(Part::Arguments).children();
-        let mut placed = self.placed(file, arguments)?.into_iter();
-        let placed = match is_tag {
-            true => Some(Placed::default()),
-            false => placed.find(|one| one.value == Some(value)),
-        };
-        let (Some(placed), Some(called)) = (placed, self.called_at(file, call)?) else {
+        let Some(called) = self.called_with(call, value, own)? else {
             // Nobody knows the function.
             return Ok(Some(Vec::new()));
         };
-        let place = placed.first;
-        if let Some(declared) = called.declaration.as_ref()
+        let Called {
+            form,
+            forms,
+            placed,
+        } = &called;
+        if let Some(declared) = form.declaration.as_ref()
+            && forms.len() == 1
             && !placed.is_open
             && placed.parts.is_none()
         {
             let written = self.file_by(declared.file())?;
-            let takes_all = takes_everything(written.node(declared), place);
-            if takes_all && self.forms(file, call, place)? == 1 {
+            if takes_everything(written.node(declared), placed.first) {
                 return Ok(None);
             }
         }
-        let asks = self.asks_in(file, own.entry, call, &called)?;
+        let asks = self.asks_in(file, own.entry, call, form)?;
         let mut found = self.asked(&asks, own, keys, Some(call))?;
-        if found.iter().any(|fit| fit.is_certain) {
+        for fit in &mut found {
             // Another form of the function can take the object with every key.
-            let is_only = self.forms(file, call, place)? == 1;
-            for fit in &mut found {
-                fit.is_certain &= is_only;
-            }
+            fit.is_certain &= forms.len() == 1;
         }
         Ok(Some(found))
     }
 
     /// Where the values of a call go.
-    fn placed<'n>(
-        &self,
-        file: &File,
-        values: impl Iterator<Item = Node<'n>>,
-    ) -> Reply<Vec<Placed<'n>>> {
-        let (mut first, mut is_open, mut found) = (0, false, Vec::new());
-        for value in values {
+    fn placed<'n>(&self, file: &File, call: Node<'n>) -> Reply<Vec<Placed<'n>>> {
+        // The texts of a template come first.
+        let mut first = usize::from(call.kind() == Kind::TAGGED_TEMPLATE_EXPRESSION);
+        let (mut is_open, mut found) = (false, Vec::new());
+        for value in given(call).into_iter().map(|one| one.value) {
             let is_spread = value.kind() == Kind::SPREAD_ELEMENT;
             let whole = match is_spread {
                 true => self.type_at(file, value.child(Part::Expression))?,
@@ -338,6 +359,9 @@ impl Checker<'_> {
                 }));
             }
             at += 1;
+        }
+        if asks.is_cut || asks.is_led {
+            own.is_led.set(true);
         }
         if asks.is_cut {
             found.extend(self.beyond(own)?);
@@ -431,6 +455,13 @@ impl Checker<'_> {
         }
     }
 
+    /// All forms that `(() => Cart) & (() => Order)` has. As long as both types are alike, the compiler only keeps the first one.
+    pub fn all_forms(&self, of: &Type, with_new: bool) -> Reply<Vec<Signature>> {
+        let parts = self.each_of(of)?;
+        let forms = all(parts.iter().map(|part| self.signatures(part, with_new)))?;
+        Ok(forms.concat())
+    }
+
     /// Does what has to fit one of the others fit this type anyway, whatever a member is called? A cart fits `Cart | Order`,
     /// and a `Set<Cart>` fits `Set<Cart | Order>`. But of `(() => Cart) | (() => Cart)` nobody knows which one takes a function, so
     /// one with more parts says less. Of two that say the same the first one stays.
@@ -518,14 +549,12 @@ impl Checker<'_> {
 
     /// `() => Cart` can always stand for a `(name: string) => Cart | Order`.
     fn always_does(&self, [one, of]: [&Signature; 2], most: usize, is_turned: bool) -> Reply<bool> {
-        let places = self.places(one, Ok)?.max(self.places(of, Ok)?);
-        // One more, for all that `...carts: Cart[]` can give.
-        let places = places + usize::from(one.has_rest() || of.has_rest());
-        let takes = all((0..places).map(|place| {
-            let [given, taken] = [self.taken_at(of, place)?, self.taken_at(one, place)?];
-            let fits = self.always_fits([&given, &taken], most, !is_turned)?;
-            Ok(fits && self.takes_at(of, place)?)
-        }))?;
+        let places = self.places([None, Some(one), Some(of)], 2, true, Ok)?;
+        let fits = |place: &Place| match &place.sides {
+            [_, Some(taken), Some(given)] => self.always_fits([given, taken], most, !is_turned),
+            sides => Ok(sides[1..] == [None, None]),
+        };
+        let takes = all(places.iter().map(fits))?;
         let gives = match (self.result(one)?, self.result(of)?) {
             // What may give back nothing, may give back everything, but not for `() => void | Cart`.
             (Some(mine), Some(theirs))
@@ -559,42 +588,6 @@ impl Checker<'_> {
             || self.this(form)?.is_some()
             || self.predicate(form)?.is_some();
         Ok((!is_more).then(|| form.clone()))
-    }
-
-    /// At so many places a function takes something, also behind `...all: [string, Cart]`. `put`: what a call makes of the type
-    /// of this last one.
-    fn places(&self, function: &Signature, put: impl FnOnce(Type) -> Reply<Type>) -> Reply<usize> {
-        let parameters = self.parameters(function)?;
-        let last = parameters.last().filter(|_| function.has_rest());
-        let Some(rest) = last.map_or(Ok(None), |last| self.type_of(last))? else {
-            return Ok(parameters.len());
-        };
-        // It can be one of several tuples.
-        let lists = self.something(&put(rest)?)?;
-        let lists = all(lists.iter().map(|list| self.arguments(list)))?;
-        let most = lists.iter().map(Vec::len).max();
-        Ok(parameters.len() - 1 + most.unwrap_or(0))
-    }
-
-    /// So many forms of the function that is called here take something at this place.
-    fn forms(&self, file: &File, call: Node, place: usize) -> Reply<usize> {
-        let (name, with_new) = match call.kind() {
-            Kind::CALL_EXPRESSION => (Part::Expression, &[false][..]),
-            Kind::NEW_EXPRESSION => (Part::Expression, &[true][..]),
-            _ => (Part::TagName, &[false, true][..]),
-        };
-        let Some(function) = self.type_at(file, call.child(name))? else {
-            return Ok(0);
-        };
-        let forms = with_new.iter().map(|one| self.signatures(&function, *one));
-        let forms = all(forms)?.concat().into_iter();
-        let takes = all(forms.map(|form| self.takes_at(&form, place)))?;
-        Ok(takes.into_iter().filter(|takes| *takes).count())
-    }
-
-    /// Does a function take something at this place?
-    fn takes_at(&self, function: &Signature, place: usize) -> Reply<bool> {
-        Ok(function.has_rest() || self.parameters(function)?.len() > place)
     }
 
     /// What is expected of a value in which the object is. None when nobody gets the value, as in `await save({ total: 1 });`.
@@ -653,40 +646,6 @@ impl Checker<'_> {
             unseen,
         };
         Ok((fit, others))
-    }
-
-    /// Does a function make this object for the next one, as in `load().then((cart) => ({ total: cart.sum }))`? For the
-    /// `R` in `then<R = Cart>` the compiler proposes a `Cart`, but whatever the function gives back stands for it. So
-    /// what the promise had before says nothing about the object.
-    pub fn is_next(&self, file: &File, object: Node) -> Reply<bool> {
-        let through = [
-            Kind::ARRAY_LITERAL_EXPRESSION,
-            Kind::BINARY_EXPRESSION,
-            Kind::CONDITIONAL_EXPRESSION,
-            Kind::OBJECT_LITERAL_EXPRESSION,
-            Kind::PARENTHESIZED_EXPRESSION,
-            Kind::PROPERTY_ASSIGNMENT,
-        ];
-        let mut above = object.above();
-        let outer = above.find(|outer| !through.contains(&outer.kind()));
-        let function = match outer.map(Node::kind) {
-            Some(Kind::ARROW_FUNCTION) => outer,
-            Some(Kind::RETURN_STATEMENT) => above.find(|outer| is_function(*outer)),
-            _ => None,
-        };
-        let Some(call) = function.map(Node::parent) else {
-            return Ok(false);
-        };
-        let called = call.child(Part::Expression);
-        let is_then = call.kind() == Kind::CALL_EXPRESSION
-            && called.kind() == Kind::PROPERTY_ACCESS_EXPRESSION
-            && ["then", "catch"].contains(&&*called.child(Part::Name).text());
-        if !is_then {
-            return Ok(false);
-        }
-        let called = self.called_at(file, call)?;
-        let declared = called.and_then(|called| called.declaration);
-        Ok(declared.is_some_and(|one| self.is_built_in(one.file())))
     }
 
     /// What a function gives back.
@@ -776,7 +735,7 @@ pub fn is_beside(file: &File, entry: Node, declared: &Handle) -> bool {
     }
     let key = file.node(declared);
     let objects = [Kind::OBJECT_LITERAL_EXPRESSION, Kind::JSX_ATTRIBUTES];
-    if !objects.contains(&key.parent().kind()) {
+    if !objects.contains(&entry.parent().kind()) || !objects.contains(&key.parent().kind()) {
         return false;
     }
     let is_around = |outer: &Node| entry.parent().above().any(|above| above == *outer);
