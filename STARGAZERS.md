@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1555)
+## Current (1557)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -979,6 +979,7 @@ summaries to spot which persona is churning.
 - @MiqueiasGFernandes — 2026-12-16
 - @Misaka-No-10032 — 2026-04-22
 - @Mizar999 — 2026-04-14
+- @Mjparker-toolate — 2026-12-30
 - @MLNekit — 2026-12-15
 - @mnm967 — 2026-09-21
 - @mocionism — 2026-11-15
@@ -1067,6 +1068,7 @@ summaries to spot which persona is churning.
 - @odurgun — 2026-03-18
 - @oeohomos — 2026-08-20
 - @oguri78b — 2026-04-26
+- @ohalukdemirhan — 2026-12-30
 - @OHTaEH — 2026-04-19
 - @ohyungkr — 2026-06-27
 - @OKEunsu — 2026-04-19
