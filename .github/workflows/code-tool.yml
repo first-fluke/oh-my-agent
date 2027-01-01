@@ -45,8 +45,13 @@ jobs:
         # Not macOS for a pull request: that is merged long before a runner has
         # come, and main and the release would wait behind it.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+        # On Windows the TypeScript tests alone take about five minutes. Run
+        # them alongside the other crates and the build of the program.
+        include:
+          - os: windows-typescript
+            runner: windows-latest
+    runs-on: ${{ matrix.runner || matrix.os }}
+    timeout-minutes: ${{ startsWith(matrix.os, 'windows-') && 10 || 40 }}
     env:
       CARGO_TERM_COLOR: always
       # Nothing here is compiled twice in one run.
@@ -78,7 +83,7 @@ jobs:
           shared-key: crates
           # Other branches read the cache of main and do not fill the space that
           # all workflows share.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.os != 'windows-typescript' }}
 
       - name: Fetch the sources of ty
         run: ../.github/scripts/fetch-ruff.sh
@@ -140,6 +145,7 @@ jobs:
           fi
 
       - name: Lint
+        if: matrix.os != 'windows-typescript'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       # The allocator is written with raw pointers. Miri runs its tests and sees
@@ -169,6 +175,7 @@ jobs:
           python-version: "3.14"
 
       - name: Fetch that server
+        if: matrix.os != 'windows-latest'
         run: |
           python check/check.py tools "$RUNNER_TEMP/tools"
           echo "OMA_CODE_TOOLS=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
@@ -177,11 +184,13 @@ jobs:
       # ten projects with all that they need. This only tries whether the script
       # measures right, on each system.
       - name: Check the measure of what breaks elsewhere
+        if: matrix.os != 'windows-typescript'
         run: python check/elsewhere.py selftest
 
       # Dart is asked in the version that a project has. The tests take the one of
       # the PATH.
       - uses: dart-lang/setup-dart@v1
+        if: matrix.os != 'windows-typescript'
         with:
           sdk: 3.14.3
 
@@ -195,14 +204,21 @@ jobs:
         run: bun oma-code-typescript/scripts/typescript.ts --check
 
       - name: Test
-        run: cargo test --workspace --locked
+        run: |
+          case "${{ matrix.os }}" in
+            windows-typescript) cargo test --locked --package oma-code-typescript ;;
+            windows-latest) cargo test --locked --workspace --exclude oma-code-typescript ;;
+            *) cargo test --locked --workspace ;;
+          esac
 
       # Not the release: that takes more than ten minutes, because all crates are
       # optimised together. code-tool-release.yml builds and asks it.
       - name: Build
+        if: matrix.os != 'windows-typescript'
         run: cargo build --locked --package oma-code
 
       - name: Ask the program
+        if: matrix.os != 'windows-typescript'
         run: |
           ls -l target/debug/oma-code*
           target/debug/oma-code --version
@@ -219,6 +235,7 @@ jobs:
           bun run --cwd apps/cli test io/oma-code.test.ts
 
       - uses: actions/upload-artifact@v7.0.2
+        if: matrix.os != 'windows-typescript'
         with:
           name: oma-code-${{ matrix.os }}
           path: |
