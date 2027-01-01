@@ -21,7 +21,7 @@
     "cursor",
     "grok-bot"
   ],
-  "logo": "web/static/icons/maskable/512.png",
+  "logo": "apps/web/static/icons/maskable/512.png",
   "skills": [
     "./skills",
     "./.cursor-plugin/skills"

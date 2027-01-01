@@ -85,6 +85,15 @@ for (const args of [["--version"], ["--help"], ["update", "--help"]]) {
 const hookBundle = join(dirname(entry), HOOK_BUNDLE_FILE);
 invariant(existsSync(hookBundle), `missing hook bundle: ${hookBundle}`);
 
+// Neither workspace links nor repository sources ship in the npm tarball.
+for (const file of [bundle, hookBundle]) {
+  invariantNoMatch(
+    readFileSync(file, "utf8"),
+    /(?:from\s*|(?:import|require)\s*\(\s*|import\s*)["'](?:@oma\/|(?:\.\.\/)+packages\/)/,
+    `${file} has a runtime import of a private workspace`,
+  );
+}
+
 // A quarter above the size of the bundle when the limit was set.
 const HOOK_BUNDLE_LIMIT = 920_000;
 const hookBytes = statSync(hookBundle).size;

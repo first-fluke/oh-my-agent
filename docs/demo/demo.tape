@@ -2,7 +2,7 @@
 # Usage: vhs docs/demo/demo.tape (from project root)
 # Requires: brew install vhs (installs ttyd + ffmpeg automatically)
 
-Output web/public/oh-my-agent.mp4
+Output apps/web/static/oh-my-agent.mp4
 Output docs/demo/oh-my-agent.gif
 
 Set Shell "bash"

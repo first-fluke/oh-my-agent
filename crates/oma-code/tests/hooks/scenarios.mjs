@@ -1,14 +1,14 @@
 // Each scenario runs in a fresh project. Changes to cart.ts between events
 // stand in for the host running a tool. No command in a payload is executed.
-import { HOOK_VARIANTS } from "../../../../cli/platform/hooks-composer/variants.ts";
-import { withDiagnosticFeedbackHookEvents } from "../../../../cli/platform/hooks-composer/diagnostic-feedback.ts";
-import { withLifecycleHookEvents } from "../../../../cli/platform/hooks-composer/lifecycle.ts";
-import { withQwenHookEvents } from "../../../../cli/vendors/qwen/hooks.ts";
+import { HOOK_VARIANTS } from "../../../../apps/cli/platform/hooks-composer/variants.ts";
+import { withDiagnosticFeedbackHookEvents } from "../../../../apps/cli/platform/hooks-composer/diagnostic-feedback.ts";
+import { withLifecycleHookEvents } from "../../../../apps/cli/platform/hooks-composer/lifecycle.ts";
+import { withQwenHookEvents } from "../../../../apps/cli/vendors/qwen/hooks.ts";
 import {
   STANDALONE_HOOK_SCRIPTS,
   STANDALONE_HOOK_VENDORS,
-} from "../../../../cli/constants/standalone-hooks.ts";
-import { nativeEventToKind } from "../../../../cli/commands/hook/adapters.ts";
+} from "../../../../packages/hook-core/standalone-hooks.ts";
+import { nativeEventToKind } from "../../../../packages/hook-core/adapters.ts";
 const hosts = Object.fromEntries(
   Object.values(HOOK_VARIANTS).map((variant) => {
     const { vendor, events } = withLifecycleHookEvents(
