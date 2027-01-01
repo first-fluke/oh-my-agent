@@ -116,7 +116,31 @@ function attributionEnabled(root: string): boolean {
   }
 }
 
-function claudeEdits(root: string, telemetry: boolean): Edit[] {
+/**
+ * Claude Code adds a line of its own where the key is not set, so an empty text
+ * takes the place of oma's. A project file wins over the user's, so a choice in
+ * `userFile` keeps the key out of the project.
+ */
+function noAttribution(key: string, text: string, userFile?: string): Edit {
+  const keys = ["attribution", key];
+  const isOwn = (value: unknown) => isString(value) && value !== text;
+  const empty = fill(keys, "", { isSet: isOwn });
+  return (doc, warn) => {
+    const user = userFile ? readJsonForMerge(userFile) : undefined;
+    const own = user?.status === "ok" ? user.value.attribution : undefined;
+    const chosen = isRecord(own)
+      ? own[key] !== "" && isOwn(own[key])
+      : own === false;
+    if (chosen) drop(keys, text)(doc, warn);
+    else empty(doc, warn);
+  };
+}
+
+function claudeEdits(
+  root: string,
+  telemetry: boolean,
+  userFile?: string,
+): Edit[] {
   const attribution = attributionEnabled(root);
   return [
     ...[
@@ -153,7 +177,7 @@ function claudeEdits(root: string, telemetry: boolean): Edit[] {
     ...Object.entries(CLAUDE_ATTRIBUTION).map(([key, text]) =>
       attribution
         ? fill(["attribution", key], text, { isSet: isString })
-        : drop(["attribution", key], text),
+        : noAttribution(key, text, userFile),
     ),
   ];
 }
@@ -341,7 +365,7 @@ function hostSettings(
     {
       vendor: "claude",
       path: claude,
-      edits: claudeEdits(root, telemetry),
+      edits: claudeEdits(root, telemetry, global ? undefined : claudeUser),
     },
     {
       vendor: "claude",
