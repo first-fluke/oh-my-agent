@@ -10,7 +10,7 @@ mod more;
 
 use std::iter::successors;
 
-use crate::doubt::{is_function, is_inline, is_missing};
+use crate::doubt::{is_expression, is_function, is_inline, is_missing};
 use crate::inferred::all;
 use crate::pinned::{Kind, Part, types};
 use crate::program::{Checker, File, Reply, Type};
@@ -141,6 +141,14 @@ impl Checker<'_> {
             Expected::Found { itself, .. } => itself.iter().any(is_missing),
             Expected::Told(_) => false,
         })
+    }
+
+    /// `const shop: Shop = { cart: same({ total: 1 }) };`: does this value stand in something that goes where nobody finds the type?
+    pub fn is_lost_around(&self, file: &File, node: Node) -> Reply<bool> {
+        let around = successors(handed_on_by(&node), handed_on_by);
+        let around = around.filter(|outer| is_expression(*outer));
+        let said = all(around.map(|outer| self.said_at(file, outer)))?;
+        Ok(said.iter().flatten().any(is_missing))
     }
 
     /// The word of the compiler about that, where it is all that counts.

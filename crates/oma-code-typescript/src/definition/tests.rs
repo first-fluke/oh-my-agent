@@ -179,6 +179,11 @@ fn everywhere_behind_a_name_from_a_type_that_is_not_known() {
 }
 
 #[test]
+fn everywhere_beside_something_that_nobody_finds() {
+    check(include_str!("../../traps/unfound.txt"));
+}
+
+#[test]
 fn everywhere_with_two_underscores() {
     let text = include_str!("../../traps/unseen.txt");
     check(&text.replace("total", "__total"));

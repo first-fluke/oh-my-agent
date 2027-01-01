@@ -129,6 +129,7 @@ impl Verdict {
             Unseen::Unsaid => Self::Unsaid(Vec::new()),
             Unseen::Beyond => Self::Undecided(UNSAID),
             Unseen::Any => Self::Open(Why::Untyped, UNSEEN),
+            Unseen::Lost => LOST,
             Unseen::Unknown(why) => Self::Open(why, UNSEEN),
         }
     }
@@ -1409,10 +1410,11 @@ impl<'q> Judge<'q> {
         if !is_unsaid && verdict != Verdict::Other {
             return Ok(verdict);
         }
-        let mut undeclared = Vec::new();
+        let (mut undeclared, mut is_lost) = (Vec::new(), false);
         if let Role::Key(object) | Role::Attribute(object) = role {
             match self.inferred(file, name, object, of.as_ref(), way)? {
                 Verdict::Other => {}
+                LOST => is_lost = true,
                 Verdict::Unsaid(names) => {
                     is_unsaid = true;
                     undeclared.extend(names);
@@ -1440,12 +1442,11 @@ impl<'q> Judge<'q> {
                 doubts.vague_pattern(file, pattern, &text)?,
                 "the type that this pattern takes apart is not known",
             ),
-            Role::Key(object) => (
-                doubts.vague_context(file, object, Some(&text))?,
-                "the type that is expected of this object is not known",
-            ),
+            Role::Key(object) => (doubts.vague_context(file, object, Some(&text))?, EXPECTED),
             _ => return Ok(Verdict::Other),
         };
+        // What is made from the object goes into something that nobody finds.
+        let why = why.or(is_lost.then_some(Why::Missing));
         if is_taken && why.is_none() && self.can_have_more(of.as_ref(), &text)? {
             return Ok(BUILT);
         }
@@ -1956,6 +1957,11 @@ const SHARED: Verdict = Verdict::Open(Why::Undecided, "only one of several possi
 const LOOSE: Verdict = Verdict::Undecided(
     "the type is made from this object, and the compiler can take it with another key, too",
 );
+
+const EXPECTED: &str = "the type that is expected of this object is not known";
+
+/// See [`Unseen::Lost`].
+const LOST: Verdict = Verdict::Open(Why::Missing, EXPECTED);
 
 const UNKNOWN: Verdict = Verdict::Open(Why::Missing, "nothing that is loaded declares this name");
 

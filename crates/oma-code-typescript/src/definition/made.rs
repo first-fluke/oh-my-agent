@@ -39,6 +39,9 @@ pub enum Unseen {
     Beyond,
     /// That type is `any`: somebody has written it, or it follows from something that is missing.
     Any,
+    /// The object with the key goes into something that nobody finds, as in `run({ total: 1 }, take)` with a `take` from a package
+    /// that is not installed.
+    Lost,
     Unknown(Why),
 }
 

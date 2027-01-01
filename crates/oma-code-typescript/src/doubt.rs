@@ -510,7 +510,7 @@ pub fn is_of_element(attributes: Node) -> bool {
     is_element(attributes.parent().child(Part::TagName))
 }
 
-fn is_expression(node: Node) -> bool {
+pub fn is_expression(node: Node) -> bool {
     (Kind::ARRAY_LITERAL_EXPRESSION.0..=Kind::SATISFIES_EXPRESSION.0).contains(&node.kind().0)
 }
 

@@ -35,6 +35,18 @@ open: Missing: nobody knows what is expected of this object, or it is nothing wi
 lists all files
 import { run } from "kit";
 run({ ^~total: 1 });
+##### a key of an object that another function hands to such a package
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import { take } from "kit";
+declare function run<T>(one: T, by: (one: T) => void): void;
+run({ ^~total: 1 }, take);
+##### a key of an object that such a package gets from another function
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
+lists all files
+import { take } from "kit";
+declare function same<T>(one: T): T;
+take(same({ ^~total: 1 }));
 ##### a name that is taken out of what such a package gives
 open: Missing: nobody knows what this pattern takes apart, or it has nothing with this name; so this is only the name itself; nobody finds `kit`; there is no `node_modules` here
 lists all files
@@ -1567,9 +1579,8 @@ declare function show(cart: Cart | Pick<Kit & Cart, "total">): void;
 declare function run<T>(one: T, by: (one: T) => void): void;
 run({ ~total: 1 }, show);
 ##### the same where all of the other one comes from there
-open: Missing: `kit` decides what `total` means here, and nobody finds it; there is no `node_modules` here
+open: Missing: the type from which this name is taken is not known, so what declares it there is missing; nobody finds `kit`; there is no `node_modules` here
 lists all files
-loads the project
 import type { Kit } from "kit";
 interface Cart { ^total: number; }
 declare function hold<T>(one: T): { of: T };

@@ -1,0 +1,128 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "jsx": "preserve", "types": [] }, "include": ["src"] }
+=== src/jsx.d.ts
+declare namespace JSX {
+  interface Element {}
+  interface ElementChildrenAttribute { children: {} }
+  interface IntrinsicElements { span: { title?: string } }
+}
+=== src/cart.ts
+export interface Cart { total: number; weight?: number } // is:Cart/total
+export declare const cart: Cart;
+export declare const isFull: boolean;
+export declare function show(one: Cart): void;
+export declare function anything(one: unknown): void;
+export declare function some<T>(one: T): void;
+export declare function same<T>(one: T): T;
+export declare function held<T>(of: T): { of: T };
+export declare function made<T>(by: () => T): T;
+export declare function run<T>(one: T, by: (one: T) => void): void;
+=== src/calls.ts
+import { KitList, kitRun, take, thing, type Kit } from "kit";
+import { gone } from "./gone";
+import { anything, cart, held, isFull, made, run, same, show, some } from "./cart";
+// The package is not installed. What it asks of an object nobody knows, whether it gets that directly or from another function.
+take({ total: 1 }); // open:Cart/total
+run({ total: 1 }, take); // open:Cart/total
+run({ of: [{ total: 1 }] }, take); // open:Cart/total
+run(new Set([{ total: 1 }]), take); // open:Cart/total
+run({ "total": 1 }, take); // open:Cart/total
+run({ total() {} }, take); // open:Cart/total
+run({ ...{ total: 1 } }, take); // open:Cart/total
+run(isFull ? { total: 1 } : { total: 2, weight: 1 }, take); // open:Cart/total
+run(same({ total: 1 }), take); // open:Cart/total
+run({ total: 1 }, isFull ? take : show); // open:Cart/total
+run({ total: 1 }, take as (one: Kit) => void); // open:Cart/total
+run({ total: 1 }, thing.take); // open:Cart/total
+// The same where a file is not there, or a type.
+run({ total: 1 }, gone); // open:Cart/total
+run({ total: 1 }, (one: Nobody) => {}); // open:Cart/total
+// What stands for a `T` in a bound, and what stands beside the object in the same place.
+declare function bound<T, F extends (one: T) => void>(one: T, by: F): void;
+declare function both<T>(one: T, two: T): void;
+declare function first<T, U extends T>(one: T, two?: U): T;
+bound({ total: 1 }, take); // open:Cart/total
+both({ total: 1 }, thing); // open:Cart/total
+// Here nobody finds the function that gets what another one makes of the object.
+take(same({ total: 1 })); // open:Cart/total
+take(made(() => ({ total: 1 }))); // open:Cart/total
+take("one", same({ total: 1 })); // open:Cart/total
+take([1].map(() => ({ total: 1 }))); // open:Cart/total
+take(Object.freeze({ total: 1 })); // open:Cart/total
+take({ of: held({ total: 1 }) }); // open:Cart/total
+take(first(
+  { total: 1 }, // open:Cart/total
+  { total: 2 }, // open:Cart/total
+));
+new KitList(same({ total: 1 })); // open:Cart/total
+take`${same({ total: 1 })}`; // open:Cart/total
+kitRun(same({ total: 1 }), show); // open:Cart/total
+// As long as the types that are there ask for the key, it is known.
+run({ total: 1 }, show); // more:Cart/total
+run(isFull ? { total: 1 } : cart, take); // use:Cart/total
+// Nothing that is missing gets these. What somebody has declared as `any` is there.
+declare const lib: any;
+declare function apart<A, B>(one: A, two: B, by: (two: B) => void): void;
+apart({ total: 1 }, thing, take); // other:Cart/total
+run({ total: 1 }, anything); // other:Cart/total
+run({ total: 1 }, lib.take); // other:Cart/total
+lib.take({ of: same({ total: 1 }) }); // other:Cart/total
+some(same({ total: 1 })); // other:Cart/total
+// The compiler has no type for the word `import`, either.
+declare const path: string;
+export const file = import("./cart", { with: { total: "1" } }); // other:Cart/total
+export const later = import.defer(path, same({ with: { total: "1" } })); // other:Cart/total
+=== src/values.ts
+import type { Kit } from "kit";
+import { type Cart, held, same } from "./cart";
+declare const which: string;
+export const a: Kit = same({ total: 1 }); // open:Cart/total
+export const b: Kit = { of: { cart: same({ total: 1 }) } }; // open:Cart/total
+export const c: { of: Kit } = held({ total: 1 }); // open:Cart/total
+export const d: Cart | Kit = same({ total: 1 }); // open:Cart/total
+export const e = same({ total: 1 }) as Kit; // open:Cart/total
+export const f = (): Kit => same({ total: 1 }); // open:Cart/total
+export const g: Kit = [same({ total: 1 })]; // open:Cart/total
+export const h: Kit = { cart: same({ total: 1 }) } satisfies { cart: object }; // open:Cart/total
+export const i: Cart = same({ total: 1 }); // more:Cart/total
+export const j: any = same({ total: 1 }); // other:Cart/total
+// Nobody knows which key it is, but the type is there.
+export const k: { cart?: Cart } = { [which]: same({ total: 1 }) }; // other:Cart/total
+=== src/boxes.ts
+import type { KitBox } from "kit";
+import { anything, type Cart, cart, run, same, some } from "./cart";
+declare function packed<T>(one: T): KitBox<T>;
+declare function packs<T>(one: T, by: (box: KitBox<T>) => void): void;
+declare function packAll<T>(one: T, all: KitBox<T>[]): void;
+declare function showBox(one: { of: Cart }): void;
+// Nobody finds the box either, but the object is in it.
+export const a: KitBox<Cart> = packed({ total: 1 }); // open:Cart/total
+packs({ total: 1 }, showBox); // open:Cart/total
+packAll({ total: 1 }, [{ of: cart }]); // open:Cart/total
+// Nobody asks anything of the whole box.
+packs({ total: 1 }, anything); // other:Cart/total
+some(packed({ total: 1 })); // other:Cart/total
+=== src/tags.tsx
+import { Take, take } from "kit";
+import { same, show } from "./cart";
+declare function Run<T>(props: { one: T; by: (one: T) => void }): JSX.Element;
+declare function Under<T>(props: { by: (one: T) => void; children: T }): JSX.Element;
+declare function Rows<T>(props: { rows: T[]; by: string | ((one: T) => void); title?: string }): JSX.Element;
+export const a = <Take one={same({ total: 1 })} />; // open:Cart/total
+export const b = <Take>{same({ total: 1 })}</Take>; // open:Cart/total
+export const c = <Run one={{ total: 1 }} by={take} />; // open:Cart/total
+export const d = <Under by={take}>{{ total: 1 }}</Under>; // open:Cart/total
+// An element that nobody declares has nothing to do with the cart.
+export const e = <div title={same({ total: 1 })} />; // other:Cart/total
+export const f = <my:tag title={same({ total: 1 })} />; // other:Cart/total
+// The compiler has no type for this text, but nothing is missing.
+export const g = <Rows rows={[{ total: 1 }]} by="total" />; // other:Cart/total
+export const h = <Rows rows={[{ total: 1 }]} by={take} title="all" />; // open:Cart/total
+export const i = <Rows rows={[{ total: 1 }]} by={show} title="all" />; // more:Cart/total
+=== src/apart.ts
+import { take } from "kit";
+declare function run<T>(one: T, by: (one: T) => void): void;
+// Here nothing can have the type of the cart. The text only says that somebody could load it.
+export const path = "./cart";
+take({ total: 1 }); // other:Cart/total
+run({ total: 1 }, take); // other:Cart/total

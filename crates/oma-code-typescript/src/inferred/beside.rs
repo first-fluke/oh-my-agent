@@ -14,8 +14,8 @@ use std::slice::from_ref;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use super::places::{List, Place, fitting, only};
-use super::{MOST_NESTED, Placed, Same, all, has_parts, is_beside, is_open, name_of};
-use crate::doubt::{is_function, is_missing};
+use super::{CALLS, MOST_NESTED, Placed, Same, all, has_parts, is_beside, is_open, name_of};
+use crate::doubt::{is_element, is_function, is_missing};
 use crate::pinned::{Kind, Part, symbols, types};
 use crate::program::{Checker, File, Handle, Mapped, Reply, Signature, Symbol, Type};
 use crate::tree::Node;
@@ -69,6 +69,9 @@ pub struct Asks {
     /// Of `gather({ total: 1 }, { total: 2 })` one object has to fit the other one. So the keys get another name together,
     /// whichever of them somebody asks for.
     pub same: HashMap<Handle, Rc<Same>>,
+    /// The keys in what goes into something that nobody finds, as in `run({ total: 1 }, take)` with a `take` from a package that
+    /// is not installed.
+    pub lost: HashSet<Handle>,
     /// Nobody can say everything.
     pub is_cut: bool,
     /// Only the compiler can say everything: see [`Checker::is_led`].
@@ -143,6 +146,8 @@ struct Search<'s> {
     pairs: HashMap<([Type; 2], [bool; 2]), bool>,
     /// Can one of the objects stand in this type? And does one do so for certain?
     holding: [HashMap<Type, bool>; 2],
+    /// The types in which the keys for [`Asks::lost`] were looked for.
+    looked: HashSet<Type>,
     /// What the call has put into this part of a bound.
     put: RefCell<HashMap<Type, Vec<Type>>>,
     /// The type parameters of a function, like the `K` of `<K extends keyof T>(key: K) => T[K]`.
@@ -219,10 +224,14 @@ impl Checker<'_> {
         called: &Signature,
     ) -> Reply<Rc<Asks>> {
         self.asks_at((file, call), About::Call, &name_of(entry), || {
-            let [parameters, given] = self.filled_in(called)?;
-            let filled = parameters.into_iter().zip(given).collect();
-            Search::new(*self, file, entry, call, filled).in_call(call, called)
+            Search::new(*self, file, entry, call, self.put_by(called)?).in_call(call, called)
         })
+    }
+
+    /// The type parameters of a function that is called, each with what this call puts in its place.
+    fn put_by(&self, called: &Signature) -> Reply<Vec<(Type, Type)>> {
+        let [parameters, given] = self.filled_in(called)?;
+        Ok(parameters.into_iter().zip(given).collect())
     }
 
     /// What is asked of the objects in a value, by what is expected of it.
@@ -232,7 +241,8 @@ impl Checker<'_> {
                 true => self.each_expected_at(file, value)?,
                 false => Vec::from_iter(self.expected_at(file, value)?),
             };
-            self.fitting(file, entry, value, expected, false)
+            let is_lost = self.is_lost_around(file, value)?;
+            self.fitting(file, entry, value, expected, [false, is_lost])
         })
     }
 
@@ -246,27 +256,38 @@ impl Checker<'_> {
         whole: Node,
     ) -> Reply<Rc<Asks>> {
         self.asks_at((file, value), About::Part, &name_of(entry), || {
-            self.fitting(file, entry, value, self.kept(file, value, whole)?, true)
+            let kept = self.kept(file, value, whole)?;
+            self.fitting(file, entry, value, kept, [true, false])
         })
     }
 
-    /// What each of these types asks of the objects in a value that has to fit it.
+    /// What each of these types asks of the objects in a value that has to fit it. `is_lost`: does nobody find what else it has to
+    /// fit?
     fn fitting(
         &self,
         file: &File,
         entry: Node,
         value: Node,
         each: Vec<Type>,
-        is_kept: bool,
+        [is_kept, is_lost]: [bool; 2],
     ) -> Reply<Asks> {
         let made = self.type_at(file, value)?;
+        let called = match CALLS.contains(&value.kind()) {
+            true => self.called_at(file, value)?,
+            false => None,
+        };
+        let filled = called.map_or(Ok(Vec::new()), |called| self.put_by(&called))?;
         let result = |other| Facing {
             is_taken: false,
             ..Facing::new([None, made.clone(), Some(other)])
         };
         let found: Vec<_> = each.into_iter().map(result).collect();
-        let search = Search::new(*self, file, entry, value, Vec::new());
-        Search { is_kept, ..search }.all(&found, &[])
+        let mut search = Search::new(*self, file, entry, value, filled);
+        search.is_kept = is_kept;
+        if is_lost {
+            search.lose(made.as_slice())?;
+        }
+        search.all(&found, &[])
     }
 
     /// What stands for this value in the type of what is around it. Where that is made of nothing else, there is nothing to say.
@@ -478,6 +499,7 @@ impl<'s> Search<'s> {
             links: Vec::new(),
             pairs: HashMap::default(),
             holding: Default::default(),
+            looked: HashSet::default(),
             put: RefCell::default(),
             own: HashMap::default(),
             only: None,
@@ -498,6 +520,14 @@ impl<'s> Search<'s> {
         }
         let given = given(call);
         let is_tag = !call.child(Part::TagName).is_missing();
+        let called_type = checker.type_of_value(self.file, function(call))?;
+        if called_type.is_some_and(|of| is_missing(&of)) && !is_element(function(call)) {
+            // `take(same({ total: 1 }))`: nobody finds the function that gets it.
+            let values = given
+                .iter()
+                .map(|one| checker.type_at(self.file, one.value));
+            self.lose(&Vec::from_iter(all(values)?.into_iter().flatten()))?;
+        }
         let placed = checker.placed(self.file, call)?;
         let count = placed.last().map(Placed::next);
         let mut values = Vec::new();
@@ -509,9 +539,9 @@ impl<'s> Search<'s> {
                 break;
             }
             let (parts, left_out) = match placed.parts.filter(|_| !placed.is_open) {
-                Some(parts) => (parts, Vec::new()),
+                Some(parts) => (Vec::from_iter(parts.into_iter().map(Some)), Vec::new()),
                 None => (
-                    Vec::from_iter(checker.type_at(self.file, one.value)?),
+                    vec![checker.type_of_value(self.file, one.value)?],
                     checker.left_out(self.file, one.value)?,
                 ),
             };
@@ -526,9 +556,13 @@ impl<'s> Search<'s> {
             Ok(taken)
         };
         let takes = |list: &List| {
-            let fits = |(place, path, part, _): &(_, &[_], _, _)| match taken(list, *place, path)? {
-                Some(taken) => checker.is_assignable(part, &taken),
-                None => Ok(false),
+            let fits = |(place, path, part, _): &(_, &[_], Option<_>, _)| {
+                let Some(taken) = taken(list, *place, path)? else {
+                    return Ok(false);
+                };
+                // The compiler has no type for the text in `<Rows by="total" />`.
+                let part = part.as_ref();
+                part.map_or(Ok(true), |part| checker.is_assignable(part, &taken))
             };
             Ok(!all(values.iter().map(fits))?.contains(&false))
         };
@@ -544,13 +578,10 @@ impl<'s> Search<'s> {
                     is_taken,
                     ..Facing::new(sides)
                 };
-                let given = [written, made.clone(), Some(part.clone())];
+                let given = [written, made.clone(), part.clone()];
                 others.push((new(given.clone(), true), left_out.clone()));
                 // An object can stand in what the call has made, and in the value itself.
-                found.extend([
-                    new([None, Some(part.clone()), made], false),
-                    new(given, true),
-                ]);
+                found.extend([new([None, part.clone(), made], false), new(given, true)]);
             }
         }
         self.all(&found, &others)
@@ -618,6 +649,12 @@ impl<'s> Search<'s> {
             let sides = each(&at.sides, |one| Ok(bare(one).or(Some(one.clone()))))?;
             return self.facing(&Facing { sides, ..*at }, around);
         }
+        let both = [made, given];
+        let can_ask = |one: &&Type| is_missing(one) || !is_nothing(one);
+        if made != given && both.iter().any(|one| is_missing(one)) && both.iter().all(can_ask) {
+            // `run({ total: 1 }, take)`, and nobody finds the package from which `take` comes.
+            self.lose(&both.map(Type::clone))?;
+        }
         if is_nothing(given) && !(around.is_some() && checker.is_undecided(made)) {
             // A text has to fit something in `<K extends Extract<keyof T, string>>`, but no object stands in it.
             return Ok(());
@@ -626,7 +663,8 @@ impl<'s> Search<'s> {
             true => self.in_bound(at, [made, given], around)?,
             false => !self.counts(at)?,
         };
-        if is_done || made.is_plain() || made == given || written.as_ref() == Some(made) {
+        let is_as_written = written.as_ref() == Some(made) && self.put_into(made)?.is_empty();
+        if is_done || made.is_plain() || made == given || is_as_written {
             return Ok(());
         }
         if let Some(left) = self.without_own([made, given], around)? {
@@ -1785,6 +1823,10 @@ impl<'s> Search<'s> {
             if one.flags.has(types::TYPE_PARAMETER) {
                 next.extend(checker.constraint(&one)?);
             }
+            if is_missing(&one) {
+                // Of a `KitBox<T>` that nobody finds the `T` is still there.
+                next.extend(checker.alias_arguments(&one)?);
+            }
             if !has_parts(&one) {
                 continue;
             }
@@ -1821,6 +1863,74 @@ impl<'s> Search<'s> {
         }
     }
 
+    /// Notes the keys in these types, which go into something that nobody finds.
+    fn lose(&mut self, of: &[Type]) -> Reply<()> {
+        if self.is_inner {
+            // That one is only about what two types ask of each other.
+            return Ok(());
+        }
+        // Of a bound like `(one: A) => void` only what the call has put into it holds an object.
+        let put = all(of.iter().map(|one| self.put_into(one)))?.concat();
+        let mut next = VecDeque::from([of, &put].concat());
+        while let Some(one) = next.pop_front() {
+            if let Some((keys, inside)) = self.look_into(&one, &self.looked)? {
+                self.asks.lost.extend(keys);
+                self.looked.insert(one);
+                next.extend(inside);
+            }
+            if self.looked.len() > self.most {
+                self.asks.is_cut = true;
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// The keys of the objects that declare the property in this type, and the other types that stand in it. Nothing where there is
+    /// nothing new beside those that were `seen`.
+    fn look_into(
+        &self,
+        one: &Type,
+        seen: &HashSet<Type>,
+    ) -> Reply<Option<(Vec<Handle>, Vec<Type>)>> {
+        let mut inside = self.checker.waiting(one)?;
+        if is_missing(one) {
+            // Nobody finds `KitBox<T>`, but the call has put something into it.
+            inside.extend(self.put_into(one)?);
+        }
+        let is_nothing = inside.is_empty() && !has_parts(one);
+        // `type Walk<T, K> = K extends keyof T ? Walk<T[K], K> : T`
+        let is_again = self.checker.is_undecided(one)
+            && seen.iter().filter(|other| one.repeats(other)).count() > 1;
+        if is_nothing || is_again || one.is_plain() || seen.contains(one) {
+            return Ok(None);
+        }
+        let mut keys = Vec::new();
+        if !has_parts(one) {
+            return Ok(Some((keys, inside)));
+        }
+        let written = self.checker.written_as(one)?;
+        let is_here = |written: &Handle| written.file() == self.file.key;
+        if !self.is_inner && !written.is_empty() && !written.iter().any(is_here) {
+            return Ok(Some((keys, inside)));
+        }
+        if self.is_inner {
+            let property = self.checker.property(one, &self.name)?;
+            keys.extend(property.into_iter().flat_map(|one| one.declarations));
+        }
+        let (properties, others) = self.checker.inside(one)?;
+        for property in properties {
+            inside.extend(self.checker.type_of(&property)?);
+            if property.name == self.name {
+                keys.extend(property.declarations);
+            }
+        }
+        keys.retain(|one| is_beside(self.file, self.entry, one));
+        inside.extend(others);
+        inside.extend(self.checker.alias_arguments(one)?);
+        Ok(Some((keys, inside)))
+    }
+
     /// Can an object with the property stand somewhere in one of these types? Not in one that somebody has written down
     /// elsewhere, and in which no call has put anything.
     fn any_holds(&mut self, all: &[Type]) -> Reply<bool> {
@@ -1830,58 +1940,31 @@ impl<'s> Search<'s> {
     /// The same, or does it stand there for certain? Nobody knows yet what a type has whose file is not loaded, nor what stands
     /// behind all others in `Row<T>`, of which there are more and more.
     fn any_has(&mut self, all: &[Type], is_certain: bool) -> Reply<bool> {
-        let holding = &mut self.holding[usize::from(is_certain)];
+        let at = usize::from(is_certain);
         for of in all {
             let (mut seen, mut next) = (HashSet::default(), VecDeque::from([of.clone()]));
             let mut found = false;
             while let Some(one) = next.pop_front().filter(|_| !found) {
-                if let Some(holds) = holding.get(&one) {
+                if let Some(holds) = self.holding[at].get(&one) {
                     found = *holds;
                     continue;
                 }
-                let waiting = self.checker.waiting(&one)?;
-                let is_nothing = waiting.is_empty() && !has_parts(&one);
-                // `type Walk<T, K> = K extends keyof T ? Walk<T[K], K> : T`
-                let is_again = self.checker.is_undecided(&one)
-                    && seen.iter().filter(|other| one.repeats(other)).count() > 1;
-                if is_nothing || is_again || one.is_plain() || !seen.insert(one.clone()) {
-                    found = !is_certain && is_missing(&one) && !self.checker.has_everything();
-                    continue;
+                found = !is_certain && is_missing(&one) && !self.checker.has_everything();
+                if let Some((keys, inside)) = self.look_into(&one, &seen)? {
+                    seen.insert(one);
+                    if seen.len() > MOST_TYPES.min(self.most) {
+                        found = !is_certain;
+                        break;
+                    }
+                    found |= !keys.is_empty();
+                    next.extend(inside);
                 }
-                if seen.len() > MOST_TYPES.min(self.most) {
-                    found = !is_certain;
-                    break;
-                }
-                next.extend(waiting);
-                if !has_parts(&one) {
-                    continue;
-                }
-                let written = self.checker.written_as(&one)?;
-                let is_here = |written: &Handle| written.file() == self.file.key;
-                if !self.is_inner && !written.is_empty() && !written.iter().any(is_here) {
-                    continue;
-                }
-                if self.is_inner
-                    && let Some(property) = self.checker.property(&one, &self.name)?
-                {
-                    let mut declared = property.declarations.iter();
-                    found |= declared.any(|one| is_beside(self.file, self.entry, one));
-                }
-                let (properties, others) = self.checker.inside(&one)?;
-                for property in &properties {
-                    let mut declared = property.declarations.iter();
-                    found |= property.name == self.name
-                        && declared.any(|one| is_beside(self.file, self.entry, one));
-                    next.extend(self.checker.type_of(property)?);
-                }
-                next.extend(others);
-                next.extend(self.checker.alias_arguments(&one)?);
             }
             if found {
-                holding.insert(of.clone(), true);
+                self.holding[at].insert(of.clone(), true);
                 return Ok(true);
             }
-            holding.extend(seen.into_iter().map(|one| (one, false)));
+            self.holding[at].extend(seen.into_iter().map(|one| (one, false)));
         }
         Ok(false)
     }
