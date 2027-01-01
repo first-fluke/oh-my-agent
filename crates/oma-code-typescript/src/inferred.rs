@@ -384,6 +384,9 @@ impl Checker<'_> {
                     keys.push((others, is_certain));
                 }
             };
+            if all.keys.iter().any(|key| asks.lost.contains(key)) {
+                found.extend(self.unseen(own, Unseen::Lost)?);
+            }
             for key in &all.keys {
                 if let Some(same) = asks.same.get(key) {
                     add(same.clone(), is_certain);
@@ -417,7 +420,7 @@ impl Checker<'_> {
             own.is_led.set(true);
         }
         if asks.is_cut {
-            found.extend(self.beyond(own)?);
+            found.extend(self.unseen(own, Unseen::Beyond)?);
         }
         Ok(found)
     }
@@ -451,14 +454,14 @@ impl Checker<'_> {
         Ok(known.get_or_init(|| (found, steps.take())))
     }
 
-    /// Nobody can say everything that is asked of the key.
-    fn beyond(&self, own: Own) -> Reply<Option<Fit>> {
+    /// Nobody can say everything that is asked of the key, and why that is so.
+    fn unseen(&self, own: Own, why: Unseen) -> Reply<Option<Fit>> {
         let key = bare_key(own.entry);
         let property = self.symbol_at(own.file, key.end() - 1)?;
         Ok(property.map(|property| Fit {
             property,
             is_certain: false,
-            unseen: Some(Unseen::Beyond),
+            unseen: Some(why),
         }))
     }
 

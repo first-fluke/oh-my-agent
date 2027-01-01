@@ -1667,6 +1667,15 @@ impl<'c> Checker<'c> {
         Ok(Some(self.type_(it)))
     }
 
+    /// The type of a value, or of what a call calls. For a place that has no type at all the compiler says the same as for a name
+    /// that nobody finds: for the `import` in `import("./cart")`, and for the text in `<Rows by="total" />`.
+    pub fn type_of_value(&self, file: &File, node: Node) -> Reply<Option<Type>> {
+        match tsrs_ast::is_expression_node(self.node(file, node)?) {
+            true => self.type_at(file, node),
+            false => Ok(None),
+        }
+    }
+
     /// The type that the compiler expects of an expression, see [`expected_at`](Self::expected_at).
     pub fn said_at(&self, file: &File, node: Node) -> Reply<Option<Type>> {
         self.said_by(file, node, ContextFlags::None)

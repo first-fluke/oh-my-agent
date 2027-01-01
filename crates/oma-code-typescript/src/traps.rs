@@ -559,6 +559,41 @@ fn references_behind_a_name_from_a_type_that_is_not_known() {
     each_alone(include_str!("../traps/unseen.txt"));
 }
 
+/// `run({ total: 1 }, take)`, and the package with `take` is not installed. Nobody knows what it asks of the object then, as with
+/// `take({ total: 1 })`.
+#[test]
+fn references_beside_something_that_nobody_finds() {
+    check(include_str!("../traps/unfound.txt"), false);
+    each_alone(include_str!("../traps/unfound.txt"));
+    // With the package everything is known.
+    let text = r#"=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "version": "1.0.0", "types": "index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Kit { total: number }
+export interface KitBox<T> { of: T }
+export declare function take(one: Kit): void;
+=== src/cart.ts
+export interface Cart { total: number } // is:Cart/total
+export declare function show(one: Cart): void;
+export declare function same<T>(one: T): T;
+export declare function run<T>(one: T, by: (one: T) => void): void;
+=== src/main.ts
+import { type Kit, type KitBox, take } from "kit";
+import { type Cart, run, same, show } from "./cart";
+declare function packs<T>(one: T, by: (box: KitBox<T>) => void): void;
+run({ total: 1 }, take); // other:Cart/total
+take(same({ total: 1 })); // other:Cart/total
+export const kit: Kit = same({ total: 1 }); // other:Cart/total
+packs({ total: 1 }, (box: { of: Kit }) => {}); // other:Cart/total
+packs({ total: 1 }, (box: { of: Cart }) => {}); // more:Cart/total
+run({ total: 1 }, show); // more:Cart/total
+"#;
+    check(text, false);
+    each_alone(text);
+}
+
 /// Where the compiler writes down a name like `__typename`, it puts another underscore in front of it.
 #[test]
 fn references_to_a_name_with_two_underscores() {
@@ -662,7 +697,9 @@ every((cart: Cart) => {{}}, {objects}); // more:Cart/total
 {nested}asking({{ total: 1 }}, show){ends}; // more:Cart/total
 "
     );
-    check(&text, false);
+    // The same where nobody finds the other value.
+    let gone = "import { gone } from \"gone\";\nrun(gone, { total: 1 }); // open:Cart/total\n";
+    check(&format!("{text}{gone}"), false);
     renamed(&text);
 }
 
