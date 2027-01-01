@@ -24,13 +24,13 @@ L’amorçage du runtime peut préparer `bun`, `uv`, `oma-code` et la commande g
 Depuis le répertoire du projet, lancez l’installateur d’amorçage :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Dans Windows PowerShell, lancez :
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 L’installation conserve une langue de réponse existante ou détecte automatiquement la langue du système. L’installation interactive vous demande les fournisseurs CLI, les [fournisseurs de capacités](./glossary.md#capability-provider), le [preset de modèles](./glossary.md#model-preset), le [preset de compétences](./glossary.md#skill-preset) du projet et toute variante de pile. Pour un premier lancement, gardez les valeurs par défaut, sélectionnez le fournisseur que vous utilisez déjà et choisissez le preset de projet le plus proche du dépôt. Consultez [Presets](./installation.md#presets) pour les compétences de chaque preset et pour les [workflows qui nécessitent des compétences hors d’un preset](./installation.md#workflows-that-need-skills-outside-a-preset).

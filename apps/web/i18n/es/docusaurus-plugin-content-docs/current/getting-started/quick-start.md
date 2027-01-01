@@ -24,13 +24,13 @@ El instalador de arranque puede preparar `bun`, `uv`, `oma-code` y el comando gl
 Desde el directorio del proyecto, ejecuta el instalador de arranque:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 En Windows PowerShell, ejecuta:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 La configuración conserva un idioma de respuesta existente o detecta el idioma del sistema automáticamente. La configuración interactiva pregunta por los proveedores de CLI, los [proveedores de capacidades](./glossary.md#capability-provider), el [preset de modelos](./glossary.md#model-preset), el [preset de habilidades](./glossary.md#skill-preset) del proyecto y cualquier variante de stack. Para la primera ejecución, conserva los valores predeterminados, selecciona el proveedor que ya usas y elige el preset de proyecto más cercano al repositorio. Consulta [Presets](./installation.md#presets) para ver las habilidades de cada preset y los [flujos de trabajo que necesitan habilidades fuera de un preset](./installation.md#workflows-that-need-skills-outside-a-preset).

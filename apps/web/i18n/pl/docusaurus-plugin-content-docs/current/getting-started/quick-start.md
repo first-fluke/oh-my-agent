@@ -24,13 +24,13 @@ Instalator początkowy runtime'u może przygotować `bun`, `uv`, `oma-code` oraz
 W katalogu projektu uruchom instalator początkowy:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 W Windows PowerShell uruchom:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 Interaktywna konfiguracja pyta o dostawców CLI, [dostawców możliwości](./glossary.md#capability-provider), [preset modelu](./glossary.md#model-preset), [preset umiejętności](./glossary.md#skill-preset) projektu oraz ewentualny wariant stosu; instalacja zachowuje istniejący język odpowiedzi albo wykrywa język systemu automatycznie. Przy pierwszym uruchomieniu zachowaj wartości domyślne, wybierz używanego dostawcę i preset projektu najbardziej zbliżony do repozytorium. Umiejętności każdego presetu oraz [workflowy wymagające umiejętności spoza presetu](./installation.md#workflows-that-need-skills-outside-a-preset) opisano w sekcji [Presety](./installation.md#presets).

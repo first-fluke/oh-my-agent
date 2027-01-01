@@ -24,13 +24,13 @@ Der Laufzeit-Bootstrap kann `bun`, `uv`, `oma-code` und den globalen Befehl `oma
 Führen Sie aus dem Projektverzeichnis den Bootstrap-Installer aus:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Führen Sie unter Windows PowerShell Folgendes aus:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 Die Einrichtung behält eine vorhandene Antwortsprache bei oder erkennt die Systemsprache automatisch. Die interaktive Einrichtung fragt nach CLI-Vendors, [Capability-Providern](./glossary.md#capability-provider), dem [Modell-Preset](./glossary.md#model-preset), dem Projekt-[Skill-Preset](./glossary.md#skill-preset) und einer Stack-Variante. Verwenden Sie beim ersten Lauf die Standardwerte, wählen Sie den Vendor, den Sie bereits nutzen, und wählen Sie das Projekt-Preset, das dem Repository am nächsten kommt. Unter [Presets](./installation.md#presets) finden Sie die Skills jedes Presets sowie [Workflows, die Skills außerhalb eines Presets benötigen](./installation.md#workflows-that-need-skills-outside-a-preset).

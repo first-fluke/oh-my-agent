@@ -24,13 +24,13 @@ Bootstrap runtime может подготовить `bun`, `uv`, `oma-code` и �
 Из каталога проекта запустите bootstrap-установщик:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 В Windows PowerShell выполните:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 Настройка сохраняет существующий язык ответов или автоматически определяет системный язык. Интерактивная настройка запрашивает CLI-вендоров, [провайдеров возможностей](./glossary.md#capability-provider), [пресет моделей](./glossary.md#model-preset), [пресет навыков](./glossary.md#skill-preset) проекта и вариант стека. Для первого запуска оставьте значения по умолчанию, выберите уже используемого вендора и пресет проекта, наиболее близкий к репозиторию. Навыки каждого пресета и [рабочие процессы, которым нужны навыки вне пресета](./installation.md#workflows-that-need-skills-outside-a-preset), описаны в разделе [Пресеты](./installation.md#presets).

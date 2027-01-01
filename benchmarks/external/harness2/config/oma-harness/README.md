@@ -25,7 +25,7 @@ artifacts survive the port.
 | Tool guidance | `.agents/skills/*/references`, tool rules | High |
 | Subagents | `.agents/agents/`, vendor agent files | High |
 | Skills | `.agents/skills/*/SKILL.md` | High |
-| Scripts | hooks, `cli/commands/*` | Low (hooks do not run) |
+| Scripts | hooks, `apps/cli/commands/*` | Low (hooks do not run) |
 | Plugins | vendor extensions, MCP servers | Low (substrate-specific) |
 
 ## Layout to create

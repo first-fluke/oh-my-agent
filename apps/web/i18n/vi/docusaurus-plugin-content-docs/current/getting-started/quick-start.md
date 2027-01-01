@@ -24,13 +24,13 @@ Bootstrap runtime có thể chuẩn bị `bun`, `uv`, `oma-code` và lệnh `oma
 Từ thư mục dự án, chạy bootstrap installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Trong Windows PowerShell, chạy:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 Thiết lập giữ nguyên ngôn ngữ phản hồi hiện có hoặc tự động phát hiện ngôn ngữ hệ thống. Thiết lập tương tác sẽ hỏi các CLI vendor, [capability provider](./glossary.md#capability-provider), [model preset](./glossary.md#model-preset), project [skill preset](./glossary.md#skill-preset) và stack variant. Ở lần chạy đầu tiên, hãy giữ giá trị mặc định, chọn vendor bạn đang dùng và chọn project preset gần với repository nhất. Xem [Preset](./installation.md#presets) để biết skill của từng preset và các [workflow cần skill nằm ngoài preset](./installation.md#workflows-that-need-skills-outside-a-preset).
