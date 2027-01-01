@@ -113,5 +113,5 @@ account changes or messages to others.
 - Do not install the project into the plugin checkout or the Bot's HOME.
 
 ## References
-- [Linux/macOS bootstrap](../../../cli/install.sh) (dependency provisioning).
-- [Windows bootstrap](../../../cli/install.ps1) (native Windows environments).
+- [Linux/macOS bootstrap](../../../apps/cli/install.sh) (dependency provisioning).
+- [Windows bootstrap](../../../apps/cli/install.ps1) (native Windows environments).
