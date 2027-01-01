@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1557)
+## Current (1558)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -622,6 +622,7 @@ summaries to spot which persona is churning.
 - @idan00189 — 2026-04-24
 - @idiotHP — 2026-11-13
 - @ifeidi — 2026-04-22
+- @Ignacio-Ruiz — 2027-01-01
 - @igoingtodevx — 2026-04-19
 - @igorshubovych — 2026-03-18
 - @iirving — 2026-03-27
