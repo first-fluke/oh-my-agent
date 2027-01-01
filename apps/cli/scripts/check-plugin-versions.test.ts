@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DOMAIN_PRESETS } from "../platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../../../packages/config/domain-presets.js";
 import {
   checkPluginVersions,
   resolveJsonPath,

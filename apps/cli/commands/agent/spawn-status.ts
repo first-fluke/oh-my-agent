@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import color from "picocolors";
-import { opencodeFamilyLabel } from "../../constants/opencode-family.js";
+import { opencodeFamilyLabel } from "../../../../packages/vendors/opencode-family.js";
 import { lookupFinding, recordFinding } from "../../io/findings-cache.js";
 import {
   getCoordinationStorePath,

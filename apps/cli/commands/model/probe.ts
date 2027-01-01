@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import {
   isOpencodeFamily,
   OPENCODE_FAMILY_HOSTS,
-} from "../../constants/opencode-family.js";
+} from "../../../../packages/vendors/opencode-family.js";
 import {
   getModelSpec,
   loadInlineUserModels,

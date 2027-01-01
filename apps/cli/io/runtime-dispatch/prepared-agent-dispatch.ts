@@ -3,7 +3,7 @@ import path from "node:path";
 import {
   isOpencodeFamily,
   OPENCODE_FAMILY_HOSTS,
-} from "../../constants/opencode-family.js";
+} from "../../../../packages/vendors/opencode-family.js";
 import type { VendorConfig } from "../../platform/agent-config.js";
 import { planDispatch } from "../runtime-dispatch.js";
 import { applyAgentDefinition } from "./agent-definition.js";

@@ -8,9 +8,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { DOMAIN_PRESETS } from "../../../../packages/config/domain-presets.js";
 import { PRESETS } from "../../constants/index.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
-import { DOMAIN_PRESETS } from "../domain-presets.js";
 import {
   buildMarketplaceManifest,
   emitClaudePlugin,

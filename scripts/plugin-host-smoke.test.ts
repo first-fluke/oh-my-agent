@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { DOMAIN_PRESETS } from "../apps/cli/platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../packages/config/domain-presets.js";
 import { runScopedBootstrap } from "./plugin-host-bootstrap.js";
 import {
   assertClaudeDetails,

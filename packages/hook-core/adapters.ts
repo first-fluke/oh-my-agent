@@ -9,10 +9,15 @@ import {
   isAgyNonBlockingStopReason,
   readAgyPrompt,
   readAgyResponse,
-} from "../../../../.agents/hooks/core/agy-input.js";
-import { normalizePromptInput } from "../../../../.agents/hooks/core/prompt-input.js";
-import type { Vendor as CoreVendor } from "../../../../.agents/hooks/core/types.js";
-import type { HookInput, Vendor } from "./types.js";
+} from "../../.agents/hooks/core/agy-input.js";
+import { normalizePromptInput } from "../../.agents/hooks/core/prompt-input.js";
+import type {
+  Vendor as CoreVendor,
+  HookInput,
+} from "../../.agents/hooks/core/types.js";
+
+/** Copilot shares core handlers through the CLI compatibility adapter. */
+export type Vendor = CoreVendor | "copilot";
 
 type Payload = Record<string, unknown>;
 

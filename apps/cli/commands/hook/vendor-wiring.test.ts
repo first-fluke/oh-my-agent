@@ -24,7 +24,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VENDORS } from "../../../../.agents/hooks/core/constants.js";
-import { coreHookVendor, nativeEventToKind } from "./adapters.js";
+import {
+  coreHookVendor,
+  nativeEventToKind,
+} from "../../../../packages/hook-core/adapters.js";
 import { VARIANT_ROUTES } from "./dispatch.js";
 import { PROBE_VENDORS } from "./probe.js";
 import type { Vendor } from "./types.js";

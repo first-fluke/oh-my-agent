@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DOMAIN_PRESETS } from "../domain-presets.js";
+import { DOMAIN_PRESETS } from "../../../../packages/config/domain-presets.js";
 import {
   buildGrokManifest,
   buildGrokMarketplace,

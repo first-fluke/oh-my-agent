@@ -3,12 +3,12 @@ import {
   type CodeIntelligenceProvider,
   DEFAULT_CODE_PROVIDER,
 } from "../../../.agents/hooks/core/code-provider.js";
-import { loadOmaConfig } from "./config.js";
 import {
   PROVIDER_CHOICES,
   SEARCH_PROVIDER_ID,
-  withProviderDefaults,
-} from "./provider-choices.js";
+} from "../../../packages/providers/choices.js";
+import { loadOmaConfig } from "./config.js";
+import { withProviderDefaults } from "./provider-choices.js";
 
 export { DEFAULT_CODE_PROVIDER };
 

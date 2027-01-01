@@ -10,11 +10,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  extractSessionId,
-  nativeEventToKind,
-  normalizeInput,
-} from "@cli/commands/hook/adapters.js";
-import {
   dispatchedHandlerIds,
   runHookDispatch,
 } from "@cli/commands/hook/dispatch.js";
@@ -35,6 +30,11 @@ import {
 import variant from "../../../../.agents/hooks/variants/qoder.json" with {
   type: "json",
 };
+import {
+  extractSessionId,
+  nativeEventToKind,
+  normalizeInput,
+} from "../../../../packages/hook-core/adapters.js";
 import { installQoderHooks, removeQoderHooks } from "./hooks.js";
 
 const sourceDir = join(__dirname, "../../../..");

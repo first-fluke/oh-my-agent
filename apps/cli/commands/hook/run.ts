@@ -2,12 +2,15 @@
 // at every tool call of an agent, so it imports only what each of them needs.
 
 import {
+  extractCwd,
+  extractSessionId,
+} from "../../../../packages/hook-core/adapters.js";
+import {
   STANDALONE_HOOK_VENDORS,
   type StandaloneHookVendor,
-} from "../../constants/standalone-hooks.js";
+} from "../../../../packages/hook-core/standalone-hooks.js";
 import { VENDORS } from "../../constants/vendors.js";
 import pkg from "../../package.json";
-import { extractCwd, extractSessionId } from "./adapters.js";
 import {
   detectCliVersionGap,
   maybeStartBackgroundCliUpdate,

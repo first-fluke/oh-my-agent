@@ -7,7 +7,7 @@ import { readCommandLine } from "../../../../.agents/hooks/core/shell-command.js
 import {
   STANDALONE_HOOK_SCRIPTS,
   STANDALONE_HOOK_VENDORS,
-} from "../../constants/standalone-hooks.js";
+} from "../../../../packages/hook-core/standalone-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
 import {
   buildOmaHookArgs,

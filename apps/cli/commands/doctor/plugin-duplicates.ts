@@ -4,7 +4,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DOMAIN_PRESETS } from "../../platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../../../../packages/config/domain-presets.js";
 import { hostFolder } from "../../utils/host-folder.js";
 import { enabledClaudePlugins } from "../../vendors/claude/plugins.js";
 import { enabledCodexPlugins } from "../../vendors/codex/plugins.js";

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { OPENCODE_FAMILY_HOSTS } from "../../constants/opencode-family.js";
+import { OPENCODE_FAMILY_HOSTS } from "../../../../packages/vendors/opencode-family.js";
 import { claudeMdShadowsAgentsMd } from "../../platform/agents-md-import.js";
 import {
   getAllSkills,

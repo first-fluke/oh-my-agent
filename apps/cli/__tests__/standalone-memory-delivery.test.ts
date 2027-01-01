@@ -18,7 +18,7 @@ import {
   emitEvent as appendEvent,
   readEvents,
 } from "../../../.agents/hooks/core/state-core.ts";
-import type { StandaloneHookVendor } from "../constants/standalone-hooks.js";
+import type { StandaloneHookVendor } from "../../../packages/hook-core/standalone-hooks.js";
 import { retryObservePath } from "../state/memory-retry-queue.js";
 import { installAntigravityHud } from "../vendors/antigravity/hud.js";
 

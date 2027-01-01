@@ -1,7 +1,7 @@
 import {
   STANDALONE_HOOK_SCRIPTS,
   type StandaloneHookVendor,
-} from "../../constants/standalone-hooks.js";
+} from "../../../../packages/hook-core/standalone-hooks.js";
 
 /** Handlers that run a project's own checks: the goal gate, merge invariants. */
 const LONG_RUNNING = new Set(["persistent-mode.ts", "scm-guard.ts"]);

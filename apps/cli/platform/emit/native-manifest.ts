@@ -8,10 +8,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DOMAIN_PRESETS } from "../../../../packages/config/domain-presets.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 import { safeReadJson } from "../../utils/safe-json.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { DOMAIN_PRESETS } from "../domain-presets.js";
 import { listMarkdownFiles } from "./files.js";
 import {
   REPOSITORY_URL,

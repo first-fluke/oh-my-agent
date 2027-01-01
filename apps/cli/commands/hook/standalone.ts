@@ -1,19 +1,19 @@
 import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
 import {
-  isOpencodeFamily,
-  type OpencodeFamilyVendor,
-} from "../../constants/opencode-family.js";
-import {
-  isStandaloneHookScript,
-  STANDALONE_HOOK_SCRIPTS,
-  STANDALONE_HOOK_VENDORS,
-} from "../../constants/standalone-hooks.js";
-import {
   coreHookVendor,
   extractSessionId,
   nativeEventToKind,
   normalizeInput,
-} from "./adapters.js";
+} from "../../../../packages/hook-core/adapters.js";
+import {
+  isStandaloneHookScript,
+  STANDALONE_HOOK_SCRIPTS,
+  STANDALONE_HOOK_VENDORS,
+} from "../../../../packages/hook-core/standalone-hooks.js";
+import {
+  isOpencodeFamily,
+  type OpencodeFamilyVendor,
+} from "../../../../packages/vendors/opencode-family.js";
 import {
   HANDLER_REGISTRY,
   renderHookResult,

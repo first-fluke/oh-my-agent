@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOMAIN_PRESETS } from "../apps/cli/platform/domain-presets.js";
 import { getInstalledSkillNames } from "../apps/cli/platform/skills-installer/skill-symlinks.js";
 import { isValidSkillManifest } from "../apps/cli/platform/skills-installer/workflow-dependencies.js";
+import { DOMAIN_PRESETS } from "../packages/config/domain-presets.js";
 import {
   invariant,
   invariantDeepEqual,

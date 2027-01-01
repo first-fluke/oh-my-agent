@@ -1,9 +1,9 @@
 import { type Command, Option } from "commander";
+import { PROVIDER_CHOICES } from "../../../../packages/providers/choices.js";
 import { PRESETS } from "../../constants/index.js";
 import { INSTALL_PRESET_NAMES } from "../../platform/install-presets.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
 import { runAction } from "../../utils/cli-framework.js";
-import { PROVIDER_CHOICES } from "../../utils/provider-choices.js";
 import type { InstallOptions } from "./environment.js";
 import { install } from "./run.js";
 

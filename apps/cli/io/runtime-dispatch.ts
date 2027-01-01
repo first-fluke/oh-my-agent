@@ -1,4 +1,4 @@
-import { isOpencodeFamily } from "../constants/opencode-family.js";
+import { isOpencodeFamily } from "../../../packages/vendors/opencode-family.js";
 import type { VendorConfig } from "../platform/agent-config.js";
 import { wrapAgyInvocationForAcp } from "./runtime-dispatch/agy-acp.js";
 import {

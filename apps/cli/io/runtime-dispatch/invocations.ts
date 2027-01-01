@@ -1,4 +1,4 @@
-import { OPENCODE_FAMILY_HOSTS } from "../../constants/opencode-family.js";
+import { OPENCODE_FAMILY_HOSTS } from "../../../../packages/vendors/opencode-family.js";
 import { splitArgs, type VendorConfig } from "../../platform/agent-config.js";
 import { cursorCommand } from "../../vendors/cursor/command.js";
 import { resolveCodexAutoApproveArgs } from "./codex-flags.js";

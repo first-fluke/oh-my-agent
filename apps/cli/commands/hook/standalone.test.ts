@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { STANDALONE_HOOK_VENDORS } from "../../constants/standalone-hooks.js";
+import { STANDALONE_HOOK_VENDORS } from "../../../../packages/hook-core/standalone-hooks.js";
 import { runStandaloneHookScript } from "./standalone.js";
 
 describe("runStandaloneHookScript — opencode-family identities", () => {

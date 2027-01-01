@@ -22,7 +22,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nativeEventToKind, normalizeInput } from "./adapters.js";
+import {
+  nativeEventToKind,
+  normalizeInput,
+} from "../../../../packages/hook-core/adapters.js";
 import type { Vendor } from "./types.js";
 
 // ---------------------------------------------------------------------------

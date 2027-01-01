@@ -2,7 +2,7 @@ import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hasWorkflowKindFrontmatter } from "../../../.agents/hooks/core/fs-utils.ts";
-import { DOMAIN_PRESETS } from "../platform/domain-presets.ts";
+import { DOMAIN_PRESETS } from "../../../packages/config/domain-presets.ts";
 import { collectSkills } from "./generate-skill-catalog.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));

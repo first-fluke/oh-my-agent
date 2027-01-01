@@ -6,7 +6,7 @@ import {
   type Stats,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
-import { OPENCODE_FAMILY_VENDORS } from "../constants/opencode-family.js";
+import { OPENCODE_FAMILY_VENDORS } from "../../../packages/vendors/opencode-family.js";
 import { ALL_CLI_VENDORS } from "../constants/vendors.js";
 import { isDefinition } from "../utils/definition-link.js";
 import { type HostFolders, hostPath } from "../utils/host-folder.js";

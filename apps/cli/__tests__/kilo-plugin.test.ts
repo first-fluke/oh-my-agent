@@ -11,13 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLI_DEFINITIONS } from "../commands/doctor/environment-checks.js";
-import { resolveUpdateVendors } from "../commands/update/vendors.js";
 import {
   isOpencodeFamily,
   OPENCODE_FAMILY_HOSTS,
   OPENCODE_FAMILY_VENDORS,
-} from "../constants/opencode-family.js";
+} from "../../../packages/vendors/opencode-family.js";
+import { CLI_DEFINITIONS } from "../commands/doctor/environment-checks.js";
+import { resolveUpdateVendors } from "../commands/update/vendors.js";
 import {
   _resetInstallContext,
   setInstallContext,

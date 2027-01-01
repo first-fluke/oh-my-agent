@@ -19,9 +19,9 @@ export type {
   HookInput,
 } from "../../../../.agents/hooks/core/types.js";
 
-/** Copilot shares core handlers through the CLI compatibility adapter. */
-export type Vendor =
-  import("../../../../.agents/hooks/core/types.js").Vendor | "copilot";
+import type { Vendor } from "../../../../packages/hook-core/adapters.js";
+
+export type { Vendor };
 
 // ---------------------------------------------------------------------------
 // Dispatch envelope — carries the full context from the CLI entrypoint to the

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
-} from "../../constants/opencode-family.js";
+} from "../../../../packages/vendors/opencode-family.js";
 import { safeReadJson } from "../../utils/safe-json.js";
 
 /**

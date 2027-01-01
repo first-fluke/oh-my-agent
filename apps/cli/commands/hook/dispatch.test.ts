@@ -6,7 +6,7 @@
  */
 
 import { assert, describe, expect, it, vi } from "vitest";
-import { nativeEventToKind } from "./adapters.js";
+import { nativeEventToKind } from "../../../../packages/hook-core/adapters.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
 
 // ---------------------------------------------------------------------------

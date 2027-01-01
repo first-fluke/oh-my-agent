@@ -54,7 +54,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
-import { isStandaloneHookScript } from "../../constants/standalone-hooks.js";
+import { isStandaloneHookScript } from "../../../../packages/hook-core/standalone-hooks.js";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
 import { globalHookDir } from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import { standaloneHookSources } from "../../platform/hooks-composer/standalone-wrapper.js";

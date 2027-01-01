@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { DOMAIN_PRESETS } from "../../../../packages/config/domain-presets.js";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
 import { bindPackagedAgent } from "../agent-composer.js";
-import { DOMAIN_PRESETS } from "../domain-presets.js";
 import { buildPluginManifest, PORTABLE_DESCRIPTION } from "./agent-plugin.js";
 import { emitAgentSkills, SKILLS_DIR } from "./agent-skills.js";
 import { copyIfPresent, writeJson, writePackageFile } from "./files.js";

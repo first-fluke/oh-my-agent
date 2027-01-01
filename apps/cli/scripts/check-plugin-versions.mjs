@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOMAIN_PRESETS } from "../platform/domain-presets.ts";
+import { DOMAIN_PRESETS } from "../../../packages/config/domain-presets.ts";
 
 /** Release Please updates these files alongside the root package version. */
 export function pluginVersionTargets() {

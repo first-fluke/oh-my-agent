@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   isOpencodeFamily,
   OPENCODE_FAMILY_HOSTS,
-} from "../constants/opencode-family.js";
+} from "../../../packages/vendors/opencode-family.js";
 import { loadUserConfig } from "../io/runtime-dispatch/config-loader.js";
 import { resolveAgentPlanFromConfig } from "../io/runtime-dispatch/resolve-plan.js";
 import { isDefinition } from "../utils/definition-link.js";

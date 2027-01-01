@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
-} from "../constants/opencode-family.js";
+} from "../../../packages/vendors/opencode-family.js";
 import type { CliVendor } from "../types/index.js";
 import { isDefinition } from "../utils/definition-link.js";
 import { isLink } from "../utils/fs-utils.js";

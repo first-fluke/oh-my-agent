@@ -35,12 +35,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
+import { parsePayload } from "../../../../packages/hook-core/adapters.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "../../platform/hooks-composer/hook-command.js";
 import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import type { VendorType } from "../../types/vendors.js";
 import { hostFolder } from "../../utils/host-folder.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { parsePayload } from "./adapters.js";
 import type { Vendor } from "./types.js";
 
 /** Hosts known to load another vendor's hook settings files. */

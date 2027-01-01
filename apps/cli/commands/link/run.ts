@@ -5,7 +5,7 @@ import pc from "picocolors";
 import {
   OPENCODE_FAMILY_HOSTS,
   OPENCODE_FAMILY_VENDORS,
-} from "../../constants/opencode-family.js";
+} from "../../../../packages/vendors/opencode-family.js";
 import { CLI_SKILLS_DIR, hookAndRoleHosts } from "../../constants/vendors.js";
 import { AGENT_OUTPUT_DIRS, ensureDirectory } from "../../io/agent-output.js";
 import { ensureCoAuthorGuardHook, OMA_HOOKS_DIR } from "../../io/git-hooks.js";

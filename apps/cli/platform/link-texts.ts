@@ -5,7 +5,7 @@
  */
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { isOpencodeFamily } from "../constants/opencode-family.js";
+import { isOpencodeFamily } from "../../../packages/vendors/opencode-family.js";
 import {
   AGENTS_BACKUP_DIR,
   AGENTS_DIR,

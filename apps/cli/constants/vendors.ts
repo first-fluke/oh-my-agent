@@ -46,7 +46,7 @@ export const VENDORS = [
  *
  * `kilo` (Kilo Code CLI) is an opencode fork that keeps opencode's plugin,
  * agent, MCP and `run` contracts under `.kilo/` / `kilo.json`. It shares
- * opencode's composer through the host table in `./opencode-family.ts`.
+ * opencode's composer through the host table in `packages/vendors/opencode-family.ts`.
  */
 export const EXTENSION_VENDORS = ["pi", "opencode", "kilo"] as const;
 export type ExtensionVendor = (typeof EXTENSION_VENDORS)[number];

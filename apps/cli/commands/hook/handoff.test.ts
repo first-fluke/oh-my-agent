@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { normalizeInput } from "./adapters.js";
+import { normalizeInput } from "../../../../packages/hook-core/adapters.js";
 import { runConfiguredHookChain } from "./dispatch.js";
 
 const capture = vi.hoisted(() =>

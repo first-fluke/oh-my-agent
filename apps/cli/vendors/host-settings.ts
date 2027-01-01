@@ -16,7 +16,7 @@ import pc from "picocolors";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
-} from "../constants/opencode-family.js";
+} from "../../../packages/vendors/opencode-family.js";
 import type { CliVendor } from "../types/index.js";
 import { loadOmaConfig, vendorAutoUpdatePreference } from "../utils/config.js";
 import { hostFolder, hostPath } from "../utils/host-folder.js";

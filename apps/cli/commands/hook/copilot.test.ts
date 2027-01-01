@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { normalizeInput } from "../../../../packages/hook-core/adapters.js";
 import { placeOmaCode } from "../../__tests__/fake-oma-code.js";
-import { normalizeInput } from "./adapters.js";
 import { renderHookResult, runHookDispatch } from "./dispatch.js";
 import type { HandlerResult, HookInput } from "./types.js";
 

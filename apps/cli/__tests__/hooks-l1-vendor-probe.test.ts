@@ -9,7 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { extractSessionId, normalizeInput } from "../commands/hook/adapters.js";
+import {
+  extractSessionId,
+  normalizeInput,
+} from "../../../packages/hook-core/adapters.js";
 import {
   HANDLER_REGISTRY,
   renderHookResult,

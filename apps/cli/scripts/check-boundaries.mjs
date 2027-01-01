@@ -176,6 +176,9 @@ export function findBoundaryViolations({
   cliDir = CLI_DIR,
   commandsDir = join(cliDir, "commands"),
   hooksCoreDir = cliDir === CLI_DIR ? DEFAULT_HOOKS_CORE_DIR : undefined,
+  sharedHooksDir = cliDir === CLI_DIR
+    ? join(CLI_DIR, "../../packages/hook-core")
+    : undefined,
 } = {}) {
   const violations = [];
 
@@ -246,18 +249,25 @@ export function findBoundaryViolations({
   }
 
   // Rule 5: Standalone hook core must stay dependency-free (node:* or local relative only).
-  if (hooksCoreDir && existsSync(hooksCoreDir)) {
-    const coreFiles = walk(hooksCoreDir).filter((file) => !isTestFile(file));
+  // Shared adapters may load shipped handlers. Installed handlers must never
+  // reach back into a workspace that a consumer does not have.
+  for (const dir of [hooksCoreDir, sharedHooksDir]) {
+    if (!dir || !existsSync(dir)) continue;
+    const coreFiles = walk(dir).filter((file) => !isTestFile(file));
     const coreImports = collectImports(coreFiles);
     for (const file of coreFiles) {
       for (const imp of coreImports.get(file) ?? []) {
         if (imp.startsWith("node:")) continue;
         if (imp.startsWith(".")) {
           const resolved = resolve(dirname(file), imp);
-          if (isInsideDir(hooksCoreDir, resolved)) continue;
+          if (
+            isInsideDir(dir, resolved) ||
+            (hooksCoreDir && isInsideDir(hooksCoreDir, resolved))
+          )
+            continue;
         }
         violations.push(
-          `.agents/hooks/core/${basename(file)} -> ${imp} (hook core must remain dependency-free)`,
+          `${dir === hooksCoreDir ? ".agents/hooks/core" : "packages/hook-core"}/${basename(file)} -> ${imp} (hook core must remain dependency-free)`,
         );
       }
     }

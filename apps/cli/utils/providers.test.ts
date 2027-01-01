@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
+import { PROVIDER_CHOICES } from "../../../packages/providers/choices.js";
 import { OmaConfigSchema } from "../platform/agent-config/schemas.js";
 import { createMemoryProvider } from "../state/semantic-memory.js";
-import { PROVIDER_CHOICES, readProviders } from "./provider-choices.js";
+import { readProviders } from "./provider-choices.js";
 import {
   ExaConfigSchema,
   HonchoConfigSchema,

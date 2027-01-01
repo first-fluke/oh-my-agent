@@ -4,8 +4,20 @@
 import { realpathSync } from "node:fs";
 import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
 import { HOST_OUTPUT } from "../../../../.agents/hooks/core/hook-output.js";
-import { isOpencodeFamily } from "../../constants/opencode-family.js";
-import type { StandaloneHookVendor } from "../../constants/standalone-hooks.js";
+import {
+  coreHookVendor,
+  extractCwd,
+  nativeEventToKind,
+  normalizeInput,
+  parsePayload,
+} from "../../../../packages/hook-core/adapters.js";
+import {
+  CORE_HANDLERS,
+  onDemand,
+  type RunFn,
+} from "../../../../packages/hook-core/handlers.js";
+import type { StandaloneHookVendor } from "../../../../packages/hook-core/standalone-hooks.js";
+import { isOpencodeFamily } from "../../../../packages/vendors/opencode-family.js";
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
 import {
   isLifecycleHookEvent,
@@ -16,13 +28,6 @@ import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import { withSelectedHookMemory } from "../../state/hook-memory.js";
 import type { VendorType } from "../../types/vendors.js";
 import { withQwenHookEvents } from "../../vendors/qwen/hooks.js";
-import {
-  coreHookVendor,
-  extractCwd,
-  nativeEventToKind,
-  normalizeInput,
-  parsePayload,
-} from "./adapters.js";
 import { deliversPromptContext, takeCliVersionNotice } from "./cli-version.js";
 import {
   LEASE_MS,
@@ -48,50 +53,8 @@ import type {
 // Handler registry — maps handler id (variant JSON basename minus .ts) to run().
 // ---------------------------------------------------------------------------
 
-type RunFn = (
-  input: HookInput,
-  ctx: HandlerCtx,
-) => Promise<HandlerResult | null>;
-
-/** Loads a handler when it is its turn, so that an event pays for its own only. */
-function onDemand(load: () => Promise<{ run: RunFn }>): RunFn {
-  return async (input, ctx) => (await load()).run(input, ctx);
-}
-
 export const HANDLER_REGISTRY: Readonly<Record<string, RunFn>> = {
-  "keyword-detector": onDemand(
-    () => import("../../../../.agents/hooks/core/keyword-detector.js"),
-  ),
-  "skill-injector": onDemand(
-    () => import("../../../../.agents/hooks/core/skill-injector.js"),
-  ),
-  "skill-route": onDemand(
-    () => import("../../../../.agents/hooks/core/skill-route.js"),
-  ),
-  "code-intelligence-primer": onDemand(
-    () => import("../../../../.agents/hooks/core/code-intelligence-primer.js"),
-  ),
-  "state-boundary": onDemand(
-    () => import("../../../../.agents/hooks/core/state-boundary.js"),
-  ),
-  "scm-guard": onDemand(
-    () => import("../../../../.agents/hooks/core/scm-guard.js"),
-  ),
-  "code-intelligence-guard": onDemand(
-    () => import("../../../../.agents/hooks/core/code-intelligence-guard.js"),
-  ),
-  "role-guard": onDemand(
-    () => import("../../../../.agents/hooks/core/role-guard.js"),
-  ),
-  "refactor-guard": onDemand(
-    () => import("../../../../.agents/hooks/core/refactor-guard.js"),
-  ),
-  "test-filter": onDemand(
-    () => import("../../../../.agents/hooks/core/test-filter.js"),
-  ),
-  "persistent-mode": onDemand(
-    () => import("../../../../.agents/hooks/core/persistent-mode.js"),
-  ),
+  ...CORE_HANDLERS,
   "diagnostic-feedback": onDemand(() => import("./diagnostic-feedback.js")),
 };
 
