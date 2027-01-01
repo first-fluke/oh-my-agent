@@ -38,7 +38,7 @@ Use native file tools and `memoryConfig.basePath` (default `.agents/state/memori
 
 Read-only dispatch returns `OMA_RESULT_JSON: {claim}` as one final stdout line. The parent persists that inspection. A `verificationSkipped` inspection remains distinguishable from executable checks and does not satisfy a completion criterion.
 
-Repository check: `cli/state/agent-results.test.ts`.
+Repository check: `apps/cli/state/agent-results.test.ts`.
 
 ## Acceptance and recovery
 

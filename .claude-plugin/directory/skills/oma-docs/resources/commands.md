@@ -11,7 +11,7 @@ oma docs verify
 
 # Narrow to a path or glob (uses minimatch)
 oma docs verify "docs/**/*.md"
-oma docs verify cli/README.md
+oma docs verify apps/cli/README.md
 
 # Machine-readable output for CI / hooks
 oma docs verify --json
@@ -74,7 +74,7 @@ oma docs lint --json --locales ko,ja
 
 Rules: `cjk-em-dash` (em-dash in CJK prose), `wrong-language` (an untranslated English copy) and `broken-bold` (a `**` that cannot close bold text, so the reader sees the asterisks; put the link outside the bold text, or move the punctuation out of it).
 
-i18n and lint read `web/docs` and `web/i18n/{lang}/docusaurus-plugin-content-docs/current`. They fail with `Nothing compared` or `Nothing checked` when no doc is there. Other places go into `oma-config.yaml`:
+i18n and lint read `web/docs` and `web/i18n/{lang}/docusaurus-plugin-content-docs/current`. If `web/docs` is absent, they look for `apps/web/docs` and the corresponding translations under `apps/web/i18n`. They fail with `Nothing compared` or `Nothing checked` when no doc is there. Other places go into `oma-config.yaml`:
 
 ```yaml
 docs:
