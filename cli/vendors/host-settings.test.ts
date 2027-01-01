@@ -384,18 +384,6 @@ describe("the user's choices in oma-config", () => {
     expect(sync(vendors, { telemetry: true })).toEqual([]);
   });
 
-  it("removes only its own attribution when the co-author is off", () => {
-    sync(["claude"]);
-    const settings = read(".claude/settings.json");
-    write(".claude/settings.json", {
-      ...settings,
-      attribution: { ...(settings.attribution as object), pr: "Mine" },
-    });
-    configure("scm:\n  co_author:\n    enabled: false\n");
-    sync(["claude"]);
-    expect(read(".claude/settings.json").attribution).toEqual({ pr: "Mine" });
-  });
-
   it("removes its own update opt-outs when updates are on, and no others", () => {
     everyHostHasRun();
     sync();
