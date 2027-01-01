@@ -19,21 +19,21 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const VERSION = "7.1.0";
+const VERSION = "7.1.1";
 
 /** As the npm registry gives them for VERSION. */
 const INTEGRITY: Record<string, string> = {
-  tsrs: "sha512-6jCusprYTL125HEU/mbIkbNgGSz7WUCS5Hc6hWdRMffyNhJLOp/C0g83wl6To6woL+zIc7PKpHbMWSkQU+1DFA==",
+  tsrs: "sha512-bx1A5+8vwBFfs3ve6ZJ3pT5/A+yAipmPm0RddvA4Z7UMy20g+n6a7cW0cwYlEmR7OXBiI7qcysYBN5Bsc9XzbA==",
   "@tsrs/darwin-arm64":
-    "sha512-n+Wyajwi6dKXjlyUS7Qh3LVUbJTgUEi1y6C+/s0hMt+zzq/E5F0gtqC8WhUHbxhJeYFR7XFD3TzZVO/hC6n3Qg==",
+    "sha512-MA5QdopyRsvOXRvTFrbfOqTFDRh25E4VNcLu1fJ2AZxUsKLdN6Mad7CDUJ/8OPPacfXkcY3+rz5lwh8Invlp3Q==",
   "@tsrs/darwin-x64":
-    "sha512-wN2Rc18yxrbfIg6GEultdmr7pGNlQYFUElk/5vpqJ0lhfjgb0oUhKHlucjLkDlhP85KoNuU6ZhSBTAyi5qQB4g==",
+    "sha512-6e1KBPLyCSFm892CkN53g8x0VaWuPTfmO3qx4iTTK0GIuWk9oV61cUq+5hFQH0EulUpnI/xNpkJkUBF8Jj8Adg==",
   "@tsrs/linux-x64-gnu":
-    "sha512-V7kG7ZCcySzxBL5pGMbUhJjCkKvWqWLsnLijMHaaXMxTRl233RS2uezDWQEQPfn+fBtPSXDMCDmifLVh9G0Tvg==",
+    "sha512-VVP1KP20WGSSlNQWaliSjBIR0NS+QsZyYWLiZ45HKeCL5TzF15WSJrBjtU2/rQqBxbU7r2rjS+Jy+u1lzPctDA==",
   "@tsrs/linux-arm64-gnu":
-    "sha512-/Ej76GLto1RIHJsQIKnkCqis0aIVi6BK0Y5WE+ZOAXCTlHiOOZFoQJP4BelIF5hM3wcO430xw/SkemjiuILPJw==",
+    "sha512-kaSiV1Aa+1WjVyjNer7hswW4osHJ7BFHel78HXvBWOQykFgBrASb/nHDWI9JSNDGR+aAUHku7CzYmEbjt9L0xw==",
   "@tsrs/win32-x64":
-    "sha512-t8CVwCVu05ytGwcYdUv488VlPK/bOIiyO/6M/HCXVrW6vB/g8Yu2V82tpiqDzrOwb3C3BcCkEHTcIUFJfvgnKQ==",
+    "sha512-E7Yn1uneD6meZr/1yXgzLNOuwIuMYmdElnxTm64+HpJj8ZpVxkjZKYoigtSFn0zTv7qveOx3j33VOgGrWPO0Tw==",
 };
 
 /** The library is the same text in the package of every platform. */

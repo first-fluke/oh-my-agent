@@ -1,9 +1,9 @@
-// Written by scripts/typescript.ts from tsrs 7.1.0. Do not edit.
+// Written by scripts/typescript.ts from tsrs 7.1.1. Do not edit.
 
 use super::{Flags, Kind};
 
 /// The version that everything in this folder was read from.
-pub const VERSION: &str = "7.1.0";
+pub const VERSION: &str = "7.1.1";
 
 impl Kind {
     pub const UNKNOWN: Kind = Kind(0);

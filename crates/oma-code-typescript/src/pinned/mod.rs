@@ -110,7 +110,7 @@ mod tests {
         let mut started = context.start(command, 25).unwrap();
         let mut version = String::new();
         started.output.read_to_string(&mut version).unwrap();
-        // `Version 7.1.2 (tsrs 7.1.0, microsoft/TypeScript@715a8bf8d11b)`: first the TypeScript that it follows.
+        // `Version 7.1.2 (tsrs 7.1.1, microsoft/TypeScript@715a8bf8d11b)`: first the TypeScript that it follows.
         let own = version
             .split("(tsrs ")
             .nth(1)

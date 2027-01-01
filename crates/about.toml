@@ -83,7 +83,7 @@ tsrs_binder.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", che
 tsrs_checker.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_compiler.clarify = { license = "Apache-2.0", files = [
     { path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" },
-    { path = "NOTICE", checksum = "1a4f42d83bf205aaf1b474e1a8c133cc5365003a188ba5f257d8aa4741355118" },
+    { path = "NOTICE", checksum = "e2e5544c44dabf755a0df8caf732f4af4d02e0016f75743e8c43824184148614" },
 ] }
 tsrs_contentmapper.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }
 tsrs_core.clarify = { license = "Apache-2.0", files = [{ path = "LICENSE", checksum = "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47" }] }

@@ -12,7 +12,7 @@ use tsrs_core::tspath::{ExtensionRewrite, Path, combine_paths};
 use tsrs_core::{CompilerOptions, ModuleKind, P, ResolutionMode};
 use tsrs_module::symlinks::{KnownSymlinks, new_known_symlink};
 use tsrs_module::{ResolvedModule, get_types_package_name, packagejson::InfoCacheEntry};
-use tsrs_modulespecifiers::{ExportsModuleNameCache, ModuleSpecifierGenerationHost};
+use tsrs_modulespecifiers::{ModuleNameCache, ModuleSpecifierGenerationHost};
 use tsrs_tsoptions::outputpaths::OutputPathsHost;
 
 use super::{Late, Rest};
@@ -158,10 +158,7 @@ impl ModuleSpecifierGenerationHost for Late {
         Asked::get_mode_for_usage_location(self, file, at)
     }
 
-    fn exports_module_name_cache(
-        &self,
-        options: &CompilerOptions,
-    ) -> Option<&ExportsModuleNameCache> {
-        self.theirs().exports_module_name_cache(options)
+    fn module_name_cache(&self, options: &CompilerOptions) -> Option<&ModuleNameCache> {
+        self.theirs().module_name_cache(options)
     }
 }
