@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.13.1](https://github.com/first-fluke/oh-my-agent/compare/web-v20.13.0...web-v20.13.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **update:** repair commands that lead to a removed workflow file ([#1993](https://github.com/first-fluke/oh-my-agent/issues/1993)) ([c43be8c](https://github.com/first-fluke/oh-my-agent/commit/c43be8c892af74cbf0ec4dbeef76371b61c88c35))
+
 ## [20.13.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.2...web-v20.13.0) (2027-01-01)
 
 
