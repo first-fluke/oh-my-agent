@@ -27,6 +27,7 @@ import {
   neededLinkProblem,
 } from "../../platform/link-texts.js";
 import {
+  changedCommandNotes,
   findOldEntries,
   moveToSharedFolder,
   oldEntryNotes,
@@ -256,7 +257,10 @@ export function link(opts: LinkOptions = {}): LinkResult {
     readVendorsFromConfig(root)) as CliVendor[];
   const hookVendors = vendors.filter(isHookVendor);
   const definitionLinks = definitionLinkNotes(root, vendors);
-  result.definitionLinks = [...definitionLinks.values()];
+  result.definitionLinks = [
+    ...definitionLinks.values(),
+    ...changedCommandNotes(root),
+  ];
   const scope = { global, dryRun };
 
   /** Settings shared by all vendors; each projector honors `dryRun`. */

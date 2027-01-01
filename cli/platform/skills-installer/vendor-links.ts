@@ -190,6 +190,7 @@ export class VendorLinks {
           (hasWorkflowKindFrontmatter(nativeSource)
             ? workflowDescription(nativeSource)
             : null),
+        (source) => !fs.existsSync(resolve(this.installRoot, source)),
       );
       return ref
         ? this.owned(resolve(this.installRoot, ref), "generated")

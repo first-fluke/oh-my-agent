@@ -305,7 +305,7 @@ oma link opencode --global
 2. 선택한 벤더의 훅과 로컬 설정을 갱신합니다
 3. Claude Code를 포함해 설정된 모든 벤더의 `AGENTS.md` 통합 블록을 재생성합니다. `CLAUDE.md`와 `GEMINI.md`는 생성하지 않고 OMA 블록도 넣지 않습니다. Claude Code ≥ 2.1.277은 `AGENTS.md`를 직접 읽지만 `CLAUDE.md`가 있으면 `AGENTS.md`를 무시하므로, 사용자가 소유한 `CLAUDE.md`가 있을 때 link는 `@AGENTS.md` import 줄을 하나만 추가합니다. 해당 버전이 감지되거나 `vendors`에 `claude`가 없으면 `oma update`가 `CLAUDE.md`에 남은 레거시 OMA 블록도 제거합니다
 4. 대부분의 벤더가 읽는 폴더인 `.agents/skills`에 각 워크플로우를 링크합니다. Claude Code, Hermes, Kiro는 이 폴더를 읽지 않으므로 스킬과 워크플로우 링크를 각자의 폴더에 만들고, 폴더가 없으면 만듭니다. Hermes의 폴더는 HOME에 있으며 `vendors`에 Hermes가 적혀 있을 때만 만듭니다.
-5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 oma의 오래된 항목을 제거합니다. 워크플로우나 스킬이 더 이상 없는 링크와 생성된 파일이 대상이며, 벤더가 `.agents/skills`를 직접 읽으면 모든 항목이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
+5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 oma의 오래된 항목을 제거합니다. 워크플로우나 스킬이 더 이상 없는 링크와 생성된 파일이 대상이며, 벤더가 `.agents/skills`를 직접 읽으면 모든 항목이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. 그 파일이 더 이상 없는 워크플로우를 가리키면 안내에 파일 이름이 표시됩니다. `--dry-run`은 제거될 항목을 나열합니다
 6. `.agents/mcp.json`에 있는 주소(`url`)로 연결하는 서버를 벤더마다 요구하는 형식으로 각 MCP 파일에 쓰고, 어디에서 로그인하는지 알려 줍니다. 같은 이름의 서버가 이미 있는 벤더에서는 그대로 두며, Cursor와 Antigravity는 공용 파일을 따릅니다. OMA가 Claude Code, Cursor 또는 Antigravity에 복사한 서버는 공용 파일에서 사라지면 제거됩니다. 단, 해당 항목을 직접 바꾼 경우에는 남습니다. 헤더나 주소에 키 또는 참조가 들어 있는 서버는 다른 벤더에 쓰지 않으며, link가 그 서버가 없는 벤더를 알려 줍니다
 
 `.agents/agents/`, `.agents/skills/`, `.agents/rules/`, `.agents/mcp.json`, 훅 정의를 수정한 뒤에 실행하세요.

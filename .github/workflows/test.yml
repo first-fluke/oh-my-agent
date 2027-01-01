@@ -196,6 +196,7 @@ jobs:
           hook-wrapper-check.test doctor/doctor.test
           doctor/profile.test agentmemory-isolation.test
           platform/workflow-symlinks.test platform/old-host-entries.test
+          platform/old-host-entries-wrappers.test
           platform/workflow-dependencies.test
           platform/hooks-composer/foreground-launch.test
           platform/hooks-composer/foreground-hooks.test io/oma-code-install-leftover.test

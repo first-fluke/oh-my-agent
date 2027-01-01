@@ -71,7 +71,8 @@ export function vendorSkillsDir(
     : join(installRoot, spec.projectPath);
 }
 
-function inUserFolder(cli: CliTool): boolean {
+/** Whether the skill folder of the host lies in HOME and not in the project. */
+export function inUserFolder(cli: CliTool): boolean {
   return vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
 }
 

@@ -3,13 +3,14 @@
  * folder would list a skill twice when it has one in its own folder too, and an
  * entry whose target is gone opens nothing.
  */
-import { existsSync, rmdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { linkedPath } from "../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../constants/index.js";
 import { tildePath } from "../utils/display-path.js";
 import { isLink } from "../utils/fs-utils.js";
+import { installCommand } from "../utils/install-mode-text.js";
 import { safeGetInstallMode } from "./install-context.js";
 import { readManagedSkills } from "./managed-skill-ownership.js";
 import { hostLayouts } from "./other-host-folders.js";
@@ -193,5 +194,31 @@ export function oldEntryNotes(
       label: label(join(path, "*")),
       reason: `${count} ${count === 1 ? "entry" : "entries"}, the host reads ${label(sharedSkillsDir(installRoot))}`,
     })),
+  ];
+}
+
+/**
+ * One note, if any, about the commands that a person changed and whose workflow
+ * is gone from `.agents/workflows/`. oma leaves these files as they are.
+ */
+export function changedCommandNotes(installRoot: string): string[] {
+  const root = resolve(installRoot);
+  const global = safeGetInstallMode() === "global";
+  const changed: string[] = [];
+  findHostEntries(root, undefined, (path, name) => {
+    const workflow = `.agents/workflows/${name}.md`;
+    if (!(global || inside(root, path)) || existsSync(join(root, workflow)))
+      return;
+    try {
+      if (readFileSync(path, "utf-8").replaceAll("\\", "/").includes(workflow))
+        changed.push(entryLabel(root, path));
+    } catch {
+      // No file, or one that cannot be read.
+    }
+  });
+  if (changed.length === 0) return [];
+  const skills = entryLabel(root, join(root, INSTALLED_SKILLS_DIR));
+  return [
+    `You changed these files, so OMA left them, but the workflow that each one names is gone: ${changed.sort().join(", ")}. OMA's workflows are now in ${skills}/<name>/SKILL.md. Name that file instead, or delete yours and run \`${installCommand(OLD_ENTRIES_FIX_COMMAND)}\`.`,
   ];
 }
