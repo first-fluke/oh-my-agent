@@ -46,7 +46,7 @@ describe("agent result CLI lifecycle", () => {
       "bun",
       "run",
       "--cwd",
-      "cli",
+      "apps/cli",
       "test",
       "acceptance.test.ts",
     ];
@@ -60,10 +60,12 @@ describe("agent result CLI lifecycle", () => {
           }),
         ],
       }),
-      ".agents/skills/fixture/SKILL.md": "Check: `cli/acceptance.test.ts`",
-      "cli/package.json": JSON.stringify({ scripts: { test: "bun test" } }),
-      "cli/acceptance.test.ts":
-        'import {test,expect} from "bun:test"; import {readFileSync} from "node:fs"; test("acceptance",()=>expect(readFileSync("../source.txt","utf8")).toBe("ok"));',
+      ".agents/skills/fixture/SKILL.md": "Check: `apps/cli/acceptance.test.ts`",
+      "apps/cli/package.json": JSON.stringify({
+        scripts: { test: "bun test" },
+      }),
+      "apps/cli/acceptance.test.ts":
+        'import {test,expect} from "bun:test"; import {readFileSync} from "node:fs"; test("acceptance",()=>expect(readFileSync("../../source.txt","utf8")).toBe("ok"));',
       "source.txt": "ok",
     })) {
       mkdirSync(join(root, file, ".."), { recursive: true });

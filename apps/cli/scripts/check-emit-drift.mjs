@@ -64,7 +64,7 @@ const run = (command, args, cwd) =>
   });
 
 try {
-  // Run from REPO_ROOT (not cli/): `oma emit` resolves its project root from
+  // Run from REPO_ROOT (not apps/cli/): `oma emit` resolves its project root from
   // the cwd, and apps/cli/ itself may contain a stray `.agents/` (e.g. agent
   // scratch state) that would shadow the real SSOT.
   const emit = ["apps/cli/cli.ts", "emit", "--target", "all", "--json"];

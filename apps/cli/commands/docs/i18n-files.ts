@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 import { globToMdFiles } from "../../io/doc-refs/extract/file-walker.js";
+import { docsSite } from "../../io/doc-refs/site.js";
 import { listGitIgnoredPaths } from "../../io/gitignore.js";
 import { DocsI18nSchema } from "../../platform/agent-config/schemas.js";
 import type { DocsI18nConfig } from "../../platform/agent-config/types.js";
@@ -19,7 +20,7 @@ export interface TranslatedDocs {
   translations: { lang: string; path: string; docs: string[] }[];
 }
 
-/** `docs.i18n` in oma-config.yaml, or else a Docusaurus site in `web/`. */
+/** `docs.i18n` in oma-config.yaml, or else a Docusaurus site in `apps/web/` or `web/`. */
 function readLayout(repoRoot: string): DocsI18nConfig {
   const configured = loadOmaConfig(repoRoot)?.docs?.i18n;
   if (configured !== undefined) {
@@ -30,11 +31,7 @@ function readLayout(repoRoot: string): DocsI18nConfig {
         "translations) and `paths` (source folder or file: the same with {lang}).",
     );
   }
-  const site =
-    !existsSync(join(repoRoot, "web/docs")) &&
-    existsSync(join(repoRoot, "apps/web/docs"))
-      ? "apps/web"
-      : "web";
+  const site = docsSite(repoRoot);
   const root = join(repoRoot, site, "i18n");
   const locales = existsSync(root)
     ? readdirSync(root, { withFileTypes: true })

@@ -9,6 +9,7 @@ import path from "node:path";
 import { toPosixPath } from "../../../utils/fs-utils.js";
 import { tryGit } from "../../git.js";
 import { isPathGitIgnored } from "../../gitignore.js";
+import { docsSite } from "../site.js";
 
 // ---------------------------------------------------------------------------
 // Internal helpers — file resolution
@@ -19,7 +20,7 @@ import { isPathGitIgnored } from "../../gitignore.js";
  * Required because macOS is case-insensitive but git is not.
  *
  * Per-directory listing cache. Same directory queried for multiple file refs
- * (extremely common — `src/`, `cli/commands/`, etc. each accumulate hundreds
+ * (extremely common — `src/`, `apps/cli/commands/`, etc. each accumulate hundreds
  * of refs) reuses one readdir call. Without this cache, full-repo verify
  * does ~12k readdir syscalls; with the cache, typically under 200.
  */
@@ -114,7 +115,7 @@ function resolvesBySuffix(target: string, repoRoot: string): boolean {
 // `oma-config.yaml`, `mcp.json`) that actually live under `.agents/`,
 // or skill resources under `.agents/skills/`. Adding these search roots
 // catches the common case without requiring docs to write the full path.
-const FALLBACK_PREFIXES = [".agents", "cli", "apps/cli", "docs"];
+const FALLBACK_PREFIXES = [".agents", "apps/cli", "docs"];
 
 /**
  * Candidate paths for a target. Extensionless targets are commonly
@@ -141,8 +142,8 @@ export async function resolveFile(
   if (!cleanTarget) return { ok: true };
 
   // Root-absolute targets (`/docs/core-concepts/agents`) are site routes,
-  // not filesystem paths. Docusaurus serves `web/docs/**` under `/docs/`,
-  // so try the route under `web/` first, then repo-root-relative. A literal
+  // not filesystem paths. Docusaurus serves docs under `/docs/`,
+  // so try the route under the site first, then repo-root-relative. A literal
   // absolute path that exists on disk still resolves (machine-local refs in
   // generated reports).
   if (cleanTarget.startsWith("/")) {
@@ -150,16 +151,16 @@ export async function resolveFile(
       return { ok: true };
     }
     const routeRel = cleanTarget.slice(1);
+    const site = docsSite(repoRoot);
     if (
-      existsWithDocExpansion(path.resolve(repoRoot, "web", routeRel)) ||
-      existsWithDocExpansion(path.resolve(repoRoot, "apps/web", routeRel)) ||
+      existsWithDocExpansion(path.resolve(repoRoot, site, routeRel)) ||
       existsWithDocExpansion(path.resolve(repoRoot, routeRel))
     ) {
       return { ok: true };
     }
     return {
       ok: false,
-      reason: `file_missing (route ${cleanTarget} tried: web/${routeRel}, ${routeRel}, with .md and /index.md expansion)`,
+      reason: `file_missing (route ${cleanTarget} tried: ${site}/${routeRel}, ${routeRel}, with .md and /index.md expansion)`,
     };
   }
 
@@ -181,7 +182,7 @@ export async function resolveFile(
     current = parent;
   }
 
-  // 2. Fallback prefixes (.agents/, cli/, docs/)
+  // 2. Fallback prefixes (.agents/, apps/cli/, docs/)
   for (const prefix of FALLBACK_PREFIXES) {
     const prefixedPath = path.resolve(repoRoot, prefix, cleanTarget);
     if (existsWithDocExpansion(prefixedPath)) {

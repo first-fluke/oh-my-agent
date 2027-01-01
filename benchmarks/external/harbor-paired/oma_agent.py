@@ -2,7 +2,7 @@
 
 The control arm is Harbor's built-in ``codex`` or ``claude-code`` agent. Each
 subclass here changes one thing: after the host CLI is installed in the task
-container, it runs the official OMA installer (``cli/install.sh``) and a
+container, it runs the official OMA installer (``apps/cli/install.sh``) and a
 non-interactive project install in the task's working directory. The task
 instruction, model, reasoning effort, host CLI version, timeouts, and verifier
 are identical in both arms.
@@ -28,7 +28,7 @@ CUE_VERSION = os.environ.get("OMA_BENCH_CUE_VERSION", "0.17.1")
 # engines range. Where the container's `node` is older, `oma` gets a private
 # runtime; the system `node` stays as the control arm has it.
 NODE_VERSION = os.environ.get("OMA_BENCH_NODE_VERSION", "22.17.0")
-INSTALLER = Path(__file__).resolve().parents[3] / "cli" / "install.sh"
+INSTALLER = Path(__file__).resolve().parents[3] / "apps" / "cli" / "install.sh"
 REMOTE_INSTALLER = "/installed-agent/oma-install.sh"
 REMOTE_REPORT = "/installed-agent/oma-install-report.txt"
 

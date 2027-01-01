@@ -41,6 +41,11 @@ def metadata(url):
     return json.loads(read(url))
 
 
+def check_inventory(names):
+    for member in names:
+        assert "benchmarks" not in Path(member).parts and not member.endswith(".bench.ts"), member
+
+
 def run(command, env, log, timeout=300):
     result = subprocess.run(command, env=env, cwd=ROOT, capture_output=True,
                             text=True, encoding="utf-8", errors="replace", timeout=timeout,
@@ -75,6 +80,7 @@ for name in archives:
     assert checksum == hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
     with tarfile.open(ROOT / name) as archive:
         names = archive.getnames()
+        check_inventory(names)
         assert names and all(not Path(member).is_absolute() and ".." not in Path(member).parts for member in names)
 package = metadata(f"https://registry.npmjs.org/oh-my-agent/{VERSION}")
 tags = metadata("https://registry.npmjs.org/-/package/oh-my-agent/dist-tags")
@@ -91,7 +97,9 @@ with tarfile.open(ROOT / "npm-package.tgz") as archive:
     assert packed["name"] == "oh-my-agent" and packed["version"] == VERSION
     commands = {"package/" + path.removeprefix("./") for path in packed["bin"].values()}
     bundles = {"package/bin/cli-main.js", "package/bin/cli-hook.js"}
-    assert (commands | bundles).issubset(archive.getnames())
+    names = archive.getnames()
+    check_inventory(names)
+    assert (commands | bundles).issubset(names)
 
 # Use no developer credentials; keep all install state inside runner scratch.
 env = {key: value for key, value in os.environ.items()
@@ -129,7 +137,7 @@ if WINDOWS:
 installer = "install.ps1" if WINDOWS else "install.sh"
 script = ROOT / installer
 installer_ref = INSTALLER_COMMIT or TAG
-script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{installer_ref}/cli/{installer}"))
+script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{installer_ref}/apps/cli/{installer}"))
 command = ["pwsh", "-NoProfile", "-File", str(script)] if WINDOWS else ["bash", str(script)]
 output = run(command, env, "bootstrap.log", 600)
 assert "oma installed" in output, output

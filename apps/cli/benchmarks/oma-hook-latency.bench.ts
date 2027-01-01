@@ -21,7 +21,7 @@
  *     network modules out of a hook that sends no request.
  *
  * Invocation (do NOT use `bun run test` — this is on-demand only):
- *   node --loader ts-node/esm benchmarks/cli/oma-hook-latency.bench.ts
+ *   node --loader ts-node/esm apps/cli/benchmarks/oma-hook-latency.bench.ts
  *   -- OR with bun directly (no TS transform needed, bun handles it) --
  *   bun run bench:oma-hook
  *
@@ -32,8 +32,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../..");
-const CLI_JS = resolve(REPO_ROOT, "apps/cli/bin/cli.js");
+const REPO_ROOT = resolve(import.meta.dirname, "../../..");
+const CLI_JS = resolve(import.meta.dirname, "../bin/cli.js");
 const TOTAL_RUNS = 25;
 const WARMUP_RUNS = 3;
 const P95_SLO_MS = 1500;

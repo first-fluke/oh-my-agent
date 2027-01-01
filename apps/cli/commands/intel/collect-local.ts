@@ -10,7 +10,7 @@ export function collectLocalSignals(
   now: Date,
 ): { signals: IntelSignal[]; coverage: CoverageNote[] } {
   const root = path.resolve(cwd, config.sources.local?.path ?? ".");
-  const files = ["README.md", "package.json", "cli/cli.ts", "apps/cli/cli.ts"];
+  const files = ["README.md", "package.json", "apps/cli/cli.ts"];
   const signals: IntelSignal[] = [];
   const retrievedAt = now.toISOString();
 

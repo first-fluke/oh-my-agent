@@ -28,7 +28,7 @@ jobs:
       group: publish-action
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Check the tag
         run: |
@@ -55,7 +55,7 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
           path: source
-          fetch-depth: 0
+          persist-credentials: false
 
       # The key stays in this folder for the push and goes when the job ends.
       - uses: actions/checkout@v7
@@ -82,8 +82,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git rm -rq --ignore-unmatch .
             source_dir="${GITHUB_WORKSPACE}/source/apps/update-action"
-            # Historical action-v tags predate the workspace move.
-            if [[ ! -d "$source_dir" ]]; then source_dir="${GITHUB_WORKSPACE}/source/action"; fi
             cp -R "$source_dir/." .
             git add -A
             git commit -q --allow-empty -m "chore: sync from oh-my-agent ${TAG}"
@@ -99,18 +97,3 @@ jobs:
             fi
             git push --atomic origin "${refs[@]}"
           fi
-
-      # Last, so that a refused push here does not keep the action from its
-      # users, who use the tags of the other repository.
-      - name: Update major version tag
-        working-directory: source
-        run: |
-          set -euo pipefail
-          version="${TAG#action-}"
-          major="${version%%.*}"
-          if [ "$(git tag --list "action-${major}.*" | sort -V | tail -n 1)" != "$TAG" ]; then
-            echo "${TAG} is not the newest ${major} release: ${major} stays"
-            exit 0
-          fi
-          git tag -f "$major" "refs/tags/${TAG}^{commit}"
-          git push --force origin "refs/tags/${major}"

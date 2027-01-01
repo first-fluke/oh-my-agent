@@ -9,7 +9,7 @@
 // Resolution order mirrors `mpt-project.ts`:
 //   1. OMA_VIDEO_STRUDEL_DIR      — explicit override wins
 //   2. process.cwd() upward       — user's project root (installed skill tree)
-//   3. dirname(import.meta.url)   — module location (source or bundled cli/bin)
+//   3. dirname(import.meta.url)   — module location (source or bundled apps/cli/bin)
 //   4. os.homedir()               — global ~/.agents install
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";

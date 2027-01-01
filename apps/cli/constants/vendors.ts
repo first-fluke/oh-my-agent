@@ -7,7 +7,7 @@ export const INSTALLED_SKILLS_DIR = AGENTS_SKILLS_DIR;
 /**
  * Canonical vendor set: host LLM CLIs that have both a type identity and a
  * hook-detection identity in this codebase. Single source of truth consumed
- * by validators, registries, doc-merging loops in cli/, and the derived
+ * by validators, registries, doc-merging loops in apps/cli/, and the derived
  * `VendorType` in `apps/cli/types/vendors.ts`. NOTE: cursor is included here
  * because it has hook detection, rules generation, and CLI binary identity,
  * even though it lacks a full runtime adapter under `apps/cli/vendors/cursor/`.
