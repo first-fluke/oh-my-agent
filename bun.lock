@@ -15,9 +15,9 @@
         "typescript": "^7.0.2",
       },
     },
-    "cli": {
+    "apps/cli": {
       "name": "oh-my-agent",
-      "version": "27.10.2",
+      "version": "29.25.1",
       "bin": {
         "oh-my-agent": "./bin/cli.js",
         "oma": "./bin/cli.js",
@@ -63,9 +63,13 @@
         "pptxgenjs": "^4.0.1",
       },
     },
-    "web": {
+    "apps/update-action": {
+      "name": "oh-my-agent-action",
+      "version": "1.2.7",
+    },
+    "apps/web": {
       "name": "web",
-      "version": "18.9.1",
+      "version": "20.13.1",
       "dependencies": {
         "@docusaurus/core": "3.10.2",
         "@docusaurus/faster": "3.10.2",
@@ -86,6 +90,18 @@
         "@docusaurus/types": "3.10.2",
         "typescript": "^7.0.2",
       },
+    },
+    "packages/config": {
+      "name": "@oma/config",
+    },
+    "packages/hook-core": {
+      "name": "@oma/hook-core",
+    },
+    "packages/providers": {
+      "name": "@oma/providers",
+    },
+    "packages/vendors": {
+      "name": "@oma/vendors",
     },
   },
   "overrides": {
@@ -751,6 +767,14 @@
     "@nodelib/fs.stat": ["@nodelib/fs.stat@2.0.5", "", {}, "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A=="],
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
+
+    "@oma/config": ["@oma/config@workspace:packages/config"],
+
+    "@oma/hook-core": ["@oma/hook-core@workspace:packages/hook-core"],
+
+    "@oma/providers": ["@oma/providers@workspace:packages/providers"],
+
+    "@oma/vendors": ["@oma/vendors@workspace:packages/vendors"],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.163.0", "", { "os": "android", "cpu": "arm" }, "sha512-EdwShyRtcG63aI4BiCzFoqEE0HVCL11ppei8pXPyY16ZprCxVpSpG8sNQgImfv+HNrgw4MafQFnP/Y7JYfNnQw=="],
 
@@ -2512,7 +2536,9 @@
 
     "obug": ["obug@3.0.0", "", {}, "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw=="],
 
-    "oh-my-agent": ["oh-my-agent@workspace:cli"],
+    "oh-my-agent": ["oh-my-agent@workspace:apps/cli"],
+
+    "oh-my-agent-action": ["oh-my-agent-action@workspace:apps/update-action"],
 
     "on-finished": ["on-finished@2.4.1", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-oVlzkg3ENAhCk2zdv7IJwd/QUD4z2RxRwpkcGY8psCVcCYZNq4wYnVWALHM+brtuJjePWiYF/ClmuDr8Ch5+kg=="],
 
@@ -3198,7 +3224,7 @@
 
     "wbuf": ["wbuf@1.7.3", "", { "dependencies": { "minimalistic-assert": "^1.0.0" } }, "sha512-O84QOnr0icsbFGLS0O3bI5FswxzRr8/gHwWkDlQFskhSPryQXvrTMxjxGP4+iWYoauLoBvfDpkrOauZ+0iZpDA=="],
 
-    "web": ["web@workspace:web"],
+    "web": ["web@workspace:apps/web"],
 
     "web-namespaces": ["web-namespaces@2.0.1", "", {}, "sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ=="],
 

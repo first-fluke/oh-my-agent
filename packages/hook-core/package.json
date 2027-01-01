@@ -1,0 +1,5 @@
+{
+  "name": "@oma/hook-core",
+  "private": true,
+  "type": "module"
+}

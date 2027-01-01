@@ -12,8 +12,8 @@
     "url": "https://github.com/first-fluke/oh-my-agent/issues"
   },
   "workspaces": [
-    "cli",
-    "web"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "build": "bun run --cwd cli build",
