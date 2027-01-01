@@ -134,9 +134,7 @@ describe("shared execution policy", () => {
       // The contract still names the test of its schema.
       ".agents/skills/_shared/runtime/result-contract.md",
     ]);
-    expect(readFileSync(join(root, config), "utf8")).not.toContain(
-      "apps/web/docs/",
-    );
+    expect(readFileSync(join(root, config), "utf8")).not.toContain("web/docs/");
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
     const work = readFileSync(workflowPath("work"), "utf8");
