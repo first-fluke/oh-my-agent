@@ -332,6 +332,9 @@ jobs:
       - name: Build CLI
         run: bun run --cwd apps/cli build
 
+      - name: Check built CLI package inventory
+        run: python3 .github/scripts/cli_inventory.py
+
       # Duplicate-run guard: one release can produce two runs (the
       # push-triggered run and the follow-up `gh workflow run` dispatch after
       # merge-release-prs). The second publish fails with E409 and then
@@ -351,7 +354,8 @@ jobs:
 
       - name: Publish primary NPM package
         if: ${{ steps.npm_version.outputs.exists != 'true' }}
-        run: cd apps/cli && npm publish --access public
+        # Publish the inspected files without rebuilding them in prepublishOnly.
+        run: cd apps/cli && npm publish --access public --ignore-scripts
 
       - name: Verify public npm artifact availability and integrity
         timeout-minutes: 11

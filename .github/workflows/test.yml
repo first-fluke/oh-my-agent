@@ -138,6 +138,10 @@ jobs:
       - name: Build
         run: bun run --cwd apps/cli build
 
+      - name: Check built CLI package inventory
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 .github/scripts/cli_inventory.py
+
       # The full vitest suite hangs on Windows (see Test step above), but a few
       # files have win32-only branches that otherwise never execute on real
       # Windows:

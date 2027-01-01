@@ -12,6 +12,8 @@ import subprocess
 import tarfile
 import urllib.request
 
+from cli_inventory import check_cli, check_inventory
+
 VERSION = os.environ["OMA_RELEASE_VERSION"]
 if not re.fullmatch(r"\d+\.\d+\.\d+", VERSION):
     raise ValueError("Expected an exact stable version")
@@ -39,11 +41,6 @@ def read(url):
 
 def metadata(url):
     return json.loads(read(url))
-
-
-def check_inventory(names):
-    for member in names:
-        assert "benchmarks" not in Path(member).parts and not member.endswith(".bench.ts"), member
 
 
 def run(command, env, log, timeout=300):
@@ -95,11 +92,9 @@ assert package["dist"]["shasum"] == hashlib.sha1(tarball).hexdigest()
 with tarfile.open(ROOT / "npm-package.tgz") as archive:
     packed = json.load(archive.extractfile("package/package.json"))
     assert packed["name"] == "oh-my-agent" and packed["version"] == VERSION
-    commands = {"package/" + path.removeprefix("./") for path in packed["bin"].values()}
-    bundles = {"package/bin/cli-main.js", "package/bin/cli-hook.js"}
     names = archive.getnames()
-    check_inventory(names)
-    assert (commands | bundles).issubset(names)
+    assert all(name.startswith("package/") for name in names)
+    check_cli(packed, [name.removeprefix("package/") for name in names])
 
 # Use no developer credentials; keep all install state inside runner scratch.
 env = {key: value for key, value in os.environ.items()
