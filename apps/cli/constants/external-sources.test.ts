@@ -11,7 +11,7 @@ const TEXT_DIRS = [
   ".agents/hooks",
   ".agents/rules",
   ".agents/skills",
-  "web/docs",
+  "apps/web/docs",
 ];
 
 function textFiles(dir: string): string[] {
