@@ -577,7 +577,7 @@ impl<'l> Look<'l, '_> {
                         || is_spread && *at > one.number
                 });
                 let taken = taken.flat_map(|(_, takes)| &takes.types);
-                let taken = match &one.name {
+                let taken = match one.path.first() {
                     Some(name) => self.named(taken, name)?,
                     None => taken.cloned().collect(),
                 };

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tsrs_ast::{Diagnostic, SourceFile, SymbolFlags};
 use tsrs_checker::{
     AccessFlags, AliasArg, ContextFlags, ElementFlags, MappedType, ObjectFlags, SignatureFlags,
-    SignatureKind, SubstitutionType, TypeDataTag, TypeFlags,
+    SignatureKind, SubstitutionType, TypeDataTag, TypeFacts, TypeFlags,
 };
 use tsrs_core::stringutil::{encode_js_string, js_string_for_json};
 use tsrs_core::tspath::Path;
@@ -1772,6 +1772,19 @@ impl<'c> Checker<'c> {
         let all: Vec<_> = all.iter().map(|one| one.it).collect();
         let ask = |checker: &mut tsrs_checker::Checker| checker.get_union_type_exported(&all);
         Ok(Some(self.type_(self.ask_about(&first.of, "union", ask)?)))
+    }
+
+    /// Can what stands behind `&&`, `||` or `??` come out there, with this value in front of it? In `add || pay` it cannot,
+    /// because a function is always there.
+    pub fn goes_on(&self, operator: Kind, front: &Type) -> Reply<bool> {
+        let wanted = match operator {
+            Kind::AMPERSAND_AMPERSAND_TOKEN => TypeFacts::Truthy,
+            Kind::BAR_BAR_TOKEN => TypeFacts::Falsy,
+            _ => TypeFacts::EQUndefinedOrNull,
+        };
+        self.ask_about(&front.of, "value in front", |checker| {
+            checker.has_type_facts(front.it, wanted)
+        })
     }
 
     /// What the compiler proposes to write at this place.

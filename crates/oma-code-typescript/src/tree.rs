@@ -361,6 +361,14 @@ impl<'t> Node<'t> {
         self.at.is_some_and(|at| at.flags().intersects(sign))
     }
 
+    /// What a tag gets of all that stands in it. The compiler leaves out the space between two lines, and `{}`.
+    pub fn in_tag(self) -> impl ExactSizeIterator<Item = Self> + use<'t> {
+        let whole = self.at.filter(|at| at.kind() == K::JsxElement);
+        let all = whole.map(|at| tsrs_ast::get_semantic_jsx_children(at.children().nodes()));
+        let all = all.unwrap_or_default().into_iter();
+        all.map(move |at| self.with(Some(at)))
+    }
+
     /// What stands in this list.
     fn listed(self) -> &'static [P<tsrs_ast::Node>] {
         let Some((at, part)) = self.at.zip(self.list) else {

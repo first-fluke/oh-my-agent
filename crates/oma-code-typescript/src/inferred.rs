@@ -58,6 +58,13 @@ const CALLS: [Kind; 5] = [
     Kind::JSX_SELF_CLOSING_ELEMENT,
 ];
 
+/// What stands in front of these comes out, or what stands behind them.
+const CHOOSING: [Kind; 3] = [
+    Kind::AMPERSAND_AMPERSAND_TOKEN,
+    Kind::BAR_BAR_TOKEN,
+    Kind::QUESTION_QUESTION_TOKEN,
+];
+
 const SPREADS: [Kind; 2] = [Kind::SPREAD_ASSIGNMENT, Kind::JSX_SPREAD_ATTRIBUTE];
 
 /// So deep it is looked which of two types asks for less. `type Tree = Map<string, Tree>` has no end.
@@ -179,11 +186,15 @@ impl Checker<'_> {
         let mut found = Vec::new();
         loop {
             let mut outer = inner.parent();
-            if outer.kind() == Kind::TEMPLATE_SPAN {
-                // css`${{ total: 1 }}`: the function in front of the template gets it.
-                let tagged = outer.parent().parent();
-                let is_call = tagged.kind() == Kind::TAGGED_TEMPLATE_EXPRESSION;
-                outer = if is_call { tagged } else { outer };
+            let template = outer.parent().parent();
+            match outer.kind() {
+                // `<List by={show}>{{ total: 1 }}</List>`: the tag gets what stands in it.
+                Kind::JSX_ELEMENT => outer = outer.child(Part::OpeningElement),
+                // css`${{ total: 1 }}`: and the function in front of a template gets what stands in that.
+                Kind::TEMPLATE_SPAN if template.kind() == Kind::TAGGED_TEMPLATE_EXPRESSION => {
+                    outer = template;
+                }
+                _ => {}
             }
             let mut whole = outer;
             // Does the compiler say what it expects here, and not to the value inside?
@@ -246,7 +257,7 @@ impl Checker<'_> {
                 if CALLS.contains(&outer.kind()) {
                     found.push(self.taken(outer, inner, own, &mut keys)?);
                 }
-                if inner.kind() == Kind::JSX_ATTRIBUTES {
+                if !outer.child(Part::TagName).is_missing() {
                     break;
                 }
                 found.push(self.wanted(outer, own, &mut keys)?);
@@ -259,8 +270,8 @@ impl Checker<'_> {
         Ok(found)
     }
 
-    /// What a call asks of this value, or a tag of its attributes. None when it takes everything, and is the only form of the
-    /// function.
+    /// What a call asks of this value, or a tag of its attributes and of what stands in it. None when it takes everything, and
+    /// is the only form of the function.
     fn taken(&self, call: Node, value: Node, own: Own, keys: &mut Keys) -> Reply<Option<Vec<Fit>>> {
         let file = own.file;
         let Some(called) = self.called_with(call, value, own)? else {
@@ -289,6 +300,45 @@ impl Checker<'_> {
             fit.is_certain &= forms.len() == 1;
         }
         Ok(Some(found))
+    }
+
+    /// What a call can get for this value as well, although the compiler leaves it out: of the two functions in
+    /// `isFull ? add : pay` it only keeps the one that asks for more.
+    fn left_out(&self, file: &File, value: Node) -> Reply<Vec<Type>> {
+        let sides = self.sides_at(file, value)?;
+        if sides.len() < 2 {
+            return Ok(Vec::new());
+        }
+        let parts = |at: &Node| {
+            let of = self.type_at(file, *at)?;
+            of.map_or(Ok(Vec::new()), |of| self.something(&of))
+        };
+        let kept = parts(&value)?;
+        let mut found = all(sides.iter().map(parts))?.concat();
+        found.retain(|one| !one.is_plain() && !kept.contains(one));
+        Ok(found)
+    }
+
+    /// The values that can come out of `isFull ? add : pay`, `add || pay` and the like. What comes out in front of an `&&` is
+    /// always something false.
+    fn sides_at<'n>(&self, file: &File, value: Node<'n>) -> Reply<Vec<Node<'n>>> {
+        let operator = value.child(Part::OperatorToken).kind();
+        let sides: Vec<_> = match value.kind() {
+            Kind::PARENTHESIZED_EXPRESSION => vec![value.child(Part::Expression)],
+            // What stands behind the `?` and behind the `:`.
+            Kind::CONDITIONAL_EXPRESSION => value.children().skip(2).step_by(2).collect(),
+            Kind::BINARY_EXPRESSION if CHOOSING.contains(&operator) => {
+                let [front, behind] = [Part::Left, Part::Right].map(|side| value.child(side));
+                let known = self.type_at(file, front)?;
+                let goes_on = known.map_or(Ok(false), |known| self.goes_on(operator, &known))?;
+                let has_front = operator != Kind::AMPERSAND_AMPERSAND_TOKEN;
+                let sides = [has_front.then_some(front), goes_on.then_some(behind)];
+                sides.into_iter().flatten().collect()
+            }
+            _ => return Ok(vec![value]),
+        };
+        let sides = sides.into_iter().map(|side| self.sides_at(file, side));
+        Ok(all(sides)?.concat())
     }
 
     /// Where the values of a call go.

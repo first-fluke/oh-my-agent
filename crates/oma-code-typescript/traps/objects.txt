@@ -392,9 +392,10 @@ run(
 declare namespace JSX {
   interface Element { tag: string }
   interface ElementAttributesProperty { props: {} }
+  interface ElementChildrenAttribute { children: {} }
 }
 === src/tags.tsx
-import { show, tell, type Cart, type Order } from "./cart";
+import { held, show, tell, type Cart, type Order } from "./cart";
 declare function List<A, B>(props: { one: A; by: (one: A) => void; two: B; to: (two: B) => void }): JSX.Element;
 declare function Row<T, F extends (one: T) => void>(props: T & { by: F }): JSX.Element;
 <List
@@ -409,3 +410,39 @@ declare function Row<T, F extends (one: T) => void>(props: T & { by: F }): JSX.E
   total={2} // more:Cart/total
   by={(one: Cart & { of: Order }) => {}}
 />;
+/** What stands in a tag is given to its function as well: one value as it is, and several in a list. */
+declare function Every<T>(props: { by: (one: T) => void; children: T[] }): JSX.Element;
+declare function Only<T>(props: { by: (one: T) => void; children: T }): JSX.Element;
+declare function Three<A, B>(props: { by: (one: A) => void; to: (two: B) => void; children: [A, string, B] }): JSX.Element;
+declare function Both<A, B>(props: { one: A; two: B; children: [(one: A) => void, (two: B) => void] }): JSX.Element;
+<Every by={show}>
+  {{ total: 1 } // more:Cart/total
+  }
+  {}
+  {{ total: 2 } // more:Cart/total
+  }
+</Every>;
+<Only by={show}>
+  {{ total: 1 } // more:Cart/total
+  }
+</Only>;
+<Only by={(one: { of: Cart }[]) => {}}>
+  {[
+    held({ total: 1 }), // more:Cart/total
+    held({ total: 2 }), // more:Cart/total
+  ]}
+</Only>;
+/** A text has a place in the list, too. */
+<Three by={show} to={tell}>
+  {{ total: 1 } // more:Cart/total
+  } and {
+  { total: 2 } // more:Order/total
+  }
+</Three>;
+<Both
+  one={{ total: 1 }} // more:Cart/total
+  two={{ total: 2 }} // more:Order/total
+>
+  {show}
+  {tell}
+</Both>;
