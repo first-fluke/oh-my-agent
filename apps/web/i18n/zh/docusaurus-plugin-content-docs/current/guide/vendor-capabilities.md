@@ -5,7 +5,7 @@ description: 各 OMA 供应商的技能发现、智能体定义、钩子和包�
 
 # 供应商能力与包
 
-`cli/constants/vendors.ts` 中的 `CLI_SKILLS_DIR` 记录每个宿主的技能文件夹，并用 `native` 标记读取共享文件夹的宿主。智能体目录来自 `.agents/agents/variants/` 和 `cli/vendors/descriptors.ts`，钩子桥接来自 `.agents/hooks/variants/`，包清单来自 `cli/platform/emit/` 中的生成器。项目安装和全局安装都从 `CLI_SKILLS_DIR` 读取技能路径。
+`apps/cli/constants/vendors.ts` 中的 `CLI_SKILLS_DIR` 记录每个宿主的技能文件夹，并用 `native` 标记读取共享文件夹的宿主。智能体目录来自 `.agents/agents/variants/` 和 `apps/cli/vendors/descriptors.ts`，钩子桥接来自 `.agents/hooks/variants/`，包清单来自 `apps/cli/platform/emit/` 中的生成器。项目安装和全局安装都从 `CLI_SKILLS_DIR` 读取技能路径。
 
 | 宿主 | 读取技能和工作流的位置 | 启动 `work` 的方式 | 智能体目录 | 钩子桥接 | 包清单 |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git 和 marketplace 安装会克隆不含依赖的仓库，因此根目录就是这个包。本地路径或 `owner/repo:path` 安装复制的是你指向的目录，而仓库根目录还带有源码树、`node_modules` 和网站。对这两种安装，请使用 `oma emit --target agent-plugin` 写到 `codex-plugin/` 的干净副本（在本仓库中为 `bun cli/cli.ts emit --target agent-plugin`），或从 [GitHub release](https://github.com/first-fluke/oh-my-agent/releases) 解包 `oma-agent-plugin.tar.gz`。`codex-plugin/` 是生成的，已被 gitignore，不会提交。因为每个宿主都会整棵安装这棵树，其中的技能引用一份 `skills/_shared/` 共享指南；只有根目录的 `skills/` 会把它们打进每个技能，因为 `bunx skills use first-fluke/oh-my-agent@<skill>` 只会从中复制单个技能目录。
+Git 和 marketplace 安装会克隆不含依赖的仓库，因此根目录就是这个包。本地路径或 `owner/repo:path` 安装复制的是你指向的目录，而仓库根目录还带有源码树、`node_modules` 和网站。对这两种安装，请使用 `oma emit --target agent-plugin` 写到 `codex-plugin/` 的干净副本（在本仓库中为 `bun apps/cli/cli.ts emit --target agent-plugin`），或从 [GitHub release](https://github.com/first-fluke/oh-my-agent/releases) 解包 `oma-agent-plugin.tar.gz`。`codex-plugin/` 是生成的，已被 gitignore，不会提交。因为每个宿主都会整棵安装这棵树，其中的技能引用一份 `skills/_shared/` 共享指南；只有根目录的 `skills/` 会把它们打进每个技能，因为 `bunx skills use first-fluke/oh-my-agent@<skill>` 只会从中复制单个技能目录。
 
 清单关键词（`oma`、`oh-my-agent`、`multi-agent`、`orchestrator`、`orchestrate`、`workflow`、`workflows`、`skills`、`agents`）也是 Kiro 的激活词。清单不声明组件路径，规范禁止这样做；每个宿主读取固定位置。没有任何宿主需要在 `plugin.json` 旁边再放一份原生清单：Copilot 会先读根目录的 Agent Plugins 清单，再读 `.claude-plugin/plugin.json`；Qwen Code 通过它的 Agent Plugins 适配器加载这个包，不会生成 `qwen-extension.json`。
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-在这个源码仓库中，把本地 CLI 运行为 `bun cli/cli.ts emit --target pi-package`。默认输出是 `pi-package/`（已被 gitignore；这棵树是生成的，不会提交）；`--output-dir <base>` 会把它写到 `<base>/pi-package/` 下。
+在这个源码仓库中，把本地 CLI 运行为 `bun apps/cli/cli.ts emit --target pi-package`。默认输出是 `pi-package/`（已被 gitignore；这棵树是生成的，不会提交）；`--output-dir <base>` 会把它写到 `<base>/pi-package/` 下。
 
 生成的 `package.json` 声明 `pi.skills: ["./skills"]`，包含 `pi-package` 关键词，并使用仓库版本。技能引用的共享指南只在 `skills/_shared/` 下生成一次（pi 会整包加载），因此没有任何技能自带一份副本。这个包没有工作区依赖，也没有安装脚本。它分发的是技能；OMA 的项目安装会另行提供 Pi 钩子扩展。
 
@@ -180,7 +180,7 @@ Antigravity CLI、Grok Build CLI、ZCode 和 Kimi Code 读取的插件清单，�
 
 这些包都不随包提供钩子。Claude 插件钩子从 `CLAUDE_PROJECT_DIR` 和 `${CLAUDE_PLUGIN_ROOT}` 解析项目，而这些宿主不会设置它们；Antigravity 和 Kimi 运行插件钩子时，工作目录是插件目录。因此工作流和项目钩子来自 `oma` CLI（`bun install -g oh-my-agent`，然后 `oma install`），它会为每个宿主准备原生钩子桥接。技能、智能体、规则和 MCP 服务器不依赖它也能工作。
 
-在这个源码仓库中，把本地 CLI 运行为 `bun cli/cli.ts emit --target <target>`；`--output-dir <base>` 会把每个产物写到 `<base>` 下的同一相对路径。当已提交的清单与一次新的生成不一致时，CI 漂移门禁（`bun run --cwd cli check:emit-drift`）会失败。Release Please 会在 CLI 发布时提升每份已提交清单的版本；生成的本地路径树使用它们被生成时所在的发布标签作为版本。
+在这个源码仓库中，把本地 CLI 运行为 `bun apps/cli/cli.ts emit --target <target>`；`--output-dir <base>` 会把每个产物写到 `<base>` 下的同一相对路径。当已提交的清单与一次新的生成不一致时，CI 漂移门禁（`bun run --cwd apps/cli check:emit-drift`）会失败。Release Please 会在 CLI 发布时提升每份已提交清单的版本；生成的本地路径树使用它们被生成时所在的发布标签作为版本。
 
 ### Antigravity CLI（`agy`） {#antigravity-cli-agy}
 
@@ -191,7 +191,7 @@ Antigravity CLI、Grok Build CLI、ZCode 和 Kimi Code 读取的插件清单，�
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

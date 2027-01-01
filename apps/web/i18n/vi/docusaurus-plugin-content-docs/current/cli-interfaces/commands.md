@@ -1270,7 +1270,7 @@ Stdout rỗng nghĩa là chain không làm gì (no-op) với event đó. Một t
 - Các entry `statusLine`/hud không được định tuyến qua `oma hook run` (phần hiển thị hot-path vẫn đi theo đường `bun` trực tiếp).
 - Khi cả cài đặt project và global cùng đăng ký một event, bản global không làm gì trong `oma hook run`; hook của project xử lý event đó.
 
-Xem `cli/commands/hook/command.ts` để biết cách triển khai router và `cli/commands/hook/probe/` để xem ma trận tương thích theo từng vendor.
+Xem `apps/cli/commands/hook/command.ts` để biết cách triển khai router và `apps/cli/commands/hook/probe/` để xem ma trận tương thích theo từng vendor.
 
 **Ví dụ:**
 ```bash

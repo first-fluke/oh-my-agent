@@ -80,7 +80,7 @@ bunx oh-my-agent@latest
 
 Esto inicia el instalador interactivo sin el bootstrap de dependencias. Debes tener bun instalado de antemano.
 
-El instalador pide primero un preset de instalación y luego te permite ajustar cada valor inicial. Los paquetes de rol se definen en `cli/platform/install-presets.ts`; los presets heredados solo de habilidades se definen en `PRESETS` en `cli/constants/skill-data.ts`. Ambas capas comparten un solo nombre de `--preset`, `all`, que nombra la misma lista completa de habilidades en las dos:
+El instalador pide primero un preset de instalación y luego te permite ajustar cada valor inicial. Los paquetes de rol se definen en `apps/cli/platform/install-presets.ts`; los presets heredados solo de habilidades se definen en `PRESETS` en `apps/cli/constants/skill-data.ts`. Ambas capas comparten un solo nombre de `--preset`, `all`, que nombra la misma lista completa de habilidades en las dos:
 
 ### Presets {#presets}
 
@@ -405,7 +405,7 @@ Esto actualiza la CLI global de oh-my-agent a la versión más reciente.
 
 ### Actualización de habilidades del proyecto
 
-Las habilidades y flujos de trabajo de un proyecto pueden actualizarse mediante la GitHub Action (`action/`) para actualizaciones automáticas o volviendo a ejecutar manualmente el instalador:
+Las habilidades y flujos de trabajo de un proyecto pueden actualizarse mediante la GitHub Action (`apps/update-action/`) para actualizaciones automáticas o volviendo a ejecutar manualmente el instalador:
 
 ```bash
 bunx oh-my-agent@latest

@@ -1270,7 +1270,7 @@ Pusty stdout oznacza, że łańcuch nie wykonał działania dla tego zdarzenia. 
 - Wpisy `statusLine`/hud nie przechodzą przez `oma hook run` (wyświetlanie na szybkiej ścieżce pozostaje na bezpośredniej ścieżce `bun`).
 - Gdy to samo zdarzenie rejestruje instalacja projektowa i globalna, globalna nic nie robi w `oma hook run`; obsługują je hooki projektu.
 
-Implementację routera znajdziesz w `cli/commands/hook/command.ts`, a macierz zgodności dostawców w `cli/commands/hook/probe/`.
+Implementację routera znajdziesz w `apps/cli/commands/hook/command.ts`, a macierz zgodności dostawców w `apps/cli/commands/hook/probe/`.
 
 **Przykłady:**
 ```bash

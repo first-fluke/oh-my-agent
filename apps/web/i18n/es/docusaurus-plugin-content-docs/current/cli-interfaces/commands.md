@@ -1270,7 +1270,7 @@ Un stdout vacío significa que la cadena no produjo ninguna operación para ese 
 - Las entradas `statusLine`/hud no pasan por `oma hook run` (la visualización del hot path permanece en una ruta directa de `bun`).
 - Si una instalación de proyecto y otra global registran el mismo evento, la global no hace nada en `oma hook run`; lo atienden los hooks del proyecto.
 
-Consulta `cli/commands/hook/command.ts` para la implementación del router y `cli/commands/hook/probe/` para la matriz de compatibilidad por proveedor.
+Consulta `apps/cli/commands/hook/command.ts` para la implementación del router y `apps/cli/commands/hook/probe/` para la matriz de compatibilidad por proveedor.
 
 **Ejemplos:**
 ```bash

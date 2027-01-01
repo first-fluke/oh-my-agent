@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode, and Kimi Code read plugin manifests whos
 
 None of these packages ships hooks. The Claude plugin hooks resolve the project from `CLAUDE_PROJECT_DIR` and `${CLAUDE_PLUGIN_ROOT}`, which these hosts do not set, and Antigravity and Kimi run plugin hooks with the plugin directory as the working directory. Workflows and project hooks therefore come from the `oma` CLI (`bun install -g oh-my-agent`, then `oma install`), which provisions each host's native hook bridge. Skills, agents, rules, and MCP servers work without it.
 
-In this source repository, run the local CLI as `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` writes each artifact under `<base>` at the same relative path. The CI drift gate (`bun run --cwd cli check:emit-drift`) fails when a committed manifest differs from a fresh emit, and Release Please bumps every committed manifest version with the CLI release; the generated local-path trees take their version from the release tag they are emitted at.
+In this source repository, run the local CLI as `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` writes each artifact under `<base>` at the same relative path. The CI drift gate (`bun run --cwd apps/cli check:emit-drift`) fails when a committed manifest differs from a fresh emit, and Release Please bumps every committed manifest version with the CLI release; the generated local-path trees take their version from the release tag they are emitted at.
 
 ### Antigravity CLI (`agy`)
 

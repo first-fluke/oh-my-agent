@@ -227,7 +227,7 @@ jobs:
 
 ## 内部での動作
 
-この Action は `action/action.yml` で定義された[複合アクション](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)です。まず `mode` が `pr` または `commit` であることを検証し、次のステップを実行して、最後にプルリクエストまたは直接コミットで終了します。
+この Action は `apps/update-action/action.yml` で定義された[複合アクション](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)です。まず `mode` が `pr` または `commit` であることを検証し、次のステップを実行して、最後にプルリクエストまたは直接コミットで終了します。
 
 ```mermaid
 flowchart TD

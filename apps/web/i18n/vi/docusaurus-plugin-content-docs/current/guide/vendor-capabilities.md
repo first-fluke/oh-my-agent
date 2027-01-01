@@ -5,7 +5,7 @@ description: Khám phá skill, định nghĩa agent, hook và định dạng pac
 
 # Khả năng của vendor và các package {#vendor-capabilities-and-packages}
 
-`CLI_SKILLS_DIR` trong `cli/constants/vendors.ts` ghi thư mục skill của mỗi host, và đánh dấu `native` cho những host đọc thư mục dùng chung. Thư mục agent lấy từ `.agents/agents/variants/` và `cli/vendors/descriptors.ts`, cầu nối hook lấy từ `.agents/hooks/variants/`, còn manifest package lấy từ các emitter trong `cli/platform/emit/`. Bản cài project và global đều lấy đường dẫn skill từ `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` trong `apps/cli/constants/vendors.ts` ghi thư mục skill của mỗi host, và đánh dấu `native` cho những host đọc thư mục dùng chung. Thư mục agent lấy từ `.agents/agents/variants/` và `apps/cli/vendors/descriptors.ts`, cầu nối hook lấy từ `.agents/hooks/variants/`, còn manifest package lấy từ các emitter trong `apps/cli/platform/emit/`. Bản cài project và global đều lấy đường dẫn skill từ `CLI_SKILLS_DIR`.
 
 | Host | Đọc skill và workflow ở | Chạy `work` bằng | Thư mục agent | Cầu nối hook | Manifest package |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Cài qua Git và marketplace clone repository mà không có dependency, nên gốc chính là package. Cài theo đường cục bộ hoặc `owner/repo:path` thì copy đúng thư mục bạn trỏ tới, và gốc repository còn mang cây source, `node_modules` và trang web. Với các cách đó, hãy dùng bản sạch mà `oma emit --target agent-plugin` ghi vào `codex-plugin/` (trong repository này: `bun cli/cli.ts emit --target agent-plugin`), hoặc giải nén `oma-agent-plugin.tar.gz` từ một [bản phát hành GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` được sinh ra và bị gitignore, không được commit. Vì mọi host cài cả cây đó, skill của nó tham chiếu một bản `skills/_shared/` của các hướng dẫn dùng chung; chỉ `skills/` ở gốc gói chúng vào từng skill, vì `bunx skills use first-fluke/oh-my-agent@<skill>` copy một thư mục skill ra khỏi đó.
+Cài qua Git và marketplace clone repository mà không có dependency, nên gốc chính là package. Cài theo đường cục bộ hoặc `owner/repo:path` thì copy đúng thư mục bạn trỏ tới, và gốc repository còn mang cây source, `node_modules` và trang web. Với các cách đó, hãy dùng bản sạch mà `oma emit --target agent-plugin` ghi vào `codex-plugin/` (trong repository này: `bun apps/cli/cli.ts emit --target agent-plugin`), hoặc giải nén `oma-agent-plugin.tar.gz` từ một [bản phát hành GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` được sinh ra và bị gitignore, không được commit. Vì mọi host cài cả cây đó, skill của nó tham chiếu một bản `skills/_shared/` của các hướng dẫn dùng chung; chỉ `skills/` ở gốc gói chúng vào từng skill, vì `bunx skills use first-fluke/oh-my-agent@<skill>` copy một thư mục skill ra khỏi đó.
 
 Các keyword của manifest (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) cũng là từ vựng kích hoạt của Kiro. Manifest không khai báo đường component, điều đặc tả cấm; mỗi host đọc các vị trí cố định. Không host nào cần manifest native bên cạnh `plugin.json`: Copilot đọc manifest Agent Plugins ở gốc trước `.claude-plugin/plugin.json`, và Qwen Code tải package qua adapter Agent Plugins mà không sinh `qwen-extension.json`.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-Trong repository source này, chạy CLI cục bộ bằng `bun cli/cli.ts emit --target pi-package`. Output mặc định là `pi-package/` (bị gitignore; cây được sinh, không được commit); `--output-dir <base>` ghi nó dưới `<base>/pi-package/`.
+Trong repository source này, chạy CLI cục bộ bằng `bun apps/cli/cli.ts emit --target pi-package`. Output mặc định là `pi-package/` (bị gitignore; cây được sinh, không được commit); `--output-dir <base>` ghi nó dưới `<base>/pi-package/`.
 
 `package.json` được sinh khai báo `pi.skills: ["./skills"]`, có keyword `pi-package`, và dùng phiên bản repository. Các hướng dẫn dùng chung mà skill tham chiếu được emit một lần dưới `skills/_shared/` (pi tải cả package), nên không skill nào mang bản sao riêng. Package không có dependency workspace hay script cài. Nó phân phối skill; bản cài project của OMA cung cấp extension hook Pi riêng.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode và Kimi Code đọc manifest plugin có 
 
 Không package nào trong số này phát hành hook. Hook của plugin Claude phân giải project từ `CLAUDE_PROJECT_DIR` và `${CLAUDE_PLUGIN_ROOT}`, những biến các host này không đặt, và Antigravity cùng Kimi chạy hook plugin với thư mục plugin làm thư mục làm việc. Workflow và hook project vì vậy đến từ CLI `oma` (`bun install -g oh-my-agent`, rồi `oma install`), CLI này cung cấp cầu nối hook native của từng host. Skill, agent, rule và MCP server hoạt động khi chưa có CLI đó.
 
-Trong repository source này, chạy CLI cục bộ bằng `bun cli/cli.ts emit --target <target>`; `--output-dir <base>` ghi mỗi artifact dưới `<base>` theo cùng đường tương đối. Cổng lệch CI (`bun run --cwd cli check:emit-drift`) thất bại khi một manifest đã commit khác bản emit mới, và Release Please tăng phiên bản mọi manifest đã commit cùng bản phát hành CLI; các cây đường cục bộ được sinh lấy phiên bản từ tag phát hành mà chúng được emit.
+Trong repository source này, chạy CLI cục bộ bằng `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` ghi mỗi artifact dưới `<base>` theo cùng đường tương đối. Cổng lệch CI (`bun run --cwd apps/cli check:emit-drift`) thất bại khi một manifest đã commit khác bản emit mới, và Release Please tăng phiên bản mọi manifest đã commit cùng bản phát hành CLI; các cây đường cục bộ được sinh lấy phiên bản từ tag phát hành mà chúng được emit.
 
 ### Antigravity CLI (`agy`) {#antigravity-cli-agy}
 
@@ -191,7 +191,7 @@ Package theo [antigravity.google/docs/build-plugins](https://antigravity.google/
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

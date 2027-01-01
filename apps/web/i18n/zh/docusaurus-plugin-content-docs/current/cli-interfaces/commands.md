@@ -1234,7 +1234,7 @@ stdout 为空表示处理器链对此事件没有执行任何操作。供应商�
 - `statusLine`/hud 条目不经过 `oma hook run` 路由（热路径显示仍直接走 `bun` 路径）。
 - 当项目安装与全局安装注册了同一事件时，全局安装在 `oma hook run` 中不做任何事，由项目钩子处理。
 
-路由器实现参见 `cli/commands/hook/command.ts`，按供应商的兼容性矩阵参见 `cli/commands/hook/probe/`。
+路由器实现参见 `apps/cli/commands/hook/command.ts`，按供应商的兼容性矩阵参见 `apps/cli/commands/hook/probe/`。
 
 **示例**：
 ```bash

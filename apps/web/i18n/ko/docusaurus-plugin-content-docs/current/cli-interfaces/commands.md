@@ -1231,7 +1231,7 @@ stdout이 비어 있으면 해당 이벤트에서 체인이 아무 일도 하지
 - `statusLine`과 hud 항목은 `oma hook run`을 거치지 않습니다(자주 호출되는 표시 경로는 `bun`을 직접 호출합니다).
 - 프로젝트 설치와 전역 설치가 같은 이벤트를 등록하면 전역 쪽은 `oma hook run`에서 아무것도 하지 않고, 프로젝트 훅이 처리합니다.
 
-라우터 구현은 `cli/commands/hook/command.ts`를, 벤더별 호환성 매트릭스는 `cli/commands/hook/probe/`를 참고하세요.
+라우터 구현은 `apps/cli/commands/hook/command.ts`를, 벤더별 호환성 매트릭스는 `apps/cli/commands/hook/probe/`를 참고하세요.
 
 **예시:**
 ```bash

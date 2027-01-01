@@ -20,7 +20,7 @@ Jeśli projekt używa jednego hosta i nie potrzebuje współdzielonych umiejętn
 
 ## Weryfikacja jest wybieranym poleceniem {#verification-is-a-command-you-select}
 
-Uruchom `oma verify agent <agent-type> --workspace <path>`, gdy chcesz wykonać kontrole dla roli backendowej, frontendowej, mobilnej, QA, debugowania lub planowania. Weryfikator łączy inspekcje statyczne ze skonfigurowanymi poleceniami, takimi jak testy, kontrola typów, kontrole SQL lub `flutter analyze`; zobacz [`cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts). Raport pokazuje wynik każdej kontroli. Przejście tych kontroli nie dowodzi, że funkcja spełnia wymagania produktu lub domeny, dlatego kryteria akceptacji zadania nadal wymagają przeglądu.
+Uruchom `oma verify agent <agent-type> --workspace <path>`, gdy chcesz wykonać kontrole dla roli backendowej, frontendowej, mobilnej, QA, debugowania lub planowania. Weryfikator łączy inspekcje statyczne ze skonfigurowanymi poleceniami, takimi jak testy, kontrola typów, kontrole SQL lub `flutter analyze`; zobacz [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts). Raport pokazuje wynik każdej kontroli. Przejście tych kontroli nie dowodzi, że funkcja spełnia wymagania produktu lub domeny, dlatego kryteria akceptacji zadania nadal wymagają przeglądu.
 
 `/oma-mode` dodaje osobny krok [sędziego](./glossary.md#judge), gdy wybierzesz ten workflow. Ponownie sprawdza zadeklarowane kryteria po każdej iteracji; nie jest bramką uruchamianą dla każdego zwykłego promptu. Samo załadowanie umiejętności także nie uruchamia każdego workflowu ani polecenia weryfikacji.
 

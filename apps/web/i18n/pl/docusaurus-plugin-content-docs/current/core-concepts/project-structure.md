@@ -391,7 +391,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 #### Aktualizacja instalacji starszych niż oma 8.43.0 {#migration-from-pre-019-installs}
 
-Instalacje starsze niż oma 8.43.0 zawierające stare wpisy `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` są automatycznie migrowane przy następnym uruchomieniu `oma install`, `oma update` lub `oma link`. Instalator stosuje zamianę opartą na markerach: zastępuje tylko grupy hooków zarządzane przez OMA (rozpoznane po wzorcach `name`/`command`); grupy hooków dodane samodzielnie pozostawia w pierwotnej kolejności. Ścieżka `statusLine`/HUD pozostaje bez zmian. Mostek pi działający w procesie nie jest zmieniany. Zobacz `cli/commands/hook/command.ts` dla implementacji routera oraz `cli/platform/hooks-composer/` dla logiki materializacji per dostawca.
+Instalacje starsze niż oma 8.43.0 zawierające stare wpisy `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` są automatycznie migrowane przy następnym uruchomieniu `oma install`, `oma update` lub `oma link`. Instalator stosuje zamianę opartą na markerach: zastępuje tylko grupy hooków zarządzane przez OMA (rozpoznane po wzorcach `name`/`command`); grupy hooków dodane samodzielnie pozostawia w pierwotnej kolejności. Ścieżka `statusLine`/HUD pozostaje bez zmian. Mostek pi działający w procesie nie jest zmieniany. Zobacz `apps/cli/commands/hook/command.ts` dla implementacji routera oraz `apps/cli/platform/hooks-composer/` dla logiki materializacji per dostawca.
 
 ### skills/ {#skills-1}
 
@@ -432,19 +432,25 @@ Jeśli pracujesz nad samym oh-my-agent (a nie tylko go używasz), repozytorium j
 ```text
 oh-my-agent/
 ├── .agents/              ← EDITABLE in source repo (this IS the source)
-├── cli/                  ← CLI tool source (TypeScript, run with bun)
+├── apps/cli/             ← CLI tool source (TypeScript, run with bun)
 │   ├── cli.ts / bin/     ← CLI entry points
 │   ├── commands/         ← User-facing command families
 │   ├── platform/         ← Agent, vendor, skill, hook, and emit adapters
 │   ├── state/ / io/      ← Run receipts, sessions, runtime dispatch
 │   ├── vendors/ / utils/ / types/ / dashboard/
-│   ├── package.json
+│   └── package.json
+├── cli/                  ← Public installer URLs
 │   ├── install.sh        ← Bootstrap installer (macOS, Linux)
 │   └── install.ps1       ← Bootstrap installer (Windows)
-├── web/                  ← Documentation site (Docusaurus)
+├── apps/web/             ← Documentation site (Docusaurus)
 │   ├── docs/             ← English documentation pages (base locale)
 │   └── i18n/             ← Translated documentation pages
-├── action/               ← GitHub Action for automated skill updates
+├── apps/update-action/   ← GitHub Action for automated skill updates
+├── packages/hook-core/   ← Hook adapters and handler loading
+├── packages/config/      ← Domain presets
+├── packages/providers/   ← Provider selector choices
+├── packages/vendors/     ← OpenCode family metadata
+├── action/action.yml     ← Public GitHub Action entry point
 ├── benchmarks/           ← Benchmark harness and results
 ├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications

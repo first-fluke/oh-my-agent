@@ -20,7 +20,7 @@ Nếu project chỉ dùng một host và không cần skill, workflow hoặc đ�
 
 ## Xác minh là lệnh bạn tự chọn {#verification-is-a-command-you-select}
 
-Chạy `oma verify agent <agent-type> --workspace <path>` khi muốn kiểm tra role backend, frontend, mobile, QA, debug hoặc planning. Verifier kết hợp các kiểm tra tĩnh với lệnh đã cấu hình như test, type check, SQL check hoặc `flutter analyze`; xem [`cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts). Báo cáo hiển thị kết quả của từng kiểm tra. Việc các kiểm tra này pass không chứng minh feature đáp ứng yêu cầu sản phẩm hoặc domain, nên vẫn cần review tiêu chí chấp nhận của task.
+Chạy `oma verify agent <agent-type> --workspace <path>` khi muốn kiểm tra role backend, frontend, mobile, QA, debug hoặc planning. Verifier kết hợp các kiểm tra tĩnh với lệnh đã cấu hình như test, type check, SQL check hoặc `flutter analyze`; xem [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts). Báo cáo hiển thị kết quả của từng kiểm tra. Việc các kiểm tra này pass không chứng minh feature đáp ứng yêu cầu sản phẩm hoặc domain, nên vẫn cần review tiêu chí chấp nhận của task.
 
 `/oma-mode` thêm một bước [judge](./glossary.md#judge) riêng khi bạn chọn workflow đó. Nó kiểm tra lại tiêu chí đã khai báo sau mỗi lần lặp; đây không phải cổng chạy cho mọi prompt thông thường. Việc tải skill cũng không khởi động mọi workflow hay lệnh xác minh.
 

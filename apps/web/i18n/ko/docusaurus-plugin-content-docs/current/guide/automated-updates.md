@@ -227,7 +227,7 @@ jobs:
 
 ## 내부 동작 원리
 
-이 action은 `action/action.yml`에 정의된 [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)입니다. 먼저 `mode`가 `pr` 또는 `commit`인지 검증한 뒤, 아래 단계를 실행하고 풀 리퀘스트나 직접 커밋으로 마무리합니다.
+이 action은 `apps/update-action/action.yml`에 정의된 [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)입니다. 먼저 `mode`가 `pr` 또는 `commit`인지 검증한 뒤, 아래 단계를 실행하고 풀 리퀘스트나 직접 커밋으로 마무리합니다.
 
 ```mermaid
 flowchart TD

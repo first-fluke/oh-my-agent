@@ -54,7 +54,7 @@ Les presets intégrés sont fournis dans le paquet CLI et sont mis à jour autom
 
 ### Modèles par rôle {#models-per-role}
 
-Les presets fixes attribuent ces slugs du registre. Les préfixes de propriétaire sont omis : `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` et `cursor/` pour les six premières colonnes, et `anthropic/` pour les modèles Claude ou `openai/` pour les modèles GPT dans `mixed`. La source de vérité est `cli/platform/built-in-presets.ts`.
+Les presets fixes attribuent ces slugs du registre. Les préfixes de propriétaire sont omis : `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` et `cursor/` pour les six premières colonnes, et `anthropic/` pour les modèles Claude ou `openai/` pour les modèles GPT dans `mixed`. La source de vérité est `apps/cli/platform/built-in-presets.ts`.
 
 | Rôle | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

@@ -227,7 +227,7 @@ jobs:
 
 ## Как это работает внутри
 
-Action — это [составной action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action), определённый в `action/action.yml`. Сначала он проверяет, что `mode` равен `pr` или `commit`, затем выполняет приведённые ниже шаги и завершается pull request или прямым коммитом:
+Action — это [составной action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action), определённый в `apps/update-action/action.yml`. Сначала он проверяет, что `mode` равен `pr` или `commit`, затем выполняет приведённые ниже шаги и завершается pull request или прямым коммитом:
 
 ```mermaid
 flowchart TD

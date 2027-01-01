@@ -6,7 +6,7 @@ description: OMA の各ベンダーにおけるスキルの発見、エージェ
 
 # ベンダーの機能とパッケージ
 
-`cli/constants/vendors.ts` の `CLI_SKILLS_DIR` は、各ホストのスキルフォルダーを記録し、共有フォルダーを読むホストに `native` を付けます。エージェントディレクトリは `.agents/agents/variants/` と `cli/vendors/descriptors.ts` で、フックブリッジは `.agents/hooks/variants/` で、パッケージマニフェストは `cli/platform/emit/` のエミッターで決まります。プロジェクトインストールもグローバルインストールも、スキルのパスを `CLI_SKILLS_DIR` から取ります。
+`apps/cli/constants/vendors.ts` の `CLI_SKILLS_DIR` は、各ホストのスキルフォルダーを記録し、共有フォルダーを読むホストに `native` を付けます。エージェントディレクトリは `.agents/agents/variants/` と `apps/cli/vendors/descriptors.ts` で、フックブリッジは `.agents/hooks/variants/` で、パッケージマニフェストは `apps/cli/platform/emit/` のエミッターで決まります。プロジェクトインストールもグローバルインストールも、スキルのパスを `CLI_SKILLS_DIR` から取ります。
 
 | ホスト | スキルとワークフローを読む場所 | `work` の開始方法 | エージェントディレクトリ | フックブリッジ | パッケージマニフェスト |
 | --- | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git とマーケットプレイスのインストールは依存なしでリポジトリをクローンするため、ルートがパッケージです。ローカルパス、または `owner/repo:path` のインストールは、指したディレクトリをコピーします。リポジトリルートにはソースツリー、`node_modules`、Web サイトも入っています。それらには、`oma emit --target agent-plugin` が `codex-plugin/` に書くきれいなコピーを使ってください（このリポジトリでは `bun cli/cli.ts emit --target agent-plugin`）。または [GitHub リリース](https://github.com/first-fluke/oh-my-agent/releases)の `oma-agent-plugin.tar.gz` を展開します。`codex-plugin/` は生成物で、git の無視対象であり、コミットされません。どのホストもそのツリーを丸ごとインストールするため、スキルは共有ガイドの `skills/_shared/` を 1 つ参照します。ルートの `skills/` だけが各スキルに同梱します。`bunx skills use first-fluke/oh-my-agent@<skill>` がその中からスキルディレクトリを 1 つコピーするからです。
+Git とマーケットプレイスのインストールは依存なしでリポジトリをクローンするため、ルートがパッケージです。ローカルパス、または `owner/repo:path` のインストールは、指したディレクトリをコピーします。リポジトリルートにはソースツリー、`node_modules`、Web サイトも入っています。それらには、`oma emit --target agent-plugin` が `codex-plugin/` に書くきれいなコピーを使ってください（このリポジトリでは `bun apps/cli/cli.ts emit --target agent-plugin`）。または [GitHub リリース](https://github.com/first-fluke/oh-my-agent/releases)の `oma-agent-plugin.tar.gz` を展開します。`codex-plugin/` は生成物で、git の無視対象であり、コミットされません。どのホストもそのツリーを丸ごとインストールするため、スキルは共有ガイドの `skills/_shared/` を 1 つ参照します。ルートの `skills/` だけが各スキルに同梱します。`bunx skills use first-fluke/oh-my-agent@<skill>` がその中からスキルディレクトリを 1 つコピーするからです。
 
 マニフェストのキーワード（`oma`、`oh-my-agent`、`multi-agent`、`orchestrator`、`orchestrate`、`workflow`、`workflows`、`skills`、`agents`）は、Kiro の起動語彙でもあります。マニフェストはコンポーネントパスを宣言しません。仕様がそれを禁じています。各ホストは決まった場所を読みます。`plugin.json` の横にネイティブなマニフェストが必要なホストはありません。Copilot は `.claude-plugin/plugin.json` より先にルートの Agent Plugins マニフェストを読みます。Qwen Code は `qwen-extension.json` を生成せず、Agent Plugins アダプター経由でパッケージを読み込みます。
 
@@ -89,7 +89,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-このソースリポジトリでは、ローカル CLI を `bun cli/cli.ts emit --target pi-package` として実行します。デフォルトの出力は `pi-package/` です（git の無視対象。ツリーは生成物であり、コミットされません）。`--output-dir <base>` は `<base>/pi-package/` の下に書きます。
+このソースリポジトリでは、ローカル CLI を `bun apps/cli/cli.ts emit --target pi-package` として実行します。デフォルトの出力は `pi-package/` です（git の無視対象。ツリーは生成物であり、コミットされません）。`--output-dir <base>` は `<base>/pi-package/` の下に書きます。
 
 生成された `package.json` は `pi.skills: ["./skills"]` を宣言し、`pi-package` キーワードを含み、リポジトリのバージョンを使います。スキルが参照する共有ガイドは `skills/_shared/` の下に 1 度だけ生成されます（Pi はパッケージを丸ごと読み込むため）。どのスキルも自分のコピーを持ちません。パッケージにワークスペース依存やインストールスクリプトはありません。配布するのはスキルです。OMA のプロジェクトインストールが、Pi のフック拡張を別に提供します。
 
@@ -181,7 +181,7 @@ Antigravity CLI、Grok Build CLI、ZCode、Kimi Code は、Claude Code の `.cla
 
 これらのパッケージはどれもフックを同梱しません。Claude プラグインのフックは `CLAUDE_PROJECT_DIR` と `${CLAUDE_PLUGIN_ROOT}` からプロジェクトを解決しますが、これらのホストはそれらを設定しません。Antigravity と Kimi は、プラグインディレクトリを作業ディレクトリとしてプラグインフックを実行します。そのためワークフローとプロジェクトフックは `oma` CLI（`bun install -g oh-my-agent` の後に `oma install`）から来ます。これが各ホストのネイティブなフックブリッジを準備します。スキル、エージェント、ルール、MCP サーバーは、それなしで動きます。
 
-このソースリポジトリでは、ローカル CLI を `bun cli/cli.ts emit --target <target>` として実行します。`--output-dir <base>` は各成果物を `<base>` の下の同じ相対パスに書きます。CI のドリフトゲート（`bun run --cwd cli check:emit-drift`）は、コミット済みマニフェストが新しい生成と違うと失敗します。Release Please は、コミット済みのすべてのマニフェストのバージョンを CLI リリースと一緒に上げます。生成されるローカルパスのツリーは、生成時点のリリースタグからバージョンを取ります。
+このソースリポジトリでは、ローカル CLI を `bun apps/cli/cli.ts emit --target <target>` として実行します。`--output-dir <base>` は各成果物を `<base>` の下の同じ相対パスに書きます。CI のドリフトゲート（`bun run --cwd apps/cli check:emit-drift`）は、コミット済みマニフェストが新しい生成と違うと失敗します。Release Please は、コミット済みのすべてのマニフェストのバージョンを CLI リリースと一緒に上げます。生成されるローカルパスのツリーは、生成時点のリリースタグからバージョンを取ります。
 
 ### Antigravity CLI（`agy`）
 
@@ -192,7 +192,7 @@ Antigravity CLI、Grok Build CLI、ZCode、Kimi Code は、Claude Code の `.cla
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

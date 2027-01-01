@@ -6,7 +6,7 @@ description: OMA 벤더별 스킬 탐색, 에이전트 정의, 훅, 패키지 �
 
 # 벤더 기능과 패키지 {#vendor-capabilities-and-packages}
 
-`cli/constants/vendors.ts`의 `CLI_SKILLS_DIR`는 각 호스트의 스킬 폴더를 기록하고, 공유 폴더를 읽는 호스트에는 `native`를 표시합니다. 에이전트 디렉토리는 `.agents/agents/variants/`와 `cli/vendors/descriptors.ts`에서, 훅 브리지는 `.agents/hooks/variants/`에서, 패키지 매니페스트는 `cli/platform/emit/`의 에미터에서 정해집니다. 프로젝트 설치와 글로벌 설치 모두 스킬 경로를 `CLI_SKILLS_DIR`에서 가져옵니다.
+`apps/cli/constants/vendors.ts`의 `CLI_SKILLS_DIR`는 각 호스트의 스킬 폴더를 기록하고, 공유 폴더를 읽는 호스트에는 `native`를 표시합니다. 에이전트 디렉토리는 `.agents/agents/variants/`와 `apps/cli/vendors/descriptors.ts`에서, 훅 브리지는 `.agents/hooks/variants/`에서, 패키지 매니페스트는 `apps/cli/platform/emit/`의 에미터에서 정해집니다. 프로젝트 설치와 글로벌 설치 모두 스킬 경로를 `CLI_SKILLS_DIR`에서 가져옵니다.
 
 | 호스트 | 스킬과 워크플로우를 읽는 위치 | `work` 시작 방법 | 에이전트 디렉토리 | 훅 브리지 | 패키지 매니페스트 |
 | --- | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git과 마켓플레이스 설치는 의존성 없이 저장소를 클론하므로 루트가 패키지입니다. 로컬 경로나 `owner/repo:path` 설치는 가리키는 디렉토리를 복사하며, 저장소 루트에는 소스 트리, `node_modules`, 웹 사이트도 있습니다. 그런 경우에는 `oma emit --target agent-plugin`이 `codex-plugin/`에 쓰는 깨끗한 사본을 사용하세요(이 저장소에서는 `bun cli/cli.ts emit --target agent-plugin`). 또는 [GitHub 릴리스](https://github.com/first-fluke/oh-my-agent/releases)의 `oma-agent-plugin.tar.gz`를 푸세요. `codex-plugin/`은 생성물이며 gitignore되어 커밋되지 않습니다. 모든 호스트가 그 트리를 통째로 설치하므로, 스킬은 공유 가이드의 `skills/_shared/` 사본 하나를 참조합니다. 루트 `skills/`만 각 스킬 안에 그 가이드를 묶습니다. `bunx skills use first-fluke/oh-my-agent@<skill>`이 그 안에서 스킬 디렉토리 하나만 복사하기 때문입니다.
+Git과 마켓플레이스 설치는 의존성 없이 저장소를 클론하므로 루트가 패키지입니다. 로컬 경로나 `owner/repo:path` 설치는 가리키는 디렉토리를 복사하며, 저장소 루트에는 소스 트리, `node_modules`, 웹 사이트도 있습니다. 그런 경우에는 `oma emit --target agent-plugin`이 `codex-plugin/`에 쓰는 깨끗한 사본을 사용하세요(이 저장소에서는 `bun apps/cli/cli.ts emit --target agent-plugin`). 또는 [GitHub 릴리스](https://github.com/first-fluke/oh-my-agent/releases)의 `oma-agent-plugin.tar.gz`를 푸세요. `codex-plugin/`은 생성물이며 gitignore되어 커밋되지 않습니다. 모든 호스트가 그 트리를 통째로 설치하므로, 스킬은 공유 가이드의 `skills/_shared/` 사본 하나를 참조합니다. 루트 `skills/`만 각 스킬 안에 그 가이드를 묶습니다. `bunx skills use first-fluke/oh-my-agent@<skill>`이 그 안에서 스킬 디렉토리 하나만 복사하기 때문입니다.
 
 매니페스트 키워드(`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`)는 Kiro의 활성화 어휘이기도 합니다. 매니페스트는 컴포넌트 경로를 선언하지 않으며, 명세가 이를 금지합니다. 각 호스트는 고정된 위치를 읽습니다. `plugin.json` 옆에 네이티브 매니페스트가 필요한 호스트는 없습니다. Copilot은 `.claude-plugin/plugin.json`보다 먼저 루트 Agent Plugins 매니페스트를 읽고, Qwen Code는 `qwen-extension.json`을 생성하지 않은 채 Agent Plugins 어댑터로 패키지를 로드합니다.
 
@@ -89,7 +89,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-이 소스 저장소에서는 로컬 CLI를 `bun cli/cli.ts emit --target pi-package`로 실행하세요. 기본 출력은 `pi-package/`입니다(gitignore됨. 트리는 생성물이며 커밋되지 않음). `--output-dir <base>`는 `<base>/pi-package/` 아래에 씁니다.
+이 소스 저장소에서는 로컬 CLI를 `bun apps/cli/cli.ts emit --target pi-package`로 실행하세요. 기본 출력은 `pi-package/`입니다(gitignore됨. 트리는 생성물이며 커밋되지 않음). `--output-dir <base>`는 `<base>/pi-package/` 아래에 씁니다.
 
 생성된 `package.json`은 `pi.skills: ["./skills"]`를 선언하고, `pi-package` 키워드를 포함하며, 저장소 버전을 사용합니다. 스킬이 참조하는 공유 가이드는 `skills/_shared/` 아래에 한 번만 생성됩니다(pi가 패키지를 통째로 로드함). 따라서 어떤 스킬도 자기 사본을 갖지 않습니다. 패키지에는 워크스페이스 의존성이나 install 스크립트가 없습니다. 배포하는 것은 스킬이며, OMA의 프로젝트 설치가 Pi 훅 확장을 따로 제공합니다.
 
@@ -181,7 +181,7 @@ Antigravity CLI, Grok Build CLI, ZCode, Kimi Code는 Claude Code의 `.claude-plu
 
 이 패키지 중 훅을 포함하는 것은 없습니다. Claude 플러그인 훅은 `CLAUDE_PROJECT_DIR`과 `${CLAUDE_PLUGIN_ROOT}`에서 프로젝트를 해석하는데, 이 호스트들은 그 값을 설정하지 않습니다. Antigravity와 Kimi는 플러그인 디렉토리를 작업 디렉토리로 두고 플러그인 훅을 실행합니다. 따라서 워크플로우와 프로젝트 훅은 `oma` CLI에서 옵니다. `bun install -g oh-my-agent` 다음 `oma install`을 실행하면 CLI가 각 호스트의 네이티브 훅 브리지를 준비합니다. 스킬, 에이전트, 규칙, MCP 서버는 CLI 없이도 동작합니다.
 
-이 소스 저장소에서는 로컬 CLI를 `bun cli/cli.ts emit --target <target>`으로 실행하세요. `--output-dir <base>`는 각 산출물을 `<base>` 아래 같은 상대 경로에 씁니다. CI 드리프트 게이트(`bun run --cwd cli check:emit-drift`)는 커밋된 매니페스트가 새로 생성한 결과와 다르면 실패합니다. Release Please는 CLI 릴리스와 함께 커밋된 모든 매니페스트 버전을 올립니다. 생성된 로컬 경로 트리는 생성 시점의 릴리스 태그에서 버전을 가져옵니다.
+이 소스 저장소에서는 로컬 CLI를 `bun apps/cli/cli.ts emit --target <target>`으로 실행하세요. `--output-dir <base>`는 각 산출물을 `<base>` 아래 같은 상대 경로에 씁니다. CI 드리프트 게이트(`bun run --cwd apps/cli check:emit-drift`)는 커밋된 매니페스트가 새로 생성한 결과와 다르면 실패합니다. Release Please는 CLI 릴리스와 함께 커밋된 모든 매니페스트 버전을 올립니다. 생성된 로컬 경로 트리는 생성 시점의 릴리스 태그에서 버전을 가져옵니다.
 
 ### Antigravity CLI (`agy`) {#antigravity-cli-agy}
 
@@ -192,7 +192,7 @@ Antigravity CLI, Grok Build CLI, ZCode, Kimi Code는 Claude Code의 `.claude-plu
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

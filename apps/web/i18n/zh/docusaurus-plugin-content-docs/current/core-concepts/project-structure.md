@@ -391,7 +391,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 #### 升级早于 oma 8.43.0 的安装 {#migration-from-pre-019-installs}
 
-早于 oma 8.43.0 的安装中如果包含 `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` 条目的，在下次运行 `oma install`、`oma update` 或 `oma link` 时会自动迁移。安装器使用基于标记的替换：只替换 OMA 管理的钩子组（由其 `name`/`command` 模式识别），你自行添加的钩子组会按原顺序保留。`statusLine`/HUD 路径不变。pi 进程内桥接不受影响。路由器实现见 `cli/commands/hook/command.ts`，供应商生成逻辑见 `cli/platform/hooks-composer/`。
+早于 oma 8.43.0 的安装中如果包含 `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` 条目的，在下次运行 `oma install`、`oma update` 或 `oma link` 时会自动迁移。安装器使用基于标记的替换：只替换 OMA 管理的钩子组（由其 `name`/`command` 模式识别），你自行添加的钩子组会按原顺序保留。`statusLine`/HUD 路径不变。pi 进程内桥接不受影响。路由器实现见 `apps/cli/commands/hook/command.ts`，供应商生成逻辑见 `apps/cli/platform/hooks-composer/`。
 
 ### skills/
 
@@ -432,19 +432,25 @@ echo '{"cwd":"/path/to/project"}' \
 ```text
 oh-my-agent/
 ├── .agents/              ← EDITABLE in source repo (this IS the source)
-├── cli/                  ← CLI tool source (TypeScript, run with bun)
+├── apps/cli/             ← CLI tool source (TypeScript, run with bun)
 │   ├── cli.ts / bin/     ← CLI entry points
 │   ├── commands/         ← User-facing command families
 │   ├── platform/         ← Agent, vendor, skill, hook, and emit adapters
 │   ├── state/ / io/      ← Run receipts, sessions, runtime dispatch
 │   ├── vendors/ / utils/ / types/ / dashboard/
-│   ├── package.json
+│   └── package.json
+├── cli/                  ← Public installer URLs
 │   ├── install.sh        ← Bootstrap installer (macOS, Linux)
 │   └── install.ps1       ← Bootstrap installer (Windows)
-├── web/                  ← Documentation site (Docusaurus)
+├── apps/web/             ← Documentation site (Docusaurus)
 │   ├── docs/             ← English documentation pages (base locale)
 │   └── i18n/             ← Translated documentation pages
-├── action/               ← GitHub Action for automated skill updates
+├── apps/update-action/   ← GitHub Action for automated skill updates
+├── packages/hook-core/   ← Hook adapters and handler loading
+├── packages/config/      ← Domain presets
+├── packages/providers/   ← Provider selector choices
+├── packages/vendors/     ← OpenCode family metadata
+├── action/action.yml     ← Public GitHub Action entry point
 ├── benchmarks/           ← Benchmark harness and results
 ├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications

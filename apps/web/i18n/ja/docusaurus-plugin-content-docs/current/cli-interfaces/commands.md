@@ -1263,7 +1263,7 @@ echo '{"prompt":"brainstorm","cwd":"/path/to/project"}' \
 - `statusLine`/hud エントリは `oma hook run` を経由しません（ホットパス表示は直接の `bun` 経路に残ります）。
 - プロジェクトとグローバルの両方が同じイベントを登録している場合、グローバル側は `oma hook run` で何もせず、プロジェクトのフックが処理します。
 
-ルーター実装は `cli/commands/hook/command.ts`、ベンダー別互換マトリクスは `cli/commands/hook/probe/` を参照してください。
+ルーター実装は `apps/cli/commands/hook/command.ts`、ベンダー別互換マトリクスは `apps/cli/commands/hook/probe/` を参照してください。
 
 **例:**
 ```bash

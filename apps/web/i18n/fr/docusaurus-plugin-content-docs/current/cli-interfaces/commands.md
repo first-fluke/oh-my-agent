@@ -1235,7 +1235,7 @@ Une sortie stdout vide signifie que la chaîne n’a rien fait pour cet événem
 - Les entrées `statusLine`/hud ne passent pas par `oma hook run` (l’affichage du chemin critique reste sur un chemin `bun` direct).
 - Quand une installation de projet et une installation globale enregistrent le même événement, la globale ne fait rien dans `oma hook run` ; les hooks du projet s’en chargent.
 
-Voir `cli/commands/hook/command.ts` pour l’implémentation du routeur et `cli/commands/hook/probe/` pour la matrice de compatibilité par fournisseur.
+Voir `apps/cli/commands/hook/command.ts` pour l’implémentation du routeur et `apps/cli/commands/hook/probe/` pour la matrice de compatibilité par fournisseur.
 
 **Exemples :**
 ```bash

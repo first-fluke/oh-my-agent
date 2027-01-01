@@ -5,7 +5,7 @@ description: Skillontdekking, agentdefinities, hooks en pakketformaten bij de OM
 
 # Vendorcapabilities en pakketten
 
-`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` legt de skillmap van elke host vast en markeert met `native` de hosts die de gedeelde map lezen. De agentmap komt uit `.agents/agents/variants/` en `cli/vendors/descriptors.ts`, de hookbrug uit `.agents/hooks/variants/` en het pakketmanifest van de emitters in `cli/platform/emit/`. Project- en globale installaties halen hun skillpaden allebei uit `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` in `apps/cli/constants/vendors.ts` legt de skillmap van elke host vast en markeert met `native` de hosts die de gedeelde map lezen. De agentmap komt uit `.agents/agents/variants/` en `apps/cli/vendors/descriptors.ts`, de hookbrug uit `.agents/hooks/variants/` en het pakketmanifest van de emitters in `apps/cli/platform/emit/`. Project- en globale installaties halen hun skillpaden allebei uit `CLI_SKILLS_DIR`.
 
 | Host | Leest skills en workflows in | Start `work` met | Agentmap | Hookbrug | Pakketmanifest |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git- en marketplace-installaties klonen de repository zonder afhankelijkheden, dus de root is het pakket. Een installatie via een lokaal pad of `owner/repo:path` kopieert in plaats daarvan de map waar je naartoe wijst, en de repositoryroot bevat ook de bronboom, `node_modules` en de website. Gebruik daarvoor de schone kopie die `oma emit --target agent-plugin` naar `codex-plugin/` schrijft (in deze repository: `bun cli/cli.ts emit --target agent-plugin`), of pak `oma-agent-plugin.tar.gz` uit een [GitHub-release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` wordt gegenereerd en staat in gitignore; het wordt niet gecommit. Omdat elke host die boom in zijn geheel installeert, verwijzen de skills naar één kopie `skills/_shared/` van de gedeelde gidsen; alleen de root-`skills/` bundelt ze in elke skill, omdat `bunx skills use first-fluke/oh-my-agent@<skill>` één skillmap daaruit kopieert.
+Git- en marketplace-installaties klonen de repository zonder afhankelijkheden, dus de root is het pakket. Een installatie via een lokaal pad of `owner/repo:path` kopieert in plaats daarvan de map waar je naartoe wijst, en de repositoryroot bevat ook de bronboom, `node_modules` en de website. Gebruik daarvoor de schone kopie die `oma emit --target agent-plugin` naar `codex-plugin/` schrijft (in deze repository: `bun apps/cli/cli.ts emit --target agent-plugin`), of pak `oma-agent-plugin.tar.gz` uit een [GitHub-release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` wordt gegenereerd en staat in gitignore; het wordt niet gecommit. Omdat elke host die boom in zijn geheel installeert, verwijzen de skills naar één kopie `skills/_shared/` van de gedeelde gidsen; alleen de root-`skills/` bundelt ze in elke skill, omdat `bunx skills use first-fluke/oh-my-agent@<skill>` één skillmap daaruit kopieert.
 
 De manifesttrefwoorden (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) zijn ook de activeringswoordenschat van Kiro. Het manifest declareert geen componentpaden, wat de specificatie verbiedt; elke host leest de vaste locaties. Geen host heeft een native manifest naast `plugin.json` nodig: Copilot leest een rootmanifest van Agent Plugins vóór `.claude-plugin/plugin.json`, en Qwen Code laadt het pakket via de Agent Plugins-adapter zonder `qwen-extension.json` te genereren.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-Voer in deze bronrepository de lokale CLI uit als `bun cli/cli.ts emit --target pi-package`. De standaarduitvoer is `pi-package/` (gitignore; de boom wordt gegenereerd, niet gecommit); `--output-dir <base>` schrijft die onder `<base>/pi-package/`.
+Voer in deze bronrepository de lokale CLI uit als `bun apps/cli/cli.ts emit --target pi-package`. De standaarduitvoer is `pi-package/` (gitignore; de boom wordt gegenereerd, niet gecommit); `--output-dir <base>` schrijft die onder `<base>/pi-package/`.
 
 De gegenereerde `package.json` declareert `pi.skills: ["./skills"]`, bevat het trefwoord `pi-package` en gebruikt de repositoryversie. De gedeelde gidsen waarnaar skills verwijzen, worden één keer geëmit onder `skills/_shared/` (pi laadt het pakket in zijn geheel), dus geen skill draagt een eigen kopie. Het pakket heeft geen workspace-afhankelijkheden of installatiescripts. Het distribueert skills; de projectinstallatie van OMA levert de Pi-hookextensie apart.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode en Kimi Code lezen pluginmanifesten waarv
 
 Geen van deze pakketten levert hooks mee. De hooks van de Claude-plugin lossen het project op vanuit `CLAUDE_PROJECT_DIR` en `${CLAUDE_PLUGIN_ROOT}`, wat deze hosts niet instellen, en Antigravity en Kimi draaien pluginhooks met de pluginmap als werkmap. Workflows en projecthooks komen daarom van de `oma`-CLI (`bun install -g oh-my-agent`, daarna `oma install`), die de native hookbrug van elke host voorziet. Skills, agenten, regels en MCP-servers werken zonder die CLI.
 
-Voer in deze bronrepository de lokale CLI uit als `bun cli/cli.ts emit --target <target>`; `--output-dir <base>` schrijft elk artefact onder `<base>` op hetzelfde relatieve pad. De CI-driftgate (`bun run --cwd cli check:emit-drift`) faalt wanneer een gecommit manifest afwijkt van een verse emit, en Release Please verhoogt de versie van elk gecommit manifest samen met de CLI-release; de gegenereerde bomen voor lokale paden nemen hun versie van de releasetag waarop ze worden geëmit.
+Voer in deze bronrepository de lokale CLI uit als `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` schrijft elk artefact onder `<base>` op hetzelfde relatieve pad. De CI-driftgate (`bun run --cwd apps/cli check:emit-drift`) faalt wanneer een gecommit manifest afwijkt van een verse emit, en Release Please verhoogt de versie van elk gecommit manifest samen met de CLI-release; de gegenereerde bomen voor lokale paden nemen hun versie van de releasetag waarop ze worden geëmit.
 
 ### Antigravity CLI (`agy`) {#antigravity-cli-agy}
 
@@ -191,7 +191,7 @@ Het pakket volgt [antigravity.google/docs/build-plugins](https://antigravity.goo
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

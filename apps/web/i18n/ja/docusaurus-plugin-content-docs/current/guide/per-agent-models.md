@@ -54,7 +54,7 @@ model_preset: auto
 
 ### ロールごとのモデル {#models-per-role}
 
-固定プリセットは次のレジストリスラッグを割り当てます。所有者の接頭辞は省略しています。最初の 6 列はそれぞれ `antigravity/`、`anthropic/`、`openai/`、`qwen/`、`kiro/`、`cursor/`、`mixed` では Claude のモデルが `anthropic/`、GPT のモデルが `openai/` です。正となるソースは `cli/platform/built-in-presets.ts` です。
+固定プリセットは次のレジストリスラッグを割り当てます。所有者の接頭辞は省略しています。最初の 6 列はそれぞれ `antigravity/`、`anthropic/`、`openai/`、`qwen/`、`kiro/`、`cursor/`、`mixed` では Claude のモデルが `anthropic/`、GPT のモデルが `openai/` です。正となるソースは `apps/cli/platform/built-in-presets.ts` です。
 
 | ロール | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

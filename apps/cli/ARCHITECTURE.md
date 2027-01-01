@@ -1,8 +1,10 @@
 # apps/cli/ Architecture
 
-Layering boundaries (`commands/<x> -> commands/<y>`, shared layers -> `commands/`, UI imports in `command.ts` or pure `<slice>.ts`, and dependency-free hook code in `packages/hook-core/`) are enforced by `apps/cli/scripts/check-boundaries.mjs`.
+Layering boundaries (`commands/<x> -> commands/<y>`, shared layers -> `commands/`, UI imports in `command.ts` or pure `<slice>.ts`, and dependency-free `.agents/hooks/core/`) are enforced by `apps/cli/scripts/check-boundaries.mjs`.
 
 ## Ownership & Placement Judgment Calls
+
+Shared hook adapters and handler loading live in `packages/hook-core/`. The hook sources under `.agents/hooks/core/` retain their existing paths.
 
 - Never expand `ALLOWED_EDGES` in `apps/cli/scripts/check-boundaries.mjs` to silence a boundary failure — move shared code into the right lower layer instead:
   - `vendors/<vendor>/`: vendor-specific settings, auth, and MCP adapters (iterated via `vendors/index.ts` and `vendors/descriptors.ts`).

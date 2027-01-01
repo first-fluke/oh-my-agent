@@ -54,7 +54,7 @@ model_preset: auto
 
 ### 各角色的模型 {#models-per-role}
 
-固定预设分配以下注册表 slug。表中省略了所有者前缀：前六列分别为 `antigravity/`、`anthropic/`、`openai/`、`qwen/`、`kiro/` 和 `cursor/`；`mixed` 中 Claude 模型为 `anthropic/`，GPT 模型为 `openai/`。事实来源是 `cli/platform/built-in-presets.ts`。
+固定预设分配以下注册表 slug。表中省略了所有者前缀：前六列分别为 `antigravity/`、`anthropic/`、`openai/`、`qwen/`、`kiro/` 和 `cursor/`；`mixed` 中 Claude 模型为 `anthropic/`，GPT 模型为 `openai/`。事实来源是 `apps/cli/platform/built-in-presets.ts`。
 
 | 角色 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 To uruchamia interaktywny instalator bez bootstrapu zależności. Bun musi być już zainstalowany.
 
-Instalator najpierw pyta o preset instalacyjny, a potem pozwala dostosować każdą wstępnie ustawioną wartość. Pakiety ról są zdefiniowane w `cli/platform/install-presets.ts`, a starsze presety samych umiejętności w `PRESETS` w `cli/constants/skill-data.ts`. Te dwie warstwy dzielą tylko jedną nazwę `--preset`, czyli `all`, która w obu wskazuje tę samą listę wszystkich umiejętności:
+Instalator najpierw pyta o preset instalacyjny, a potem pozwala dostosować każdą wstępnie ustawioną wartość. Pakiety ról są zdefiniowane w `apps/cli/platform/install-presets.ts`, a starsze presety samych umiejętności w `PRESETS` w `apps/cli/constants/skill-data.ts`. Te dwie warstwy dzielą tylko jedną nazwę `--preset`, czyli `all`, która w obu wskazuje tę samą listę wszystkich umiejętności:
 
 ### Presety {#presets}
 
@@ -404,7 +404,7 @@ To aktualizuje globalne CLI oh-my-agent do najnowszej wersji.
 
 ### Aktualizacja umiejętności projektu {#project-skills-update}
 
-Umiejętności i workflowy projektu można aktualizować przez GitHub Action (`action/`) do aktualizacji automatycznych albo ręcznie, ponownie uruchamiając instalator:
+Umiejętności i workflowy projektu można aktualizować przez GitHub Action (`apps/update-action/`) do aktualizacji automatycznych albo ręcznie, ponownie uruchamiając instalator:
 
 ```bash
 bunx oh-my-agent@latest

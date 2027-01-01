@@ -63,7 +63,7 @@ flowchart TD
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
-Fuente: `cli/commands/agent/spawn-status.ts`, `cli/platform/agent-config/loaders.ts` y `cli/platform/context-loader.ts`. Los subagentes nativos obtienen el mismo contexto de tarea con `oma agent context <agent-id>` y leen ellos mismos la política y el contrato de resultados si el runtime no se los ha proporcionado.
+Fuente: `apps/cli/commands/agent/spawn-status.ts`, `apps/cli/platform/agent-config/loaders.ts` y `apps/cli/platform/context-loader.ts`. Los subagentes nativos obtienen el mismo contexto de tarea con `oma agent context <agent-id>` y leen ellos mismos la política y el contrato de resultados si el runtime no se los ha proporcionado.
 
 ---
 

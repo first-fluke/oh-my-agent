@@ -35,7 +35,7 @@ theme: blueprint                                # blueprint (default) | card; th
 mode: auto                                      # auto (default) | light | dark
 cols: 3                                         # grid the span hints refer to, 1-12
 style: warn                                     # prose check: off | warn (default) | strict
-Scope: cli/commands/explain/render              # any other key shows in the header meta line
+Scope: apps/cli/commands/explain/render         # any other key shows in the header meta line
 ---
 
 One or two lead sentences: the answer first.

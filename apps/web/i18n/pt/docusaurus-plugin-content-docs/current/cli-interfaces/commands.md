@@ -1241,7 +1241,7 @@ Uma saída stdout vazia significa que a cadeia não fez nada para esse evento. U
 - As entradas `statusLine`/hud não passam por `oma hook run` (a exibição no caminho crítico continua em um caminho `bun` direto).
 - Quando uma instalação de projeto e uma global registram o mesmo evento, a global não faz nada em `oma hook run`; os hooks do projeto cuidam dele.
 
-Consulte `cli/commands/hook/command.ts` para a implementação do roteador e `cli/commands/hook/probe/` para a matriz de compatibilidade por vendor.
+Consulte `apps/cli/commands/hook/command.ts` para a implementação do roteador e `apps/cli/commands/hook/probe/` para a matriz de compatibilidade por vendor.
 
 **Exemplos:**
 ```bash

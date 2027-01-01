@@ -63,7 +63,7 @@ flowchart TD
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
-来源：`cli/commands/agent/spawn-status.ts`、`cli/platform/agent-config/loaders.ts` 和 `cli/platform/context-loader.ts`。原生子智能体通过 `oma agent context <agent-id>` 获得相同的任务上下文；如果运行时没有提供执行策略和结果契约，则自行读取。
+来源：`apps/cli/commands/agent/spawn-status.ts`、`apps/cli/platform/agent-config/loaders.ts` 和 `apps/cli/platform/context-loader.ts`。原生子智能体通过 `oma agent context <agent-id>` 获得相同的任务上下文；如果运行时没有提供执行策略和结果契约，则自行读取。
 
 ---
 

@@ -5,7 +5,7 @@ description: Обнаружение навыков, определения аг�
 
 # Возможности и пакеты поставщиков
 
-`CLI_SKILLS_DIR` в `cli/constants/vendors.ts` записывает папку навыков каждого хоста и отмечает `native` те хосты, которые читают общую папку. Каталог агентов берётся из `.agents/agents/variants/` и `cli/vendors/descriptors.ts`, мост хуков из `.agents/hooks/variants/`, а манифест пакета из эмиттеров в `cli/platform/emit/`. И проектная, и глобальная установка берут пути навыков из `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` в `apps/cli/constants/vendors.ts` записывает папку навыков каждого хоста и отмечает `native` те хосты, которые читают общую папку. Каталог агентов берётся из `.agents/agents/variants/` и `apps/cli/vendors/descriptors.ts`, мост хуков из `.agents/hooks/variants/`, а манифест пакета из эмиттеров в `apps/cli/platform/emit/`. И проектная, и глобальная установка берут пути навыков из `CLI_SKILLS_DIR`.
 
 | Хост | Читает навыки и рабочие процессы в | Запускает `work` через | Каталог агентов | Мост хуков | Манифест пакета |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Установки через Git и marketplace клонируют репозиторий без зависимостей, поэтому пакетом является корень. Установка по локальному пути или `owner/repo:path` вместо этого копирует каталог, на который вы указываете, а корень репозитория также содержит дерево исходников, `node_modules` и сайт. Для них используйте чистую копию, которую `oma emit --target agent-plugin` записывает в `codex-plugin/` (в этом репозитории: `bun cli/cli.ts emit --target agent-plugin`), или распакуйте `oma-agent-plugin.tar.gz` из [релиза GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` генерируется и игнорируется Git, в репозиторий не коммитится. Поскольку каждый хост устанавливает это дерево целиком, его навыки ссылаются на одну копию общих руководств в `skills/_shared/`; только корневой `skills/` вкладывает их в каждый навык, потому что `bunx skills use first-fluke/oh-my-agent@<skill>` копирует из него один каталог навыка.
+Установки через Git и marketplace клонируют репозиторий без зависимостей, поэтому пакетом является корень. Установка по локальному пути или `owner/repo:path` вместо этого копирует каталог, на который вы указываете, а корень репозитория также содержит дерево исходников, `node_modules` и сайт. Для них используйте чистую копию, которую `oma emit --target agent-plugin` записывает в `codex-plugin/` (в этом репозитории: `bun apps/cli/cli.ts emit --target agent-plugin`), или распакуйте `oma-agent-plugin.tar.gz` из [релиза GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` генерируется и игнорируется Git, в репозиторий не коммитится. Поскольку каждый хост устанавливает это дерево целиком, его навыки ссылаются на одну копию общих руководств в `skills/_shared/`; только корневой `skills/` вкладывает их в каждый навык, потому что `bunx skills use first-fluke/oh-my-agent@<skill>` копирует из него один каталог навыка.
 
 Ключевые слова манифеста (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) — это также словарь активации Kiro. Манифест не объявляет пути компонентов, что спецификация запрещает; каждый хост читает фиксированные расположения. Ни одному хосту не нужен нативный манифест рядом с `plugin.json`: Copilot читает корневой манифест Agent Plugins раньше `.claude-plugin/plugin.json`, а Qwen Code загружает пакет через свой адаптер Agent Plugins, не создавая `qwen-extension.json`.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-В этом репозитории исходников запускайте локальный CLI как `bun cli/cli.ts emit --target pi-package`. Вывод по умолчанию — `pi-package/` (игнорируется Git; дерево генерируется, не коммитится); `--output-dir <base>` записывает его в `<base>/pi-package/`.
+В этом репозитории исходников запускайте локальный CLI как `bun apps/cli/cli.ts emit --target pi-package`. Вывод по умолчанию — `pi-package/` (игнорируется Git; дерево генерируется, не коммитится); `--output-dir <base>` записывает его в `<base>/pi-package/`.
 
 Сгенерированный `package.json` объявляет `pi.skills: ["./skills"]`, включает ключевое слово `pi-package` и использует версию репозитория. Общие руководства, на которые ссылаются навыки, создаются один раз в `skills/_shared/` (pi загружает пакет целиком), поэтому ни один навык не несёт свою копию. У пакета нет зависимостей workspace и скриптов установки. Он распространяет навыки; установка проекта OMA отдельно поставляет расширение хуков Pi.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode и Kimi Code читают манифес�
 
 Ни один из этих пакетов не поставляет хуки. Хуки плагина Claude разрешают проект из `CLAUDE_PROJECT_DIR` и `${CLAUDE_PLUGIN_ROOT}`, которые эти хосты не задают, а Antigravity и Kimi запускают хуки плагина с каталогом плагина в качестве рабочего каталога. Поэтому рабочие процессы и хуки проекта приходят из CLI `oma` (`bun install -g oh-my-agent`, затем `oma install`), который готовит нативный мост хуков каждого хоста. Навыки, агенты, правила и MCP-серверы работают и без него.
 
-В этом репозитории исходников запускайте локальный CLI как `bun cli/cli.ts emit --target <target>`; `--output-dir <base>` записывает каждый артефакт в `<base>` по тому же относительному пути. Гейт дрейфа CI (`bun run --cwd cli check:emit-drift`) падает, когда закоммиченный манифест отличается от свежего emit, а Release Please поднимает версию каждого закоммиченного манифеста вместе с релизом CLI; сгенерированные деревья локального пути берут версию из тега релиза, на котором они создаются.
+В этом репозитории исходников запускайте локальный CLI как `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` записывает каждый артефакт в `<base>` по тому же относительному пути. Гейт дрейфа CI (`bun run --cwd apps/cli check:emit-drift`) падает, когда закоммиченный манифест отличается от свежего emit, а Release Please поднимает версию каждого закоммиченного манифеста вместе с релизом CLI; сгенерированные деревья локального пути берут версию из тега релиза, на котором они создаются.
 
 ### Antigravity CLI (`agy`)
 
@@ -191,7 +191,7 @@ Antigravity CLI, Grok Build CLI, ZCode и Kimi Code читают манифес�
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

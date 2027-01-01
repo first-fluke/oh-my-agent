@@ -54,7 +54,7 @@ Eingebaute Presets werden mit dem CLI-Paket ausgeliefert und beim Upgrade von `o
 
 ### Modelle pro Rolle {#models-per-role}
 
-Die festen Presets weisen diese Registry-Slugs zu. Owner-Präfixe sind weggelassen: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` und `cursor/` für die ersten sechs Spalten sowie in `mixed` `anthropic/` für Claude-Modelle bzw. `openai/` für GPT-Modelle. Maßgebliche Quelle ist `cli/platform/built-in-presets.ts`.
+Die festen Presets weisen diese Registry-Slugs zu. Owner-Präfixe sind weggelassen: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` und `cursor/` für die ersten sechs Spalten sowie in `mixed` `anthropic/` für Claude-Modelle bzw. `openai/` für GPT-Modelle. Maßgebliche Quelle ist `apps/cli/platform/built-in-presets.ts`.
 
 | Rolle | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

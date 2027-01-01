@@ -27,7 +27,7 @@ Dieses konkrete Beispiel verwendet die Plugin-Bootstrap-Regressionsfixtures dies
 
 ```text
 Use oma-debug to investigate the plugin-bootstrap test failure. Reproduce it with:
-bun run --cwd cli test --project scripts --maxWorkers 1 plugin-bootstrap.test.ts
+bun run --cwd apps/cli test --project scripts --maxWorkers 1 plugin-bootstrap.test.ts
 Expected behavior: a Bash installer runs through Bash, each project has its own
 wiring receipt, and failed wiring never records readiness. Establish the failure
 before editing. If the test already passes, report that result rather than

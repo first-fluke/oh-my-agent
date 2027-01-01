@@ -5,7 +5,7 @@ description: Descubrimiento de habilidades, definiciones de agentes, hooks y for
 
 # Capacidades y paquetes de los proveedores
 
-`CLI_SKILLS_DIR` en `cli/constants/vendors.ts` registra la carpeta de habilidades de cada host y marca con `native` los hosts que leen la compartida. El directorio de agentes sale de `.agents/agents/variants/` y `cli/vendors/descriptors.ts`, el puente de hooks de `.agents/hooks/variants/` y el manifiesto de paquete de los emisores de `cli/platform/emit/`. Las instalaciones de proyecto y las globales toman sus rutas de habilidades de `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` en `apps/cli/constants/vendors.ts` registra la carpeta de habilidades de cada host y marca con `native` los hosts que leen la compartida. El directorio de agentes sale de `.agents/agents/variants/` y `apps/cli/vendors/descriptors.ts`, el puente de hooks de `.agents/hooks/variants/` y el manifiesto de paquete de los emisores de `apps/cli/platform/emit/`. Las instalaciones de proyecto y las globales toman sus rutas de habilidades de `CLI_SKILLS_DIR`.
 
 | Host | Lee habilidades y flujos de trabajo en | Inicia `work` con | Directorio de agentes | Puente de hooks | Manifiesto del paquete |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Las instalaciones por Git y por marketplace clonan el repositorio sin dependencias, así que la raíz es el paquete. Una instalación por ruta local o `owner/repo:path` copia el directorio que indiques, y la raíz del repositorio también contiene el árbol de código, `node_modules` y el sitio web. Para esos casos, usa la copia limpia que `oma emit --target agent-plugin` escribe en `codex-plugin/` (en este repositorio: `bun cli/cli.ts emit --target agent-plugin`), o descomprime `oma-agent-plugin.tar.gz` de una [release de GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` se genera y está en gitignore; no se hace commit. Como cada host instala ese árbol entero, sus habilidades referencian una sola copia de las guías compartidas en `skills/_shared/`; solo la `skills/` de la raíz las incluye dentro de cada habilidad, porque `bunx skills use first-fluke/oh-my-agent@<skill>` copia un único directorio de habilidad fuera de ella.
+Las instalaciones por Git y por marketplace clonan el repositorio sin dependencias, así que la raíz es el paquete. Una instalación por ruta local o `owner/repo:path` copia el directorio que indiques, y la raíz del repositorio también contiene el árbol de código, `node_modules` y el sitio web. Para esos casos, usa la copia limpia que `oma emit --target agent-plugin` escribe en `codex-plugin/` (en este repositorio: `bun apps/cli/cli.ts emit --target agent-plugin`), o descomprime `oma-agent-plugin.tar.gz` de una [release de GitHub](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` se genera y está en gitignore; no se hace commit. Como cada host instala ese árbol entero, sus habilidades referencian una sola copia de las guías compartidas en `skills/_shared/`; solo la `skills/` de la raíz las incluye dentro de cada habilidad, porque `bunx skills use first-fluke/oh-my-agent@<skill>` copia un único directorio de habilidad fuera de ella.
 
 Las palabras clave del manifiesto (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) son también el vocabulario de activación de Kiro. El manifiesto no declara rutas de componentes, lo que la especificación prohíbe; cada host lee las ubicaciones fijas. Ningún host necesita un manifiesto nativo junto a `plugin.json`: Copilot lee un manifiesto Agent Plugins en la raíz antes que `.claude-plugin/plugin.json`, y Qwen Code carga el paquete mediante su adaptador de Agent Plugins sin generar `qwen-extension.json`.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-En este repositorio de código, ejecuta la CLI local como `bun cli/cli.ts emit --target pi-package`. La salida por defecto es `pi-package/` (en gitignore; el árbol se genera, no se hace commit); `--output-dir <base>` lo escribe bajo `<base>/pi-package/`.
+En este repositorio de código, ejecuta la CLI local como `bun apps/cli/cli.ts emit --target pi-package`. La salida por defecto es `pi-package/` (en gitignore; el árbol se genera, no se hace commit); `--output-dir <base>` lo escribe bajo `<base>/pi-package/`.
 
 El `package.json` generado declara `pi.skills: ["./skills"]`, incluye la palabra clave `pi-package` y usa la versión del repositorio. Las guías compartidas que referencian las habilidades se emiten una sola vez bajo `skills/_shared/` (pi carga el paquete entero), así que ninguna habilidad lleva su propia copia. El paquete no tiene dependencias de workspace ni scripts de instalación. Distribuye habilidades; la instalación de proyecto de OMA aporta por separado su extensión de hooks de Pi.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode y Kimi Code leen manifiestos de plugin cu
 
 Ninguno de estos paquetes incluye hooks. Los hooks del plugin de Claude resuelven el proyecto desde `CLAUDE_PROJECT_DIR` y `${CLAUDE_PLUGIN_ROOT}`, que estos hosts no definen, y Antigravity y Kimi ejecutan los hooks de plugin con el directorio del plugin como directorio de trabajo. Los flujos de trabajo y los hooks de proyecto vienen, por tanto, de la CLI `oma` (`bun install -g oh-my-agent` y después `oma install`), que aprovisiona el puente de hooks nativo de cada host. Las habilidades, los agentes, las reglas y los servidores MCP funcionan sin ella.
 
-En este repositorio de código, ejecuta la CLI local como `bun cli/cli.ts emit --target <target>`; `--output-dir <base>` escribe cada artefacto bajo `<base>` en la misma ruta relativa. El gate de deriva de CI (`bun run --cwd cli check:emit-drift`) falla cuando un manifiesto del repositorio difiere de una emisión nueva, y Release Please sube la versión de cada manifiesto del repositorio con la release de la CLI; los árboles de ruta local generados toman su versión de la etiqueta de release en la que se emiten.
+En este repositorio de código, ejecuta la CLI local como `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` escribe cada artefacto bajo `<base>` en la misma ruta relativa. El gate de deriva de CI (`bun run --cwd apps/cli check:emit-drift`) falla cuando un manifiesto del repositorio difiere de una emisión nueva, y Release Please sube la versión de cada manifiesto del repositorio con la release de la CLI; los árboles de ruta local generados toman su versión de la etiqueta de release en la que se emiten.
 
 ### Antigravity CLI (`agy`) {#antigravity-cli-agy}
 
@@ -191,7 +191,7 @@ El paquete sigue [antigravity.google/docs/build-plugins](https://antigravity.goo
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

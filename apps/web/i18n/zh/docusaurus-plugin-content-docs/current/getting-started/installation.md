@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 这会启动交互式安装器，但不会执行依赖引导。你需要先安装 bun。
 
-安装器会先询问安装预设，再让你逐项调整预填值。角色组合包定义在 `cli/platform/install-presets.ts` 中，旧版纯技能预设定义在 `cli/constants/skill-data.ts` 的 `PRESETS` 中。两层只共用一个 `--preset` 名称 `all`，在两层中都表示同一个全部技能列表：
+安装器会先询问安装预设，再让你逐项调整预填值。角色组合包定义在 `apps/cli/platform/install-presets.ts` 中，旧版纯技能预设定义在 `apps/cli/constants/skill-data.ts` 的 `PRESETS` 中。两层只共用一个 `--preset` 名称 `all`，在两层中都表示同一个全部技能列表：
 
 ### 预设 {#presets}
 
@@ -404,7 +404,7 @@ oma update
 
 ### 项目技能更新 {#project-skills-update}
 
-可以通过 GitHub Action（`action/`）自动更新项目中的技能和工作流，也可以手动重新运行安装器：
+可以通过 GitHub Action（`apps/update-action/`）自动更新项目中的技能和工作流，也可以手动重新运行安装器：
 
 ```bash
 bunx oh-my-agent@latest

@@ -54,7 +54,7 @@ Os presets integrados são distribuídos dentro do pacote da CLI e atualizados a
 
 ### Modelos por papel {#models-per-role}
 
-Os presets fixos atribuem estes slugs do registro. Os prefixos de proprietário foram omitidos: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` e `cursor/` nas seis primeiras colunas, e `anthropic/` para modelos Claude ou `openai/` para modelos GPT em `mixed`. A fonte da verdade é `cli/platform/built-in-presets.ts`.
+Os presets fixos atribuem estes slugs do registro. Os prefixos de proprietário foram omitidos: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` e `cursor/` nas seis primeiras colunas, e `anthropic/` para modelos Claude ou `openai/` para modelos GPT em `mixed`. A fonte da verdade é `apps/cli/platform/built-in-presets.ts`.
 
 | Papel | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

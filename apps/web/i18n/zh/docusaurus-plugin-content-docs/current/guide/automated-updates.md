@@ -227,7 +227,7 @@ jobs:
 
 ## 底层工作原理 {#how-it-works-under-the-hood}
 
-该 action 是定义在 `action/action.yml` 中的[复合 action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)。它先验证 `mode` 是否为 `pr` 或 `commit`，然后运行以下步骤，最后创建 Pull Request 或直接提交：
+该 action 是定义在 `apps/update-action/action.yml` 中的[复合 action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)。它先验证 `mode` 是否为 `pr` 或 `commit`，然后运行以下步骤，最后创建 Pull Request 或直接提交：
 
 ```mermaid
 flowchart TD

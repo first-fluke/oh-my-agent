@@ -54,7 +54,7 @@ Ingebouwde presets worden meegeleverd met het CLI-pakket en automatisch bijgewer
 
 ### Modellen per rol {#models-per-role}
 
-De vaste presets wijzen deze registerslugs toe. Ownerprefixen zijn weggelaten: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` en `cursor/` voor de eerste zes kolommen, en `anthropic/` voor Claude-modellen of `openai/` voor GPT-modellen in `mixed`. De bron van waarheid is `cli/platform/built-in-presets.ts`.
+De vaste presets wijzen deze registerslugs toe. Ownerprefixen zijn weggelaten: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` en `cursor/` voor de eerste zes kolommen, en `anthropic/` voor Claude-modellen of `openai/` voor GPT-modellen in `mixed`. De bron van waarheid is `apps/cli/platform/built-in-presets.ts`.
 
 | Rol | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

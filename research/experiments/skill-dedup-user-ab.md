@@ -78,7 +78,7 @@ Use session-level aggregates, then compare A vs B daily.
 
 ## Logging contract
 
-Use the JSON schema in `docs/experiments/skill-dedup-shadow-log-schema.json`.
+Use the JSON schema in `research/experiments/skill-dedup-shadow-log-schema.json`.
 Store one record per turn, with stable `session_id` and `variant`.
 Required fields for gate decisions must never be omitted.
 
@@ -102,6 +102,6 @@ Required fields for gate decisions must never be omitted.
 
 ## Deliverables
 
-- Daily scorecard (use `docs/experiments/skill-dedup-scorecard-template.csv`)
+- Daily scorecard (use `research/experiments/skill-dedup-scorecard-template.csv`)
 - Incident log (if any)
 - Final recommendation memo with promote/hold/rollback decision

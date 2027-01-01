@@ -1267,7 +1267,7 @@ Leere stdout-Ausgabe bedeutet, dass die Kette für dieses Event einen No-op erze
 - `statusLine`-/Hud-Einträge werden nicht über `oma hook run` geleitet (die Anzeige im Hot Path bleibt auf einem direkten `bun`-Pfad).
 - Registrieren sowohl eine Projekt- als auch eine globale Installation ein Event, tut die globale in `oma hook run` nichts; die Projekt-Hooks übernehmen es.
 
-Siehe `cli/commands/hook/command.ts` für die Router-Implementierung und `cli/commands/hook/probe/` für die Vendor-Kompatibilitätsmatrix.
+Siehe `apps/cli/commands/hook/command.ts` für die Router-Implementierung und `apps/cli/commands/hook/probe/` für die Vendor-Kompatibilitätsmatrix.
 
 **Beispiele:**
 ```bash

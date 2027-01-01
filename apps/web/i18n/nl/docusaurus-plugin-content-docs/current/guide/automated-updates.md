@@ -229,7 +229,7 @@ jobs:
 
 ## Werking onder de motorkap
 
-De action is een [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) die is gedefinieerd in `action/action.yml`. Ze valideert eerst dat `mode` gelijk is aan `pr` of `commit`, voert daarna de onderstaande stappen uit en eindigt met een pull request of een directe commit:
+De action is een [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) die is gedefinieerd in `apps/update-action/action.yml`. Ze valideert eerst dat `mode` gelijk is aan `pr` of `commit`, voert daarna de onderstaande stappen uit en eindigt met een pull request of een directe commit:
 
 ```mermaid
 flowchart TD

@@ -54,7 +54,7 @@ model_preset: auto
 
 ### 역할별 모델 {#models-per-role}
 
-고정 프리셋은 다음 registry 슬러그를 할당합니다. 소유자 접두사는 생략했습니다. 앞의 여섯 열은 각각 `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/`, `cursor/`이고, `mixed`에서는 Claude 모델이 `anthropic/`, GPT 모델이 `openai/`입니다. 기준 소스는 `cli/platform/built-in-presets.ts`입니다.
+고정 프리셋은 다음 registry 슬러그를 할당합니다. 소유자 접두사는 생략했습니다. 앞의 여섯 열은 각각 `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/`, `cursor/`이고, `mixed`에서는 Claude 모델이 `anthropic/`, GPT 모델이 `openai/`입니다. 기준 소스는 `apps/cli/platform/built-in-presets.ts`입니다.
 
 | 역할 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

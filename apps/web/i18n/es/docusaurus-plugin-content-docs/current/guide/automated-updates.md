@@ -227,7 +227,7 @@ jobs:
 
 ## Cómo funciona internamente
 
-La action es una [acción compuesta](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) definida en `action/action.yml`. Primero valida que `mode` sea `pr` o `commit`, después ejecuta los pasos siguientes y termina con un pull request o un commit directo:
+La action es una [acción compuesta](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) definida en `apps/update-action/action.yml`. Primero valida que `mode` sea `pr` o `commit`, después ejecuta los pasos siguientes y termina con un pull request o un commit directo:
 
 ```mermaid
 flowchart TD

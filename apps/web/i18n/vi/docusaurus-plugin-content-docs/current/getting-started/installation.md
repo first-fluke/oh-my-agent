@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 Lệnh này khởi chạy installer tương tác mà không bootstrap dependency. Bạn cần cài bun trước.
 
-Installer hỏi preset cài đặt trước, rồi cho phép bạn điều chỉnh từng giá trị đã điền sẵn. Các gói vai trò được định nghĩa trong `cli/platform/install-presets.ts`; các preset cũ chỉ gồm skill được định nghĩa trong `PRESETS` tại `cli/constants/skill-data.ts`. Hai lớp chỉ dùng chung một tên `--preset`, là `all`, đều chỉ cùng danh sách đầy đủ mọi skill:
+Installer hỏi preset cài đặt trước, rồi cho phép bạn điều chỉnh từng giá trị đã điền sẵn. Các gói vai trò được định nghĩa trong `apps/cli/platform/install-presets.ts`; các preset cũ chỉ gồm skill được định nghĩa trong `PRESETS` tại `apps/cli/constants/skill-data.ts`. Hai lớp chỉ dùng chung một tên `--preset`, là `all`, đều chỉ cùng danh sách đầy đủ mọi skill:
 
 ### Preset {#presets}
 
@@ -404,7 +404,7 @@ Lệnh này cập nhật CLI oh-my-agent global lên phiên bản mới nhất.
 
 ### Cập nhật skill của project
 
-Skill và workflow trong project có thể cập nhật qua GitHub Action (`action/`) để tự động hóa, hoặc bằng cách chạy lại installer:
+Skill và workflow trong project có thể cập nhật qua GitHub Action (`apps/update-action/`) để tự động hóa, hoặc bằng cách chạy lại installer:
 
 ```bash
 bunx oh-my-agent@latest

@@ -229,7 +229,7 @@ jobs:
 
 ## Fonctionnement interne
 
-L'action est une [action composite](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) définie dans `action/action.yml`. Elle vérifie d'abord que `mode` vaut `pr` ou `commit`, puis exécute les étapes ci-dessous et se termine par une pull request ou un commit direct :
+L'action est une [action composite](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) définie dans `apps/update-action/action.yml`. Elle vérifie d'abord que `mode` vaut `pr` ou `commit`, puis exécute les étapes ci-dessous et se termine par une pull request ou un commit direct :
 
 ```mermaid
 flowchart TD

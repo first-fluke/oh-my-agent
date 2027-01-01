@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 Damit startet der interaktive Installer ohne Dependency-Bootstrap. bun muss bereits installiert sein.
 
-Der Installer fragt zuerst nach einem Installations-Preset und lässt Sie anschließend jeden vorbelegten Wert anpassen. Rollenbündel sind in `cli/platform/install-presets.ts` definiert; die älteren reinen Skill-Presets stehen in `PRESETS` in `cli/constants/skill-data.ts`. Die beiden Ebenen teilen nur einen `--preset`-Namen, `all`, der in beiden Ebenen dieselbe Liste aller Skills bezeichnet:
+Der Installer fragt zuerst nach einem Installations-Preset und lässt Sie anschließend jeden vorbelegten Wert anpassen. Rollenbündel sind in `apps/cli/platform/install-presets.ts` definiert; die älteren reinen Skill-Presets stehen in `PRESETS` in `apps/cli/constants/skill-data.ts`. Die beiden Ebenen teilen nur einen `--preset`-Namen, `all`, der in beiden Ebenen dieselbe Liste aller Skills bezeichnet:
 
 ### Presets
 
@@ -404,7 +404,7 @@ Damit wird die globale oh-my-agent-CLI auf die neueste Version aktualisiert.
 
 ### Projekt-Skills aktualisieren
 
-Skills und Workflows innerhalb eines Projekts können über die GitHub Action (`action/`) automatisch oder manuell durch erneutes Ausführen des Installers aktualisiert werden:
+Skills und Workflows innerhalb eines Projekts können über die GitHub Action (`apps/update-action/`) automatisch oder manuell durch erneutes Ausführen des Installers aktualisiert werden:
 
 ```bash
 bunx oh-my-agent@latest

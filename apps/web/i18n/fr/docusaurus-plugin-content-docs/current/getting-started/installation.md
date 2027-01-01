@@ -80,7 +80,7 @@ bunx oh-my-agent@latest
 
 Cette commande lance l'installateur interactif sans amorçage des dépendances. bun doit déjà être installé.
 
-L'installateur demande d'abord un preset d'installation, puis vous laisse ajuster chaque valeur préremplie. Les bundles de rôle sont définis dans `cli/platform/install-presets.ts` ; les anciens presets de compétences uniquement sont définis dans `PRESETS` dans `cli/constants/skill-data.ts`. Les deux couches ne partagent qu'un seul nom de `--preset`, `all`, qui désigne la même liste complète de compétences dans les deux :
+L'installateur demande d'abord un preset d'installation, puis vous laisse ajuster chaque valeur préremplie. Les bundles de rôle sont définis dans `apps/cli/platform/install-presets.ts` ; les anciens presets de compétences uniquement sont définis dans `PRESETS` dans `apps/cli/constants/skill-data.ts`. Les deux couches ne partagent qu'un seul nom de `--preset`, `all`, qui désigne la même liste complète de compétences dans les deux :
 
 ### Presets {#presets}
 
@@ -405,7 +405,7 @@ Cette commande met à jour la CLI globale oh-my-agent vers la dernière version.
 
 ### Mise à jour des compétences du projet {#project-skills-update}
 
-Les compétences et workflows d'un projet peuvent être mis à jour via la GitHub Action (`action/`) pour les mises à jour automatisées, ou manuellement en relançant l'installateur :
+Les compétences et workflows d'un projet peuvent être mis à jour via la GitHub Action (`apps/update-action/`) pour les mises à jour automatisées, ou manuellement en relançant l'installateur :
 
 ```bash
 bunx oh-my-agent@latest

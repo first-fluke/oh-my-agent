@@ -392,7 +392,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 #### oma 8.43.0 より前のインストールのアップグレード {#migration-from-pre-019-installs}
 
-oma 8.43.0 より前のインストールで、古い `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` エントリがあるものは、次に `oma install`、`oma update`、`oma link` を実行したときに自動移行されます。インストーラーはマーカーを使って置き換えます。`name` や `command` のパターンで OMA 管理のフックグループだけを特定して置き換え、追加した独自のフックグループは元の順序のまま保持します。`statusLine` と HUD のパスは変わりません。pi のインプロセスブリッジも影響を受けません。ルーターの実装は `cli/commands/hook/command.ts` を、ベンダーごとの materialization は `cli/platform/hooks-composer/` を参照してください。
+oma 8.43.0 より前のインストールで、古い `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` エントリがあるものは、次に `oma install`、`oma update`、`oma link` を実行したときに自動移行されます。インストーラーはマーカーを使って置き換えます。`name` や `command` のパターンで OMA 管理のフックグループだけを特定して置き換え、追加した独自のフックグループは元の順序のまま保持します。`statusLine` と HUD のパスは変わりません。pi のインプロセスブリッジも影響を受けません。ルーターの実装は `apps/cli/commands/hook/command.ts` を、ベンダーごとの materialization は `apps/cli/platform/hooks-composer/` を参照してください。
 
 ### skills/
 
@@ -433,19 +433,25 @@ oh-my-agent 自体を開発する場合（単に使う場合ではなく）、�
 ```text
 oh-my-agent/
 ├── .agents/              ← EDITABLE in source repo (this IS the source)
-├── cli/                  ← CLI tool source (TypeScript, run with bun)
+├── apps/cli/             ← CLI tool source (TypeScript, run with bun)
 │   ├── cli.ts / bin/     ← CLI entry points
 │   ├── commands/         ← User-facing command families
 │   ├── platform/         ← Agent, vendor, skill, hook, and emit adapters
 │   ├── state/ / io/      ← Run receipts, sessions, runtime dispatch
 │   ├── vendors/ / utils/ / types/ / dashboard/
-│   ├── package.json
+│   └── package.json
+├── cli/                  ← Public installer URLs
 │   ├── install.sh        ← Bootstrap installer (macOS, Linux)
 │   └── install.ps1       ← Bootstrap installer (Windows)
-├── web/                  ← Documentation site (Docusaurus)
+├── apps/web/             ← Documentation site (Docusaurus)
 │   ├── docs/             ← English documentation pages (base locale)
 │   └── i18n/             ← Translated documentation pages
-├── action/               ← GitHub Action for automated skill updates
+├── apps/update-action/   ← GitHub Action for automated skill updates
+├── packages/hook-core/   ← Hook adapters and handler loading
+├── packages/config/      ← Domain presets
+├── packages/providers/   ← Provider selector choices
+├── packages/vendors/     ← OpenCode family metadata
+├── action/action.yml     ← Public GitHub Action entry point
 ├── benchmarks/           ← Benchmark harness and results
 ├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications

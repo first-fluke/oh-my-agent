@@ -5,7 +5,7 @@ description: Skill-Erkennung, Agentendefinitionen, Hooks und Paketformate über 
 
 # Vendor-Fähigkeiten und Pakete
 
-`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` hält den Skill-Ordner jedes Hosts fest und kennzeichnet mit `native` die Hosts, die den gemeinsamen lesen. Das Agentenverzeichnis kommt aus `.agents/agents/variants/` und `cli/vendors/descriptors.ts`, die Hook-Bridge aus `.agents/hooks/variants/` und das Paketmanifest von den Emittern in `cli/platform/emit/`. Projekt- und globale Installationen nehmen ihre Skill-Pfade beide aus `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` in `apps/cli/constants/vendors.ts` hält den Skill-Ordner jedes Hosts fest und kennzeichnet mit `native` die Hosts, die den gemeinsamen lesen. Das Agentenverzeichnis kommt aus `.agents/agents/variants/` und `apps/cli/vendors/descriptors.ts`, die Hook-Bridge aus `.agents/hooks/variants/` und das Paketmanifest von den Emittern in `apps/cli/platform/emit/`. Projekt- und globale Installationen nehmen ihre Skill-Pfade beide aus `CLI_SKILLS_DIR`.
 
 | Host | Liest Skills und Workflows in | Startet `work` mit | Agentenverzeichnis | Hook-Bridge | Paketmanifest |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git- und Marketplace-Installationen klonen das Repository ohne Abhängigkeiten, daher ist das Root das Paket. Eine Installation über einen lokalen Pfad oder `owner/repo:path` kopiert stattdessen das Verzeichnis, auf das Sie zeigen, und das Repository-Root trägt außerdem den Quellbaum, `node_modules` und die Website. Verwenden Sie dafür die saubere Kopie, die `oma emit --target agent-plugin` nach `codex-plugin/` schreibt (in diesem Repository: `bun cli/cli.ts emit --target agent-plugin`), oder entpacken Sie `oma-agent-plugin.tar.gz` aus einem [GitHub-Release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` wird erzeugt und ist gitignored, nicht committet. Weil jeder Host diesen Baum vollständig installiert, verweisen seine Skills auf eine Kopie der gemeinsamen Leitfäden unter `skills/_shared/`; nur das Root-`skills/` bündelt sie in jeden Skill, denn `bunx skills use first-fluke/oh-my-agent@<skill>` kopiert ein einzelnes Skill-Verzeichnis daraus.
+Git- und Marketplace-Installationen klonen das Repository ohne Abhängigkeiten, daher ist das Root das Paket. Eine Installation über einen lokalen Pfad oder `owner/repo:path` kopiert stattdessen das Verzeichnis, auf das Sie zeigen, und das Repository-Root trägt außerdem den Quellbaum, `node_modules` und die Website. Verwenden Sie dafür die saubere Kopie, die `oma emit --target agent-plugin` nach `codex-plugin/` schreibt (in diesem Repository: `bun apps/cli/cli.ts emit --target agent-plugin`), oder entpacken Sie `oma-agent-plugin.tar.gz` aus einem [GitHub-Release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` wird erzeugt und ist gitignored, nicht committet. Weil jeder Host diesen Baum vollständig installiert, verweisen seine Skills auf eine Kopie der gemeinsamen Leitfäden unter `skills/_shared/`; nur das Root-`skills/` bündelt sie in jeden Skill, denn `bunx skills use first-fluke/oh-my-agent@<skill>` kopiert ein einzelnes Skill-Verzeichnis daraus.
 
 Die Manifest-Keywords (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) sind zugleich Kiros Aktivierungswortschatz. Das Manifest deklariert keine Komponentenpfade, was die Spezifikation verbietet; jeder Host liest die festen Orte. Kein Host braucht neben `plugin.json` ein natives Manifest: Copilot liest ein Root-Manifest von Agent Plugins vor `.claude-plugin/plugin.json`, und Qwen Code lädt das Paket über seinen Agent-Plugins-Adapter, ohne `qwen-extension.json` zu erzeugen.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-Führen Sie in diesem Quell-Repository die lokale CLI als `bun cli/cli.ts emit --target pi-package` aus. Die Standardausgabe ist `pi-package/` (gitignored; der Baum wird erzeugt, nicht committet); `--output-dir <base>` schreibt ihn unter `<base>/pi-package/`.
+Führen Sie in diesem Quell-Repository die lokale CLI als `bun apps/cli/cli.ts emit --target pi-package` aus. Die Standardausgabe ist `pi-package/` (gitignored; der Baum wird erzeugt, nicht committet); `--output-dir <base>` schreibt ihn unter `<base>/pi-package/`.
 
 Die erzeugte `package.json` deklariert `pi.skills: ["./skills"]`, enthält das Keyword `pi-package` und verwendet die Repository-Version. Die gemeinsamen Leitfäden, auf die Skills verweisen, werden einmal unter `skills/_shared/` erzeugt (pi lädt das Paket vollständig), daher trägt kein Skill eine eigene Kopie. Das Paket hat keine Workspace-Abhängigkeiten und keine Installationsskripte. Es verteilt Skills; die Projektinstallation von OMA liefert die Pi-Hook-Erweiterung getrennt.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode und Kimi Code lesen Plugin-Manifeste, der
 
 Keines dieser Pakete liefert Hooks aus. Die Claude-Plugin-Hooks lösen das Projekt aus `CLAUDE_PROJECT_DIR` und `${CLAUDE_PLUGIN_ROOT}` auf, die diese Hosts nicht setzen, und Antigravity und Kimi führen Plugin-Hooks mit dem Plugin-Verzeichnis als Arbeitsverzeichnis aus. Workflows und Projekt-Hooks kommen daher von der `oma`-CLI (`bun install -g oh-my-agent`, danach `oma install`), die die native Hook-Bridge jedes Hosts bereitstellt. Skills, Agenten, Regeln und MCP-Server funktionieren ohne sie.
 
-Führen Sie in diesem Quell-Repository die lokale CLI als `bun cli/cli.ts emit --target <target>` aus; `--output-dir <base>` schreibt jedes Artefakt unter `<base>` auf demselben relativen Pfad. Das CI-Drift-Gate (`bun run --cwd cli check:emit-drift`) schlägt fehl, wenn ein committetes Manifest von einem frischen Emit abweicht, und Release Please hebt die Version jedes committeten Manifests mit dem CLI-Release an; die erzeugten Bäume für lokale Pfade nehmen ihre Version vom Release-Tag, bei dem sie erzeugt werden.
+Führen Sie in diesem Quell-Repository die lokale CLI als `bun apps/cli/cli.ts emit --target <target>` aus; `--output-dir <base>` schreibt jedes Artefakt unter `<base>` auf demselben relativen Pfad. Das CI-Drift-Gate (`bun run --cwd apps/cli check:emit-drift`) schlägt fehl, wenn ein committetes Manifest von einem frischen Emit abweicht, und Release Please hebt die Version jedes committeten Manifests mit dem CLI-Release an; die erzeugten Bäume für lokale Pfade nehmen ihre Version vom Release-Tag, bei dem sie erzeugt werden.
 
 ### Antigravity CLI (`agy`)
 
@@ -191,7 +191,7 @@ Das Paket folgt [antigravity.google/docs/build-plugins](https://antigravity.goog
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

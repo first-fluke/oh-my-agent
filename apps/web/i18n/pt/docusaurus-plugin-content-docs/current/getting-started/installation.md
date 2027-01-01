@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 Isso inicia o instalador interativo sem o bootstrap de dependências. Você precisa ter o bun instalado.
 
-O instalador pede primeiro um preset de instalação e depois permite ajustar cada valor preenchido. Os pacotes de função estão definidos em `cli/platform/install-presets.ts`; os presets legados apenas de skills estão definidos em `PRESETS` em `cli/constants/skill-data.ts`. As duas camadas compartilham apenas um nome de `--preset`, `all`, que aponta para a mesma lista completa de skills em ambas:
+O instalador pede primeiro um preset de instalação e depois permite ajustar cada valor preenchido. Os pacotes de função estão definidos em `apps/cli/platform/install-presets.ts`; os presets legados apenas de skills estão definidos em `PRESETS` em `apps/cli/constants/skill-data.ts`. As duas camadas compartilham apenas um nome de `--preset`, `all`, que aponta para a mesma lista completa de skills em ambas:
 
 ### Presets {#presets}
 
@@ -404,7 +404,7 @@ Isso atualiza a CLI global do oh-my-agent para a versão mais recente.
 
 ### Atualização das skills do projeto {#project-skills-update}
 
-As skills e os workflows de um projeto podem ser atualizados pela GitHub Action (`action/`), para atualizações automatizadas, ou manualmente, executando o instalador novamente:
+As skills e os workflows de um projeto podem ser atualizados pela GitHub Action (`apps/update-action/`), para atualizações automatizadas, ou manualmente, executando o instalador novamente:
 
 ```bash
 bunx oh-my-agent@latest

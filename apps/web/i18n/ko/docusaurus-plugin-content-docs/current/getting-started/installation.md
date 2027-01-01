@@ -79,7 +79,7 @@ bunx oh-my-agent@latest
 
 의존성 자동 설치 과정 없이 대화형 설치 프로그램을 바로 실행합니다. bun이 미리 설치되어 있어야 합니다.
 
-설치 프로그램은 먼저 설치 프리셋을 묻고, 그 선택으로 채워진 값을 각각 조정할 수 있게 합니다. 역할 번들은 `cli/platform/install-presets.ts`에, 기존의 스킬 전용 프리셋은 `cli/constants/skill-data.ts`의 `PRESETS`에 정의되어 있습니다. 두 층이 함께 쓰는 `--preset` 이름은 `all` 하나뿐이며, 이 이름은 두 층 모두에서 모든 스킬 목록을 뜻합니다.
+설치 프로그램은 먼저 설치 프리셋을 묻고, 그 선택으로 채워진 값을 각각 조정할 수 있게 합니다. 역할 번들은 `apps/cli/platform/install-presets.ts`에, 기존의 스킬 전용 프리셋은 `apps/cli/constants/skill-data.ts`의 `PRESETS`에 정의되어 있습니다. 두 층이 함께 쓰는 `--preset` 이름은 `all` 하나뿐이며, 이 이름은 두 층 모두에서 모든 스킬 목록을 뜻합니다.
 
 ### 프리셋 {#presets}
 
@@ -404,7 +404,7 @@ oma update
 
 ### 프로젝트 스킬 업데이트
 
-프로젝트 내의 스킬과 워크플로우는 자동 업데이트용 GitHub Action(`action/`)을 통해 또는 설치 프로그램을 다시 실행하여 수동으로 업데이트할 수 있습니다:
+프로젝트 내의 스킬과 워크플로우는 자동 업데이트용 GitHub Action(`apps/update-action/`)을 통해 또는 설치 프로그램을 다시 실행하여 수동으로 업데이트할 수 있습니다:
 
 ```bash
 bunx oh-my-agent@latest

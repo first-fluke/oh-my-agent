@@ -54,7 +54,7 @@ Wbudowane presety są dostarczane w pakiecie CLI i aktualizują się automatyczn
 
 ### Modele dla poszczególnych ról
 
-Stałe presety przypisują poniższe identyfikatory z rejestru. Prefiksy właścicieli zostały pominięte: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` i `cursor/` dla pierwszych sześciu kolumn oraz `anthropic/` dla modeli Claude albo `openai/` dla modeli GPT w `mixed`. Źródłem prawdy jest `cli/platform/built-in-presets.ts`.
+Stałe presety przypisują poniższe identyfikatory z rejestru. Prefiksy właścicieli zostały pominięte: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` i `cursor/` dla pierwszych sześciu kolumn oraz `anthropic/` dla modeli Claude albo `openai/` dla modeli GPT w `mixed`. Źródłem prawdy jest `apps/cli/platform/built-in-presets.ts`.
 
 | Rola | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

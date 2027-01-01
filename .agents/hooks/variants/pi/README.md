@@ -72,7 +72,7 @@ behavior. The `before_agent_start` / `tool_call` mappings are unchanged.
 `"pi"` is present in the **hook-layer** `VENDORS`
 (`.agents/hooks/core/constants.ts`) so the `Vendor` dialect in `hook-output.ts`
 can emit pi-native shapes. It is intentionally **absent** from the cli-runtime
-`VENDORS` (`cli/constants/vendors.ts`), which drives the settings-file install
+`VENDORS` (`apps/cli/constants/vendors.ts`), which drives the settings-file install
 that does not apply to pi. The CLI spawn path still supports `-m pi` through the
 runtime-dispatch external CLI config; it invokes `pi -p` as a subprocess rather
 than a native subagent API.

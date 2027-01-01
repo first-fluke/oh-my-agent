@@ -1269,7 +1269,7 @@ Lege stdout betekent dat de keten voor dat event een no-op produceerde. Een even
 - `statusLine`/hud-items worden niet via `oma hook run` gerouteerd (weergave op het hot path blijft via een direct `bun`-pad lopen).
 - Als een projectinstallatie en een globale installatie hetzelfde event registreren, doet de globale niets in `oma hook run`; de projecthooks handelen het af.
 
-Zie `cli/commands/hook/command.ts` voor de routerimplementatie en `cli/commands/hook/probe/` voor de compatibiliteitsmatrix per vendor.
+Zie `apps/cli/commands/hook/command.ts` voor de routerimplementatie en `apps/cli/commands/hook/probe/` voor de compatibiliteitsmatrix per vendor.
 
 **Voorbeelden:**
 ```bash

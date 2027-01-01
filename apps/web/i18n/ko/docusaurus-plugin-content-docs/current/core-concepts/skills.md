@@ -63,7 +63,7 @@ flowchart TD
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
-출처: `cli/commands/agent/spawn-status.ts`, `cli/platform/agent-config/loaders.ts`, `cli/platform/context-loader.ts`. 네이티브 서브에이전트는 `oma agent context <agent-id>`로 같은 태스크 컨텍스트를 받고, 런타임이 정책과 결과 컨트랙트를 제공하지 않았다면 직접 읽습니다.
+출처: `apps/cli/commands/agent/spawn-status.ts`, `apps/cli/platform/agent-config/loaders.ts`, `apps/cli/platform/context-loader.ts`. 네이티브 서브에이전트는 `oma agent context <agent-id>`로 같은 태스크 컨텍스트를 받고, 런타임이 정책과 결과 컨트랙트를 제공하지 않았다면 직접 읽습니다.
 
 ---
 

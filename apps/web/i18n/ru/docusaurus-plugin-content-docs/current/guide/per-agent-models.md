@@ -54,7 +54,7 @@ model_preset: auto
 
 ### Модели для каждой роли {#models-per-role}
 
-Фиксированные пресеты назначают следующие слаги реестра. Префиксы владельцев опущены: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` и `cursor/` для первых шести столбцов, а в `mixed` — `anthropic/` для моделей Claude или `openai/` для моделей GPT. Источник истины — `cli/platform/built-in-presets.ts`.
+Фиксированные пресеты назначают следующие слаги реестра. Префиксы владельцев опущены: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` и `cursor/` для первых шести столбцов, а в `mixed` — `anthropic/` для моделей Claude или `openai/` для моделей GPT. Источник истины — `apps/cli/platform/built-in-presets.ts`.
 
 | Роль | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

@@ -227,7 +227,7 @@ jobs:
 
 ## Cách hoạt động bên trong
 
-Action là [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) được định nghĩa trong `action/action.yml`. Đầu tiên nó kiểm tra `mode` là `pr` hoặc `commit`, sau đó chạy các bước dưới đây và kết thúc bằng pull request hoặc direct commit:
+Action là [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) được định nghĩa trong `apps/update-action/action.yml`. Đầu tiên nó kiểm tra `mode` là `pr` hoặc `commit`, sau đó chạy các bước dưới đây và kết thúc bằng pull request hoặc direct commit:
 
 ```mermaid
 flowchart TD

@@ -54,7 +54,7 @@ Preset built-in ship trong package CLI và tự update khi nâng cấp `oh-my-ag
 
 ### Model theo role {#models-per-role}
 
-Các fixed preset gán những registry slug sau. Tiền tố owner được lược bỏ: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` và `cursor/` cho sáu cột đầu, và `anthropic/` cho model Claude hoặc `openai/` cho model GPT trong `mixed`. Nguồn chuẩn là `cli/platform/built-in-presets.ts`.
+Các fixed preset gán những registry slug sau. Tiền tố owner được lược bỏ: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/` và `cursor/` cho sáu cột đầu, và `anthropic/` cho model Claude hoặc `openai/` cho model GPT trong `mixed`. Nguồn chuẩn là `apps/cli/platform/built-in-presets.ts`.
 
 | Role | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

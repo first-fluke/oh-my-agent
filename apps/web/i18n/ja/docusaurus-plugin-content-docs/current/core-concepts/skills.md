@@ -63,7 +63,7 @@ flowchart TD
     body --> deferred["List the skill's other references as deferred paths"]
 ```
 
-出典：`cli/commands/agent/spawn-status.ts`、`cli/platform/agent-config/loaders.ts`、`cli/platform/context-loader.ts`。ネイティブサブエージェントは同じタスクコンテキストを `oma agent context <agent-id>` から受け取ります。ランタイムが提供していない場合は、ポリシーと結果コントラクトを自分で読みます。
+出典：`apps/cli/commands/agent/spawn-status.ts`、`apps/cli/platform/agent-config/loaders.ts`、`apps/cli/platform/context-loader.ts`。ネイティブサブエージェントは同じタスクコンテキストを `oma agent context <agent-id>` から受け取ります。ランタイムが提供していない場合は、ポリシーと結果コントラクトを自分で読みます。
 
 ---
 

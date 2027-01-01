@@ -227,7 +227,7 @@ jobs:
 
 ## Funktionsweise im Detail
 
-Die Action ist eine [Composite Action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action), die in `action/action.yml` definiert ist. Sie prüft zuerst, ob `mode` den Wert `pr` oder `commit` hat, führt dann die folgenden Schritte aus und endet mit einem Pull Request oder einem direkten Commit:
+Die Action ist eine [Composite Action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action), die in `apps/update-action/action.yml` definiert ist. Sie prüft zuerst, ob `mode` den Wert `pr` oder `commit` hat, führt dann die folgenden Schritte aus und endet mit einem Pull Request oder einem direkten Commit:
 
 ```mermaid
 flowchart TD

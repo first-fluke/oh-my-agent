@@ -80,7 +80,7 @@ bunx oh-my-agent@latest
 
 このコマンドは依存関係のブートストラップなしで対話式インストーラーを起動します。事前に bun をインストールしてください。
 
-インストーラーは最初にインストールプリセットを尋ね、そのあと初期設定された各値を調整できます。ロールバンドルは `cli/platform/install-presets.ts` に、従来のスキル専用プリセットは `cli/constants/skill-data.ts` の `PRESETS` に定義されています。2 つの層で共通する `--preset` 名は `all` だけで、どちらの層でも全スキル一覧を指します。
+インストーラーは最初にインストールプリセットを尋ね、そのあと初期設定された各値を調整できます。ロールバンドルは `apps/cli/platform/install-presets.ts` に、従来のスキル専用プリセットは `apps/cli/constants/skill-data.ts` の `PRESETS` に定義されています。2 つの層で共通する `--preset` 名は `all` だけで、どちらの層でも全スキル一覧を指します。
 
 ### プリセット {#presets}
 
@@ -405,7 +405,7 @@ oma update
 
 ### プロジェクトスキルの更新
 
-プロジェクトのスキルとワークフローは、自動更新用 GitHub Action（`action/`）またはインストーラーの再実行で更新できます。
+プロジェクトのスキルとワークフローは、自動更新用 GitHub Action（`apps/update-action/`）またはインストーラーの再実行で更新できます。
 
 ```bash
 bunx oh-my-agent@latest
