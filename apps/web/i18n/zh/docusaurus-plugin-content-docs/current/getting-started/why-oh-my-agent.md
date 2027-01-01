@@ -20,7 +20,7 @@ oh-my-agent 在团队已经使用的智能体 CLI 周围增加了一层由仓库
 
 ## 验证需要主动选择命令 {#verification-is-a-command-you-select}
 
-当你需要后端、前端、移动端、QA、调试或规划角色的检查时，运行 `oma verify agent <agent-type> --workspace <path>`。验证器会把静态检查与已配置的测试、类型检查、SQL 检查或 `flutter analyze` 等命令结合起来，详见 [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts)。报告会显示每项检查的结果。检查通过并不代表功能符合产品或领域要求，因此仍需审查任务的验收标准。
+当你需要后端、前端、移动端、QA、调试或规划角色的检查时，运行 `oma verify agent <agent-type> --workspace <path>`。验证器会把静态检查与已配置的测试、类型检查、SQL 检查或 `flutter analyze` 等命令结合起来，详见 [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/commands/verify/report.ts)。报告会显示每项检查的结果。检查通过并不代表功能符合产品或领域要求，因此仍需审查任务的验收标准。
 
 选择 `/oma-mode` 工作流时，它会加入单独的 [judge](./glossary.md#judge) 步骤，在每次迭代后重新检查已声明的标准。它不会成为每条普通提示都会运行的关卡。加载技能也不会启动所有工作流或验证命令。
 

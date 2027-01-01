@@ -21,7 +21,7 @@ oh-my-agent は、チームがすでに使っているエージェント CLI の
 
 ## 検証は必要なときに選んで実行する
 
-バックエンド、フロントエンド、モバイル、QA、デバッグ、計画のロールに対するチェックを実行するときは、`oma verify agent <agent-type> --workspace <path>` を使います。検証器は静的検査と、テスト、型チェック、SQL チェック、`flutter analyze` など設定済みのコマンドを組み合わせます。詳しくは [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts) を参照してください。レポートには各チェックの結果が表示されます。チェックに合格しても、機能がプロダクト要件やドメイン要件を満たすことまでは証明しません。タスクの受入基準も確認してください。
+バックエンド、フロントエンド、モバイル、QA、デバッグ、計画のロールに対するチェックを実行するときは、`oma verify agent <agent-type> --workspace <path>` を使います。検証器は静的検査と、テスト、型チェック、SQL チェック、`flutter analyze` など設定済みのコマンドを組み合わせます。詳しくは [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/commands/verify/report.ts) を参照してください。レポートには各チェックの結果が表示されます。チェックに合格しても、機能がプロダクト要件やドメイン要件を満たすことまでは証明しません。タスクの受入基準も確認してください。
 
 `/oma-mode` を選んだ場合は、[judge](./glossary.md#judge) ステップが別途追加されます。各イテレーションの後に宣言した基準を再確認します。通常のプロンプトごとに実行されるゲートではありません。スキルが読み込まれただけで、すべてのワークフローや検証コマンドが始まることもありません。
 
