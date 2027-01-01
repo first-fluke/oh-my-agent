@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.13.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.2...web-v20.13.0) (2027-01-01)
+
+
+### Features
+
+* **link:** turn off Claude Code's own commit trailer and pull request line ([#1990](https://github.com/first-fluke/oh-my-agent/issues/1990)) ([95ce5fd](https://github.com/first-fluke/oh-my-agent/commit/95ce5fd4f1dc0d20b796b464e3fec37698b4306d))
+
 ## [20.12.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.12.1...web-v20.12.2) (2026-12-29)
 
 
