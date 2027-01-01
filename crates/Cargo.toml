@@ -17,7 +17,7 @@ exclude = ["vendor"]
 salsa = { path = "vendor/salsa" }
 
 [workspace.package]
-version = "0.3.6"
+version = "0.3.7"
 edition = "2024"
 rust-version = "1.100"
 license = "LicenseRef-MITNC-1.0"
