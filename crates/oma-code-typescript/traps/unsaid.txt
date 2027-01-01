@@ -404,3 +404,39 @@ export const chosen: { cart: Paid; } | { cart: Order; } = { get cart() { return 
 /** It says itself what it gives back. */
 export const told: { cart: Cart | Order; } = { get cart(): Order { return { total: 1 }; } }; // use:Order/total other:Cart/total
 export const loose: { cart: object; } = { get cart() { return { total: 1 }; } };
+=== src/sides.ts
+import { isFull, show, type Cart, type Order } from "./cart";
+/** A cart is one of these, too. */
+interface Priced { total: number; } // is:Priced/total
+/** And this one is a cart and an order. */
+interface Sent { total: number; tax?: number; sent?: boolean; } // is:Sent/total
+declare function price(one: Priced): void;
+declare function tell(one: Order): void;
+declare function send(one: Sent): void;
+declare function run(...all: any[]): any;
+declare const isOff: false;
+declare const priced: typeof price | undefined;
+declare const shown: typeof show | undefined;
+declare const named: typeof price | false;
+declare function single<T>(by: (one: T) => void, one: T): void;
+declare function perhaps<T>(by: ((one: T) => void) | false, one: T): void;
+declare function listed<T>(by: ((one: T) => void)[], one: T): void;
+declare function both<T>(by: (one: T) => void, to: (one: T) => void, one: T): void;
+/** Of two functions the compiler keeps only the one that asks for more, but the call can get either of them. */
+single(isFull ? show : price, { total: 1 }); // more:Cart/total more:Priced/total
+single((isFull && show) || price, { total: 1 }); // more:Cart/total more:Priced/total
+single(priced || show, { total: 1 }); // more:Cart/total more:Priced/total
+single(shown ?? price, { total: 1 }); // more:Cart/total more:Priced/total
+(isFull ? show : price).call(undefined, { total: 1 }); // more:Cart/total more:Priced/total
+perhaps(isFull && (isFull ? price : show), { total: 1 }); // more:Cart/total more:Priced/total
+perhaps(isFull ? send : isFull ? show : tell, { total: 1 }); // more:Cart/total more:Order/total more:Sent/total
+listed(isFull ? [send] : [show, tell], { total: 1 }); // more:Cart/total more:Order/total more:Sent/total
+/** Nobody gets what stands behind a function that is always there, behind something that is never true, or in front of an `&&`. */
+single(price || show, { total: 1 }); // more:Priced/total
+single(price ?? show, { total: 1 }); // more:Priced/total
+perhaps(named ?? show, { total: 1 }); // more:Priced/total
+perhaps(named && show, { total: 1 }); // more:Cart/total
+single((isOff && show) || price, { total: 1 }); // more:Priced/total
+/** And next to a function that takes anything the compiler never looks at another one. */
+both(isFull ? show : run, price, { total: 1 }); // more:Priced/total
+both(isFull ? show : run, show, { total: 1 }); // more:Cart/total

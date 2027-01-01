@@ -147,6 +147,8 @@ struct Search<'s> {
     put: RefCell<HashMap<Type, Vec<Type>>>,
     /// The type parameters of a function, like the `K` of `<K extends keyof T>(key: K) => T[K]`.
     own: HashMap<Type, Vec<Type>>,
+    /// Only what is asked of these counts: see [`Self::beside_kept`].
+    only: Option<HashSet<Type>>,
 }
 
 impl Asks {
@@ -264,7 +266,7 @@ impl Checker<'_> {
         };
         let found: Vec<_> = each.into_iter().map(result).collect();
         let search = Search::new(*self, file, entry, value, Vec::new());
-        Search { is_kept, ..search }.all(&found)
+        Search { is_kept, ..search }.all(&found, &[])
     }
 
     /// What stands for this value in the type of what is around it. Where that is made of nothing else, there is nothing to say.
@@ -478,17 +480,20 @@ impl<'s> Search<'s> {
             holding: Default::default(),
             put: RefCell::default(),
             own: HashMap::default(),
+            only: None,
         }
     }
 
     fn in_call(mut self, call: Node, called: &Signature) -> Reply<Asks> {
         let checker = self.checker;
-        let mut found = self.bounds()?;
+        let (mut found, mut others) = (self.bounds()?, Vec::new());
         let written = called.written();
         let this = function(call).child(Part::Expression);
         if !this.is_missing() {
             let given = checker.type_at(self.file, this)?;
             let sides = [checker.this(&written)?, checker.this(called)?, given];
+            let left_out = checker.left_out(self.file, this)?;
+            others.push((Facing::new(sides.clone()), left_out));
             found.push(Facing::new(sides));
         }
         let given = given(call);
@@ -503,22 +508,25 @@ impl<'s> Search<'s> {
                 self.asks.is_cut = checker.takes_at(called, place)?;
                 break;
             }
-            let parts = match placed.parts.filter(|_| !placed.is_open) {
-                Some(parts) => parts,
-                None => Vec::from_iter(checker.type_at(self.file, one.value)?),
+            let (parts, left_out) = match placed.parts.filter(|_| !placed.is_open) {
+                Some(parts) => (parts, Vec::new()),
+                None => (
+                    Vec::from_iter(checker.type_at(self.file, one.value)?),
+                    checker.left_out(self.file, one.value)?,
+                ),
             };
-            let parts = (place..).zip(parts);
-            values.extend(parts.map(|(place, part)| (place, one.name.as_deref(), part)));
+            let new = |(place, part)| (place, &one.path[..], part, left_out.clone());
+            values.extend((place..).zip(parts).map(new));
         }
-        let taken = |list: &List, place: usize, name: Option<&str>| {
-            let taken = checker.taken_in(list, place, count)?;
-            match taken.as_ref().zip(name) {
-                Some((taken, name)) => checker.type_in(taken, name),
-                None => Ok(taken),
+        let taken = |list: &List, place: usize, path: &[String]| {
+            let mut taken = checker.taken_in(list, place, count)?;
+            for name in path {
+                taken = taken.map_or(Ok(None), |taken| checker.type_in(&taken, name))?;
             }
+            Ok(taken)
         };
         let takes = |list: &List| {
-            let fits = |(place, name, part): &(_, _, _)| match taken(list, *place, *name)? {
+            let fits = |(place, path, part, _): &(_, &[_], _, _)| match taken(list, *place, path)? {
                 Some(taken) => checker.is_assignable(part, &taken),
                 None => Ok(false),
             };
@@ -527,33 +535,62 @@ impl<'s> Search<'s> {
         let [own, lists] = [&written, called].map(|form| checker.lists(form, &Ok));
         let (own, lists) = (own?, lists?);
         let taking = fitting(&lists, count, takes)?;
-        for (place, name, part) in &values {
+        for (place, path, part, left_out) in &values {
             for list in &taking {
-                let written = only(&own).map_or(Ok(None), |own| taken(own, *place, *name))?;
-                let made = taken(list, *place, *name)?;
+                let written = only(&own).map_or(Ok(None), |own| taken(own, *place, path))?;
+                let made = taken(list, *place, path)?;
                 let new = |sides, is_taken| Facing {
                     is_certain: taking.len() == 1 || list.is_before(*place),
                     is_taken,
                     ..Facing::new(sides)
                 };
+                let given = [written, made.clone(), Some(part.clone())];
+                others.push((new(given.clone(), true), left_out.clone()));
                 // An object can stand in what the call has made, and in the value itself.
                 found.extend([
-                    new([None, Some(part.clone()), made.clone()], false),
-                    new([written, made, Some(part.clone())], true),
+                    new([None, Some(part.clone()), made], false),
+                    new(given, true),
                 ]);
             }
         }
-        self.all(&found)
+        self.all(&found, &others)
     }
 
-    /// Everything that is asked where any of these types stand side by side.
-    fn all(mut self, found: &[Facing]) -> Reply<Asks> {
+    /// Everything that is asked where any of these types stand side by side. `others`: see [`Self::beside_kept`].
+    fn all(mut self, found: &[Facing], others: &[(Facing, Vec<Type>)]) -> Reply<Asks> {
         for one in found {
             self.facing(one, None)?;
+        }
+        for (kept, others) in others {
+            self.beside_kept(kept, others)?;
         }
         self.asks.is_cut |= self.pairs.len() > self.most;
         self.asks.same = joined(self.links);
         Ok(self.asks)
+    }
+
+    /// What the compiler leaves out of a value, next to what it keeps of it: see [`Checker::left_out`]. In `isFull ? add : run`
+    /// with a `run(...all: any[]): any` it never looks at `add`, whatever a member is called. So this only counts where what it
+    /// keeps asks for something, too.
+    fn beside_kept(&mut self, at: &Facing, others: &[Type]) -> Reply<()> {
+        if others.is_empty() {
+            return Ok(());
+        }
+        let inner = self.inner(self.file, self.entry);
+        let mut kept = Search {
+            most: self.most,
+            ..inner
+        };
+        kept.facing(at, None)?;
+        let asked = kept.asks.all.into_iter().map(|ask| ask.made.0);
+        self.only = Some(asked.collect());
+        for other in others {
+            let [written, made, _] = at.sides.clone();
+            let sides = [written, made, Some(other.clone())];
+            self.facing(&Facing { sides, ..*at }, None)?;
+        }
+        self.only = None;
+        Ok(())
     }
 
     /// What stands for a type parameter has to fit its bound: a cart in `<C extends Box<Cart>>`, and in `<A, F extends (one:
@@ -979,6 +1016,9 @@ impl<'s> Search<'s> {
         let Some(theirs) = named(given)? else {
             return Ok(());
         };
+        if self.only.as_ref().is_some_and(|only| !only.contains(made)) {
+            return Ok(());
+        }
         let is_needed = |of: &Symbol| !of.flags.has(symbols::OPTIONAL);
         if let ([one], [other]) = (&mine.declarations[..], &theirs.declarations[..])
             && at.is_certain

@@ -25,7 +25,7 @@ impl Checker<'_> {
         value: Node<'n>,
         own: Own,
     ) -> Reply<Option<Called<'n>>> {
-        let is_tag = value.kind() == Kind::JSX_ATTRIBUTES;
+        let is_tag = !call.child(Part::TagName).is_missing();
         let mut values = match is_tag {
             true => vec![Placed::default()],
             false => self.placed(own.file, call)?,

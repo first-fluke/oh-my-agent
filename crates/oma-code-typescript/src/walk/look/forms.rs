@@ -322,8 +322,9 @@ pub const CHILDREN: &str = "children";
 pub struct Given<'t> {
     /// The number of the parameter that gets it.
     pub number: usize,
-    /// `<Cart total={1} />`: only this property of the parameter gets it.
-    pub name: Option<String>,
+    /// `<Cart total={1} />`: only this property of the parameter gets it. In `<Cart>{one}{two}</Cart>` the property `children` is
+    /// a list, and the second value gets to the place `1` in there.
+    pub path: Vec<String>,
     pub value: Node<'t>,
 }
 
@@ -331,7 +332,7 @@ pub struct Given<'t> {
 pub fn given(call: Node) -> Vec<Given> {
     let numbered = |(number, value)| Given {
         number,
-        name: None,
+        path: Vec::new(),
         value,
     };
     match call.kind() {
@@ -340,19 +341,25 @@ pub fn given(call: Node) -> Vec<Given> {
             let attributes = attributes.map(|one| match one.kind() {
                 Kind::JSX_ATTRIBUTE => {
                     let name = one.child(Part::Name).text().into_owned();
-                    (Some(name), one.child(Part::Initializer))
+                    (vec![name], one.child(Part::Initializer))
                 }
-                _ => (None, one),
+                _ => (Vec::new(), one),
             });
-            let whole = call.parent().children();
-            let inner = whole.filter(|one| {
-                let is_inside = call.kind() == Kind::JSX_OPENING_ELEMENT;
-                is_inside && one.kind() == Kind::JSX_EXPRESSION
+            let whole = match call.kind() {
+                Kind::JSX_OPENING_ELEMENT => call.parent(),
+                _ => call.missing(),
+            };
+            let inner = whole.in_tag();
+            let is_list = inner.len() > 1;
+            let inner = inner.enumerate().map(|(place, one)| {
+                let place = is_list.then(|| place.to_string());
+                let path = [Some(CHILDREN.to_owned()), place];
+                (path.into_iter().flatten().collect(), one)
             });
-            let inner = inner.map(|one| (Some(CHILDREN.to_owned()), one));
-            let all = attributes.chain(inner).map(|(name, value)| Given {
+            let inner = inner.filter(|(_, one)| one.kind() == Kind::JSX_EXPRESSION);
+            let all = attributes.chain(inner).map(|(path, value)| Given {
                 number: 0,
-                name,
+                path,
                 value: match value.child(Part::Expression) {
                     inner if inner.is_missing() => value,
                     inner => inner,
@@ -498,6 +505,29 @@ mod tests {
             [true, false].map(|is_built_in| forms.depth(|_| is_built_in)),
             [1, 2]
         );
+    }
+
+    /// What stands in a tag alone is the property `children` itself, and of several things each has a place in it. Space counts only
+    /// where it is a text.
+    #[test]
+    fn where_the_values_of_a_tag_go() {
+        for (text, wanted) in [
+            ("<A one={one} {...two} />", "one=one =two"),
+            ("<A one={one}>{two}</A>", "one=one children=two"),
+            ("<A>\n {one}\n {}\n</A>", "children=one"),
+            ("<A>{one}\n {}\n {two}</A>", "children/0=one children/1=two"),
+            ("<A>{one} {two}</A>", "children/0=one children/2=two"),
+            ("<A>a{one}<B />{two}</A>", "children/1=one children/3=two"),
+            ("<A>\n <B>{one}</B>\n</A>", ""),
+        ] {
+            let file = file("a.tsx", text);
+            let tags = [Kind::JSX_OPENING_ELEMENT, Kind::JSX_SELF_CLOSING_ELEMENT];
+            let mut nodes = file.tree.root().below();
+            let tag = nodes.find(|node| tags.contains(&node.kind())).unwrap();
+            let given = given(tag).into_iter();
+            let given = given.map(|one| format!("{}={}", one.path.join("/"), one.value.source()));
+            assert_eq!(given.collect::<Vec<_>>().join(" "), wanted, "{text}");
+        }
     }
 
     /// Without a constructor a class takes what the one above it does.
