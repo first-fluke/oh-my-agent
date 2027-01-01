@@ -88,11 +88,13 @@ function entryFolders(
 
 /**
  * Every entry of this installation. `hostFolders` names other user folders of
- * the hosts than the ones they have now. Read-only.
+ * the hosts than the ones they have now. `foreign` gets every other file in
+ * such a place. Read-only.
  */
 export function findHostEntries(
   installRoot: string,
   hostFolders?: HostFolders,
+  foreign?: (path: string, name: string) => void,
 ): HostEntry[] {
   const links = new VendorLinks(installRoot);
   const originals = join(links.agentsDir, "skills");
@@ -105,7 +107,10 @@ export function findHostEntries(
     const holdsOriginals = sameFolder(folder.dir, originals);
     const check = (path: string, name: string, container?: string): boolean => {
       const entry = links.entry(path, name);
-      if (!entry || !inside(links.agentsDir, entry.source)) return false;
+      if (!entry || !inside(links.agentsDir, entry.source)) {
+        foreign?.(path, name);
+        return false;
+      }
       const target = relative(resolve(installRoot), entry.source);
       if (target.split(sep).length < 3) return false;
       const { kind, live } = entry;

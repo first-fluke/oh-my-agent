@@ -41,11 +41,11 @@ export function linkTextAtFolder(folder: string): string | undefined {
     : linkTextAtFolder(parent);
 }
 
-/** The links in Git at or below `names`, as paths from `folder` with `/`. */
-export function linksInGit(
+/** The modes in Git at or below `names`, by path from `folder` with `/`. */
+export function modesInGit(
   folder: string,
   names: readonly string[],
-): Set<string> {
+): Map<string, string> {
   const listed =
     names.length > 0
       ? tryGit(folder, [
@@ -54,11 +54,26 @@ export function linksInGit(
           ...names,
         ])
       : undefined;
-  return new Set(
+  return new Map(
     (listed ?? "")
       .split("\0")
-      .filter((line) => line.startsWith("120000 "))
-      .map((line) => line.slice(line.indexOf("\t") + 1)),
+      .filter(Boolean)
+      .map((line) => [line.slice(line.indexOf("\t") + 1), line.slice(0, 6)]),
+  );
+}
+
+/** The mode of a link in Git. */
+export const LINK_MODE = "120000";
+
+/** The links in Git at or below `names`, as paths from `folder` with `/`. */
+export function linksInGit(
+  folder: string,
+  names: readonly string[],
+): Set<string> {
+  return new Set(
+    [...modesInGit(folder, names)]
+      .filter(([, mode]) => mode === LINK_MODE)
+      .map(([path]) => path),
   );
 }
 

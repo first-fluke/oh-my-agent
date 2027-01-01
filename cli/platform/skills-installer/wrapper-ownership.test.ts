@@ -47,6 +47,13 @@ describe("generatedWrapperWorkflow", () => {
   it.each([
     ["Claude router", routerBody("ralph")],
     ["marked wrapper", markedBody("ralph")],
+    [
+      "marked wrapper that only the user starts",
+      markedBody("ralph").replace(
+        "\n---\n<!--",
+        "\ndisable-model-invocation: true\n---\n<!--",
+      ),
+    ],
     ["Copilot prompt", copilotPrompt("ralph")],
     ["pi prompt", piPrompt("ralph")],
     ["CRLF checkout", routerBody("ralph").replace(/\n/g, "\r\n")],
@@ -56,8 +63,7 @@ describe("generatedWrapperWorkflow", () => {
     );
   });
 
-  // Routers earlier releases wrote with a YAML-wrapped description, found in
-  // projects whose `vendors:` list has no claude.
+  // Routers earlier releases wrote with a YAML-wrapped or a quoted description.
   it.each([
     [
       "orchestrate",
@@ -67,13 +73,23 @@ describe("generatedWrapperWorkflow", () => {
       "ralph",
       "Ralph - persistent self-referential execution loop wrapping\n  ultrawork with independent verifier verification",
     ],
-  ])("recognizes the shipped %s router", (name, description) => {
-    expect(
-      generatedWrapperWorkflow(
-        `---\nname: ${name}\ndescription: ${description}\ndisable-model-invocation: true\n---\n\n# /${name}\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`,
-      ),
-    ).toBe(`.agents/workflows/${name}.md`);
-  });
+    [
+      "plan",
+      '"PM planning workflow — analyze requirements, select tech stack, decompose into prioritized tasks with dependencies, and define API contracts"',
+    ],
+  ])(
+    "recognizes the shipped %s router while its workflow is gone",
+    (name, description) => {
+      const router = routerBody(name).replace(`Workflow: ${name}`, description);
+      expect(generatedWrapperWorkflow(router, "Today", () => true)).toBe(
+        `.agents/workflows/${name}.md`,
+      );
+      // A workflow that is there can be the user's.
+      expect(
+        generatedWrapperWorkflow(router, "Today", () => false),
+      ).toBeUndefined();
+    },
+  );
 
   it.each([
     [

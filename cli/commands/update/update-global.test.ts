@@ -561,6 +561,20 @@ describe("update --global: _install.json lifecycle", () => {
       expect(fs.readFileSync(shared(), "utf-8")).toBe("# old text\n");
       expect(notes()).toHaveLength(1);
     });
+
+    it("links again, once, when a host lost a command whose workflow is gone", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      write(
+        file(".claude", "skills", "scm", "SKILL.md"),
+        "---\nname: scm\ndescription: Workflow: scm\ndisable-model-invocation: true\n---\n\n# /scm\n\nRead and follow `.agents/workflows/scm.md` step by step.\n",
+      );
+
+      await update({ ci: true });
+      await update({ ci: true });
+
+      expect(linkState.link).toHaveBeenCalledOnce();
+      expect(fs.existsSync(file(".claude", "skills", "scm"))).toBe(false);
+    });
   });
 
   it.each(["conflicts", "deferred"] as const)(

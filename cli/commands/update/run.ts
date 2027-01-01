@@ -443,7 +443,15 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
     // Before the version check, so that an install that is already current is
     // cleaned too, and before the copy below, which changes the workflows: a
     // copy of one can only be recognized while both are equal.
-    noteOldEntries(ui, cwd, moveToSharedFolder(cwd).removed);
+    const oldEntries = moveToSharedFolder(cwd).removed;
+    noteOldEntries(ui, cwd, oldEntries);
+    // The reconcile step gives a host today's command for one whose workflow
+    // is gone.
+    const requiresReconcile =
+      migrationStatus.requiresReconcile ||
+      oldEntries.some(
+        ({ live, target }) => !live && target.startsWith(".agents/workflows/"),
+      );
 
     const migrationsDeferred = migrationStatus.deferred.length > 0;
     if (migrationsDeferred) {
@@ -481,14 +489,14 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       }
     }
     const needsReconcile =
-      migrationStatus.requiresReconcile ||
+      requiresReconcile ||
       getNeedsReconcile(cwd) ||
       providerMcpNeedsReconcile ||
       browserMcpNeedsReconcile ||
       claudeMcpApprovalNeedsReconcile;
 
     // Persist reconcile flag so a failed download doesn't lose the intent
-    if (migrationStatus.requiresReconcile && !getNeedsReconcile(cwd)) {
+    if (requiresReconcile && !getNeedsReconcile(cwd)) {
       setNeedsReconcile(cwd, true);
     }
 

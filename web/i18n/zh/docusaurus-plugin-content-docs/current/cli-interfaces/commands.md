@@ -306,7 +306,7 @@ oma link opencode --global
 2. 为所选供应商刷新钩子和本地设置
 3. 为每个已配置的供应商（包括 Claude Code 在内）重新生成 `AGENTS.md` 集成区块。从不创建 `CLAUDE.md` 和 `GEMINI.md`，也不会在其中写入 OMA 区块。Claude Code ≥ 2.1.277 原生读取 `AGENTS.md`，但只要存在 `CLAUDE.md` 就会忽略它，所以当用户自有的 `CLAUDE.md` 存在时，link 会追加一行 `@AGENTS.md` 导入；检测到该版本后，或 `vendors` 中没有 `claude` 时，`oma update` 还会移除 `CLAUDE.md` 中旧版的 OMA 区块
 4. 将每个工作流链接到 `.agents/skills`，即大多数供应商读取的文件夹。Claude Code、Hermes 和 Kiro 不读取它，因此会把指向技能和工作流的链接放进它们各自的文件夹，文件夹不存在时会创建。Hermes 的文件夹位于 HOME 中，只有 `vendors` 列出 Hermes 时才会创建
-5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的旧条目：工作流或技能已不存在的链接和生成的文件；如果供应商自己读取 `.agents/skills`，则移除全部条目。你自己编写或修改过的文件会保留。`--dry-run` 会列出将被移除的内容
+5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的旧条目：工作流或技能已不存在的链接和生成的文件；如果供应商自己读取 `.agents/skills`，则移除全部条目。你自己编写或修改过的文件会保留。如果该文件仍指向已不存在的工作流，提示中会列出它。`--dry-run` 会列出将被移除的内容
 6. 将 `.agents/mcp.json` 中带地址（`url`）的每个服务器，按各供应商要求的格式写入其 MCP 文件，并提示在哪里登录。供应商已有同名服务器时保持不变；Cursor 和 Antigravity 以共享文件为准。OMA 复制到 Claude Code、Cursor 或 Antigravity 的服务器，在离开共享文件时会被移除，除非你改过它的条目。标头或地址中含有密钥或引用的服务器不会写入其他供应商；link 会列出缺少该服务器的供应商
 
 编辑 `.agents/agents/`、`.agents/skills/`、`.agents/rules/`、`.agents/mcp.json` 或钩子定义后，运行此命令。

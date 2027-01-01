@@ -1,8 +1,9 @@
 import * as fs from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import {
   hasWorkflowKindFrontmatter,
   isLegacyWorkflowLinkFolder,
+  linkedPath,
 } from "../../../.agents/hooks/core/fs-utils.js";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
@@ -10,7 +11,11 @@ import { tildePath } from "../../utils/display-path.js";
 import { isFolder } from "../../utils/fs-utils.js";
 import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 import { sameFolder } from "../../utils/host-folder.js";
-import { linkTextAtFolder } from "../../utils/link-text.js";
+import {
+  LINK_MODE,
+  linkTextAtFolder,
+  modesInGit,
+} from "../../utils/link-text.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 import {
@@ -170,6 +175,12 @@ export function getAvailableWorkflowNames(installRoot: string): string[] {
  * (so hosts like Codex see a real `SKILL.md` file inside it) and each legacy
  * `.agents/workflows/<name>.md` as `<name>/SKILL.md`. `whole` is that of
  * {@link VendorLinks.place}.
+ *
+ * On Windows, a folder `<name>` that Git has stays one, with the link in it:
+ * without the right to make links, one to a folder is a junction, and Git writes
+ * through that into the skill. Where Git has `SKILL.md` itself as a link, only a
+ * real one or its text may be there, because Git takes any other content for the
+ * path of the link.
  */
 function syncWorkflowLinks(
   installRoot: string,
@@ -182,20 +193,30 @@ function syncWorkflowLinks(
   const outcome: LinkOutcome = { created: [], skipped: [] };
   const skills = join(links.agentsDir, "skills");
   const holdsOriginals = sameFolder(dir, skills);
+  const inProject = (name: string): string =>
+    relative(installRoot, join(dir, name, "SKILL.md")).replaceAll(sep, "/");
+  const modes = modesInGit(
+    installRoot,
+    process.platform === "win32" && !holdsOriginals ? names.map(inProject) : [],
+  );
 
   for (const entry of readDir(dir)) {
     const { name } = entry;
     const folder = join(dir, name);
     const wanted = names.includes(name);
+    const mode = modes.get(inProject(name));
     const source = wanted
       ? resolveWorkflowSource(installRoot, name)
       : undefined;
     if (entry.isDirectory()) {
+      const file = join(folder, "SKILL.md");
+      // Git has this folder, and the file in it can be what Git expects.
+      const stays = mode === LINK_MODE ? linkedPath(file) : mode;
       if (
         links.isWorkflowLink(dir, name) &&
-        (!wanted || (!holdsOriginals && source?.kind === "skill-dir"))
+        (!wanted || (!holdsOriginals && source?.kind === "skill-dir" && !stays))
       )
-        links.remove(join(folder, "SKILL.md"), folder);
+        links.remove(file, folder);
       continue;
     }
     if (holdsOriginals) continue;
@@ -205,7 +226,7 @@ function syncWorkflowLinks(
       : Boolean(link && wanted);
     if (
       isOwnedWorkflowDir &&
-      (!wanted || source?.kind === "legacy-file" || !link?.live)
+      (!wanted || source?.kind === "legacy-file" || !link?.live || mode)
     )
       links.remove(folder);
   }
@@ -216,17 +237,24 @@ function syncWorkflowLinks(
     if (holdsOriginals && source.kind === "skill-dir") continue;
     const folder = join(dir, name);
     const stat = lstat(folder);
+    const mode = modes.get(inProject(name));
+    const placeFile = (): string | undefined => {
+      const file = join(folder, "SKILL.md");
+      if (mode === LINK_MODE && !lstat(file)) {
+        fs.mkdirSync(folder, { recursive: true });
+        const text = relative(folder, source.file).replaceAll(sep, "/");
+        fs.writeFileSync(file, text);
+      }
+      return links.place(file, source.file, "file", whole);
+    };
     let reason: string | undefined;
     if (source.kind === "skill-dir") {
       // Preserve extra user files if a real folder already sits here.
-      reason = stat?.isDirectory()
-        ? links.place(join(folder, "SKILL.md"), source.file, "file", whole)
+      reason = (stat ? stat.isDirectory() : mode)
+        ? placeFile()
         : links.place(folder, source.dir, "dir", whole);
     } else {
-      reason =
-        stat && !stat.isDirectory()
-          ? "unexpected entry"
-          : links.place(join(folder, "SKILL.md"), source.file, "file", whole);
+      reason = stat && !stat.isDirectory() ? "unexpected entry" : placeFile();
     }
     if (reason) outcome.skipped.push(`${join(label, name)} (${reason})`);
     else outcome.created.push(join(label, name));

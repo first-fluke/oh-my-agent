@@ -259,7 +259,12 @@ describe("link removes oma's old entries in every vendor folder", () => {
     const userLink = join(root, ".qwen", "skills", "scratch");
     seedFileLink("../../not-there", userLink);
 
-    run();
+    // One note for both wrappers, whose workflow is gone.
+    expect(run().definitionLinks).toEqual([
+      expect.stringContaining(
+        `: .claude/skills/${RETIRED_WORKFLOW}/SKILL.md, .kiro/skills/${RETIRED_WORKFLOW}/SKILL.md. `,
+      ),
+    ]);
 
     for (const path of kept) expect(existsSync(path)).toBe(true);
     expect(present(omaLink)).toBe(false);
