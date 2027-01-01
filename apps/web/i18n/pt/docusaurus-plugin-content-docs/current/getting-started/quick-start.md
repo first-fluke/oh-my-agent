@@ -24,13 +24,13 @@ O bootstrap do runtime pode preparar `bun`, `uv`, `oma-code` e o comando global 
 No diretório do projeto, execute o instalador de bootstrap:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 No Windows PowerShell, execute:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 A configuração preserva um idioma de resposta existente ou detecta o idioma do sistema automaticamente. A configuração interativa pergunta os vendors de CLI, [providers de capacidade](./glossary.md#capability-provider), [preset de modelo](./glossary.md#model-preset), [preset de skills](./glossary.md#skill-preset) do projeto e qualquer variante de stack. Na primeira execução, mantenha os padrões, selecione o vendor que você já usa e escolha o preset de projeto mais próximo do repositório. Consulte [Presets](./installation.md#presets) para as skills de cada preset e para os [workflows que precisam de skills fora de um preset](./installation.md#workflows-that-need-skills-outside-a-preset).

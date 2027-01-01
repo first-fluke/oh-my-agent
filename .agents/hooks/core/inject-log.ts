@@ -22,7 +22,7 @@ import type { MemoryFact } from "./vendor-renderer.ts";
  */
 
 // Default secret shapes. Extend at runtime via OMA_REDACT_PATTERNS (comma-
-// separated regex sources). Hooks cannot import cli/, so this list is
+// separated regex sources). Hooks cannot import apps/cli/, so this list is
 // self-contained.
 const DEFAULT_SECRET_PATTERNS: RegExp[] = [
   /sk-[A-Za-z0-9]{16,}/g, // OpenAI-style keys

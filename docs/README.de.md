@@ -14,7 +14,7 @@
 Führe das im Wurzelverzeichnis deines Projekts aus.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 ### Für KI-Agenten
@@ -75,7 +75,7 @@ Das Skript installiert [bun](https://bun.sh), falls es fehlt, installiert den Be
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 ```bash

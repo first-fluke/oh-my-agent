@@ -17,7 +17,7 @@ If `oma` is missing, prepare the CLI and dependencies with the bootstrap for the
 ### macOS / Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | OMA_INSTALL_NO_RUN=1 bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | OMA_INSTALL_NO_RUN=1 bash
 export PATH="${BUN_INSTALL:-$HOME/.bun}/bin:$HOME/.local/bin:$PATH"
 oma --version
 ```
@@ -25,7 +25,7 @@ oma --version
 ### Windows (PowerShell)
 
 ```powershell
-powershell -NoProfile -Command '$env:OMA_INSTALL_NO_RUN = "1"; irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex'
+powershell -NoProfile -Command '$env:OMA_INSTALL_NO_RUN = "1"; irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex'
 $env:Path = "$env:USERPROFILE\.bun\bin;$env:USERPROFILE\.local\bin;$env:Path"
 oma --version
 ```

@@ -18,7 +18,7 @@ export default defineConfig({
     alias: {
       // Mirror the "@cli/*" -> "./apps/cli/*" path alias from the root tsconfig so
       // tests resolve cross-slice imports the same way the build (bun build,
-      // which reads tsconfig paths) does. The config lives in cli/, so "@cli/"
+      // which reads tsconfig paths) does. The config lives in apps/cli/, so "@cli/"
       // maps to this directory.
       "@cli/": CLI_DIR,
     },

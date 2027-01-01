@@ -24,13 +24,13 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 プロジェクトのディレクトリから、ブートストラップインストーラーを実行します。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Windows PowerShell では次を実行します。
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 セットアップは既存の応答言語を保持するか、システム言語を自動検出します。対話式のセットアップでは、CLI ベンダー、[機能プロバイダー](./glossary.md#capability-provider)、[モデルプリセット](./glossary.md#model-preset)、プロジェクトの[スキルプリセット](./glossary.md#skill-preset)、スタックのバリアントを指定します。最初の実行ではデフォルトを使い、普段使っているベンダーを選び、リポジトリに最も近いプロジェクトプリセットを選択してください。各プリセットに含まれるスキルと、[プリセット外のスキルが必要なワークフロー](./installation.md#workflows-that-need-skills-outside-a-preset)については、[プリセット](./installation.md#presets)を参照してください。

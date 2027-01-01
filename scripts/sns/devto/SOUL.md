@@ -41,11 +41,11 @@ These commands return instructions and their support directory. The agent must r
 For examples that need project hooks or team workflows, link https://firstfluke.com/oh-my-agent/docs/getting-started/choose-setup/ and explain the required runtime. Use the canonical installer only for that path:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 The plugin-hook repair case is at https://firstfluke.com/oh-my-agent/docs/examples/plugin-hook-repair/. Use it when relevant; do not attach it to unrelated examples.

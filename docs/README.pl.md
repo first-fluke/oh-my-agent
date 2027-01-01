@@ -14,7 +14,7 @@
 Uruchom to w katalogu głównym projektu.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 ### Dla agentów AI
@@ -74,7 +74,7 @@ Skrypt instaluje [bun](https://bun.sh), jeśli go brakuje, instaluje globalnie p
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 ```bash

@@ -29,7 +29,7 @@
     "test:orca": "node --test integrations/orca/plugin.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json",
     "docs:check": "bun scripts/cut-snippets.ts --check && node apps/cli/scripts/sync-readme.mjs --check && node apps/cli/scripts/generate-cli-reference.mjs --check && node apps/cli/scripts/generate-skill-catalog.mjs --check",
-    "bench:oma-hook": "bun run benchmarks/cli/oma-hook-latency.bench.ts",
+    "bench:oma-hook": "bun run apps/cli/benchmarks/oma-hook-latency.bench.ts",
     "web:dev": "bun run --cwd apps/web dev",
     "web:build": "bun run --cwd apps/web build",
     "test:dsh": "node --test integrations/dsh/*.test.mjs"

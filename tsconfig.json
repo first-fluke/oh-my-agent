@@ -34,12 +34,7 @@
     "typeRoots": ["./apps/cli/node_modules/@types"],
     "types": ["node"]
   },
-  "include": [
-    "apps/cli/**/*.ts",
-    "apps/cli/**/*.tsx",
-    "packages/**/*.ts",
-    "benchmarks/cli/**/*.ts"
-  ],
+  "include": ["apps/cli/**/*.ts", "apps/cli/**/*.tsx", "packages/**/*.ts"],
   "exclude": [
     "apps/web/**",
     "node_modules",

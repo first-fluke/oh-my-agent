@@ -72,8 +72,8 @@ export interface ModeState {
 // ---------------------------------------------------------------------------
 // Canonical handler contracts — design 019 (hook → oma hook canonical ABI).
 // These are the types every centralized handler must use. They are canonical
-// here (not in cli/) so that the standalone pi subprocess scripts can import
-// them without depending on cli/.
+// here (not in apps/cli/) so that the standalone pi subprocess scripts can import
+// them without depending on apps/cli/.
 // ---------------------------------------------------------------------------
 
 /**

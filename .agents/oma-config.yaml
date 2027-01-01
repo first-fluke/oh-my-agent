@@ -301,7 +301,6 @@ docs:
   # automatically and need no entry here. Matched with minimatch (dot:true).
   exclude:
     - "benchmarks/**" # agent run artifacts referencing benchmarked projects
-    - "web/i18n/**"
     - "apps/web/i18n/**" # translation mirrors — validated by `oma docs i18n` instead
 
 # ─────────────────────────────────────────────────────────────────────────────

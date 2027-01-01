@@ -227,7 +227,7 @@ jobs:
 
 ## How it works under the hood
 
-The action is a [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) maintained in `apps/update-action/action.yml` and available at the existing `action/action.yml` entry point. It first validates that `mode` is `pr` or `commit`, then runs the steps below and finishes with a pull request or a direct commit:
+The action is a [composite action](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action) maintained in `apps/update-action/action.yml` and published as `first-fluke/oma-update-action@v1`. It first validates that `mode` is `pr` or `commit`, then runs the steps below and finishes with a pull request or a direct commit:
 
 ```mermaid
 flowchart TD

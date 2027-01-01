@@ -26,7 +26,7 @@ changes is measured with small projects and hidden checks instead, in
 | Benchmark | Terminal-Bench 4.1.0 (`terminal-bench/terminal-bench@4.1.0`, 66 tasks), the current leaderboard version |
 | Runner | Harbor 0.27.0, local Docker, prebuilt task and verifier images |
 | Control | `-a codex`, Codex CLI 0.172.0 |
-| Treatment | [`oma_agent.py`](oma_agent.py): the same Codex, then `cli/install.sh` (`OMA_INSTALL_NO_RUN=1`), `oma -y install --semantic-memory none`, `oma link codex` in the task's working directory, OMA 21.2.0 |
+| Treatment | [`oma_agent.py`](oma_agent.py): the same Codex, then `apps/cli/install.sh` (`OMA_INSTALL_NO_RUN=1`), `oma -y install --semantic-memory none`, `oma link codex` in the task's working directory, OMA 21.2.0 |
 | Model | `gpt-6.2-sol`, Codex default reasoning effort, ChatGPT subscription login (`auth.json`) |
 | Held equal | Task instruction (no harness hint), model, effort, Codex version, timeouts, verifier, resource limits |
 | Pairing | Both arms run the same task at the same time, one trial per arm at a time |

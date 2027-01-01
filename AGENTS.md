@@ -4,7 +4,7 @@ Repository instructions for developing `oh-my-agent` itself.
 
 ## Workspace layout
 
-Run repository commands from the root. The CLI lives in `apps/cli/`, the documentation site in `apps/web/`, and the update action in `apps/update-action/`. `packages/hook-core/` owns hook adapters and handler loading. `packages/config/` owns domain presets, `packages/providers/` owns provider selector choices, and `packages/vendors/` owns OpenCode family metadata. Keep the public installer URLs under `cli/`, the GitHub Action entry point under `action/`, and plugin discovery files at their existing locations. Workspace paths do not change installed `.agents/` paths.
+Run repository commands from the root. The CLI lives in `apps/cli/`, the documentation site in `apps/web/`, and the update action in `apps/update-action/`. `packages/hook-core/` owns hook adapters and handler loading. `packages/config/` owns domain presets, `packages/providers/` owns provider selector choices, and `packages/vendors/` owns OpenCode family metadata. Use `apps/cli/install.sh` and `apps/cli/install.ps1` for public installer URLs. Maintain `apps/update-action/action.yml` here. Consumers use `first-fluke/oma-update-action@v1`. Keep plugin discovery files at their existing locations. Workspace paths do not change installed `.agents/` paths.
 
 ## Source of Truth & Emitted Artifacts
 

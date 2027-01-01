@@ -24,13 +24,13 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 프로젝트 디렉토리에서 부트스트랩 설치 프로그램을 실행합니다.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Windows PowerShell에서는 다음을 실행합니다.
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 설정은 기존 응답 언어를 유지하거나 시스템 언어를 자동으로 감지합니다. 대화형 설정에서 CLI 벤더, [기능 프로바이더](./glossary.md#capability-provider), [모델 프리셋](./glossary.md#model-preset), 프로젝트 [스킬 프리셋](./glossary.md#skill-preset), 스택 변형을 선택합니다. 첫 실행에서는 기본값을 유지하고 이미 사용하는 벤더를 선택하며 저장소에 가장 가까운 프로젝트 프리셋을 고르세요. 각 프리셋에 포함된 스킬과 [프리셋 밖의 스킬이 필요한 워크플로우](./installation.md#workflows-that-need-skills-outside-a-preset)는 [프리셋](./installation.md#presets)을 참고하세요.

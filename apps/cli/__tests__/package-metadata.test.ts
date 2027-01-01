@@ -9,6 +9,7 @@ describe("package metadata", () => {
   it("should publish the renamed CLI package metadata", () => {
     const cliPackage = readJson(new URL("../package.json", import.meta.url));
 
+    expect(cliPackage.files).toEqual(["bin"]);
     expect(cliPackage.name).toBe("oh-my-agent");
     expect(cliPackage.repository).toEqual({
       type: "git",

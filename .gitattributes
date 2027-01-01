@@ -16,6 +16,8 @@
 # commandcode-mod/) are not committed at all, so no export-ignore is needed.
 # The example projects are only for CI and belong to no plugin.
 /examples export-ignore
+# CLI development benchmarks are not part of the plugin archive.
+/apps/cli/benchmarks export-ignore
 # The site is built from a checkout, and no plugin shows an icon of these.
 /apps/web/static/icons/windows11 export-ignore
 

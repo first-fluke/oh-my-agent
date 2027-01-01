@@ -16,7 +16,7 @@
  *
  * MUST mirror `apps/cli/constants/vendors.ts` VENDORS — WITH ONE INTENTIONAL
  * EXCEPTION: `pi`. Hooks run as standalone scripts in user environments and
- * cannot import from cli/, so the value is duplicated here. Keep the two
+ * cannot import from apps/cli/, so the value is duplicated here. Keep the two
  * arrays in sync by adding or removing the same vendor in both files; CI does
  * not enforce this.
  *

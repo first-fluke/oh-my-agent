@@ -8,7 +8,7 @@
 // behind this separate loader. Each bundle is one file: a process that lives
 // long, such as `oma bridge`, must not look for files that an update removed.
 //
-// Usage: node scripts/write-bin-entry.mjs [outDir]   (default: cli/bin)
+// Usage: node scripts/write-bin-entry.mjs [outDir]   (default: apps/cli/bin)
 
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

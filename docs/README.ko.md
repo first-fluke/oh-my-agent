@@ -14,7 +14,7 @@
 프로젝트 루트에서 다음을 실행하세요.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 ### AI 에이전트로 설치하기
@@ -74,7 +74,7 @@ oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전�
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 ```bash

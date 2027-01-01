@@ -2,7 +2,7 @@
 # oma plugin bootstrap — runs on SessionStart when oma is installed via the
 # Claude Code marketplace (`/plugin install oma@oh-my-agent`).
 #
-# Strategy: delegate to the OFFICIAL installer (cli/install.sh) for runtime
+# Strategy: delegate to the OFFICIAL installer (apps/cli/install.sh) for runtime
 # provisioning (bun + uv + platform detection), then run the project
 # wiring non-interactively. The official installer ends in an interactive
 # `bunx oh-my-agent@latest < /dev/tty` step that cannot run inside a no-TTY
@@ -16,7 +16,7 @@
 #   * Never blocks or fails the session — every error path logs and exits 0.
 set -eu
 
-INSTALL_SH="https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh"
+INSTALL_SH="https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh"
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
 PRESET="${1:-all}"
 case "${PRESET}" in all|frontend|security|research) ;; *) exit 0 ;; esac

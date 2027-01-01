@@ -1415,10 +1415,10 @@ oma code hotspots --limit 4
 
 ```text
 score  changes  complexity  file
-12328       67         184  cli/commands/update/run.ts
-11250       45         250  cli/__tests__/hooks-keyword-detector.test.ts
-10192       49         208  cli/commands/update/update-global.test.ts
-10040       20         502  cli/commands/skills/eval.test.ts
+12328       67         184  apps/cli/commands/update/run.ts
+11250       45         250  apps/cli/__tests__/hooks-keyword-detector.test.ts
+10192       49         208  apps/cli/commands/update/update-global.test.ts
+10040       20         502  apps/cli/commands/skills/eval.test.ts
 ```
 
 ### visualize（可视化） {#visualize}

@@ -12,6 +12,8 @@ import subprocess
 import tarfile
 import urllib.request
 
+from cli_inventory import check_cli, check_inventory
+
 VERSION = os.environ["OMA_RELEASE_VERSION"]
 if not re.fullmatch(r"\d+\.\d+\.\d+", VERSION):
     raise ValueError("Expected an exact stable version")
@@ -75,6 +77,7 @@ for name in archives:
     assert checksum == hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
     with tarfile.open(ROOT / name) as archive:
         names = archive.getnames()
+        check_inventory(names)
         assert names and all(not Path(member).is_absolute() and ".." not in Path(member).parts for member in names)
 package = metadata(f"https://registry.npmjs.org/oh-my-agent/{VERSION}")
 tags = metadata("https://registry.npmjs.org/-/package/oh-my-agent/dist-tags")
@@ -89,9 +92,9 @@ assert package["dist"]["shasum"] == hashlib.sha1(tarball).hexdigest()
 with tarfile.open(ROOT / "npm-package.tgz") as archive:
     packed = json.load(archive.extractfile("package/package.json"))
     assert packed["name"] == "oh-my-agent" and packed["version"] == VERSION
-    commands = {"package/" + path.removeprefix("./") for path in packed["bin"].values()}
-    bundles = {"package/bin/cli-main.js", "package/bin/cli-hook.js"}
-    assert (commands | bundles).issubset(archive.getnames())
+    names = archive.getnames()
+    assert all(name.startswith("package/") for name in names)
+    check_cli(packed, [name.removeprefix("package/") for name in names])
 
 # Use no developer credentials; keep all install state inside runner scratch.
 env = {key: value for key, value in os.environ.items()
@@ -129,7 +132,7 @@ if WINDOWS:
 installer = "install.ps1" if WINDOWS else "install.sh"
 script = ROOT / installer
 installer_ref = INSTALLER_COMMIT or TAG
-script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{installer_ref}/cli/{installer}"))
+script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{installer_ref}/apps/cli/{installer}"))
 command = ["pwsh", "-NoProfile", "-File", str(script)] if WINDOWS else ["bash", str(script)]
 output = run(command, env, "bootstrap.log", 600)
 assert "oma installed" in output, output

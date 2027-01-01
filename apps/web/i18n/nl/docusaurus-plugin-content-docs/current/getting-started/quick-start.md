@@ -24,13 +24,13 @@ De runtime-bootstrap kan `bun`, `uv`, `oma-code` en het globale `oma`-commando v
 Voer vanuit de projectmap de bootstrap-installer uit:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh | bash
 ```
 
 Voer in Windows PowerShell het volgende uit:
 
 ```powershell
-irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.ps1 | iex
+irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.ps1 | iex
 ```
 
 Setup behoudt een bestaande antwoordtaal of detecteert de systeemtaal automatisch. De interactieve setup vraagt naar CLI-vendors, [capability-providers](./glossary.md#capability-provider), [modelpreset](./glossary.md#model-preset), [skillpreset](./glossary.md#skill-preset) voor het project en eventuele stackvariant. Houd voor een eerste run de standaardwaarden aan, selecteer de vendor die je al gebruikt en kies de projectpreset die het beste bij de repository past. Zie [Presets](./installation.md#presets) voor de skills van elke preset en voor [workflows die skills buiten een preset nodig hebben](./installation.md#workflows-that-need-skills-outside-a-preset).

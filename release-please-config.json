@@ -13,7 +13,7 @@
       "changelog-path": "apps/cli/CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
-      "exclude-paths": ["apps/web", "apps/update-action", "action", "docs/artifacts"],
+      "exclude-paths": ["apps/web", "apps/update-action", "docs/artifacts"],
       "extra-files": [
         {
           "type": "json",

@@ -70,7 +70,7 @@ ready. Keep unresolved phases explicit; plugin import alone does not verify them
    run the official installer without launching its interactive setup:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.sh \
+   curl -fsSL https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/apps/cli/install.sh \
      | OMA_INSTALL_NO_RUN=1 bash
    export PATH="$PATH:$HOME/.bun/bin:$HOME/.local/bin"
    ```
@@ -113,5 +113,5 @@ account changes or messages to others.
 - Do not install the project into the plugin checkout or the Bot's HOME.
 
 ## References
-- [Linux/macOS bootstrap](../../../cli/install.sh) (dependency provisioning).
-- [Windows bootstrap](../../../cli/install.ps1) (native Windows environments).
+- [Linux/macOS bootstrap](../../../apps/cli/install.sh) (dependency provisioning).
+- [Windows bootstrap](../../../apps/cli/install.ps1) (native Windows environments).

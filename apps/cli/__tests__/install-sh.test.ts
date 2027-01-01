@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const installScript = resolve(process.cwd(), "../../cli/install.sh");
+const installScript = resolve(import.meta.dirname, "../install.sh");
 
 function runBash(script: string, env: NodeJS.ProcessEnv = {}) {
   return spawnSync("bash", ["-lc", script], {

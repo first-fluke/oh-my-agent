@@ -24,7 +24,7 @@ describe("graph", () => {
         "See [skill](../SKILL.md)",
       ".agents/workflows/custom.md": "Use custom-skill for this task.",
       ".codex/agents/custom-agent.toml": 'instructions = "Read custom-skill"',
-      "cli/custom.test.ts":
+      "apps/cli/custom.test.ts":
         'readFileSync(".agents/skills/custom-skill/resources/details.md")',
     };
     for (const [file, content] of Object.entries(files)) {
@@ -50,7 +50,7 @@ describe("graph", () => {
       ]),
     );
     expect(impacted.checks).toEqual([
-      ["bun", "run", "--cwd", "cli", "test", "custom.test.ts"],
+      ["bun", "run", "--cwd", "apps/cli", "test", "custom.test.ts"],
     ]);
     expect(
       selectGraph(graph, ["unknown-file"], "dependents").unmatched,
