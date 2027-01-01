@@ -2,8 +2,13 @@ import { join, relative, resolve, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tryGit } from "../io/git.js";
 import { files, links, written } from "../test/files-in-memory.js";
+import type { CliTool } from "../types/index.js";
+import { setInstallContext } from "./install-context.js";
 import { changedCommandNotes, moveToSharedFolder } from "./old-host-entries.js";
-import { createVendorWorkflowSymlinks } from "./skills-installer/workflow-links.js";
+import {
+  createVendorWorkflowSymlinks,
+  linkSharedWorkflows,
+} from "./skills-installer/workflow-links.js";
 
 vi.mock(
   "node:fs",
@@ -191,4 +196,20 @@ describe("a command on Windows without the right to make links", () => {
       ).toEqual(made);
     },
   );
+
+  it("asks Git once for all hosts in the project, and never about HOME", () => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    const linkFor = (...hosts: CliTool[]) =>
+      createVendorWorkflowSymlinks(root, hosts, ["deepinit", "stack-set"])
+        .created.length;
+
+    expect(linkFor("claude", "kiro", "hermes")).toBe(6);
+    expect(tryGit).toHaveBeenCalledTimes(1);
+
+    expect(linkFor("hermes")).toBe(2);
+    setInstallContext({ mode: "global", installRoot: root });
+    expect(linkSharedWorkflows(root).created).toHaveLength(2);
+    expect(linkFor("claude", "kiro", "hermes")).toBe(6);
+    expect(tryGit).toHaveBeenCalledTimes(1);
+  });
 });

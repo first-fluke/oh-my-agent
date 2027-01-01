@@ -271,13 +271,14 @@ describe("link preserves global skill and workflow sources", () => {
   });
 
   // Regression: git ran for every skill of every vendor, about 200 times per
-  // global link.
+  // global link. On Windows one start remains, for all vendors in the project
+  // together: where Git has a folder, link must not put a junction.
   it("preserves global links from linked worktrees without starting git", () => {
     run(main);
     fixture.gitStarts = 0;
     createVendorSymlinks(linked, ["hermes", "claude"], [skill]);
     createVendorWorkflowSymlinks(linked, ["hermes", "claude"], [workflow]);
-    expect(fixture.gitStarts).toBe(0);
+    expect(fixture.gitStarts).toBe(process.platform === "win32" ? 1 : 0);
     expect(
       linkedFile(
         join(globalSkills(), skill),

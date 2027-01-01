@@ -21,6 +21,7 @@ import { canProjectSource } from "./persistent-source.js";
 import {
   canLinkSkills,
   getVendorDisplayPath,
+  inUserFolder,
   readsThroughLink,
   sharedSkillsDir,
   vendorSkillsDir,
@@ -180,7 +181,7 @@ export function getAvailableWorkflowNames(installRoot: string): string[] {
  * without the right to make links, one to a folder is a junction, and Git writes
  * through that into the skill. Where Git has `SKILL.md` itself as a link, only a
  * real one or its text may be there, because Git takes any other content for the
- * path of the link.
+ * path of the link. `modeInGit` gives the mode of that file, if Git has it.
  */
 function syncWorkflowLinks(
   installRoot: string,
@@ -189,22 +190,17 @@ function syncWorkflowLinks(
   label: string,
   names: readonly string[],
   whole = false,
+  modeInGit: (name: string) => string | undefined = () => undefined,
 ): LinkOutcome {
   const outcome: LinkOutcome = { created: [], skipped: [] };
   const skills = join(links.agentsDir, "skills");
   const holdsOriginals = sameFolder(dir, skills);
-  const inProject = (name: string): string =>
-    relative(installRoot, join(dir, name, "SKILL.md")).replaceAll(sep, "/");
-  const modes = modesInGit(
-    installRoot,
-    process.platform === "win32" && !holdsOriginals ? names.map(inProject) : [],
-  );
 
   for (const entry of readDir(dir)) {
     const { name } = entry;
     const folder = join(dir, name);
     const wanted = names.includes(name);
-    const mode = modes.get(inProject(name));
+    const mode = modeInGit(name);
     const source = wanted
       ? resolveWorkflowSource(installRoot, name)
       : undefined;
@@ -237,7 +233,7 @@ function syncWorkflowLinks(
     if (holdsOriginals && source.kind === "skill-dir") continue;
     const folder = join(dir, name);
     const stat = lstat(folder);
-    const mode = modes.get(inProject(name));
+    const mode = modeInGit(name);
     const placeFile = (): string | undefined => {
       const file = join(folder, "SKILL.md");
       if (mode === LINK_MODE && !lstat(file)) {
@@ -314,10 +310,22 @@ export function createVendorWorkflowSymlinks(
   const skills = join(links.agentsDir, "skills");
   const workflows = join(links.agentsDir, "workflows");
   const sourceBase = fs.existsSync(skills) ? skills : workflows;
+  // A start of Git costs time on Windows: one for all hosts, and none for a
+  // folder outside of the project.
+  const inProject = cliTools.filter(
+    (cli) => !CLI_SKILLS_DIR[cli].native && !inUserFolder(cli),
+  );
+  const modes = modesInGit(
+    installRoot,
+    process.platform === "win32"
+      ? inProject.map((cli) => CLI_SKILLS_DIR[cli].projectPath)
+      : [],
+  );
 
   try {
     for (const cli of cliTools) {
-      if (CLI_SKILLS_DIR[cli].native) continue;
+      const { native, projectPath } = CLI_SKILLS_DIR[cli];
+      if (native) continue;
       const dir = vendorSkillsDir(cli, installRoot);
       if (linkTextAtFolder(dir)) continue;
       const label = getVendorDisplayPath(cli);
@@ -338,6 +346,7 @@ export function createVendorWorkflowSymlinks(
         label,
         available,
         readsThroughLink(cli),
+        (name) => modes.get(`${projectPath}/${name}/SKILL.md`),
       );
       created.push(...outcome.created);
       skipped.push(...outcome.skipped);
