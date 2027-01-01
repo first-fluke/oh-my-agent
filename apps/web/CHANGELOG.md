@@ -1,5 +1,16 @@
 # Changelog
 
+## [21.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v20.13.2...web-v21.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* retire root installer and action paths after the workspace move ([#2002](https://github.com/first-fluke/oh-my-agent/issues/2002))
+
+### Refactoring
+
+* retire root installer and action paths after the workspace move ([#2002](https://github.com/first-fluke/oh-my-agent/issues/2002)) ([e6d8a50](https://github.com/first-fluke/oh-my-agent/commit/e6d8a506364a573d803a2aee0ea6b564805b5e08))
+
 ## [20.13.2](https://github.com/first-fluke/oh-my-agent/compare/web-v20.13.1...web-v20.13.2) (2027-01-01)
 
 
