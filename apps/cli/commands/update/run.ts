@@ -661,7 +661,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // Claude .mcp.json seeding, vendor settings (Claude / Gemini / Qwen /
         // Codex telemetry-aware), Cursor MCP + rules, doc merging, and CLI
         // skill symlinks are all owned by link() — adding a new vendor only
-        // requires changes in cli/commands/link/link.ts.
+        // requires changes in apps/cli/commands/link/link.ts.
         const updateVendors = migrationVendors;
         // The copy and post-copy migrations may have retired more workflows.
         noteOldEntries(ui, cwd, moveToSharedFolder(cwd).removed);

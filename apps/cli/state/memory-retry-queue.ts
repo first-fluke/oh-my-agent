@@ -13,7 +13,7 @@ import { setTimeout } from "node:timers/promises";
 import {
   ensureParent,
   type OmaEvent,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import type {
   MemoryDeliveryTarget,
   MemoryObserveReceipt,

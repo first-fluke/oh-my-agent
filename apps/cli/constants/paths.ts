@@ -7,7 +7,7 @@ import { join } from "node:path";
  * slash-based on every OS (including Windows). For `fs.*` / `path.*` under
  * `projectRoot`, use {@link agentsPathFromRoot} so Node emits native separators.
  *
- * Hooks under `.agents/hooks/` cannot import from `cli/`; mirror any
+ * Hooks under `.agents/hooks/` cannot import from `apps/cli/`; mirror any
  * `AGENTS_*` / `ANTIGRAVITYCLI_*` values in hook scripts when they change.
  * Orchestrator YAML (`oma-orchestration/config/cli-config.yaml`) uses the
  * same `results_dir` string — keep in sync manually.
@@ -30,7 +30,7 @@ export const ANTIGRAVITYCLI_DIR = ".antigravitycli";
 /**
  * Canonical backup root — the single gitignored location for every on-disk
  * backup oma writes (migration snapshots, update stack copies, safe-write
- * siblings). See `cli/io/backup.ts` for the convention and helpers.
+ * siblings). See `apps/cli/io/backup.ts` for the convention and helpers.
  */
 export const AGENTS_BACKUP_DIR = `${AGENTS_DIR}/backup`;
 

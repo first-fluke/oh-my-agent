@@ -7,7 +7,7 @@
 //   fallback : deterministic placeholder asset.
 //
 // Boundary-safe: invokes the image slice via its CLI surface, never imports it
-// (cli/ARCHITECTURE.md). Availability is gated on oma-image having a healthy
+// (apps/cli/ARCHITECTURE.md). Availability is gated on oma-image having a healthy
 // vendor; in mock mode we always take the deterministic placeholder branch.
 //
 // A picture costs money or a part of a plan, so one that an earlier run of the

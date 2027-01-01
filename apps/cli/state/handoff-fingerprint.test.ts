@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { captureCodeFingerprint } from "../../.agents/hooks/core/code-fingerprint.js";
+import { captureCodeFingerprint } from "../../../.agents/hooks/core/code-fingerprint.js";
 
 vi.mock("node:child_process", () => ({
   execFile: (

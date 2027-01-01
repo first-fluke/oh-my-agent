@@ -1,4 +1,4 @@
-import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
+import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
 import {
   isOpencodeFamily,
   type OpencodeFamilyVendor,

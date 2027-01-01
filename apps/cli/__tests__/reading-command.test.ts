@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlyReads } from "../../.agents/hooks/core/reading-command.ts";
+import { onlyReads } from "../../../.agents/hooks/core/reading-command.ts";
 
 describe("onlyReads", () => {
   it.each([

@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import {
   type CodeFingerprint,
   captureCodeFingerprint,
-} from "../../.agents/hooks/core/code-fingerprint.js";
-import { isEventRecord } from "../../.agents/hooks/core/event-contract.js";
-import { openSessions } from "../../.agents/hooks/core/keyword-detector.js";
-import { currentMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
-import type { HandlerCtx } from "../../.agents/hooks/core/types.js";
+} from "../../../.agents/hooks/core/code-fingerprint.js";
+import { isEventRecord } from "../../../.agents/hooks/core/event-contract.js";
+import { openSessions } from "../../../.agents/hooks/core/keyword-detector.js";
+import { currentMemoryAdapter } from "../../../.agents/hooks/core/memory-adapter.js";
+import type { HandlerCtx } from "../../../.agents/hooks/core/types.js";
 import type { MemoryProvider } from "../types/memory.js";
 import {
   emitEventWithMemory,

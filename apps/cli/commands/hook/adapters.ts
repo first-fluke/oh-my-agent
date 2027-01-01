@@ -9,9 +9,9 @@ import {
   isAgyNonBlockingStopReason,
   readAgyPrompt,
   readAgyResponse,
-} from "../../../.agents/hooks/core/agy-input.js";
-import { normalizePromptInput } from "../../../.agents/hooks/core/prompt-input.js";
-import type { Vendor as CoreVendor } from "../../../.agents/hooks/core/types.js";
+} from "../../../../.agents/hooks/core/agy-input.js";
+import { normalizePromptInput } from "../../../../.agents/hooks/core/prompt-input.js";
+import type { Vendor as CoreVendor } from "../../../../.agents/hooks/core/types.js";
 import type { HookInput, Vendor } from "./types.js";
 
 type Payload = Record<string, unknown>;

@@ -1,11 +1,11 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.js";
+import { hasWorkflowKindFrontmatter } from "../../../.agents/hooks/core/fs-utils.js";
 import { toPosixPath } from "../utils/fs-utils.js";
 import { loadExecutionProtocol, normalizeAgentId } from "./agent-config.js";
 
-const root = join(import.meta.dirname, "../..");
+const root = join(import.meta.dirname, "../../..");
 const workflowPath = (name: string) =>
   join(root, ".agents", "skills", name, "SKILL.md");
 describe("shared execution policy", () => {
@@ -115,7 +115,7 @@ describe("shared execution policy", () => {
     expect(asks("ultrawork")).toEqual(["{sessionId}-reviews", "{id}"]);
     expect(asks("review")).toEqual(["{sessionId}-reviews", "review"]);
   });
-  // Projects receive .agents/ only: a path into cli/ leads nowhere there.
+  // Projects receive .agents/ only: a path into apps/cli/ leads nowhere there.
   it("names no source file of the CLI in the texts that projects receive", () => {
     const texts = ["skills", "rules", "agents"].flatMap((folder) =>
       readdirSync(join(root, ".agents", folder), {
@@ -134,7 +134,9 @@ describe("shared execution policy", () => {
       // The contract still names the test of its schema.
       ".agents/skills/_shared/runtime/result-contract.md",
     ]);
-    expect(readFileSync(join(root, config), "utf8")).not.toContain("web/docs/");
+    expect(readFileSync(join(root, config), "utf8")).not.toContain(
+      "apps/web/docs/",
+    );
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
     const work = readFileSync(workflowPath("work"), "utf8");
@@ -198,7 +200,7 @@ describe("shared execution policy", () => {
     );
     expect(judge).toContain("`COMPLETED`: every criterion is PASS.");
     expect(judge).toContain("`PARTIAL`");
-    // The judge gate reads these exact artifacts (cli/state/judge-verifier.ts).
+    // The judge gate reads these exact artifacts (apps/cli/state/judge-verifier.ts).
     expect(omaMode).toContain(
       "{sessionId}-judge --task-id judge-iter{N} -w {workspace}",
     );

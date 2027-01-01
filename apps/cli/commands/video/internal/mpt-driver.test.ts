@@ -8,7 +8,7 @@ import type { MptSpec } from "./mpt-spec.js";
 
 const driverPath = fileURLToPath(
   new URL(
-    "../../../../skills/oma-video/resources/mpt/driver.py",
+    "../../../../../skills/oma-video/resources/mpt/driver.py",
     import.meta.url,
   ),
 );

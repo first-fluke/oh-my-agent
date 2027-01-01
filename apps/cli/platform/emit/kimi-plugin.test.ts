@@ -9,7 +9,7 @@ import { buildKimiManifest, emitKimiPlugin } from "./native-plugins.js";
 const KIMI_NAME_RE = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(@[A-Za-z0-9_-]+)?$/;
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 // Documented manifest surface
 // (moonshotai.github.io/kimi-code/en/customization/plugins.html). Fields the

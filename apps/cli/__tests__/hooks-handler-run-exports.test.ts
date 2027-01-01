@@ -32,12 +32,12 @@ vi.mock("node:fs", () => ({
 
 // Import all handlers — each must export `run`.
 const [kd, si, cip, sb, tf, pm] = await Promise.all([
-  import("../../.agents/hooks/core/keyword-detector.ts"),
-  import("../../.agents/hooks/core/skill-injector.ts"),
-  import("../../.agents/hooks/core/code-intelligence-primer.ts"),
-  import("../../.agents/hooks/core/state-boundary.ts"),
-  import("../../.agents/hooks/core/test-filter.ts"),
-  import("../../.agents/hooks/core/persistent-mode.ts"),
+  import("../../../.agents/hooks/core/keyword-detector.ts"),
+  import("../../../.agents/hooks/core/skill-injector.ts"),
+  import("../../../.agents/hooks/core/code-intelligence-primer.ts"),
+  import("../../../.agents/hooks/core/state-boundary.ts"),
+  import("../../../.agents/hooks/core/test-filter.ts"),
+  import("../../../.agents/hooks/core/persistent-mode.ts"),
 ]);
 
 const handlers = [

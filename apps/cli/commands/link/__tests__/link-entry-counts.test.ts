@@ -11,7 +11,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hasWorkflowKindFrontmatter } from "../../../../.agents/hooks/core/fs-utils.js";
+import { hasWorkflowKindFrontmatter } from "../../../../../.agents/hooks/core/fs-utils.js";
 import { ALL_CLI_VENDORS } from "../../../constants/vendors.js";
 import { createLink } from "../../../platform/fs-link.js";
 import {
@@ -42,7 +42,7 @@ vi.mock("../../../io/git-hooks.js", () => ({
   ensureCoAuthorGuardHook: () => ({ status: "unchanged" }),
 }));
 
-const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
+const REPOSITORY = fileURLToPath(new URL("../../../../../", import.meta.url));
 const REPO_SKILLS_DIR = join(REPOSITORY, ".agents/skills");
 const REPO_SKILL_ENTRIES = readdirSync(REPO_SKILLS_DIR).filter(
   (name) => !name.startsWith("_"),

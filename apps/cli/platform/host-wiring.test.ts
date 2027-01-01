@@ -17,7 +17,7 @@ import {
 } from "./opencode-plugin-composer.js";
 import { applyCursorRules, generateClaudeRules } from "./rules.js";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 describe("findHostWiring", () => {
   let root: string;

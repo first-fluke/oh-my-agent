@@ -1,4 +1,4 @@
-// cli/commands/model/propose.test.ts
+// apps/cli/commands/model/propose.test.ts
 
 import fs from "node:fs";
 import os from "node:os";

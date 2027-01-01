@@ -1,11 +1,11 @@
 import {
   isNonblankEventText,
   validateEventEnvelope,
-} from "../../.agents/hooks/core/event-contract.ts";
+} from "../../../.agents/hooks/core/event-contract.ts";
 import {
   type MissingDecision,
   missingDecisions,
-} from "../../.agents/hooks/core/workflow-decisions.ts";
+} from "../../../.agents/hooks/core/workflow-decisions.ts";
 import { AGENT_DECISIONS } from "./agent-decision-catalog.js";
 import {
   emitEventWithMemory,

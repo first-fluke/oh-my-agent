@@ -1,4 +1,4 @@
-// cli/platform/model-registry/schema.test.ts
+// apps/cli/platform/model-registry/schema.test.ts
 // Tests for ModelSpecSchema — T2: opencode cli acceptance + regression for
 // all existing BUILT_IN_MODELS entries.
 

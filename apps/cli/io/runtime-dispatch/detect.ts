@@ -1,7 +1,7 @@
 import { ConfigError } from "./config-error.js";
 import type { RuntimeVendor } from "./types.js";
 
-export { isOrcaSession } from "../../../.agents/hooks/core/orca-session.js";
+export { isOrcaSession } from "../../../../.agents/hooks/core/orca-session.js";
 
 const SUPPORTED_RUNTIME_VENDORS = new Set<RuntimeVendor>([
   "claude",

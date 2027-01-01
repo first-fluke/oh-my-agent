@@ -1,8 +1,8 @@
-import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
+import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
 import {
   recordSubagentStart,
   recordSubagentStop,
-} from "../../../.agents/hooks/core/open-subagents.js";
+} from "../../../../.agents/hooks/core/open-subagents.js";
 import { emitEvent, getActiveSid, readIndex } from "../../state/events.js";
 import type { HookRequest } from "./types.js";
 

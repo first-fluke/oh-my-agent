@@ -5,19 +5,19 @@ import {
   type HandoffScope,
   isHandoffScope,
   validateEventEnvelope,
-} from "../../.agents/hooks/core/event-contract.ts";
-import { redactHandoffText } from "../../.agents/hooks/core/inject-log.ts";
+} from "../../../.agents/hooks/core/event-contract.ts";
+import { redactHandoffText } from "../../../.agents/hooks/core/inject-log.ts";
 import {
   isValidSid,
   ownedSessionContext,
   profileDir,
   profileSessionIds,
   profileSlot,
-} from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
 import {
   type OmaEvent,
   readEvents,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import { handoffWriter } from "./handoff-scope.js";
 
 const fields: Record<string, string[]> = {

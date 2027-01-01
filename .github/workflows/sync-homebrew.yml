@@ -23,10 +23,10 @@ jobs:
       - name: Check for changes
         id: diff
         run: |
-          if diff -q cli/oh-my-agent.rb /tmp/oh-my-agent.rb > /dev/null 2>&1; then
+          if diff -q apps/cli/oh-my-agent.rb /tmp/oh-my-agent.rb > /dev/null 2>&1; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            cp /tmp/oh-my-agent.rb cli/oh-my-agent.rb
+            cp /tmp/oh-my-agent.rb apps/cli/oh-my-agent.rb
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -35,6 +35,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add cli/oh-my-agent.rb
+          git add apps/cli/oh-my-agent.rb
           git commit -m "chore: sync homebrew formula from homebrew-core [skip ci]"
           git push

@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ModeState } from "../../.agents/hooks/core/types.ts";
+import type { ModeState } from "../../../.agents/hooks/core/types.ts";
 
 vi.mock("node:fs", () => ({
   readFileSync: vi.fn(),
@@ -18,12 +18,12 @@ vi.mock("node:child_process", () => ({
   spawnSync: vi.fn(),
 }));
 
-vi.mock("../../.agents/hooks/core/state-emit.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-emit.ts", () => ({
   emitEvent: vi.fn(async () => ({})),
 }));
 
 const childProcess = await import("node:child_process");
-const stateEmit = await import("../../.agents/hooks/core/state-emit.ts");
+const stateEmit = await import("../../../.agents/hooks/core/state-emit.ts");
 const {
   deactivate,
   run,
@@ -32,9 +32,9 @@ const {
   resolveGateArgv,
   isStandaloneDeactivation,
   GATE_TIMEOUT_MS,
-} = await import("../../.agents/hooks/core/persistent-mode.ts");
+} = await import("../../../.agents/hooks/core/persistent-mode.ts");
 const keywordDetector = await import(
-  "../../.agents/hooks/core/keyword-detector.ts"
+  "../../../.agents/hooks/core/keyword-detector.ts"
 );
 
 const FAKE_GATE_PID = 987_654;
@@ -241,7 +241,7 @@ describe("persistent-mode", () => {
 
     it("never lets the env override raise the gate budget", async () => {
       const { gateTimeoutMs, GATE_TIMEOUT_MS } = await import(
-        "../../.agents/hooks/core/persistent-mode.ts"
+        "../../../.agents/hooks/core/persistent-mode.ts"
       );
       try {
         vi.stubEnv("OMA_GATE_TIMEOUT_MS", String(GATE_TIMEOUT_MS * 10));
@@ -517,7 +517,7 @@ describe("Stop-hook timeout contract", () => {
     const actualFs = await vi.importActual<typeof import("node:fs")>("node:fs");
     const { fileURLToPath } = await import("node:url");
     const variantsDir = fileURLToPath(
-      new URL("../../.agents/hooks/variants/", import.meta.url),
+      new URL("../../../.agents/hooks/variants/", import.meta.url),
     );
     const files = actualFs
       .readdirSync(variantsDir)

@@ -1,5 +1,5 @@
 // Subprocess + binary-discovery helpers, intentionally local to the video
-// slice: commands/<x> must not import from commands/<y> (see cli/ARCHITECTURE.md).
+// slice: commands/<x> must not import from commands/<y> (see apps/cli/ARCHITECTURE.md).
 // The image slice has a near-identical `runCapture`; duplicating ~30 lines here
 // keeps the boundary clean instead of reaching across to image's provider code.
 import { spawn } from "node:child_process";

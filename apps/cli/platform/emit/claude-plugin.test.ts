@@ -74,7 +74,7 @@ describe("emitClaudePlugin", () => {
 
   it("packages only each domain's selected skills, roles, and preset bootstrap", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-domains-"));
-    const root = path.resolve(import.meta.dirname, "../../..");
+    const root = path.resolve(import.meta.dirname, "../../../..");
     emitClaudePlugin(root, outDir);
     expect(readdirSync(path.join(outDir, "domains")).sort()).toEqual(
       Object.keys(DOMAIN_PRESETS).sort(),
@@ -123,7 +123,7 @@ describe("emitClaudePlugin", () => {
 
   it("offers workflows as commands, in a domain only those it can run", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-commands-"));
-    emitClaudePlugin(path.resolve(import.meta.dirname, "../../.."), outDir);
+    emitClaudePlugin(path.resolve(import.meta.dirname, "../../../.."), outDir);
     const commandsOf = (manifest: string): string[] =>
       JSON.parse(readFileSync(manifest, "utf8")).commands;
 
@@ -157,7 +157,7 @@ describe("emitClaudePlugin", () => {
 
   it("names only files of the package in the agents of packages with skills", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-agent-paths-"));
-    emitClaudePlugin(path.resolve(import.meta.dirname, "../../.."), outDir);
+    emitClaudePlugin(path.resolve(import.meta.dirname, "../../../.."), outDir);
     const packages = [
       path.join(outDir, "directory"),
       ...Object.keys(DOMAIN_PRESETS).map((domain) =>
@@ -250,7 +250,7 @@ describe("emitClaudePlugin", () => {
 describe("the role files of the Claude packages", () => {
   // The packages ship these definitions, not the files that `oma install`
   // composes from the Claude variant.
-  const REPO = path.resolve(import.meta.dirname, "../../..");
+  const REPO = path.resolve(import.meta.dirname, "../../../..");
 
   it("deny the tools that the installed roles are denied", () => {
     const variant = JSON.parse(

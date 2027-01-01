@@ -1,4 +1,4 @@
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.js";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.js";
 import { migrateProjectRuntime } from "./project-runtime-migration.js";
 import type {
   RuntimeMigrationEntry,

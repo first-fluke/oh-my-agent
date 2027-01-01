@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { findOmaCode } from "../../.agents/hooks/core/oma-code.js";
+import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
 
 /**
  * Questions to the program oma-code. Their JSON form is fixed by the examples

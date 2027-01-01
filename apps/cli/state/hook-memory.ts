@@ -1,5 +1,5 @@
-import { recordRecallTelemetry } from "../../.agents/hooks/core/agentmemory-client.js";
-import { withMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
+import { recordRecallTelemetry } from "../../../.agents/hooks/core/agentmemory-client.js";
+import { withMemoryAdapter } from "../../../.agents/hooks/core/memory-adapter.js";
 import type { SemanticMemoryProviderName } from "../utils/providers.js";
 import { openHub } from "./hub-hooks.js";
 
@@ -53,7 +53,7 @@ export function withSelectedHookMemory<T>(
         if (adapter) return adapter.emit(sid, event);
         // Selection failed before append. Preserve L1 and fail closed on export.
         const { emitEvent } = await import(
-          "../../.agents/hooks/core/state-core.ts"
+          "../../../.agents/hooks/core/state-core.ts"
         );
         return emitEvent(projectDir, sid, event);
       },

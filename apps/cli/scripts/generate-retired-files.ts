@@ -4,8 +4,8 @@
  * every path under `.agents/` that this branch once had and the tree has no
  * more, with the hash of every content it ever had there.
  *
- *   bun cli/scripts/generate-retired-files.ts          write the list
- *   bun cli/scripts/generate-retired-files.ts --check  fail when it is stale
+ *   bun apps/cli/scripts/generate-retired-files.ts          write the list
+ *   bun apps/cli/scripts/generate-retired-files.ts --check  fail when it is stale
  *
  * The check costs time only when the push deletes or renames something under
  * `.agents/`. In a shallow clone it says that it cannot check.
@@ -20,7 +20,7 @@ import { RETIRED_FILES } from "../commands/migrations/retired-files-rows.js";
 import { normalizeLineEndings, sha256Hex } from "../utils/hash.js";
 
 /** The list, relative to the repository root. */
-export const LIST = "cli/commands/migrations/043-retired-files.json";
+export const LIST = "apps/cli/commands/migrations/043-retired-files.json";
 
 /** 16 characters of a hash are enough to tell two contents apart. */
 const HASH_LENGTH = 16;
@@ -257,7 +257,7 @@ function somethingLeftTheTree(root: string): boolean {
 }
 
 function main(argv: string[]): number {
-  const root = join(import.meta.dirname, "..", "..");
+  const root = join(import.meta.dirname, "..", "..", "..");
   const check = argv.includes("--check");
   if (isShallow(root)) {
     if (!check) {
@@ -284,7 +284,7 @@ function main(argv: string[]): number {
       return 0;
     }
     console.error(
-      `[generate-retired-files] ${LIST} does not fit the tree. Run \`bun cli/scripts/generate-retired-files.ts\` and commit the result.`,
+      `[generate-retired-files] ${LIST} does not fit the tree. Run \`bun apps/cli/scripts/generate-retired-files.ts\` and commit the result.`,
     );
     return 1;
   }

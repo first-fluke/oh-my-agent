@@ -10,7 +10,7 @@ function surface() {
 }
 
 // `oma verify <agent-type>` is a deliberately removed spelling (see the
-// "Aliases and removed spellings" table in web/docs/cli-interfaces/commands.md).
+// "Aliases and removed spellings" table in apps/web/docs/cli-interfaces/commands.md).
 // It must stay rejected, but the error has to name the replacement instead of
 // sending the user to --help.
 describe("oma verify short form", () => {

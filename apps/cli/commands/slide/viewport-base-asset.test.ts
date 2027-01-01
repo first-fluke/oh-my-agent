@@ -25,6 +25,7 @@ describe("viewport-base.css asset — no !important declarations", () => {
     "..",
     "..",
     "..",
+    "..",
     ".agents",
     "skills",
     "oma-slide",

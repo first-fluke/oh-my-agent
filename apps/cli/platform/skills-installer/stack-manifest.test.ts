@@ -17,7 +17,7 @@ import {
   seededStackManifest,
 } from "./stack-manifest.js";
 
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const tempRoots: string[] = [];
 
 function tempDir(prefix: string): string {

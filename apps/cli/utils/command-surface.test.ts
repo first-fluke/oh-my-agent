@@ -496,7 +496,7 @@ describe("OS-invoked legacy paths", () => {
 });
 
 // Every documented removed positional spelling ("Aliases and removed spellings"
-// in web/docs/cli-interfaces/commands.md) must still be rejected by the real
+// in apps/web/docs/cli-interfaces/commands.md) must still be rejected by the real
 // CLI registration, and the error must name the replacement.
 describe("removed positional forms on the actual CLI", () => {
   let program: Command;

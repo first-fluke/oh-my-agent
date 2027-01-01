@@ -1,4 +1,4 @@
-// cli/commands/model/probe.ts
+// apps/cli/commands/model/probe.ts
 // Probes a model slug against its vendor CLI to verify whether it is accepted.
 
 import { spawnSync } from "node:child_process";

@@ -286,7 +286,7 @@ describe("Grok Bot portable skills lifecycle", () => {
 
   it("installs and removes the actual OMA payload without project vendor configuration", () => {
     const { workflowsDir } = fixture();
-    const source = resolve(import.meta.dirname, "../..");
+    const source = resolve(import.meta.dirname, "../../..");
     const result = installGrokBotSkills(source, { workflowsDir });
     expect(result.installed).toEqual(discoverSkillDirs(source));
     expect(result.installed.length).toBeGreaterThan(30);

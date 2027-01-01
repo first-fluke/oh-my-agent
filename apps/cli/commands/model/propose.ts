@@ -1,4 +1,4 @@
-// cli/commands/model/propose.ts
+// apps/cli/commands/model/propose.ts
 // Generates an oma-config `models:` patch draft for accepted new model
 // candidates.
 //

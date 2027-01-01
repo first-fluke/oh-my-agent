@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
-import { linkedPath } from "../../../.agents/hooks/core/fs-utils.js";
+import { linkedPath } from "../../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import {
   entryLabel,

@@ -1,5 +1,5 @@
-import { recallMaxAgeMs } from "../../.agents/hooks/core/agentmemory-client.js";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.js";
+import { recallMaxAgeMs } from "../../../.agents/hooks/core/agentmemory-client.js";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.js";
 import { getHeadCommit } from "../io/git.js";
 import { readHandoffs } from "./handoff-projection.js";
 import type { HandoffScope } from "./handoff-scope.js";

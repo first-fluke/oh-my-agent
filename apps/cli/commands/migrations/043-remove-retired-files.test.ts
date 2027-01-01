@@ -25,7 +25,7 @@ vi.mock("node:os", async (original) => ({
   homedir: () => fixture.home,
 }));
 
-const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 // Historical official workflow, Git blob 960c93646.
 const COORDINATE = readFileSync(
   new URL("./__fixtures__/043-coordinate.stock.md", import.meta.url),

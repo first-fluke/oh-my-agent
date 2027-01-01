@@ -24,12 +24,12 @@ vi.mock("node:fs", async (original) => ({
     return fake.claims;
   },
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", () => ({
   atomicWriteJson: (_path: string, data: unknown) => {
     fake.claims = JSON.stringify(data);
   },
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", () => ({
   projectIdentity: (projectDir: string) => ({
     projectDir,
     projectId: "a".repeat(64),

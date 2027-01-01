@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
 import { emitEvent, readEvents } from "./events.js";
 
 describe.each(["gate.passed", "gate.failed"])(

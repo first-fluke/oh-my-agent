@@ -18,7 +18,7 @@ vi.mock("../io/http.js", () => ({ http: { get, post } }));
 vi.mock("./agentmemory-auth.js", () => ({
   agentMemoryAuthHeaders: () => ({}),
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", () => ({
   projectIdentity: (projectDir: string) => ({
     projectDir,
     profile: "1",

@@ -1,9 +1,9 @@
-import { HANDOFF_KINDS } from "../../.agents/hooks/core/event-contract.ts";
+import { HANDOFF_KINDS } from "../../../.agents/hooks/core/event-contract.ts";
 import {
   createEventId,
   emitEvent,
   type OmaEvent,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import type { MemoryProvider } from "../types/memory.js";
 import { indexHandoff } from "./handoff-projection.js";
 import { resolveHandoffScope } from "./handoff-scope.js";
@@ -15,7 +15,7 @@ import {
   scheduleMemoryDrain,
 } from "./memory-delivery.js";
 
-export * from "../../.agents/hooks/core/state-core.ts";
+export * from "../../../.agents/hooks/core/state-core.ts";
 export { retryObservePath } from "./memory-retry-queue.js";
 
 /** Append the L1 event between the delivery intent and optional remote delivery. */

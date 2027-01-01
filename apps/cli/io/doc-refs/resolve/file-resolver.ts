@@ -114,7 +114,7 @@ function resolvesBySuffix(target: string, repoRoot: string): boolean {
 // `oma-config.yaml`, `mcp.json`) that actually live under `.agents/`,
 // or skill resources under `.agents/skills/`. Adding these search roots
 // catches the common case without requiring docs to write the full path.
-const FALLBACK_PREFIXES = [".agents", "cli", "docs"];
+const FALLBACK_PREFIXES = [".agents", "cli", "apps/cli", "docs"];
 
 /**
  * Candidate paths for a target. Extensionless targets are commonly
@@ -152,6 +152,7 @@ export async function resolveFile(
     const routeRel = cleanTarget.slice(1);
     if (
       existsWithDocExpansion(path.resolve(repoRoot, "web", routeRel)) ||
+      existsWithDocExpansion(path.resolve(repoRoot, "apps/web", routeRel)) ||
       existsWithDocExpansion(path.resolve(repoRoot, routeRel))
     ) {
       return { ok: true };

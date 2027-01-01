@@ -19,11 +19,6 @@ export interface TranslatedDocs {
   translations: { lang: string; path: string; docs: string[] }[];
 }
 
-const DEFAULT_I18N_DIR = "web/i18n";
-const DEFAULT_PATHS = {
-  "web/docs": `${DEFAULT_I18N_DIR}/{lang}/docusaurus-plugin-content-docs/current`,
-};
-
 /** `docs.i18n` in oma-config.yaml, or else a Docusaurus site in `web/`. */
 function readLayout(repoRoot: string): DocsI18nConfig {
   const configured = loadOmaConfig(repoRoot)?.docs?.i18n;
@@ -35,14 +30,24 @@ function readLayout(repoRoot: string): DocsI18nConfig {
         "translations) and `paths` (source folder or file: the same with {lang}).",
     );
   }
-  const root = join(repoRoot, DEFAULT_I18N_DIR);
+  const site =
+    !existsSync(join(repoRoot, "web/docs")) &&
+    existsSync(join(repoRoot, "apps/web/docs"))
+      ? "apps/web"
+      : "web";
+  const root = join(repoRoot, site, "i18n");
   const locales = existsSync(root)
     ? readdirSync(root, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
         .sort()
     : [];
-  return { locales, paths: DEFAULT_PATHS };
+  return {
+    locales,
+    paths: {
+      [`${site}/docs`]: `${site}/i18n/{lang}/docusaurus-plugin-content-docs/current`,
+    },
+  };
 }
 
 const clean = (path: string): string =>

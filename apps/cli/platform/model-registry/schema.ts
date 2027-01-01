@@ -1,4 +1,4 @@
-// cli/platform/model-registry/schema.ts
+// apps/cli/platform/model-registry/schema.ts
 // The model spec: what a `models:` entry of oma-config.yaml may hold, and the
 // types derived from it.
 

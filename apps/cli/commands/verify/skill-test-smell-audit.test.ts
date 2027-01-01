@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const skillsRoot = fileURLToPath(new URL("../../../skills/", import.meta.url));
+const skillsRoot = fileURLToPath(
+  new URL("../../../../skills/", import.meta.url),
+);
 const fixturePath = fileURLToPath(
   new URL("./fixtures/test-smell-audit.json", import.meta.url),
 );

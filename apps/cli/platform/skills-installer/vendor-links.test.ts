@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { linkedPath } from "../../../.agents/hooks/core/fs-utils.js";
+import { linkedPath } from "../../../../.agents/hooks/core/fs-utils.js";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import { createLink } from "../fs-link.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";

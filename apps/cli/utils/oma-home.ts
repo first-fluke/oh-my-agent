@@ -1,11 +1,11 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { omaHome } from "../../.agents/hooks/core/oma-home.ts";
+import { omaHome } from "../../../.agents/hooks/core/oma-home.ts";
 
 export {
   omaHome,
   profileStateHome,
-} from "../../.agents/hooks/core/oma-home.ts";
+} from "../../../.agents/hooks/core/oma-home.ts";
 
 export function omaPaths(
   env: NodeJS.ProcessEnv = process.env,

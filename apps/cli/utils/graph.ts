@@ -5,7 +5,7 @@ import {
   hasWorkflowKindFrontmatter,
   isLegacyWorkflowLinkFolder,
   isWorkflowFolder,
-} from "../../.agents/hooks/core/fs-utils.js";
+} from "../../../.agents/hooks/core/fs-utils.js";
 import { SKILLS } from "../constants/index.js";
 import { getCoordinationStorePath } from "../io/memory.js";
 
@@ -327,7 +327,7 @@ export function buildGraph(
         if (target && target !== node.id) edge(node.id, target, "references");
         if (
           options.includeChecks !== false &&
-          /^cli\/.+\.test\.[cm]?tsx?$/.test(ref) &&
+          /^(?:apps\/)?cli\/.+\.test\.[cm]?tsx?$/.test(ref) &&
           existsSync(join(root, ref))
         ) {
           const id = `check:${ref}`;
@@ -341,7 +341,7 @@ export function buildGraph(
   // A check edge is only emitted when a test names an actual definition path.
   for (const file of (options.includeChecks === false
     ? []
-    : walkFiles("cli")
+    : [...walkFiles("cli"), ...walkFiles("apps/cli")]
   ).filter((file) => /\.test\.[cm]?tsx?$/.test(file))) {
     const content = tryRead(join(root, file));
     const targets = [...pathNodes.entries()].filter(([definition]) =>
@@ -431,9 +431,9 @@ export function selectGraph(
         "bun",
         "run",
         "--cwd",
-        "cli",
+        node.label.startsWith("apps/cli/") ? "apps/cli" : "cli",
         "test",
-        node.label.replace(/^cli\//, ""),
+        node.label.replace(/^(?:apps\/)?cli\//, ""),
       ]),
   };
 }

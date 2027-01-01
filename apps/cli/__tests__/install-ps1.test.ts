@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const installScript = resolve(process.cwd(), "install.ps1");
+const installScript = resolve(process.cwd(), "../../cli/install.ps1");
 const powerShellAvailable =
   spawnSync(
     "pwsh",

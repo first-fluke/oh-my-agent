@@ -16,12 +16,12 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
+import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
 import type { HookInput, Vendor } from "./types.js";
 
 /**
  * `_version.json` schemaVersion this CLI writes and understands. Mirrors
- * `VERSION_FILE_SCHEMA_VERSION` in `cli/platform/manifest.ts`; that module is
+ * `VERSION_FILE_SCHEMA_VERSION` in `apps/cli/platform/manifest.ts`; that module is
  * not imported here because it pulls the HTTP client into the hook fast path
  * (cli-version.test.ts asserts the two stay equal).
  */
@@ -84,7 +84,7 @@ const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
 /**
  * True when `current` is strictly older than `target` (X.Y.Z; prerelease and
  * build metadata ignored). Same semantics as `isOutdated` in
- * `cli/io/self-update.ts`, kept local so the hook fast path does not load the
+ * `apps/cli/io/self-update.ts`, kept local so the hook fast path does not load the
  * self-update module (and its HTTP client) on every hook; the parity is pinned
  * in cli-version.test.ts.
  */

@@ -18,8 +18,8 @@ import {
 } from "../../platform/install-context.js";
 import { installKimiHooks } from "./hooks.js";
 
-// Repo root, resolved relative to this test file (cli/vendors/kimi/*.test.ts).
-const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+// Repo root, resolved relative to this test file (apps/cli/vendors/kimi/*.test.ts).
+const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
 interface KimiTomlHook {
   event: string;

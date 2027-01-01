@@ -1,4 +1,4 @@
-// cli/platform/model-registry/user-models.ts
+// apps/cli/platform/model-registry/user-models.ts
 //
 // `.agents/oma-config.yaml`'s `models:` block is the only user-model source.
 

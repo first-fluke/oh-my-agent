@@ -17,7 +17,7 @@ vi.mock("node:fs", () => ({
   fsyncSync: vi.fn(),
   closeSync: vi.fn(),
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", () => ({
   ensureParent: vi.fn(),
 }));
 vi.mock("./project-runtime.js", () => ({ runtimeStateDir: () => "/retry" }));

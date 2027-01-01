@@ -362,7 +362,7 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
     return parseFrontmatter(content).frontmatter;
   }
 
-  const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+  const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
 
   it("gives a Claude role every tool of the session", () => {
     const targetDir = makeTargetDir();
@@ -505,7 +505,7 @@ describe("installVendorAgents — tools of the Claude and Grok roles", () => {
 });
 
 describe("installVendorAgents — a role hands in its result", () => {
-  const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+  const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
   let targetDir: string;
 
   beforeEach(() => {
@@ -601,7 +601,7 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     return parseFrontmatter(content).frontmatter;
   }
 
-  const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+  const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
   const otherProvider =
     "language: en\nproviders:\n  code_intelligence: gortex\n";
 
@@ -777,7 +777,7 @@ describe("installVendorAgents — research role web tools", () => {
     tempRoots.length = 0;
   });
 
-  const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+  const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
 
   function researchTools(vendor: string): string[] {
     const targetDir = mkdtempSync(join(tmpdir(), "oma-research-agent-dst-"));
@@ -806,7 +806,7 @@ describe("installVendorAgents — research role web tools", () => {
 
 describe("installVendorAgents — real Codex variant SSOT", () => {
   it("inherits the parent model and keeps per-role effort", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-codex-agent-dst-"));
 
     try {
@@ -859,7 +859,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
   });
 
   it("generates project subagents that inherit the parent model and tools", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-dst-"));
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -923,7 +923,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
   });
 
   it("pins a Qwen model when the configured role resolves to Qwen", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-config-"));
     tempRoots.push(targetDir);
     mkdirSync(join(targetDir, ".agents"), { recursive: true });
@@ -944,7 +944,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
   });
 
   it("keeps the parent model when the free preset requires subprocess dispatch", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-free-"));
     tempRoots.push(targetDir);
     mkdirSync(join(targetDir, ".agents"), { recursive: true });
@@ -966,7 +966,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
   });
 
   it("pins only an explicit auto-preset override routed to Qwen", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-auto-"));
     tempRoots.push(targetDir);
     mkdirSync(join(targetDir, ".agents"), { recursive: true });
@@ -994,7 +994,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
   });
 
   it("keeps the parent model for an explicit auto-preset cross-vendor override", () => {
-    const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
+    const sourceDir = fileURLToPath(new URL("../../..", import.meta.url));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-cross-"));
     tempRoots.push(targetDir);
     mkdirSync(join(targetDir, ".agents"), { recursive: true });
@@ -1349,11 +1349,14 @@ describe("installVendorAgents — opencode variant", () => {
   // provider-gated opencode slug (e.g. opencode-go/deepseek-v4-flash). Such slugs
   // are invalid on stock opencode installs (the opencode-go provider is absent)
   // and contradict the documented rule that "oma does not hardcode opencode model
-  // slugs" (web/docs/guide/per-agent-models.md).
+  // slugs" (apps/web/docs/guide/per-agent-models.md).
   it("real opencode variant SSOT does not hardcode a provider-gated model slug", () => {
     const variant = JSON.parse(
       readFileSync(
-        new URL("../../.agents/agents/variants/opencode.json", import.meta.url),
+        new URL(
+          "../../../.agents/agents/variants/opencode.json",
+          import.meta.url,
+        ),
         "utf-8",
       ),
     ) as { modelDefault: string };
@@ -1519,7 +1522,7 @@ describe("installVendorAgents — kilo variant (opencode family)", () => {
       JSON.parse(
         readFileSync(
           new URL(
-            `../../.agents/agents/variants/${name}.json`,
+            `../../../.agents/agents/variants/${name}.json`,
             import.meta.url,
           ),
           "utf-8",

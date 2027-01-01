@@ -13,8 +13,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateOmaHookWrapper } from "../platform/hooks-composer.js";
 
-const REPO_ROOT = join(__dirname, "..", "..");
-const SOURCE_CLI = join(REPO_ROOT, "cli", "cli.ts");
+const REPO_ROOT = join(__dirname, "..", "..", "..");
+const SOURCE_CLI = join(REPO_ROOT, "apps/cli", "cli.ts");
 const HOOK_ARGS = [
   "--vendor",
   "claude",

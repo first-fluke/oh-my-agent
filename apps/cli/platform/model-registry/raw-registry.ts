@@ -1,4 +1,4 @@
-// cli/platform/model-registry/raw-registry.ts
+// apps/cli/platform/model-registry/raw-registry.ts
 // Built-in CLI-compatible models: what an owner's models share, then only what
 // differs per model.
 

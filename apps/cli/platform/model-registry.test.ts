@@ -96,7 +96,7 @@ describe("BUILT_IN_MODELS", () => {
   // on hardcoded code fallbacks with nothing configurable.
   it("orchestrator cli-config.yaml declares antigravity with a display-ID default_model", async () => {
     const { readCliConfig } = await import("./agent-config/config-io.js");
-    const repoRoot = join(import.meta.dirname, "..", "..");
+    const repoRoot = join(import.meta.dirname, "..", "..", "..");
     const vendor = readCliConfig(repoRoot)?.vendors?.antigravity;
     expect(
       vendor,

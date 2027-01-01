@@ -1,4 +1,4 @@
-import { findOmaCode } from "../../.agents/hooks/core/oma-code.js";
+import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
 import { ensureAgentMemory } from "../io/agentmemory/ensure.js";
 import {
   hasBlockingGlobalHomeMigration,

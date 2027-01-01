@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../apps/cli/platform/domain-presets.js";
 import { runScopedBootstrap } from "./plugin-host-bootstrap.js";
 import {
   assertClaudeDetails,
@@ -233,7 +233,9 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
   });
 
   it("replaces only payload transport in an isolated Bun process without running an installer", () => {
-    const modulePath = JSON.stringify(join(repository, "cli/io/tarball.ts"));
+    const modulePath = JSON.stringify(
+      join(repository, "apps/cli/io/tarball.ts"),
+    );
     const probe = `const source = await import(${modulePath}); const result = await source.downloadAndExtract(); console.log(JSON.stringify({dir: result.dir, source: result.source, releaseAsset: source.RELEASE_ASSET_NAME}));`;
     const output = execFileSync(
       "bun",
@@ -323,7 +325,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
     expect(receipt.secondSessionSkippedInstall).toBe(true);
     const shim = readFileSync(join(f.output, "cli-bin/oma"), "utf8");
     expect(shim).toContain("exec bun --preload");
-    expect(shim).toContain(join("cli", "cli.ts"));
+    expect(shim).toContain(join("apps/cli", "cli.ts"));
   });
 
   it("does not accept a fail-open bootstrap without installed state", () => {

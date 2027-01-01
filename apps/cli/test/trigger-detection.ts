@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as keywordDetector from "../../.agents/hooks/core/keyword-detector.js";
+import * as keywordDetector from "../../../.agents/hooks/core/keyword-detector.js";
 
 /**
  * One labeled prompt. `expected` is the workflow it should activate, or null

@@ -14,7 +14,9 @@ import { collectConfigProblems } from "./config-problems.js";
 import { findConfigProblems } from "./schemas.js";
 
 const template = readFileSync(
-  fileURLToPath(new URL("../../../.agents/oma-config.yaml", import.meta.url)),
+  fileURLToPath(
+    new URL("../../../../.agents/oma-config.yaml", import.meta.url),
+  ),
   "utf-8",
 );
 

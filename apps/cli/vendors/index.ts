@@ -15,7 +15,7 @@ import { isQwenAuthenticated } from "./qwen/auth.js";
 
 /**
  * Runtime-adapter vendor id: every hook vendor plus the extension-model
- * vendors. Derived from the canonical lists in `cli/constants/vendors.ts`
+ * vendors. Derived from the canonical lists in `apps/cli/constants/vendors.ts`
  * so a new vendor cannot be added without surfacing here.
  */
 export type VendorId = VendorType | ExtensionVendorType;

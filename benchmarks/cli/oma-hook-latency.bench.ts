@@ -16,12 +16,12 @@
  *   - p95 ceiling: 1500 ms, far above these numbers, so that a slow or busy
  *     machine passes too.
  *   - bin/cli.js turns on Node's compile cache and loads bin/cli-hook.js, the
- *     bundle of the hook commands alone (cli/scripts/write-bin-entry.mjs).
- *     cli/scripts/check-bundle.mjs keeps that bundle small, and keeps Node's
+ *     bundle of the hook commands alone (apps/cli/scripts/write-bin-entry.mjs).
+ *     apps/cli/scripts/check-bundle.mjs keeps that bundle small, and keeps Node's
  *     network modules out of a hook that sends no request.
  *
  * Invocation (do NOT use `bun run test` — this is on-demand only):
- *   node --loader ts-node/esm cli/__bench__/oma-hook-latency.bench.ts
+ *   node --loader ts-node/esm benchmarks/cli/oma-hook-latency.bench.ts
  *   -- OR with bun directly (no TS transform needed, bun handles it) --
  *   bun run bench:oma-hook
  *
@@ -33,7 +33,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
-const CLI_JS = resolve(REPO_ROOT, "cli/bin/cli.js");
+const CLI_JS = resolve(REPO_ROOT, "apps/cli/bin/cli.js");
 const TOTAL_RUNS = 25;
 const WARMUP_RUNS = 3;
 const P95_SLO_MS = 1500;
@@ -47,7 +47,7 @@ const STDIN_PAYLOAD = JSON.stringify({
 // Preflight: build if cli.js is missing
 // ---------------------------------------------------------------------------
 if (!existsSync(CLI_JS)) {
-  console.log("[bench] cli/bin/cli.js not found — building once...");
+  console.log("[bench] apps/cli/bin/cli.js not found — building once...");
   const build = spawnSync("bun", ["run", "build"], {
     cwd: REPO_ROOT,
     stdio: "inherit",

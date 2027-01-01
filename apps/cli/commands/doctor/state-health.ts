@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
+import { validateEventEnvelope } from "../../../../.agents/hooks/core/event-contract.ts";
 import { AGENTS_STATE_DIR, agentsPathFromRoot } from "../../constants/paths.js";
 import { isGitRepo, isPathGitIgnored } from "../../io/gitignore.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
@@ -193,7 +193,7 @@ function agyHookOrder(parsed: unknown, eventName: string): string[] {
 /**
  * antigravity (agy) auto-loads hooks.json from the workspace `.agents/` root
  * plus the HOME `~/.gemini/config/` and `~/.gemini/antigravity-cli/` dirs
- * (all three verified via agy load logs; see cli/vendors/antigravity/hud.ts).
+ * (all three verified via agy load logs; see apps/cli/vendors/antigravity/hud.ts).
  * This check covers the workspace file — the one oma owns and whose chain
  * ordering matters. BEST-EFFORT: it confirms the file is well-formed and
  * ordered, not that agy executes it in the current session.

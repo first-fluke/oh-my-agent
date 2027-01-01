@@ -25,7 +25,7 @@ import {
   sep,
 } from "node:path";
 import { z } from "zod";
-import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
 import { AGENTS_RESULTS_DIR } from "../constants/paths.js";
 import type { CheckExecution } from "../io/command-execution.js";
 import { runGit } from "../io/git.js";

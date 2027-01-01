@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const skillsRoot = fileURLToPath(new URL("../../../skills/", import.meta.url));
+const skillsRoot = fileURLToPath(
+  new URL("../../../../skills/", import.meta.url),
+);
 
 // Execute the shipped Python helpers against isolated Git repositories.
 // Git hooks are disabled inside the fixtures; no app checks or installs run.

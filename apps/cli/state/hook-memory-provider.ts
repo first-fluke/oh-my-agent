@@ -1,6 +1,6 @@
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.js";
-import type { HookMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.js";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.js";
+import type { HookMemoryAdapter } from "../../../.agents/hooks/core/memory-adapter.js";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.js";
 import type { MemoryProvider } from "../types/memory.js";
 import type { SemanticMemoryProviderName } from "../utils/providers.js";
 import { deliverEventMemory } from "./memory-delivery.js";

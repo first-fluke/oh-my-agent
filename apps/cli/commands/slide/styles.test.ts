@@ -19,6 +19,7 @@ const RESOURCES = join(
   "..",
   "..",
   "..",
+  "..",
   ".agents",
   "skills",
   "oma-slide",

@@ -8,7 +8,7 @@ import type {
 
 /**
  * Canonical vendor type, derived from the `VENDORS` runtime constant in
- * `cli/constants/vendors.ts`. The constant is the source of truth; this type
+ * `apps/cli/constants/vendors.ts`. The constant is the source of truth; this type
  * stays in sync via the `typeof` derivation. See the comment on `VENDORS`
  * for the inclusion rationale (especially the cursor partial-support note).
  */
@@ -20,7 +20,7 @@ export type SharedOnlyVendor = (typeof SHARED_ONLY_VENDORS)[number];
 /**
  * CLI tools that support skill symlinking: every hook vendor except the
  * skill-less ones, plus the install-only targets. `CLI_SKILLS_DIR` in
- * `cli/constants/vendors.ts` is annotated with this type, so adding a vendor
+ * `apps/cli/constants/vendors.ts` is annotated with this type, so adding a vendor
  * to `VENDORS` forces either a skills-dir entry or a `NO_SKILL_VENDORS`
  * exclusion at compile time.
  */

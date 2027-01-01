@@ -1,5 +1,5 @@
-import { isSerenaInstalled } from "../../../.agents/hooks/core/code-intelligence-unavailable.js";
-import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
+import { isSerenaInstalled } from "../../../../.agents/hooks/core/code-intelligence-unavailable.js";
+import { findOmaCode } from "../../../../.agents/hooks/core/oma-code.js";
 import { isGortexTracked } from "../../io/gortex.js";
 import { askOmaCode, type CodeEngine } from "../../io/oma-code.js";
 import { createSearchContext } from "../../platform/search-context.js";

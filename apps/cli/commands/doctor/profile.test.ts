@@ -1,4 +1,4 @@
-// cli/commands/doctor/profile.test.ts
+// apps/cli/commands/doctor/profile.test.ts
 // Unit tests for oma doctor --profile
 //
 // Covers:

@@ -16,7 +16,7 @@ import {
   emitCommandcodeMod,
 } from "./commandcode-mod.js";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 const fixture = resolve(import.meta.dirname, "__fixtures__/repo");
 const roots: string[] = [];
 

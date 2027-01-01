@@ -8,7 +8,7 @@ import {
 import { dirname, join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { ROUTING_CATEGORY } from "../../../.agents/hooks/core/skill-route.js";
+import { ROUTING_CATEGORY } from "../../../../.agents/hooks/core/skill-route.js";
 import { AGENTS_STATE_DIR, agentsPathFromRoot } from "../../constants/paths.js";
 import { getGitStats, getHeadCommit } from "../../io/git.js";
 import {

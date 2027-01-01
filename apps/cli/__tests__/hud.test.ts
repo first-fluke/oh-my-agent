@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const HUD_PATH = join(__dirname, "../../.agents/hooks/core/hud.ts");
+const HUD_PATH = join(__dirname, "../../../.agents/hooks/core/hud.ts");
 const HUD_PROJECT_DIR = join(tmpdir(), "oma-hud-test-empty-project");
 
 // Strip ANSI escape codes for readable assertions
@@ -457,7 +457,7 @@ describe("hud.ts", () => {
 
     it("shows only the workflow of the session the statusline is for", async () => {
       const { getActiveWorkflow } = await import(
-        "../../.agents/hooks/core/hud.ts"
+        "../../../.agents/hooks/core/hud.ts"
       );
       writeModeState("ralph-state-other-session.json", "ralph");
       writeModeState("work-state-my-session.json", "work", 2);
@@ -470,7 +470,7 @@ describe("hud.ts", () => {
 
     it("does not let one corrupt state file hide a valid one", async () => {
       const { getActiveWorkflow } = await import(
-        "../../.agents/hooks/core/hud.ts"
+        "../../../.agents/hooks/core/hud.ts"
       );
       // Several half-written files around one valid one: the old loop's single
       // try/catch returned null at the first bad file it listed.
@@ -487,7 +487,7 @@ describe("hud.ts", () => {
 
     it("ignores stale (>2h) state", async () => {
       const { getActiveWorkflow } = await import(
-        "../../.agents/hooks/core/hud.ts"
+        "../../../.agents/hooks/core/hud.ts"
       );
       writeFileSync(
         join(projectDir, ".agents", "state", "work-state-s1.json"),
@@ -504,7 +504,7 @@ describe("hud.ts", () => {
 
     it("keeps showing a workflow that started long ago and is still alive", async () => {
       const { getActiveWorkflow } = await import(
-        "../../.agents/hooks/core/hud.ts"
+        "../../../.agents/hooks/core/hud.ts"
       );
       writeFileSync(
         join(projectDir, ".agents", "state", "work-state-s1.json"),

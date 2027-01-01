@@ -23,7 +23,7 @@ if (!testHome || !realHome || homedir() !== testHome)
     `Tests must run with the home of test/isolated-home.ts, not ${homedir()}.`,
   );
 
-const repository = fileURLToPath(new URL("../../", import.meta.url));
+const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const writable = [repository, tmpdir(), testHome];
 const { existsSync, readFileSync, rmSync } = fs;
 const violations: string[] = [];

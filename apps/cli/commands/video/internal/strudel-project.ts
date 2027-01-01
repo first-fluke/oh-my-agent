@@ -49,8 +49,8 @@ function walkUpForProject(startDir: string): string | null {
 
 /**
  * Resolve the vendored Strudel project directory, or null when it cannot be
- * found on disk. Layout-agnostic: works from the repo root, `cli/`, a bundled
- * `cli/bin/`, or any nested cwd.
+ * found on disk. Layout-agnostic: works from the repo root, `apps/cli/`, a bundled
+ * `apps/cli/bin/`, or any nested cwd.
  */
 export function resolveStrudelProjectDir(): string | null {
   const override = process.env.OMA_VIDEO_STRUDEL_DIR;

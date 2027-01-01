@@ -1,6 +1,6 @@
 // Argv for the sibling `oma` commands the video pipeline shells out to.
 //
-// The video slice may not import the image or slide slices (cli/ARCHITECTURE.md),
+// The video slice may not import the image or slide slices (apps/cli/ARCHITECTURE.md),
 // so it reaches them through their CLI surface. Keeping every such argv here
 // lets one contract test check them against the registered commands: a renamed
 // or removed option otherwise fails only at runtime, where the caller treats a

@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
+import { isRefactorableFile } from "../../../../.agents/hooks/core/refactor-guard.js";
 import { COMPILED_FILE } from "../../io/oma-code.js";
 import { isProcessAlive } from "../../utils/process-alive.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";

@@ -9,7 +9,7 @@
 
 // Re-export canonical handler contracts from core (single source of truth).
 // NOTE: The Vendor type here includes "pi" (from core/constants VENDORS).
-// The cli VENDORS array in cli/constants/vendors.ts intentionally excludes
+// The cli VENDORS array in apps/cli/constants/vendors.ts intentionally excludes
 // "pi" (pi uses in-process extension bridge), but the handler Vendor must
 // include "pi" for dialect output in hook-output.ts.
 export type {
@@ -17,11 +17,11 @@ export type {
   HandlerResult,
   HookConfig,
   HookInput,
-} from "../../../.agents/hooks/core/types.js";
+} from "../../../../.agents/hooks/core/types.js";
 
 /** Copilot shares core handlers through the CLI compatibility adapter. */
 export type Vendor =
-  import("../../../.agents/hooks/core/types.js").Vendor | "copilot";
+  import("../../../../.agents/hooks/core/types.js").Vendor | "copilot";
 
 // ---------------------------------------------------------------------------
 // Dispatch envelope — carries the full context from the CLI entrypoint to the

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
 import { projectHandoff, rankHandoffs } from "./handoff-projection.js";
 import { deriveHandoffScope } from "./handoff-scope.js";
 

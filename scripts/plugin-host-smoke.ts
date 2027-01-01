@@ -10,7 +10,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../apps/cli/platform/domain-presets.js";
 import { runScopedBootstrap } from "./plugin-host-bootstrap.js";
 import {
   invariant,

@@ -1,8 +1,8 @@
 import {
   type HandoffScope,
   isHandoffScope,
-} from "../../.agents/hooks/core/event-contract.ts";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/event-contract.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import { resolveProjectRoot } from "../utils/fs-utils.js";
 
 export interface AgentMemoryScope {

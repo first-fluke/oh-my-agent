@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { withMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.ts";
-import { onBoundary } from "../../.agents/hooks/core/state-boundary.ts";
+import { withMemoryAdapter } from "../../../.agents/hooks/core/memory-adapter.ts";
+import { onBoundary } from "../../../.agents/hooks/core/state-boundary.ts";
 import type {
   OmaEvent,
   StateIndex,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 
 const h = vi.hoisted(() => ({
   index: { schemaVersion: 1, active: {} } as StateIndex,
@@ -21,9 +21,9 @@ vi.mock("node:fs", async (original) => ({
   readdirSync: () => ["work-state-chat.json"],
   readFileSync: () => JSON.stringify({ omaSid: "own", activatedAt: event.ts }),
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", async (original) => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", async (original) => ({
   ...(await original<
-    typeof import("../../.agents/hooks/core/state-core.ts")
+    typeof import("../../../.agents/hooks/core/state-core.ts")
   >()),
   readIndex: () => structuredClone(h.index),
   updateIndex: (_: string, mutate: (index: StateIndex) => void) => {
@@ -43,17 +43,17 @@ vi.mock("../../.agents/hooks/core/state-core.ts", async (original) => ({
       : [],
   vendorHomePayload: () => ({}),
 }));
-vi.mock("../../.agents/hooks/core/state-emit.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-emit.ts", () => ({
   emitEvent: h.emit,
 }));
-vi.mock("../../.agents/hooks/core/vendor-renderer.ts", () => ({
+vi.mock("../../../.agents/hooks/core/vendor-renderer.ts", () => ({
   renderHandoffCard: h.render,
 }));
-vi.mock("../../.agents/hooks/core/inject-log.ts", () => ({
+vi.mock("../../../.agents/hooks/core/inject-log.ts", () => ({
   writeInjectLog: vi.fn(),
   redactSecrets: (text: string) => text,
 }));
-vi.mock("../../.agents/hooks/core/agentmemory-client.ts", () => ({
+vi.mock("../../../.agents/hooks/core/agentmemory-client.ts", () => ({
   recallFacts: h.recall,
   recordRecallTelemetry: vi.fn(),
 }));

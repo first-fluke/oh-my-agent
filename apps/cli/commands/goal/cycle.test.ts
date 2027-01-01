@@ -155,7 +155,7 @@ describe("goal cycle", () => {
 
   it("has the limits that dispatch.md tells agents", () => {
     const limits = readFileSync(
-      join(__dirname, "../../../.agents/skills/_shared/core/dispatch.md"),
+      join(__dirname, "../../../../.agents/skills/_shared/core/dispatch.md"),
       "utf8",
     );
     const limit = (what: string) =>

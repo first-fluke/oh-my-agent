@@ -164,7 +164,7 @@ describe("emitAgentSkills", () => {
     ["oma-design", "resources/execution-protocol.md"],
     ["oma-translation", "SKILL.md"],
   ])("bundles the same copy guide for standalone %s", (skill, entry) => {
-    const repository = path.resolve(import.meta.dirname, "../../..");
+    const repository = path.resolve(import.meta.dirname, "../../../..");
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-copy-review-"));
     const [result] = emitAgentSkills(repository, outDir, { skills: [skill] });
     expect(result?.validation.valid).toBe(true);

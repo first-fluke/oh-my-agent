@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT = fileURLToPath(
-  new URL("../../.github/scripts/merge-release-prs.py", import.meta.url),
+  new URL("../../../.github/scripts/merge-release-prs.py", import.meta.url),
 );
 const RUN_SHA = "a".repeat(40);
 const MOVED_SHA = "b".repeat(40);
@@ -70,7 +70,10 @@ const GOOD = [
     '-date-released: "2026-01-31"',
     '+date-released: "2026-02-01"',
   ]),
-  file("cli/CHANGELOG.md", ["+## 1.3.0", "+* anything may be written here"]),
+  file("apps/cli/CHANGELOG.md", [
+    "+## 1.3.0",
+    "+* anything may be written here",
+  ]),
 ].join("");
 
 const DAMAGED = file("plugin.json", [
@@ -80,7 +83,7 @@ const DAMAGED = file("plugin.json", [
 ]);
 
 /** Every line reads as a release line, but a dependency is taken back. */
-const TAKEN_BACK = file("cli/package.json", [
+const TAKEN_BACK = file("apps/cli/package.json", [
   '-  "version": "1.2.3",',
   '+  "version": "1.3.0",',
   '-    "typescript": "5.9.4",',

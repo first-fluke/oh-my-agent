@@ -4,7 +4,7 @@
  * Downloads a video via yt-dlp into <dir>/assets/ and prints the
  * ./assets/<file> reference for the user to embed in their slide HTML.
  *
- * Reuses the yt-dlp spawn pattern from cli/commands/search/media.ts.
+ * Reuses the yt-dlp spawn pattern from apps/cli/commands/search/media.ts.
  * yt-dlp respects OMA_YTDLP env var for custom binary path.
  *
  * Exit codes: 0 ok · 1 error (incl. timeouts) · 4 invalid-input

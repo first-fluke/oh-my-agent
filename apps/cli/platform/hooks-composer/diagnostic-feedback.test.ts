@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHELL_TOOLS } from "../../../.agents/hooks/core/skill-route.js";
+import { SHELL_TOOLS } from "../../../../.agents/hooks/core/skill-route.js";
 import { withDiagnosticFeedbackHookEvents } from "./diagnostic-feedback.js";
 import type { HookVariant } from "./variant-types.js";
 import { HOOK_VARIANTS } from "./variants.js";

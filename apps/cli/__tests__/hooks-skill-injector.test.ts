@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import triggerConfig from "../../.agents/hooks/core/triggers.json";
+import triggerConfig from "../../../.agents/hooks/core/triggers.json";
 
 vi.mock("node:fs", () => ({
   readFileSync: vi.fn(),
@@ -18,14 +18,14 @@ const {
   formatContext,
   discoverSkills,
   run,
-} = await import("../../.agents/hooks/core/skill-injector.ts");
+} = await import("../../../.agents/hooks/core/skill-injector.ts");
 
 const { claimForSession } = await import(
-  "../../.agents/hooks/core/session-once.ts"
+  "../../../.agents/hooks/core/session-once.ts"
 );
 
 const { normalizePromptInput } = await import(
-  "../../.agents/hooks/core/prompt-input.ts"
+  "../../../.agents/hooks/core/prompt-input.ts"
 );
 
 describe("skill-injector", () => {

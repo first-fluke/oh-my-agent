@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
 import { useGitProject } from "./__fixtures__/git-project.js";
 import { PASS_COMMAND, writeTestPlan } from "./__fixtures__/task-contract.js";
 import {

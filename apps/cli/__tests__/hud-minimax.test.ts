@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   renderMiniMaxStatusLine,
   toHudInput,
-} from "../../.agents/hooks/core/hud-minimax.ts";
+} from "../../../.agents/hooks/core/hud-minimax.ts";
 
 describe("hud-minimax adapter", () => {
   it("maps an mcode protocol-1 payload onto the HUD input", () => {

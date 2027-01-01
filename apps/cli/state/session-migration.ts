@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import {
   withSessionWriteLock,
   withStateIndexLock,
-} from "../../.agents/hooks/core/state-index-lock.ts";
+} from "../../../.agents/hooks/core/state-index-lock.ts";
 import {
   atomicWriteJson,
   defaultIndex,

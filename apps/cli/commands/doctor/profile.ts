@@ -1,4 +1,4 @@
-// cli/commands/doctor/profile.ts
+// apps/cli/commands/doctor/profile.ts
 // oma doctor --profile — Profile Health check
 //
 // Loads .agents/oma-config.yaml, resolves the built-in model_preset,

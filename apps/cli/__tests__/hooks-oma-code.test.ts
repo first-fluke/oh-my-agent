@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findOmaCode } from "../../.agents/hooks/core/oma-code.ts";
+import { findOmaCode } from "../../../.agents/hooks/core/oma-code.ts";
 import { placeOmaCode } from "./fake-oma-code.js";
 
 describe("findOmaCode", () => {

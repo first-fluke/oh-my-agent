@@ -9,9 +9,9 @@ import {
 import { isHookVendor } from "../platform/skills-installer.js";
 import type { VendorType } from "../types/index.js";
 
-const REPO_ROOT = join(__dirname, "../..");
+const REPO_ROOT = join(__dirname, "../../..");
 
-const VARIANTS_DIR = join(__dirname, "../../.agents/hooks/variants");
+const VARIANTS_DIR = join(__dirname, "../../../.agents/hooks/variants");
 const SCHEMA_PATH = join(VARIANTS_DIR, "hook-variant.schema.json");
 
 /** All known vendors from CLI VendorType. */
@@ -131,7 +131,7 @@ describe("hook variant files", () => {
   it.each(KNOWN_VENDORS)(
     "each %s event references a file that exists in core/",
     (vendor) => {
-      const coreDir = join(__dirname, "../../.agents/hooks/core");
+      const coreDir = join(__dirname, "../../../.agents/hooks/core");
       const coreFiles = readdirSync(coreDir);
       const v = loadVariant(vendor);
       const references = (

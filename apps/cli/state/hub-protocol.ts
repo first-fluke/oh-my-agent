@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
-import { redactHandoffText } from "../../.agents/hooks/core/inject-log.ts";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
+import { redactHandoffText } from "../../../.agents/hooks/core/inject-log.ts";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.ts";
 
 export const HUB_ROUTE = "/v1/sync";
 export const REQUEST_LIMIT = 8192;

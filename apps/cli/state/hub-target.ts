@@ -4,7 +4,7 @@ import {
   ensureProfile,
   profileDir,
   projectIdentity,
-} from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
 import { tryGit } from "../io/git.js";
 import { clientSchema } from "../io/hub-config.js";
 import {

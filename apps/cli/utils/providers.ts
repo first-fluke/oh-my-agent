@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   type CodeIntelligenceProvider,
   DEFAULT_CODE_PROVIDER,
-} from "../../.agents/hooks/core/code-provider.js";
+} from "../../../.agents/hooks/core/code-provider.js";
 import { loadOmaConfig } from "./config.js";
 import {
   PROVIDER_CHOICES,

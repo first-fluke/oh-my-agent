@@ -49,7 +49,7 @@ export const OS_INVOKED_LEGACY_PATHS: Readonly<Record<string, string>> = {
 /**
  * Positional forms deliberately removed when command paths were standardized.
  * They stay rejected (see the "Aliases and removed spellings" table in
- * web/docs/cli-interfaces/commands.md), but the error names the replacement
+ * apps/web/docs/cli-interfaces/commands.md), but the error names the replacement
  * instead of only pointing at --help. A key is the parent path that now
  * rejects the form plus its first positional (`vault rm`), or the parent path
  * alone when any positional there is the removed form (`verify`).

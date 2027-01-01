@@ -18,9 +18,9 @@ import {
   syncSkillCatalog,
 } from "./generate-skill-catalog.mjs";
 
-const SOURCE_DOC = "web/docs/core-concepts/agents.md";
+const SOURCE_DOC = "apps/web/docs/core-concepts/agents.md";
 const localeDoc = (locale: string) =>
-  `web/i18n/${locale}/docusaurus-plugin-content-docs/current/core-concepts/agents.md`;
+  `apps/web/i18n/${locale}/docusaurus-plugin-content-docs/current/core-concepts/agents.md`;
 
 let root: string;
 

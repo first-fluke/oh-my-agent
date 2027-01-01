@@ -61,7 +61,7 @@ describe("detectSystemLanguage", () => {
 
 describe("README_LANGUAGES", () => {
   it("keeps README_LANGUAGES in sync with the repository's docs/README.*.md", () => {
-    const docsDir = fileURLToPath(new URL("../../../docs", import.meta.url));
+    const docsDir = fileURLToPath(new URL("../../../../docs", import.meta.url));
     const translated = readdirSync(docsDir)
       .map((file) => file.match(/^README\.(.+)\.md$/)?.[1])
       .filter((code): code is string => Boolean(code))

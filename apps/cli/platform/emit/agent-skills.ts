@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
+import { isWorkflowFolder } from "../../../../.agents/hooks/core/fs-utils.js";
 import {
   parseFrontmatter,
   serializeFrontmatter,

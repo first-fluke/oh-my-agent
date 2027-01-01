@@ -25,7 +25,7 @@ import { unified } from "unified";
 import {
   profileDir,
   projectIdentity,
-} from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
 import { runtimeStateDir } from "../state/project-runtime.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 

@@ -1,5 +1,5 @@
 /**
- * cli/platform/built-in-presets.ts
+ * apps/cli/platform/built-in-presets.ts
  *
  * Single source of truth for built-in model presets.
  *

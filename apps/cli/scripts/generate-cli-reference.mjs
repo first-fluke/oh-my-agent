@@ -14,7 +14,7 @@ export const END_MARKER = "<!-- oma:generated cli-registry:end -->";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const cliDir = resolve(scriptDir, "..");
-const repoRoot = resolve(cliDir, "..");
+const repoRoot = resolve(cliDir, "../..");
 
 const OPTIONS_DOC = "cli-interfaces/options.md";
 
@@ -121,7 +121,7 @@ function replaceRegistry(content, body) {
 // once they carry both markers.
 export function findTargets(root = repoRoot) {
   return [
-    resolve(root, "web/docs", OPTIONS_DOC),
+    resolve(root, "apps/web/docs", OPTIONS_DOC),
     ...localeCopies(root, OPTIONS_DOC).filter(
       (file) => replaceRegistry(readFileSync(file, "utf8"), "") !== null,
     ),
@@ -179,7 +179,7 @@ function main(argv) {
   if (check) {
     if (names.length > 0) {
       console.error(
-        `CLI registry is stale in:\n${names.map((name) => `  ${name}`).join("\n")}\nRun: node cli/scripts/generate-cli-reference.mjs`,
+        `CLI registry is stale in:\n${names.map((name) => `  ${name}`).join("\n")}\nRun: node apps/cli/scripts/generate-cli-reference.mjs`,
       );
       return 1;
     }

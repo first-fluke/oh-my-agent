@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import { runtimeStateDir } from "../state/project-runtime.js";
 import { migrateArtifactLayout } from "./artifact-layout.js";
 

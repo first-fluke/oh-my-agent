@@ -19,14 +19,14 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.ts";
 
 // ---------------------------------------------------------------------------
 // Paths
 // ---------------------------------------------------------------------------
 
-const REPO_ROOT = join(__dirname, "..", "..");
-const CLI_BIN = join(REPO_ROOT, "cli", "cli.ts");
+const REPO_ROOT = join(__dirname, "..", "..", "..");
+const CLI_BIN = join(REPO_ROOT, "apps/cli", "cli.ts");
 const NODE = "bun";
 
 // ---------------------------------------------------------------------------
@@ -327,7 +327,7 @@ describe("hook-output golden — mutate (pre_tool/mutate)", () => {
 // clean state (no reinforcement suppression) and reliably fires for the
 // "ultrawork" keyword. The bundled cli.js resolves triggers.json via
 // ctx.cwd (projectDir) because inside the bundle import.meta.dirname points
-// to cli/bin/, not .agents/hooks/core/ — that is the Task-3b fix being
+// to apps/cli/bin/, not .agents/hooks/core/ — that is the Task-3b fix being
 // verified here.
 // ---------------------------------------------------------------------------
 

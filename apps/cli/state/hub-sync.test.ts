@@ -1,11 +1,11 @@
 import { EventEmitter } from "node:events";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { onBoundary } from "../../.agents/hooks/core/state-boundary.ts";
+import { onBoundary } from "../../../.agents/hooks/core/state-boundary.ts";
 import type {
   OmaEvent,
   StateIndex,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import { handleHubRequest } from "../io/hub-gateway.js";
 import { accountSid, descriptor, otherSid } from "../test/hub-security.js";
 import { emitEventWithMemory } from "./events.js";
@@ -131,9 +131,9 @@ vi.mock("../io/git.js", () => ({
         ? fake.branch
         : join(dir, ".git"),
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", async (original) => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", async (original) => ({
   ...(await original<
-    typeof import("../../.agents/hooks/core/session-storage.ts")
+    typeof import("../../../.agents/hooks/core/session-storage.ts")
   >()),
   profileDir: () => join(fake.home, ".oma", "u", fake.slot),
   ensureProfile: () => ({ profileId: fake.home }),
@@ -148,9 +148,9 @@ vi.mock("../../.agents/hooks/core/session-storage.ts", async (original) => ({
     projectDir: fake.dir,
   }),
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", async (original) => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", async (original) => ({
   ...(await original<
-    typeof import("../../.agents/hooks/core/state-core.ts")
+    typeof import("../../../.agents/hooks/core/state-core.ts")
   >()),
   readIndex: () => structuredClone(fake.index),
   updateIndex: (_: string, mutate: (index: StateIndex) => void) =>

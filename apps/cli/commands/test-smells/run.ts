@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
+import { findOmaCode } from "../../../../.agents/hooks/core/oma-code.js";
 import { AGENTS_SKILLS_DIR } from "../../constants/paths.js";
 import { findExecutable } from "../../utils/find-executable.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
@@ -91,9 +91,9 @@ export function findAuditScript(
     join(projectRoot, AUDIT_SCRIPT_REL),
     join(cwd, AUDIT_SCRIPT_REL),
     join(home, AUDIT_SCRIPT_REL),
+    resolve(moduleDir, "../../../..", AUDIT_SCRIPT_REL),
+    // Bundled CLI lives at `apps/cli/bin/cli-main.js` (three levels below repo root).
     resolve(moduleDir, "../../..", AUDIT_SCRIPT_REL),
-    // Bundled CLI lives at `cli/bin/cli-main.js` (two levels below repo root).
-    resolve(moduleDir, "../..", AUDIT_SCRIPT_REL),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;

@@ -2,11 +2,11 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { projectStateDir } from "../../.agents/hooks/core/session-storage.ts";
+import { projectStateDir } from "../../../.agents/hooks/core/session-storage.ts";
 import {
   removeLockOwner,
   withStateIndexLock,
-} from "../../.agents/hooks/core/state-index-lock.ts";
+} from "../../../.agents/hooks/core/state-index-lock.ts";
 
 vi.mock("node:fs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs")>()),

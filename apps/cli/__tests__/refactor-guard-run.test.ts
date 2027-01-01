@@ -15,7 +15,7 @@ import {
   loadGuardConfig,
   MAX_STOP_BLOCKS,
   run,
-} from "../../.agents/hooks/core/refactor-guard.ts";
+} from "../../../.agents/hooks/core/refactor-guard.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 
 let projectDir: string;

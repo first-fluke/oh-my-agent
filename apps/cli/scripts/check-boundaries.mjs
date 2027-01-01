@@ -20,7 +20,13 @@ import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 
 const CLI_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..");
-const DEFAULT_HOOKS_CORE_DIR = join(CLI_DIR, "..", ".agents", "hooks", "core");
+const DEFAULT_HOOKS_CORE_DIR = join(
+  CLI_DIR,
+  "../..",
+  ".agents",
+  "hooks",
+  "core",
+);
 
 // Real shared dirs under commands/ that every slice may import.
 const ALLOWED_SHARED = new Set(["migrations"]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEACTIVATION_PHRASES,
   stopWish,
-} from "../../.agents/hooks/core/workflow-stop.ts";
+} from "../../../.agents/hooks/core/workflow-stop.ts";
 
 /** The messages that are not read as `kind`. */
 function misread(messages: string[], kind?: "end" | "wait") {

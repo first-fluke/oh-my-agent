@@ -18,14 +18,14 @@ import {
   it,
   vi,
 } from "vitest";
-import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.ts";
 import {
   installPiExtension,
   PI_EXTENSION_DIR,
 } from "../platform/pi-extension-composer.js";
 import { writeLauncher } from "../test/launcher.js";
 
-const REPO_ROOT = join(__dirname, "../..");
+const REPO_ROOT = join(__dirname, "../../..");
 
 describe("pi hook-output dialect", () => {
   it("context lifts context into additionalContext", () => {
@@ -238,7 +238,7 @@ References are relative to /p/.agents/skills/plan.
     const launcher = writeLauncher(
       join(target, "oma-source-cli"),
       "bun",
-      `import ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
+      `import ${JSON.stringify(join(REPO_ROOT, "apps/cli/cli.ts"))};\n`,
     );
     vi.stubEnv("OMA_BIN", launcher);
     vi.stubEnv("OMA_NO_AGENTMEMORY", "1");

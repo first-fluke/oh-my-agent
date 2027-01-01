@@ -33,7 +33,7 @@ describe("runAction execution stop exit codes", () => {
  *
  * Root cause: `cli.ts:67` calls `registerDefaultInstallAction(program)` which
  * registers `-y/--yes` on the root `program` object
- * (`cli/commands/install/command.ts:30`). When commander sees `skills eval --yes`
+ * (`apps/cli/commands/install/command.ts:30`). When commander sees `skills eval --yes`
  * it matches the program-level flag first and stores `yes: true` in the root
  * program's `_optionValues`, not the subcommand's. `command.opts()` only returns
  * the subcommand's own `_optionValues`, so `args[0]` was `{}` — `yes` was

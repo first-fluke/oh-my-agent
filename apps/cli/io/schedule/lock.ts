@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { removeLockOwner } from "../../../.agents/hooks/core/state-index-lock.ts";
+import { removeLockOwner } from "../../../../.agents/hooks/core/state-index-lock.ts";
 
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 

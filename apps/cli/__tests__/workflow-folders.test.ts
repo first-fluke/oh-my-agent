@@ -8,8 +8,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { discoverSkills } from "../../.agents/hooks/core/skill-injector.ts";
-import { knownSkillNames } from "../../.agents/hooks/core/skill-route.ts";
+import { discoverSkills } from "../../../.agents/hooks/core/skill-injector.ts";
+import { knownSkillNames } from "../../../.agents/hooks/core/skill-route.ts";
 import { inspectInstallManifests } from "../commands/install/install-summary.js";
 import { auditSkills } from "../commands/skills/audit.js";
 import { loadSkillCatalog } from "../commands/skills/eval/routing.js";

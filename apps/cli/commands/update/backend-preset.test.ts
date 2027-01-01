@@ -18,7 +18,7 @@ import {
   SHIPPED_PRESET_FILES,
 } from "./backend-preset.js";
 
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const VARIANTS = ".agents/skills/oma-backend/variants";
 const tempRoots: string[] = [];
 

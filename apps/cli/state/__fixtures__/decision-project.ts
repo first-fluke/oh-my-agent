@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
-import * as locks from "../../../.agents/hooks/core/state-index-lock.ts";
+import * as locks from "../../../../.agents/hooks/core/state-index-lock.ts";
 import * as git from "../../io/git.js";
 import * as writes from "../../utils/safe-write.js";
 import * as results from "../agent-results.js";

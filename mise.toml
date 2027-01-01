@@ -1,7 +1,7 @@
 monorepo_root = true
 
 [monorepo]
-config_roots = ["cli", "web"]
+config_roots = ["apps/cli", "apps/web"]
 
 [settings]
 task.auto_infer = ["node"]

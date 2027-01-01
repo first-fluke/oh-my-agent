@@ -12,11 +12,14 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { run as runPrimer } from "../../.agents/hooks/core/code-intelligence-primer.ts";
-import { run as runKeywordDetector } from "../../.agents/hooks/core/keyword-detector.ts";
-import { run as runStateBoundary } from "../../.agents/hooks/core/state-boundary.ts";
-import { readEvents, readIndex } from "../../.agents/hooks/core/state-core.ts";
-import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
+import { run as runPrimer } from "../../../.agents/hooks/core/code-intelligence-primer.ts";
+import { run as runKeywordDetector } from "../../../.agents/hooks/core/keyword-detector.ts";
+import { run as runStateBoundary } from "../../../.agents/hooks/core/state-boundary.ts";
+import {
+  readEvents,
+  readIndex,
+} from "../../../.agents/hooks/core/state-core.ts";
+import type { HandlerCtx } from "../../../.agents/hooks/core/types.ts";
 
 describe("SessionStart(source: compact) rehydration", () => {
   let projectDir: string;

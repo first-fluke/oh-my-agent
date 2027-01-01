@@ -14,15 +14,15 @@ interface DescribedCommand {
   subcommands?: DescribedCommand[];
 }
 
-const repo = fileURLToPath(new URL("../../", import.meta.url));
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
 /** Skills, roles, rules and hooks, and the code that writes the task of a run. */
 const TEXTS = [
   ".agents/agents",
   ".agents/hooks/core",
   ".agents/rules",
   ".agents/skills",
-  "cli/commands/agent",
-  "cli/state",
+  "apps/cli/commands/agent",
+  "apps/cli/state",
 ];
 /** The engine that this command starts has more options than OMA knows. */
 const PASSES_OPTIONS_ON = "market run";

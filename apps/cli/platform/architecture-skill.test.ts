@@ -19,7 +19,7 @@ import {
 } from "./skills-installer.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = resolve(__dirname, "../../");
+const PROJECT_ROOT = resolve(__dirname, "../../../");
 
 describe("oma-architecture skill", () => {
   const tempRoots: string[] = [];

@@ -1,4 +1,4 @@
-import type { HandoffScope } from "../../.agents/hooks/core/event-contract.ts";
+import type { HandoffScope } from "../../../.agents/hooks/core/event-contract.ts";
 
 /** A completed capture awaiting the daemon's advertised persistence window. */
 export interface MemoryObserveReceipt {

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { HandoffScope } from "../../.agents/hooks/core/event-contract.ts";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import type { HandoffScope } from "../../../.agents/hooks/core/event-contract.ts";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.ts";
 import {
   renderHandoffCard,
   renderStateSnapshot,
-} from "../../.agents/hooks/core/vendor-renderer.ts";
+} from "../../../.agents/hooks/core/vendor-renderer.ts";
 
 const scope: HandoffScope = {
   version: 1,

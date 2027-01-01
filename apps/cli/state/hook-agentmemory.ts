@@ -2,8 +2,8 @@ import {
   recordRecallTelemetry,
   recordRecallTimeout,
   withRecallDeadline,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
-import type { HandoffScope } from "../../.agents/hooks/core/event-contract.ts";
+} from "../../../.agents/hooks/core/agentmemory-client.ts";
+import type { HandoffScope } from "../../../.agents/hooks/core/event-contract.ts";
 import {
   createAgentMemoryScope,
   handoffAgentMemoryScope,

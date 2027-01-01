@@ -43,7 +43,7 @@
 
 import { existsSync, mkdirSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import minimaxVariant from "../../../.agents/hooks/variants/minimax.json" with {
+import minimaxVariant from "../../../../.agents/hooks/variants/minimax.json" with {
   type: "json",
 };
 import {

@@ -8,7 +8,7 @@ import { sha256Hex } from "../utils/hash.js";
 // Lets the CLI and the hooks use a published release of oma-code. It writes
 // .agents/hooks/core/oma-code.json, for code-tool-release.yml:
 //
-//   bun cli/scripts/write-oma-code-release.ts <version> <folder of programs>
+//   bun apps/cli/scripts/write-oma-code-release.ts <version> <folder of programs>
 //
 // The folder has the programs as they were tried. Each of them is published
 // packed, with `.gz` behind its name.
@@ -53,7 +53,7 @@ export async function describeRelease(
 if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
   const [version, programs] = process.argv.slice(2);
   if (!version || !programs) throw new Error("say which version, and where");
-  const root = join(import.meta.dirname, "..", "..");
+  const root = join(import.meta.dirname, "..", "..", "..");
   writeFileSync(
     join(root, ".agents", "hooks", "core", "oma-code.json"),
     `${JSON.stringify(await describeRelease(version, programs), null, 2)}\n`,

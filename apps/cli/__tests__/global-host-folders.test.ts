@@ -41,7 +41,7 @@ vi.mock("../platform/agentmemory-service.js", () => ({
   uninstallAgentMemoryService: vi.fn(),
 }));
 
-const repository = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const repository = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const VENDORS: CliTool[] = ["claude", "codex"];
 
 /** Every file and link below `folder`, with its text or its target. */

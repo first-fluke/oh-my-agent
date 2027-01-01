@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { removeLockOwner } from "../../.agents/hooks/core/state-index-lock.ts";
+import { removeLockOwner } from "../../../.agents/hooks/core/state-index-lock.ts";
 import { DEAD_PID_GRACE_MS } from "./install-lock.js";
 
 export type OwnedDirectoryLockResult =

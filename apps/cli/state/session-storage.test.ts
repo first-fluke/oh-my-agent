@@ -98,7 +98,7 @@ describe("profile session storage", () => {
   it("initializes one persistent profile across concurrent CLI and hook processes", async () => {
     const modulePath = resolve(
       import.meta.dirname,
-      "../../.agents/hooks/core/session-storage.ts",
+      "../../../.agents/hooks/core/session-storage.ts",
     );
     const script = `import { ensureProfile } from ${JSON.stringify(modulePath)}; process.stdout.write(JSON.stringify(ensureProfile()));`;
     const profiles = await Promise.all(

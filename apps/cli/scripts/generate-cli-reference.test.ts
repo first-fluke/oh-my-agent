@@ -154,7 +154,7 @@ describe("generate-cli-reference targets and --check", () => {
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "oma-cli-ref-"));
-    const docsDir = join(root, "web/docs/cli-interfaces");
+    const docsDir = join(root, "apps/web/docs/cli-interfaces");
     mkdirSync(docsDir, { recursive: true });
     english = join(docsDir, "options.md");
     writeFileSync(
@@ -167,7 +167,7 @@ describe("generate-cli-reference targets and --check", () => {
     ] as const) {
       const dir = join(
         root,
-        "web/i18n",
+        "apps/web/i18n",
         locale,
         "docusaurus-plugin-content-docs/current/cli-interfaces",
       );
@@ -188,8 +188,8 @@ describe("generate-cli-reference targets and --check", () => {
       file.slice(root.length).replace(/\\/g, "/"),
     );
     expect(targets).toEqual([
-      "/web/docs/cli-interfaces/options.md",
-      "/web/i18n/ko/docusaurus-plugin-content-docs/current/cli-interfaces/options.md",
+      "/apps/web/docs/cli-interfaces/options.md",
+      "/apps/web/i18n/ko/docusaurus-plugin-content-docs/current/cli-interfaces/options.md",
     ]);
   });
 

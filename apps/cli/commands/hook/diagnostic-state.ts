@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { profileDir } from "../../../.agents/hooks/core/session-storage.js";
+import { profileDir } from "../../../../.agents/hooks/core/session-storage.js";
 import { isProcessAlive } from "../../utils/process-alive.js";
 
 export const BACKGROUND_MS = 20_000;

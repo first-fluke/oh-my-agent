@@ -13,16 +13,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import {
   emitEvent as appendEvent,
   readEvents,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import type { StandaloneHookVendor } from "../constants/standalone-hooks.js";
 import { retryObservePath } from "../state/memory-retry-queue.js";
 import { installAntigravityHud } from "../vendors/antigravity/hud.js";
 
-const REPO_ROOT = resolve(__dirname, "../..");
+const REPO_ROOT = resolve(__dirname, "../../..");
 const CORE = join(REPO_ROOT, ".agents/hooks/core");
 const sid = "2026-10-08_standalone-memory";
 const vendorSid = "vendor-original-session";
@@ -56,7 +56,7 @@ describe("installed standalone semantic delivery", () => {
     cliLauncher = join(root, "oma cli launcher");
     writeFileSync(
       cliLauncher,
-      `#!/usr/bin/env bun\nimport ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
+      `#!/usr/bin/env bun\nimport ${JSON.stringify(join(REPO_ROOT, "apps/cli/cli.ts"))};\n`,
       { mode: 0o700 },
     );
     vi.stubEnv("OMA_BIN", cliLauncher);

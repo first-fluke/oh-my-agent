@@ -12,10 +12,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   observeWithTimeout,
   recallFacts,
-} from "../../.agents/hooks/core/agentmemory-client.js";
-import { onBoundary } from "../../.agents/hooks/core/state-boundary.js";
-import { setActiveSession } from "../../.agents/hooks/core/state-core.js";
-import { emitEvent as emitHookEvent } from "../../.agents/hooks/core/state-emit.js";
+} from "../../../.agents/hooks/core/agentmemory-client.js";
+import { onBoundary } from "../../../.agents/hooks/core/state-boundary.js";
+import { setActiveSession } from "../../../.agents/hooks/core/state-core.js";
+import { emitEvent as emitHookEvent } from "../../../.agents/hooks/core/state-emit.js";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import { http } from "../io/http.js";
 import type { MemoryProvider } from "../types/memory.js";

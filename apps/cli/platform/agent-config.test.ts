@@ -262,8 +262,8 @@ describe("OmaConfigSchema — docs.auto_verify field", () => {
 // ---------------------------------------------------------------------------
 
 describe("loadExecutionProtocol", () => {
-  // Repo root, resolved relative to this test file (cli/platform/*.test.ts).
-  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  // Repo root, resolved relative to this test file (apps/cli/platform/*.test.ts).
+  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
   // pi dispatches via `oma agent spawn` too, outside the canonical VENDORS set.
   const HOSTS = [...VENDORS, ...EXTENSION_VENDORS, "does-not-exist"];
 

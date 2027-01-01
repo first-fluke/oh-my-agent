@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
-import { linkedPath } from "../../.agents/hooks/core/fs-utils.js";
+import { linkedPath } from "../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../constants/index.js";
 import { tildePath } from "../utils/display-path.js";
 import { isLink } from "../utils/fs-utils.js";

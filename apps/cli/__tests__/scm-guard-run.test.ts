@@ -21,8 +21,8 @@ vi.mock("node:child_process", () => ({
   spawnSync: vi.fn(),
 }));
 
-const guard = await import("../../.agents/hooks/core/scm-guard.ts");
-const merge = await import("../../.agents/hooks/core/merge-invariants.ts");
+const guard = await import("../../../.agents/hooks/core/scm-guard.ts");
+const merge = await import("../../../.agents/hooks/core/merge-invariants.ts");
 const childProcess = await import("node:child_process");
 const fs = await import("node:fs");
 

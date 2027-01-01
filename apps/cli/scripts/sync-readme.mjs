@@ -5,13 +5,13 @@ import { fileURLToPath } from "node:url";
 const REPOSITORY_URL = "https://github.com/first-fluke/oh-my-agent";
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const cliDir = resolve(scriptDir, "..");
-const rootReadmePath = resolve(cliDir, "..", "README.md");
+const rootReadmePath = resolve(cliDir, "../..", "README.md");
 const cliReadmePath = resolve(cliDir, "README.md");
 
 const IMAGE_EXTENSION = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 
 // Targets in the root README resolve from the repository root, but
-// cli/README.md is rendered from cli/ on GitHub and from the npm package page,
+// apps/cli/README.md is rendered from apps/cli/ on GitHub and from the npm package page,
 // where those paths do not exist. Every relative target therefore becomes an
 // absolute repository URL: images use raw/ so they render, links use blob/.
 function toRepositoryUrl(target, embedded) {
@@ -75,7 +75,7 @@ export function rewriteRelativeLinks(markdown) {
     .join("\n");
 }
 
-// Rewrites cli/README.md from the root README, or with check only compares
+// Rewrites apps/cli/README.md from the root README, or with check only compares
 // them. Returns whether the file on disk differs (or is missing).
 export function syncReadme({
   rootPath = rootReadmePath,
@@ -100,15 +100,17 @@ export function main(argv, paths = {}) {
   if (check) {
     if (changed) {
       console.error(
-        "cli/README.md is out of sync with README.md.\nRun: node cli/scripts/sync-readme.mjs",
+        "apps/cli/README.md is out of sync with README.md.\nRun: node apps/cli/scripts/sync-readme.mjs",
       );
       return 1;
     }
-    console.log("cli/README.md is up to date.");
+    console.log("apps/cli/README.md is up to date.");
     return 0;
   }
   console.log(
-    changed ? "Updated cli/README.md." : "cli/README.md already up to date.",
+    changed
+      ? "Updated apps/cli/README.md."
+      : "apps/cli/README.md already up to date.",
   );
   return 0;
 }

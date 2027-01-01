@@ -5,7 +5,7 @@ import {
   recordRecallTimeout,
   safeRecallQuery,
   withRecallDeadline,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
+} from "../../../.agents/hooks/core/agentmemory-client.ts";
 import { http } from "../io/http.js";
 import {
   type AgentMemoryAuthOptions,

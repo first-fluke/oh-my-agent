@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { REVIEWING_ROLES } from "../../.agents/hooks/core/role-guard.ts";
+import { REVIEWING_ROLES } from "../../../.agents/hooks/core/role-guard.ts";
 import { runHookDispatch } from "../commands/hook/dispatch.js";
 
 const SKILL = ".agents/skills/oma-backend/SKILL.md";
@@ -140,7 +140,10 @@ describe("role-guard — a role that only reviews", () => {
     const { agents } = JSON.parse(
       readFileSync(
         fileURLToPath(
-          new URL("../../.agents/agents/variants/claude.json", import.meta.url),
+          new URL(
+            "../../../.agents/agents/variants/claude.json",
+            import.meta.url,
+          ),
         ),
         "utf-8",
       ),

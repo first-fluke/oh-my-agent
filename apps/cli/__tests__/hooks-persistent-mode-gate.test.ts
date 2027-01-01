@@ -18,9 +18,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readEvents } from "../../.agents/hooks/core/state-core.ts";
+import { readEvents } from "../../../.agents/hooks/core/state-core.ts";
 
-const { run } = await import("../../.agents/hooks/core/persistent-mode.ts");
+const { run } = await import("../../../.agents/hooks/core/persistent-mode.ts");
 
 // The gate forks a long-lived worker that inherits stdout, writes its pid,
 // then: `pass` exits 0 at once, `straggler` exits 0 but leaves the worker

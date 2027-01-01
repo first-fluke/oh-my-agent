@@ -29,7 +29,12 @@ vi.mock("../utils/hook-protocol.js", () => ({
   supportsHookFront: () => false,
 }));
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repoRoot = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+);
 
 describe("oma-hook wrapper duplicate handling", () => {
   it("has no time-window lock that could drop distinct events", () => {

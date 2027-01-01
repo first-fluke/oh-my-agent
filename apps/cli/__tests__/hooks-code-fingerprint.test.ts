@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   captureCodeFingerprint,
   sameCodeFingerprint,
-} from "../../.agents/hooks/core/code-fingerprint.ts";
+} from "../../../.agents/hooks/core/code-fingerprint.ts";
 
 let projectDir: string;
 

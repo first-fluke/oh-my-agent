@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { run } from "../../.agents/hooks/core/code-intelligence-guard.ts";
+import { run } from "../../../.agents/hooks/core/code-intelligence-guard.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { placeOmaCode } from "./fake-oma-code.js";
 

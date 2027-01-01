@@ -6,7 +6,7 @@ import { main, rewriteRelativeLinks, syncReadme } from "./sync-readme.mjs";
 
 const REPO = "https://github.com/first-fluke/oh-my-agent";
 
-// cli/README.md is rendered from cli/ on GitHub and from the package page on
+// apps/cli/README.md is rendered from apps/cli/ on GitHub and from the package page on
 // npm, so a target that is relative to the repository root resolves to a path
 // that does not exist there. Every relative target must become absolute.
 function relativeTargets(markdown: string): string[] {
@@ -70,7 +70,7 @@ describe("sync-readme rewriteRelativeLinks", () => {
 
   it("leaves no repository-relative target in the synced root README", () => {
     const rootReadme = readFileSync(
-      new URL("../../README.md", import.meta.url),
+      new URL("../../../README.md", import.meta.url),
       "utf-8",
     );
     expect(relativeTargets(rootReadme).length).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("sync-readme --check", () => {
     );
   });
 
-  it("exits 1 when cli/README.md is missing and does not create it", () => {
+  it("exits 1 when apps/cli/README.md is missing and does not create it", () => {
     expect(main(["--check"], { rootPath, cliPath })).toBe(1);
     expect(() => readFileSync(cliPath, "utf-8")).toThrow(
       expect.objectContaining({ code: "ENOENT" }),

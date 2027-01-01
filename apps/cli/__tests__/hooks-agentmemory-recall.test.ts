@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseSearchResults,
   recallFacts,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
+} from "../../../.agents/hooks/core/agentmemory-client.ts";
 import { createAgentMemoryScope } from "../state/agentmemory-scope.js";
 import { withSelectedHookMemory } from "../state/hook-memory.js";
 
@@ -14,7 +14,7 @@ vi.mock("../state/agentmemory-auth.js", () => ({
 vi.mock("../state/semantic-memory.js", () => ({
   createMemoryProvider: () => undefined,
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", () => ({
   projectIdentity: (projectDir: string) => ({
     projectDir,
     projectId: projectDir.includes("team-d") ? "d".repeat(64) : "b".repeat(64),

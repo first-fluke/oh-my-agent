@@ -54,7 +54,7 @@ hooks {
     steps {
       // Which module may import which. CI runs it too; it takes under a second.
       ["boundaries"] {
-        check = "bun run --cwd cli check:boundaries"
+        check = "bun run --cwd apps/cli check:boundaries"
       }
       ["typecheck"] {
         check = "bun run typecheck"
@@ -69,18 +69,18 @@ hooks {
       // a script run through `sh`: hk runs inline checks through cmd.exe on
       // Windows, where the POSIX form silently ran nothing.
       ["test"] {
-        check = "sh cli/scripts/test-changed.sh"
+        check = "sh apps/cli/scripts/test-changed.sh"
         depends = "docs-drift"
       }
       ["emit-drift"] {
-        check = "bun run --cwd cli check:emit-drift"
+        check = "bun run --cwd apps/cli check:emit-drift"
         depends = "test"
       }
       // The list of files of older releases must fit the tree. It reads the
       // whole history, so it costs time only when the push deletes or renames
       // something under `.agents/`; a shallow clone says that it cannot check.
       ["retired-files"] {
-        check = "bun cli/scripts/generate-retired-files.ts --check"
+        check = "bun apps/cli/scripts/generate-retired-files.ts --check"
         depends = "emit-drift"
       }
     }

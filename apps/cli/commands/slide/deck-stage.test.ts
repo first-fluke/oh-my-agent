@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 const source = readFileSync(
   new URL(
-    "../../../skills/oma-slide/resources/assets/deck-stage.js",
+    "../../../../skills/oma-slide/resources/assets/deck-stage.js",
     import.meta.url,
   ),
   "utf8",

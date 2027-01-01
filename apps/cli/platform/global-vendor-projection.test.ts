@@ -38,7 +38,12 @@ import {
 // Generated commands/text join with "/"; compare separator-agnostically.
 const slash = (path: string): string => path.replace(/\\/g, "/");
 
-const repository = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repository = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+);
 describe("global definitions and native vendor projections", () => {
   let root: string;
   let home: string;

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { stringify as stringifyToml } from "smol-toml";
-import kimiVariant from "../../../.agents/hooks/variants/kimi.json" with {
+import kimiVariant from "../../../../.agents/hooks/variants/kimi.json" with {
   type: "json",
 };
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";

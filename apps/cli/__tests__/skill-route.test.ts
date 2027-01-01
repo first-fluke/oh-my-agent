@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { validateEventPayload } from "../../.agents/hooks/core/event-contract.ts";
+import { validateEventPayload } from "../../../.agents/hooks/core/event-contract.ts";
 import {
   closeRoutingSession,
   detectSkillLoad,
@@ -24,15 +24,15 @@ import {
   recordSkillRoutes,
   resolveRouteSid,
   run,
-} from "../../.agents/hooks/core/skill-route.ts";
+} from "../../../.agents/hooks/core/skill-route.ts";
 import {
   createSessionId,
   type OmaEvent,
   readEvents,
   readIndex,
   setActiveSession,
-} from "../../.agents/hooks/core/state-core.ts";
-import { emitEvent } from "../../.agents/hooks/core/state-emit.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
+import { emitEvent } from "../../../.agents/hooks/core/state-emit.ts";
 
 const KNOWN = new Set(["oma-design", "oma-image", "oma-translation"]);
 

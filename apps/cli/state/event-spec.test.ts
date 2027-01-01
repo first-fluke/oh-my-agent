@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const repoRoot = join(__dirname, "../..");
+const repoRoot = join(__dirname, "../../..");
 
 describe("L1 event spec document", () => {
   it("publishes a JSON Schema with required common and decision fields", () => {
     const spec = readFileSync(
-      join(repoRoot, "cli", "state", "event-spec.md"),
+      join(repoRoot, "apps/cli", "state", "event-spec.md"),
       "utf-8",
     );
     const blocks = [...spec.matchAll(/```json\n([\s\S]*?)\n```/g)];

@@ -5,7 +5,7 @@ import {
   type CodeFingerprint,
   captureCodeFingerprint,
   sameCodeFingerprint,
-} from "../../../.agents/hooks/core/code-fingerprint.js";
+} from "../../../../.agents/hooks/core/code-fingerprint.js";
 import {
   getActiveSid,
   listSessionIds,

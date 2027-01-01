@@ -80,9 +80,9 @@ const ABANDON_HINT = `To abandon instead, ask the user to say "workflow done".`;
  *       `.agents/hooks/variants/*.json` (30s — `oma hook run` races it, and
  *       the pi/opencode bridges spawn this script with the same budget)
  *     < vendor Stop timeout = chain sum + 5s margin
- *       (`chainTimeoutSeconds` in cli/platform/hooks-composer.ts → 40s).
+ *       (`chainTimeoutSeconds` in apps/cli/platform/hooks-composer.ts → 40s).
  *
- * `cli/__tests__/hook-timeout-budget.test.ts` locks the chain.
+ * `apps/cli/__tests__/hook-timeout-budget.test.ts` locks the chain.
  */
 export const GATE_TIMEOUT_MS = 25_000;
 
@@ -884,7 +884,7 @@ export async function run(
           gate: gateKeyword,
           timedOut: gate.timedOut,
           ...(gate.timedOut ? { budgetMs } : {}),
-          // cli/state/event-spec.md: gate.failed payload requires {gate, reason}.
+          // apps/cli/state/event-spec.md: gate.failed payload requires {gate, reason}.
           reason: codeChanged
             ? "code_changed_during_gate"
             : gate.timedOut

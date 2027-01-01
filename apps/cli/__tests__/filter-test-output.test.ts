@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const FILTER_PATH = join(
   __dirname,
-  "../../.agents/hooks/core/filter-test-output.sh",
+  "../../../.agents/hooks/core/filter-test-output.sh",
 );
 
 function filter(input: string, env?: Record<string, string>): string {

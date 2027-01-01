@@ -4,7 +4,7 @@
 //
 // Only artifacts that something actually reads are gated: the Claude plugin
 // marketplace at `.claude-plugin/marketplace.json`, the generated
-// `cli/AGENTS.md`, and the Agent Plugins 1.0.0 package at the
+// `apps/cli/AGENTS.md`, and the Agent Plugins 1.0.0 package at the
 // repo root (`plugin.json`, `skills/`, `mcp.json`, `com.github.copilot/`) —
 // conformant clients (Copilot CLI, Kiro, Qwen Code, Hermes, Codex) discover
 // those files at the package root, so a git clone of this repo is the
@@ -19,8 +19,8 @@
 // agent-skills/agents-md trees that `oma emit` also writes under `generated/`
 // are NOT committed here — the portable skills are already included in the
 // root package. `oma emit --target agent-skills` also emits standalone skills
-// for users' own projects. See cli/commands/emit/targets.ts and
-// cli/platform/emit/*.ts.
+// for users' own projects. See apps/cli/commands/emit/targets.ts and
+// apps/cli/platform/emit/*.ts.
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -29,14 +29,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkPluginVersions } from "./check-plugin-versions.mjs";
 
-const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const COMMITTED_PATHS = [
   ".agents/plugins/marketplace.json",
   ".claude-plugin",
   ".grok-plugin",
   ".kimi-plugin",
   ".zcode-plugin",
-  "cli/AGENTS.md",
+  "apps/cli/AGENTS.md",
   "com.github.copilot",
   "mcp.json",
   "plugin.json",
@@ -65,9 +65,9 @@ const run = (command, args, cwd) =>
 
 try {
   // Run from REPO_ROOT (not cli/): `oma emit` resolves its project root from
-  // the cwd, and cli/ itself may contain a stray `.agents/` (e.g. agent
+  // the cwd, and apps/cli/ itself may contain a stray `.agents/` (e.g. agent
   // scratch state) that would shadow the real SSOT.
-  const emit = ["cli/cli.ts", "emit", "--target", "all", "--json"];
+  const emit = ["apps/cli/cli.ts", "emit", "--target", "all", "--json"];
   run("bun", [...emit, "--output-dir", scratchDir], REPO_ROOT);
 
   // Compare the fresh tree with the index: `diff` reports changed and stale

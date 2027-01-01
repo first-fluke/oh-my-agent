@@ -19,7 +19,7 @@ vi.mock("node:fs", () => ({
   readFileSync: vi.fn(() => "{}"),
 }));
 
-const tf = await import("../../.agents/hooks/core/test-filter.ts");
+const tf = await import("../../../.agents/hooks/core/test-filter.ts");
 
 const REAL_PLATFORM = process.platform;
 

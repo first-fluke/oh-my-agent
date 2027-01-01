@@ -40,7 +40,7 @@ function isShipped({ shipped }: RetiredFile, path: string): boolean {
 /**
  * Files of older releases that oma no longer ships, by path and by the first
  * 16 characters of the hash of every content they ever had.
- * `cli/scripts/generate-retired-files.ts` writes the list from the history of
+ * `apps/cli/scripts/generate-retired-files.ts` writes the list from the history of
  * this repository.
  */
 const OLDER_RELEASES: Record<string, readonly string[]> = olderReleases;

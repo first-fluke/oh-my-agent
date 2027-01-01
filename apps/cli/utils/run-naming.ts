@@ -1,7 +1,7 @@
 /**
  * Run-artifact naming helpers shared by feature slices (image, video, …).
  *
- * Slices must not import from each other (cli/ARCHITECTURE.md rule 1), so
+ * Slices must not import from each other (apps/cli/ARCHITECTURE.md rule 1), so
  * each slice re-exports what it needs from its local `naming.ts` facade and
  * keeps slice-specific run-id shapes there.
  */

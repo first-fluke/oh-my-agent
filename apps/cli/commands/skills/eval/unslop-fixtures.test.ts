@@ -4,7 +4,7 @@ import { loadTaskFixtures } from "./fixtures.js";
 import { scoreChecker } from "./scoring.js";
 
 const suite = loadTaskFixtures(
-  join(import.meta.dirname, "../../../../.agents/eval/oma-unslop"),
+  join(import.meta.dirname, "../../../../../.agents/eval/oma-unslop"),
 );
 
 // Reference edits and single-defect variants test the offline scoring contract

@@ -72,7 +72,7 @@ function fixture() {
   for (const command of ["curl", "wget"])
     executable(join(bin, command), "exit 99");
   const composer = pathToFileURL(
-    join(repoRoot, "cli/platform/hooks-composer.ts"),
+    join(repoRoot, "apps/cli/platform/hooks-composer.ts"),
   ).href;
   writeFileSync(
     helper,

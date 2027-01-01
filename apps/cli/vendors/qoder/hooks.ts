@@ -4,7 +4,7 @@ import { isOmaWrapperScript } from "@cli/platform/hooks-composer/oma-hook-wrappe
 import { removeHookCopies } from "@cli/platform/hooks-composer/script-copy.js";
 import { installHooksFromVariant } from "@cli/platform/hooks-composer.js";
 import { hostFolder } from "@cli/utils/host-folder.js";
-import variant from "../../../.agents/hooks/variants/qoder.json" with {
+import variant from "../../../../.agents/hooks/variants/qoder.json" with {
   type: "json",
 };
 import { hasQoderSettings, removeQoderSettings } from "./settings.js";

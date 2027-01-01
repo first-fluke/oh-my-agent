@@ -1,4 +1,4 @@
-// cli/commands/model/probe.test.ts
+// apps/cli/commands/model/probe.test.ts
 
 import * as childProcess from "node:child_process";
 import { beforeEach, describe, expect, it, vi } from "vitest";

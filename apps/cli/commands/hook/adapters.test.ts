@@ -57,6 +57,7 @@ const variantsDir = join(
   "..",
   "..",
   "..",
+  "..",
   ".agents",
   "hooks",
   "variants",

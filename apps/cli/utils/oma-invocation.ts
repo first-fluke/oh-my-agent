@@ -1,5 +1,5 @@
 /** Resolve the currently running OMA entrypoint for internal deterministic jobs.
- * Source mode needs `node|bun cli/cli.ts …`; packaged CLIs can use `oma` on PATH. */
+ * Source mode needs `node|bun apps/cli/cli.ts …`; packaged CLIs can use `oma` on PATH. */
 export function resolveOmaInvocation(
   execPath: string = process.execPath,
   entry: string | undefined = process.argv[1],

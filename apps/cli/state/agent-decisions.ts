@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
 import { emitEvent, readEvents } from "./events.js";
 import { deliverEventMemory } from "./memory-delivery.js";
 

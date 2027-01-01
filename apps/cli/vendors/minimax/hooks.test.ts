@@ -23,7 +23,7 @@ import {
   removeMiniMaxHooks,
 } from "./hooks.js";
 
-const REPO_ROOT = join(__dirname, "..", "..", "..");
+const REPO_ROOT = join(__dirname, "..", "..", "..", "..");
 
 function readHooks(
   targetDir: string,

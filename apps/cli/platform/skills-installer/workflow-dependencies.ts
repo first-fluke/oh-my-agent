@@ -4,7 +4,7 @@ import { parse as parseYaml } from "yaml";
 import {
   hasWorkflowKindFrontmatter,
   isLegacyWorkflowLinkFolder,
-} from "../../../.agents/hooks/core/fs-utils.js";
+} from "../../../../.agents/hooks/core/fs-utils.js";
 
 export interface WorkflowDependencies {
   required: readonly string[];

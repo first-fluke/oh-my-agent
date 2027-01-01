@@ -7,8 +7,8 @@ import {
   utimesSync,
 } from "node:fs";
 import path from "node:path";
-import { REVIEWING_ROLES } from "../../../.agents/hooks/core/role-guard.ts";
-import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
+import { REVIEWING_ROLES } from "../../../../.agents/hooks/core/role-guard.ts";
+import { withStateIndexLock } from "../../../../.agents/hooks/core/state-index-lock.ts";
 import { git, runGit, tryGit } from "../../io/git.js";
 import { listWorktrees, worktreeStatus } from "../../io/worktree.js";
 import { normalizeAgentId } from "../../platform/agent-config/agent-ids.js";

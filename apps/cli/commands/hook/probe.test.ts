@@ -8,7 +8,7 @@ import {
   runHookProbe,
 } from "./probe.js";
 
-const repoRoot = join(__dirname, "..", "..", "..");
+const repoRoot = join(__dirname, "..", "..", "..", "..");
 
 describe("hook compatibility probe", () => {
   // Keep the probe hermetic: the state snapshot otherwise asks a developer's

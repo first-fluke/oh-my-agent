@@ -2,8 +2,8 @@
 // This module owns routing (vendor × event → handler chain) and merge rules.
 
 import { realpathSync } from "node:fs";
-import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
-import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
+import { resolveProjectRoot } from "../../../../.agents/hooks/core/fs-utils.js";
+import { HOST_OUTPUT } from "../../../../.agents/hooks/core/hook-output.js";
 import { isOpencodeFamily } from "../../constants/opencode-family.js";
 import type { StandaloneHookVendor } from "../../constants/standalone-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
@@ -60,37 +60,37 @@ function onDemand(load: () => Promise<{ run: RunFn }>): RunFn {
 
 export const HANDLER_REGISTRY: Readonly<Record<string, RunFn>> = {
   "keyword-detector": onDemand(
-    () => import("../../../.agents/hooks/core/keyword-detector.js"),
+    () => import("../../../../.agents/hooks/core/keyword-detector.js"),
   ),
   "skill-injector": onDemand(
-    () => import("../../../.agents/hooks/core/skill-injector.js"),
+    () => import("../../../../.agents/hooks/core/skill-injector.js"),
   ),
   "skill-route": onDemand(
-    () => import("../../../.agents/hooks/core/skill-route.js"),
+    () => import("../../../../.agents/hooks/core/skill-route.js"),
   ),
   "code-intelligence-primer": onDemand(
-    () => import("../../../.agents/hooks/core/code-intelligence-primer.js"),
+    () => import("../../../../.agents/hooks/core/code-intelligence-primer.js"),
   ),
   "state-boundary": onDemand(
-    () => import("../../../.agents/hooks/core/state-boundary.js"),
+    () => import("../../../../.agents/hooks/core/state-boundary.js"),
   ),
   "scm-guard": onDemand(
-    () => import("../../../.agents/hooks/core/scm-guard.js"),
+    () => import("../../../../.agents/hooks/core/scm-guard.js"),
   ),
   "code-intelligence-guard": onDemand(
-    () => import("../../../.agents/hooks/core/code-intelligence-guard.js"),
+    () => import("../../../../.agents/hooks/core/code-intelligence-guard.js"),
   ),
   "role-guard": onDemand(
-    () => import("../../../.agents/hooks/core/role-guard.js"),
+    () => import("../../../../.agents/hooks/core/role-guard.js"),
   ),
   "refactor-guard": onDemand(
-    () => import("../../../.agents/hooks/core/refactor-guard.js"),
+    () => import("../../../../.agents/hooks/core/refactor-guard.js"),
   ),
   "test-filter": onDemand(
-    () => import("../../../.agents/hooks/core/test-filter.js"),
+    () => import("../../../../.agents/hooks/core/test-filter.js"),
   ),
   "persistent-mode": onDemand(
-    () => import("../../../.agents/hooks/core/persistent-mode.js"),
+    () => import("../../../../.agents/hooks/core/persistent-mode.js"),
   ),
   "diagnostic-feedback": onDemand(() => import("./diagnostic-feedback.js")),
 };

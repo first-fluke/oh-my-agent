@@ -63,7 +63,7 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+  const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
   const git = (args) =>
     execFileSync("git", args, { cwd: root, maxBuffer: 1024 * 1024 * 1024 });
   const tar = git(["archive", "--format=tar", "HEAD"]);

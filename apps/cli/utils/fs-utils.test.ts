@@ -119,7 +119,7 @@ describe("resolveProjectRoot", () => {
   });
 
   it("ignores a marker-less `.agents/` (stray runtime output)", () => {
-    // e.g. cli/.agents/{state,backup} written by a run from cli/: not an
+    // e.g. apps/cli/.agents/{state,backup} written by a run from cli/: not an
     // install, so it must not capture state or config away from the repo.
     mkdirSync(join(root, ".git"), { recursive: true });
     install(root);

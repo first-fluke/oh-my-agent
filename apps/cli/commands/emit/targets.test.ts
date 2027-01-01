@@ -49,7 +49,7 @@ describe("runEmit", () => {
     expect(
       report.cliDocs?.files.map((file) => path.basename(file.outPath)),
     ).toEqual(["AGENTS.md"]);
-    expect(existsSync(path.join(outDir, "cli", "CLAUDE.md"))).toBe(false);
+    expect(existsSync(path.join(outDir, "apps/cli", "CLAUDE.md"))).toBe(false);
   });
 
   it("target=pi-package emits an isolated package and renders its skill results", () => {
@@ -84,8 +84,8 @@ describe("runEmit", () => {
     expect(report.agentPlugin).toBeUndefined();
     expect(report.claudePlugin).toBeUndefined();
     expect(report.agentsMd).toBeUndefined();
-    expect(existsSync(path.join(outDir, "cli", "AGENTS.md"))).toBe(true);
-    expect(existsSync(path.join(outDir, "cli", "CLAUDE.md"))).toBe(false);
+    expect(existsSync(path.join(outDir, "apps/cli", "AGENTS.md"))).toBe(true);
+    expect(existsSync(path.join(outDir, "apps/cli", "CLAUDE.md"))).toBe(false);
   });
 });
 

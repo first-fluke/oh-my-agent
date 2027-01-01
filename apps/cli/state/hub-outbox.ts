@@ -5,11 +5,11 @@ import {
   isValidSid,
   ownedSessionContext,
   projectIdentity,
-} from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
 import {
   type OmaEvent,
   readEvents,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import { prepareHubWrite, privateQueue, readPrivate } from "../io/hub-files.js";
 import { handoffWriter } from "./handoff-scope.js";
 import type { HubState } from "./hub-cache.js";

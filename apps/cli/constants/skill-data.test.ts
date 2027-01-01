@@ -8,10 +8,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { SHIPPED_WORKFLOWS, SKILLS } from "./skill-data.js";
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repoRoot = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+);
 
 function skillDirNames(): string[] {
   const skillsDir = join(repoRoot, ".agents", "skills");
@@ -60,7 +65,7 @@ describe("skill registry drift guard", () => {
     const missing = dirs.filter((d) => !registered.includes(d));
     expect(
       missing,
-      `Missing from cli/constants/skill-data.ts. Run \`bun run generate:skill-data\`: ${missing.join(", ")}`,
+      `Missing from apps/cli/constants/skill-data.ts. Run \`bun run generate:skill-data\`: ${missing.join(", ")}`,
     ).toEqual([]);
   });
 

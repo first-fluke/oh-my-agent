@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { recallFacts } from "../../.agents/hooks/core/agentmemory-client.ts";
+import { recallFacts } from "../../../.agents/hooks/core/agentmemory-client.ts";
 import {
   agentMemoryAuthHeaders,
   isLoopbackUrl,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { validateEventPayload } from "../../.agents/hooks/core/event-contract.ts";
-import { onBoundary } from "../../.agents/hooks/core/state-boundary.ts";
-import type { StateIndex } from "../../.agents/hooks/core/state-core.ts";
+import { validateEventPayload } from "../../../.agents/hooks/core/event-contract.ts";
+import { onBoundary } from "../../../.agents/hooks/core/state-boundary.ts";
+import type { StateIndex } from "../../../.agents/hooks/core/state-core.ts";
 import type { OmaEvent } from "./events.js";
 import { lookupLocalHandoff } from "./handoff-recall.js";
 import { deriveHandoffScope } from "./handoff-scope.js";
@@ -23,10 +23,10 @@ vi.mock("node:fs", async (importOriginal) => ({
 }));
 vi.mock("../io/git.js", () => ({ getHeadCommit: log.head }));
 vi.mock(
-  "../../.agents/hooks/core/session-storage.ts",
+  "../../../.agents/hooks/core/session-storage.ts",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("../../.agents/hooks/core/session-storage.ts")
+      typeof import("../../../.agents/hooks/core/session-storage.ts")
     >()),
     profileDir: () => "/profile",
     profileSlot: () => "0",
@@ -50,7 +50,7 @@ vi.mock("./hook-memory-provider.js", () => ({
 vi.mock("./hook-agentmemory.js", () => ({
   recallAgentMemoryForHook: log.recall,
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", () => ({
   getActiveSid: () => null,
   readIndex: () => structuredClone(log.index),
   updateIndex: (_: string, mutate: (index: StateIndex) => void) =>

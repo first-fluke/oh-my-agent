@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calledWorkflow } from "../../.agents/hooks/core/keyword-detector.ts";
+import { calledWorkflow } from "../../../.agents/hooks/core/keyword-detector.ts";
 
 /** The prompts that do not call the workflow they stand beside. */
 function wronglyRouted(prompts: string[], workflow?: string) {

@@ -12,12 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import {
   type OmaEvent,
   readEvents,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import type { MemoryDeliveryTarget } from "../types/memory.js";
 import { projectHandoff } from "./handoff-projection.js";
 import {

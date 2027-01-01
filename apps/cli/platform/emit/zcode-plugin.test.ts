@@ -13,7 +13,7 @@ import {
 const ZCODE_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 // Documented field set (zcode.z.ai/en/docs/plugin). ZCode ignores nothing
 // silently in strict marketplaces, so the manifest stays inside this list.

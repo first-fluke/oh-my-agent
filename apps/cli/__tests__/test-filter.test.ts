@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
-import { run } from "../../.agents/hooks/core/test-filter.ts";
+import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.ts";
+import { run } from "../../../.agents/hooks/core/test-filter.ts";
 
 // The filter script of this repository's own `.agents/hooks/core` is used.
-const PROJECT = join(__dirname, "../..");
+const PROJECT = join(__dirname, "../../..");
 
 // The hook skips its Bash-only rewrite on Windows (#618).
 const posix = { skip: process.platform === "win32" };

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emitEvent } from "../../.agents/hooks/core/state-core.ts";
-import { missingDecisions } from "../../.agents/hooks/core/workflow-decisions.ts";
+import { emitEvent } from "../../../.agents/hooks/core/state-core.ts";
+import { missingDecisions } from "../../../.agents/hooks/core/workflow-decisions.ts";
 import { beginAgentRun, finishAgentRun } from "../state/agent-results.js";
 
 describe("the decisions that a run has not recorded", () => {

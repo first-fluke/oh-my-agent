@@ -12,11 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const tf = await import("../../.agents/hooks/core/test-filter.ts");
+const tf = await import("../../../.agents/hooks/core/test-filter.ts");
 
 const FILTER_SOURCE = join(
   __dirname,
-  "../../.agents/hooks/core/filter-test-output.sh",
+  "../../../.agents/hooks/core/filter-test-output.sh",
 );
 
 let projectDir: string;

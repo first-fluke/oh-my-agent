@@ -23,7 +23,7 @@ import {
 } from "./antigravity.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 // Published schema (https://antigravity.google/schemas/v1/plugin.json),
 // stored verbatim so the manifest shape is asserted offline.
 const SCHEMA = JSON.parse(

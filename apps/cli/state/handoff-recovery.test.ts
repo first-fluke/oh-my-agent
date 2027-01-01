@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.ts";
 import { readHandoffs, rebuildHandoffIndex } from "./handoff-projection.js";
 import { deriveHandoffScope, resolveHandoffScope } from "./handoff-scope.js";
 import {
@@ -38,15 +38,15 @@ vi.mock("node:fs", async (original) => ({
       ),
 }));
 vi.mock("../io/git.js", () => ({ tryGit: fake.git }));
-vi.mock("../../.agents/hooks/core/state-core.ts", async (original) => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", async (original) => ({
   ...(await original<
-    typeof import("../../.agents/hooks/core/state-core.ts")
+    typeof import("../../../.agents/hooks/core/state-core.ts")
   >()),
   readEvents: () => fake.events,
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", async (original) => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", async (original) => ({
   ...(await original<
-    typeof import("../../.agents/hooks/core/session-storage.ts")
+    typeof import("../../../.agents/hooks/core/session-storage.ts")
   >()),
   profileDir: () => resolve("profile"),
   profileSlot: () => "0",

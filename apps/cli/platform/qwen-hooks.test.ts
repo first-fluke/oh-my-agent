@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { type HookVariant, installHooksFromVariant } from "./hooks-composer.js";
 
-const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-qwen-hooks-"));
@@ -146,7 +146,7 @@ it("executes generated Qwen hooks through the source CLI without a build", () =>
           OMA_BIN: sourceOma,
           // The hooks only look whether it is there.
           OMA_CODE_BIN: sourceOma,
-          OMA_QWEN_SOURCE_CLI: join(repoRoot, "cli/cli.ts"),
+          OMA_QWEN_SOURCE_CLI: join(repoRoot, "apps/cli/cli.ts"),
           QWEN_PROJECT_DIR: root,
           OMA_NO_AGENTMEMORY: "1",
           OMA_SKIP_VERSION_CHECK: "1",

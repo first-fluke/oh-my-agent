@@ -7,7 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 // Waits until the exact version of a package.json is public. `npm pack`
 // downloads the registry tarball and checks it against its published
 // integrity; it runs no scripts of the package and publishes nothing.
-const [manifest = "cli/package.json", minutes = "10"] = process.argv.slice(2);
+const [manifest = "apps/cli/package.json", minutes = "10"] =
+  process.argv.slice(2);
 const { name, version } = JSON.parse(readFileSync(manifest, "utf8"));
 const spec = `${name}@${version}`;
 const deadline = Date.now() + Number(minutes) * 60_000;

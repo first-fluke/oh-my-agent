@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isExcludedSearchScope } from "../../.agents/hooks/core/code-intelligence-scope.ts";
+import { isExcludedSearchScope } from "../../../.agents/hooks/core/code-intelligence-scope.ts";
 
 vi.mock("node:path", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:path")>();

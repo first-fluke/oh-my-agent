@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   detectCodeIntelligenceGuardMode,
   detectCodeIntelligenceProvider,
-} from "../../../.agents/hooks/core/code-intelligence-primer.js";
+} from "../../../../.agents/hooks/core/code-intelligence-primer.js";
 import { diagnosticFeedbackOptions } from "./diagnostic-feedback.js";
 import { resolveHookConfig } from "./hook-config.js";
 

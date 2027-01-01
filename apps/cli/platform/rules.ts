@@ -418,7 +418,7 @@ export function mergeRulesIndexForVendor(
 }
 
 /**
- * Render the full content of `cli/AGENTS.md`: the vendor OMA block WITHOUT
+ * Render the full content of `apps/cli/AGENTS.md`: the vendor OMA block WITHOUT
  * the project-rules index (rules tables are a project-root concern), spliced
  * into `existingContent`'s OMA markers when present so content outside the
  * block survives. Pure — callers (emit) handle file IO, keeping scratch-base

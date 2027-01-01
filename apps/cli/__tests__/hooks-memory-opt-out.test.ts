@@ -11,16 +11,16 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
+import { validateEventEnvelope } from "../../../.agents/hooks/core/event-contract.ts";
 import {
   type HookMemoryAdapter,
   withMemoryAdapter,
-} from "../../.agents/hooks/core/memory-adapter.ts";
+} from "../../../.agents/hooks/core/memory-adapter.ts";
 import {
   type OmaEvent,
   readEvents,
-} from "../../.agents/hooks/core/state-core.ts";
-import { emitEvent } from "../../.agents/hooks/core/state-emit.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
+import { emitEvent } from "../../../.agents/hooks/core/state-emit.ts";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import { retryObservePath } from "../state/events.js";
 import { withSelectedHookMemory } from "../state/hook-memory.js";

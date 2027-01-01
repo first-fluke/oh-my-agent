@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   readCommandLine,
   type ShellCall,
-} from "../../.agents/hooks/core/shell-command.ts";
+} from "../../../.agents/hooks/core/shell-command.ts";
 
 /** Only the words of each call, by pipeline. A group is a list in their place. */
 function words(pipelines: ShellCall[][]): unknown[] {

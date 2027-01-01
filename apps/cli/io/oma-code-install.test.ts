@@ -30,7 +30,7 @@ import {
 import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
-} from "../../.agents/hooks/core/oma-code.js";
+} from "../../../.agents/hooks/core/oma-code.js";
 import { sha256Hex } from "../utils/hash.js";
 import { installOmaCode, type OmaCodeRelease } from "./oma-code-install.js";
 

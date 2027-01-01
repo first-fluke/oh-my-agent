@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest";
 import {
   INVARIANT_BUDGET_MS,
   MINIMAX_INVARIANT_BUDGET_MS,
-} from "../../.agents/hooks/core/merge-invariants.ts";
-import { GATE_TIMEOUT_MS } from "../../.agents/hooks/core/persistent-mode.ts";
+} from "../../../.agents/hooks/core/merge-invariants.ts";
+import { GATE_TIMEOUT_MS } from "../../../.agents/hooks/core/persistent-mode.ts";
 import { BRIDGE_EVENTS } from "../commands/hook/dispatch.js";
 import { withDiagnosticFeedbackHookEvents } from "../platform/hooks-composer/diagnostic-feedback.js";
 import type { HookVariant } from "../platform/hooks-composer/variant-types.js";
@@ -23,7 +23,7 @@ import {
 } from "../platform/hooks-composer.js";
 import { MINIMAX_MAX_TIMEOUT_S } from "../vendors/minimax/hooks.js";
 
-const VARIANTS_DIR = join(__dirname, "../../.agents/hooks/variants");
+const VARIANTS_DIR = join(__dirname, "../../../.agents/hooks/variants");
 
 interface Entry {
   hook: string;

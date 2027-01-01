@@ -13,8 +13,8 @@ import {
 import {
   detectCodeIntelligenceProvider,
   run as runCodeIntelligencePrimer,
-} from "../../.agents/hooks/core/code-intelligence-primer.ts";
-import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
+} from "../../../.agents/hooks/core/code-intelligence-primer.ts";
+import type { HandlerCtx } from "../../../.agents/hooks/core/types.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { placeOmaCode } from "./fake-oma-code.js";
 

@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXTERNAL_PACKAGES, EXTERNAL_SKILLS } from "./external-sources.js";
 
-const REPO_ROOT = join(import.meta.dirname, "../..");
+const REPO_ROOT = join(import.meta.dirname, "../../..");
 
 /** Texts that tell an agent or a reader what to run. */
 const TEXT_DIRS = [

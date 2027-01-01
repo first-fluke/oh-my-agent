@@ -27,17 +27,17 @@ import {
   createVendorWorkflowSymlinks,
 } from "@cli/platform/skills-installer.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
+import { HOST_OUTPUT } from "../../../../.agents/hooks/core/hook-output.js";
 import {
   buildClaudeStatusline,
   shortModel,
-} from "../../../.agents/hooks/core/hud.js";
-import variant from "../../../.agents/hooks/variants/qoder.json" with {
+} from "../../../../.agents/hooks/core/hud.js";
+import variant from "../../../../.agents/hooks/variants/qoder.json" with {
   type: "json",
 };
 import { installQoderHooks, removeQoderHooks } from "./hooks.js";
 
-const sourceDir = join(__dirname, "../../..");
+const sourceDir = join(__dirname, "../../../..");
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-qoder-hooks-"));

@@ -3,7 +3,7 @@ import { isAbsolute, join } from "node:path";
 import {
   profileSlot,
   projectIdentity,
-} from "../../../.agents/hooks/core/session-storage.js";
+} from "../../../../.agents/hooks/core/session-storage.js";
 import {
   deriveMeta,
   isValidSid,

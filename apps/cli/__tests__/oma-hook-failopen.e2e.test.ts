@@ -1,7 +1,7 @@
 /**
  * E2E fail-open + chain-semantics tests for `oma hook` — design 019, Task 10.
  *
- * Invokes the local CLI source (cli/cli.ts) via spawnSync so every path
+ * Invokes the local CLI source (apps/cli/cli.ts) via spawnSync so every path
  * goes through the real command handler: stdin parsing, vendor validation,
  * dispatch, and dialect render.
  *
@@ -32,8 +32,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // Paths
 // ---------------------------------------------------------------------------
 
-const REPO_ROOT = join(__dirname, "..", "..");
-const CLI_BIN = join(REPO_ROOT, "cli", "cli.ts");
+const REPO_ROOT = join(__dirname, "..", "..", "..");
+const CLI_BIN = join(REPO_ROOT, "apps/cli", "cli.ts");
 const NODE = "bun";
 
 // ---------------------------------------------------------------------------

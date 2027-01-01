@@ -1,4 +1,4 @@
-// cli/commands/model/sources/openrouter.ts
+// apps/cli/commands/model/sources/openrouter.ts
 // Fetches model list from OpenRouter API.
 
 export type OpenRouterModel = {

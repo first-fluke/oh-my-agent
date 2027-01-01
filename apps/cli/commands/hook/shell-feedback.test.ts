@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { profileDir } from "../../../.agents/hooks/core/session-storage.js";
+import { profileDir } from "../../../../.agents/hooks/core/session-storage.js";
 import { answeringOmaCode } from "../../__tests__/fake-oma-code.js";
 import { useGitProject } from "../../state/__fixtures__/git-project.js";
 import { run } from "./diagnostic-feedback.js";

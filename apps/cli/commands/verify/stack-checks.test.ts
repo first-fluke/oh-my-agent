@@ -16,7 +16,7 @@ import {
   searchBackendRawSql,
 } from "./stack-checks.js";
 
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const tempRoots: string[] = [];
 
 afterEach(() => {

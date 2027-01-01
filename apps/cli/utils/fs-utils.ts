@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { dirname, join, parse, resolve, sep } from "node:path";
-import { resolveProjectRoot as resolveSharedProjectRoot } from "../../.agents/hooks/core/fs-utils.js";
+import { resolveProjectRoot as resolveSharedProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 
 /**
  * Normalize a filesystem path to POSIX (forward-slash) form so reason strings,

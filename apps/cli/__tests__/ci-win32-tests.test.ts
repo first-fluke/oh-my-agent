@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const CLI_DIR = fileURLToPath(new URL("..", import.meta.url));
-const REPO_ROOT = join(CLI_DIR, "..");
+const REPO_ROOT = join(CLI_DIR, "../..");
 const WORKFLOW_PATH = join(REPO_ROOT, ".github", "workflows", "test.yml");
 
 function collectTestFiles(dir: string): string[] {
@@ -64,7 +64,7 @@ describe("CI win32-only test list (.github/workflows/test.yml)", () => {
       const matches = allTests.filter((file) => file.includes(pattern));
       expect(
         matches.length,
-        `win32 CI pattern "${pattern}" matched no test file under cli/`,
+        `win32 CI pattern "${pattern}" matched no test file under apps/cli/`,
       ).toBeGreaterThan(0);
     }
   });

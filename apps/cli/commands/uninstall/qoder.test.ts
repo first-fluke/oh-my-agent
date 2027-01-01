@@ -37,7 +37,7 @@ import { uninstall } from "./run.js";
 
 let root: string;
 let userDir: string;
-const sourceDir = join(__dirname, "../../..");
+const sourceDir = join(__dirname, "../../../..");
 const custom = { type: "command", command: "orca hook stop" };
 const preserved = {
   hooks: { Stop: [{ hooks: [custom] }] },

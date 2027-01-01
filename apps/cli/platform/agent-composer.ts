@@ -130,7 +130,7 @@ function renderMarkdownAgent(
   // "inherit" means "don't pin a model". Claude Code reads the word as "the
   // model of the main conversation". These hosts have no such value, so the
   // field is left out: an opencode slug in particular depends on the user's
-  // login (web/docs/guide/per-agent-models.md).
+  // login (apps/web/docs/guide/per-agent-models.md).
   const model = config.model || frontmatter.model || variant.modelDefault;
   const omitsInherit = opencode || copilot || ["grok", "qwen"].includes(vendor);
   const fm: Record<string, unknown> = {

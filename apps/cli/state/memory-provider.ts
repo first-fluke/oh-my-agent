@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isEventRecord } from "../../.agents/hooks/core/event-contract.ts";
+import { isEventRecord } from "../../../.agents/hooks/core/event-contract.ts";
 import { http } from "../io/http.js";
 import type {
   AgentMemoryProviderOptions,
@@ -109,7 +109,7 @@ function inspectHealthBody(data: unknown): {
   return { isAgentMemory, version };
 }
 
-export { parseSearchResults as parseMemoryRecallResults } from "../../.agents/hooks/core/agentmemory-client.ts";
+export { parseSearchResults as parseMemoryRecallResults } from "../../../.agents/hooks/core/agentmemory-client.ts";
 
 export function resolveAgentMemoryEndpoint(options: {
   env?: NodeJS.ProcessEnv;

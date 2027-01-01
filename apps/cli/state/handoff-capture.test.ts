@@ -16,10 +16,10 @@ const h = vi.hoisted(() => ({
     writer: "d".repeat(32),
   },
 }));
-vi.mock("../../.agents/hooks/core/keyword-detector.js", () => ({
+vi.mock("../../../.agents/hooks/core/keyword-detector.js", () => ({
   openSessions: () => h.sessions,
 }));
-vi.mock("../../.agents/hooks/core/code-fingerprint.js", () => ({
+vi.mock("../../../.agents/hooks/core/code-fingerprint.js", () => ({
   captureCodeFingerprint: h.snapshot,
 }));
 vi.mock("./handoff-scope.js", () => ({ resolveHandoffScope: () => h.scope }));

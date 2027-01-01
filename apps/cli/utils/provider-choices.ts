@@ -1,4 +1,4 @@
-import { DEFAULT_CODE_PROVIDER } from "../../.agents/hooks/core/code-provider.js";
+import { DEFAULT_CODE_PROVIDER } from "../../../.agents/hooks/core/code-provider.js";
 import type { CapabilityProviders, ProviderSelectors } from "./providers.js";
 import { isRecord } from "./type-guards.js";
 

@@ -208,7 +208,10 @@ describe("native agent configuration with a pinned preset", () => {
       writeFileSync(
         join(source, ".agents", "agents", "variants", "claude.json"),
         readFileSync(
-          new URL("../../.agents/agents/variants/claude.json", import.meta.url),
+          new URL(
+            "../../../.agents/agents/variants/claude.json",
+            import.meta.url,
+          ),
         ),
       );
     });

@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import type { HandoffScope } from "../../.agents/hooks/core/event-contract.ts";
+import type { HandoffScope } from "../../../.agents/hooks/core/event-contract.ts";
 import {
   ensureProfile,
   profileDir,
   projectIdentity,
-} from "../../.agents/hooks/core/session-storage.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
 import { tryGit } from "../io/git.js";
 
 export {
   type HandoffScope,
   isHandoffScope,
-} from "../../.agents/hooks/core/event-contract.ts";
+} from "../../../.agents/hooks/core/event-contract.ts";
 
 function hash(...parts: string[]): string {
   return createHash("sha256")

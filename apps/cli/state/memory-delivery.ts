@@ -1,7 +1,7 @@
 import {
   type OmaEvent,
   SEMANTIC_EVENT_KINDS,
-} from "../../.agents/hooks/core/state-core.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
 import {
   currentOmaInvocation,
   startOmaDetached,

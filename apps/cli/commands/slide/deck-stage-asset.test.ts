@@ -23,6 +23,7 @@ describe("deck-stage.js asset — early-upgrade guard", () => {
     "..",
     "..",
     "..",
+    "..",
     ".agents",
     "skills",
     "oma-slide",
@@ -57,6 +58,7 @@ describe("deck-stage.js asset — early-upgrade guard", () => {
 describe("deck-stage.js asset — speaker-notes panel (presenter view)", () => {
   const assetPath = join(
     dirname(fileURLToPath(import.meta.url)),
+    "..",
     "..",
     "..",
     "..",

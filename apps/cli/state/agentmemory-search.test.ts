@@ -5,8 +5,8 @@ import {
   recallTelemetry,
   recordRecallTelemetry,
   safeRecallQuery,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
-import { withMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.ts";
+} from "../../../.agents/hooks/core/agentmemory-client.ts";
+import { withMemoryAdapter } from "../../../.agents/hooks/core/memory-adapter.ts";
 import {
   createAgentMemoryScope,
   handoffAgentMemoryScope,
@@ -24,7 +24,7 @@ const { auth, post, get } = vi.hoisted(() => ({
 }));
 vi.mock("../io/http.js", () => ({ http: { post, get } }));
 vi.mock("./agentmemory-auth.js", () => ({ agentMemoryAuthHeaders: auth }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", () => ({
   projectIdentity: (projectDir: string) => ({
     projectDir,
     profile: "0",

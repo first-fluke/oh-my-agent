@@ -143,7 +143,7 @@ beforeEach(() => {
   vi.stubEnv("SUDO_USER", "");
   vi.stubEnv("OMA_YES", "1");
   state.vendors = ["qoder"];
-  state.sourceDir = join(__dirname, "../../..");
+  state.sourceDir = join(__dirname, "../../../..");
   userPath = join(config, "settings.json");
   writeFileSync(
     join(project, ".agents/oma-config.yaml"),

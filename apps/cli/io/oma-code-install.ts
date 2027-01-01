@@ -20,8 +20,8 @@ import { gunzipSync } from "node:zlib";
 import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
-} from "../../.agents/hooks/core/oma-code.js";
-import pinned from "../../.agents/hooks/core/oma-code.json";
+} from "../../../.agents/hooks/core/oma-code.js";
+import pinned from "../../../.agents/hooks/core/oma-code.json";
 import { sha256Hex } from "../utils/hash.js";
 import { supportsHookFront } from "../utils/hook-protocol.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";

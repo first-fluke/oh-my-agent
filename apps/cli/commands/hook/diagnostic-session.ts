@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { withSessionWriteLock } from "../../../.agents/hooks/core/state-index-lock.js";
+import { withSessionWriteLock } from "../../../../.agents/hooks/core/state-index-lock.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import {
   expire,

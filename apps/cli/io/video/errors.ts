@@ -1,6 +1,6 @@
 import { EXIT_CODES } from "../../utils/exit-codes.js";
 
-// Alias of the shared scale (cli/utils/exit-codes.ts); kept under the
+// Alias of the shared scale (apps/cli/utils/exit-codes.ts); kept under the
 // video-local name for existing imports.
 export const VIDEO_EXIT_CODES = EXIT_CODES;
 

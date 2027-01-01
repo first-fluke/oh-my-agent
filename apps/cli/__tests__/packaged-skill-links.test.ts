@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** The committed output of `oma emit`: the skills that hosts install. */
-const SKILLS = resolve(import.meta.dirname, "../../skills");
+const SKILLS = resolve(import.meta.dirname, "../../../skills");
 
 // A path that climbs out of its folder, in a link, inline code or prose.
 const CLIMBING_PATH =

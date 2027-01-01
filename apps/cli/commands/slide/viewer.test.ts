@@ -16,6 +16,7 @@ const ASSETS_DIR = join(
   "..",
   "..",
   "..",
+  "..",
   ".agents",
   "skills",
   "oma-slide",

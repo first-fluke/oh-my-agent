@@ -240,7 +240,7 @@ function emitDirectoryPlugin(repoRoot: string, root: string): void {
   // The directory keeps the icon from the first submission, so it must be
   // present before the plugin is ever saved in the developer portal.
   copyIfPresent(
-    join(repoRoot, "web/static/icons/ios/512.png"),
+    join(repoRoot, "apps/web/static/icons/ios/512.png"),
     join(root, ".claude-plugin", "icon.png"),
   );
   const skills = emitAgentSkills(repoRoot, join(root, "skills"), {

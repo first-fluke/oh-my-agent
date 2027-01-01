@@ -10,13 +10,13 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
 import { projectStateDir, readIndex, updateIndex } from "./events.js";
 
 const cliModule = resolve(import.meta.dirname, "events.ts");
 const hookModule = resolve(
   import.meta.dirname,
-  "../../.agents/hooks/core/state-core.ts",
+  "../../../.agents/hooks/core/state-core.ts",
 );
 
 describe("state index concurrent writers", () => {

@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lookAtCommand } from "../../.agents/hooks/core/native-search.ts";
+import { lookAtCommand } from "../../../.agents/hooks/core/native-search.ts";
 
 // Git Bash writes C:\\logs as /c/logs, and /tmp for the folder of temporary files.
 describe.runIf(process.platform === "win32")("paths of Git Bash", () => {

@@ -34,7 +34,7 @@ import { REPOSITORY_URL, readPackageMetadata } from "./package-metadata.js";
 
 export const ANTIGRAVITY_SCHEMA_URL =
   "https://antigravity.google/schemas/v1/plugin.json";
-const LOGO_SOURCE = "web/static/icons/ios/512.png";
+const LOGO_SOURCE = "apps/web/static/icons/ios/512.png";
 const LOGO_PATH = "assets/logo.png";
 
 /**

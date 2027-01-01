@@ -1,4 +1,4 @@
-// Runtime constants for hooks. Mirrors the convention in `cli/constants/`:
+// Runtime constants for hooks. Mirrors the convention in `apps/cli/constants/`:
 // constants here, types in `types.ts`. The `Vendor` type in `types.ts` is
 // derived from `VENDORS` below so the value and the type stay in sync.
 
@@ -14,7 +14,7 @@
  *   - `copilot` and `hermes` (skill-install targets, not hook runtimes)
  *   - third-party harnesses (omc, omx, omo, ouroboros)
  *
- * MUST mirror `cli/constants/vendors.ts` VENDORS — WITH ONE INTENTIONAL
+ * MUST mirror `apps/cli/constants/vendors.ts` VENDORS — WITH ONE INTENTIONAL
  * EXCEPTION: `pi`. Hooks run as standalone scripts in user environments and
  * cannot import from cli/, so the value is duplicated here. Keep the two
  * arrays in sync by adding or removing the same vendor in both files; CI does

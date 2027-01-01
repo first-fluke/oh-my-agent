@@ -6,7 +6,7 @@ import { TEST_APPROACHES } from "./plan-checks.js";
 
 const templatePath = join(
   __dirname,
-  "../../..",
+  "../../../..",
   ".agents/skills/oma-pm/resources/task-template.json",
 );
 
@@ -42,7 +42,11 @@ describe("PM task-template.json contract", () => {
 
 describe("PM executable plan examples", () => {
   const examples = readFileSync(
-    join(__dirname, "../../..", ".agents/skills/oma-pm/resources/examples.md"),
+    join(
+      __dirname,
+      "../../../..",
+      ".agents/skills/oma-pm/resources/examples.md",
+    ),
     "utf-8",
   );
   const plans = [...examples.matchAll(/```json\n([\s\S]*?)\n```/g)].map(

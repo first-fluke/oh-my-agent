@@ -11,7 +11,7 @@ import { registerVerify } from "../commands/verify/command.js";
 import { registerVideoCommand } from "../commands/video/index.js";
 import { createCommandSurface } from "../utils/command-surface.js";
 
-const skillsRoot = fileURLToPath(new URL("../../skills/", import.meta.url));
+const skillsRoot = fileURLToPath(new URL("../../../skills/", import.meta.url));
 
 function fixture() {
   const program = new Command("oma").exitOverride();
@@ -166,7 +166,7 @@ describe("published skill CLI examples", () => {
     "checks the result of an agent through the public action in %s",
     (path) => {
       const text = readFileSync(
-        new URL(`../../${path}`, import.meta.url),
+        new URL(`../../../${path}`, import.meta.url),
         "utf8",
       );
       const call = /`oma (verify agent [^`]+)`/.exec(text)?.[1];

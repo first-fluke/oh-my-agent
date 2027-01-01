@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import {
   ROUTING_CATEGORY,
   resolveRouteSid,
-} from "../../../.agents/hooks/core/skill-route.js";
+} from "../../../../.agents/hooks/core/skill-route.js";
 import { checkDecision } from "../../state/decision-verifier.js";
 import {
   emitEventWithMemory,

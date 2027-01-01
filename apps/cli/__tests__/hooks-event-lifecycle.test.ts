@@ -11,12 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { run as runPromptHook } from "../../.agents/hooks/core/keyword-detector.ts";
+import { run as runPromptHook } from "../../../.agents/hooks/core/keyword-detector.ts";
 import {
   recordSubagentStart,
   recordSubagentStop,
-} from "../../.agents/hooks/core/open-subagents.ts";
-import { run } from "../../.agents/hooks/core/persistent-mode.ts";
+} from "../../../.agents/hooks/core/open-subagents.ts";
+import { run } from "../../../.agents/hooks/core/persistent-mode.ts";
 import {
   activateWorkflowSession,
   createEventId,
@@ -27,8 +27,8 @@ import {
   readEvents,
   readIndex,
   setActiveSession,
-} from "../../.agents/hooks/core/state-core.ts";
-import type { ModeState } from "../../.agents/hooks/core/types.ts";
+} from "../../../.agents/hooks/core/state-core.ts";
+import type { ModeState } from "../../../.agents/hooks/core/types.ts";
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();

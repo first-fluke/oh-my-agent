@@ -4,7 +4,7 @@ import {
   hasWorkflowKindFrontmatter,
   isLegacyWorkflowLinkFolder,
   linkedPath,
-} from "../../../.agents/hooks/core/fs-utils.js";
+} from "../../../../.agents/hooks/core/fs-utils.js";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
 import { tildePath } from "../../utils/display-path.js";

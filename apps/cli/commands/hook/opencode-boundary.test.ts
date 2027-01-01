@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import plugin from "../../../.agents/hooks/variants/opencode/oma.ts";
+import plugin from "../../../../.agents/hooks/variants/opencode/oma.ts";
 import { runBridgeHook } from "./dispatch.js";
 
 const calls = vi.hoisted(() => ({
@@ -15,16 +15,16 @@ vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
   spawnSync: calls.spawn,
 }));
-vi.mock("../../../.agents/hooks/core/fs-utils.js", () => ({
+vi.mock("../../../../.agents/hooks/core/fs-utils.js", () => ({
   resolveProjectRoot: (p: string) => p,
 }));
-vi.mock("../../../.agents/hooks/core/state-boundary.js", () => ({
+vi.mock("../../../../.agents/hooks/core/state-boundary.js", () => ({
   run: calls.boundary,
 }));
-vi.mock("../../../.agents/hooks/core/keyword-detector.js", () => ({
+vi.mock("../../../../.agents/hooks/core/keyword-detector.js", () => ({
   run: async () => null,
 }));
-vi.mock("../../../.agents/hooks/core/skill-injector.js", () => ({
+vi.mock("../../../../.agents/hooks/core/skill-injector.js", () => ({
   run: async () => null,
 }));
 it("dispatches an OpenCode prompt once with the original host and returns its card to the system transform", async () => {

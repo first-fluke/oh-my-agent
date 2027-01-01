@@ -16,7 +16,7 @@ import {
   injectLogFilename,
   redactSecrets,
   writeInjectLog,
-} from "../../.agents/hooks/core/inject-log.ts";
+} from "../../../.agents/hooks/core/inject-log.ts";
 import { activateWorkflowSession, emitEvent } from "../state/events.js";
 import { exportSessionSummary } from "../state/session-summary.js";
 

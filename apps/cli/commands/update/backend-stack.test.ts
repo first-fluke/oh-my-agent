@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { hasLegacyPythonStack, migrateBackendStack } from "./backend-stack.js";
 
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const tempRoots: string[] = [];
 
 afterEach(() => {

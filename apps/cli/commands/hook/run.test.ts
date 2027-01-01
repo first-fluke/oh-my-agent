@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readCommandLine } from "../../../.agents/hooks/core/shell-command.js";
+import { readCommandLine } from "../../../../.agents/hooks/core/shell-command.js";
 import {
   STANDALONE_HOOK_SCRIPTS,
   STANDALONE_HOOK_VENDORS,
@@ -115,7 +115,7 @@ describe("runInstalledHook", () => {
       "zod",
       "./lifecycle.js",
       "../../state/hook-memory-provider.js",
-      "../../../.agents/hooks/core/keyword-detector.js",
+      "../../../../.agents/hooks/core/keyword-detector.js",
     ])
       vi.doMock(name, async (importOriginal) => {
         loaded.push(name);
@@ -139,6 +139,8 @@ describe("runInstalledHook", () => {
       ...session,
       prompt: "Thanks",
     });
-    expect(loaded).toEqual(["../../../.agents/hooks/core/keyword-detector.js"]);
+    expect(loaded).toEqual([
+      "../../../../.agents/hooks/core/keyword-detector.js",
+    ]);
   });
 });

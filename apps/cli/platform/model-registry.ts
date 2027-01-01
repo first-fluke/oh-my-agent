@@ -1,4 +1,4 @@
-// cli/platform/model-registry.ts
+// apps/cli/platform/model-registry.ts
 // Built-in models plus the `models:` block of oma-config.yaml.
 
 import { BUILT_IN_MODELS } from "./model-registry/raw-registry.js";

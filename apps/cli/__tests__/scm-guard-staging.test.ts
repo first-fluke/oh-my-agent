@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { run } from "../../.agents/hooks/core/scm-guard.ts";
+import { run } from "../../../.agents/hooks/core/scm-guard.ts";
 
 let repo: string;
 

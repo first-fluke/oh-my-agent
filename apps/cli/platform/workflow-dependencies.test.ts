@@ -26,7 +26,12 @@ import {
   getNativeWorkflowNames,
 } from "./skills-installer/workflow-links.js";
 
-const repository = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repository = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+);
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0))

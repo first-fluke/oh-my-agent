@@ -2,11 +2,11 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
-import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.ts";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.ts";
 
 const REPOSITORY_URL = "https://github.com/first-fluke/oh-my-agent";
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const defaultRepoRoot = resolve(scriptDir, "..", "..");
+const defaultRepoRoot = resolve(scriptDir, "..", "..", "..");
 
 export const START_MARKER = "<!-- oma:generated skill-catalog:start -->";
 export const END_MARKER = "<!-- oma:generated skill-catalog:end -->";
@@ -58,7 +58,7 @@ export function renderCatalog(skills) {
     return `| [\`${skill.name}\`](${url}) | ${tableCell(skill.description)} |`;
   });
   return [
-    "<!-- Generated from SKILL.md frontmatter under .agents/skills by cli/scripts/generate-skill-catalog.mjs. Do not edit this block by hand. -->",
+    "<!-- Generated from SKILL.md frontmatter under .agents/skills by apps/cli/scripts/generate-skill-catalog.mjs. Do not edit this block by hand. -->",
     "",
     "| Skill | Use it for |",
     "|---|---|",
@@ -76,9 +76,9 @@ export function replaceMarkedBlock(document, startMarker, endMarker, block) {
   return `${before}\n${block}\n${document.slice(end)}`;
 }
 
-// The translated copies of a page under web/docs/, sorted by locale.
+// The translated copies of a page under apps/web/docs/, sorted by locale.
 export function localeCopies(repoRoot, doc) {
-  const i18nDir = join(repoRoot, "web", "i18n");
+  const i18nDir = join(repoRoot, "apps/web", "i18n");
   if (!existsSync(i18nDir)) return [];
   return readdirSync(i18nDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -91,7 +91,7 @@ export function localeCopies(repoRoot, doc) {
 // it already contains both markers (translation adds them later).
 function catalogTargets(repoRoot) {
   return [
-    { path: join(repoRoot, "web", "docs", DOC), required: true },
+    { path: join(repoRoot, "apps/web", "docs", DOC), required: true },
     ...localeCopies(repoRoot, DOC).map((path) => ({ path, required: false })),
   ];
 }
@@ -142,7 +142,7 @@ function main(argv) {
     }
     if (result.drifted.length || result.missing.length) {
       console.error(
-        "[generate-skill-catalog] run `node cli/scripts/generate-skill-catalog.mjs` to regenerate",
+        "[generate-skill-catalog] run `node apps/cli/scripts/generate-skill-catalog.mjs` to regenerate",
       );
       return 1;
     }

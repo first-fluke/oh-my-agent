@@ -19,7 +19,7 @@ interface Step {
   "timeout-minutes"?: number;
 }
 
-const repoRoot = resolve(import.meta.dirname, "../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const workflow = parse(
   readFileSync(
     join(repoRoot, ".github/workflows/stargazers-daily.yml"),

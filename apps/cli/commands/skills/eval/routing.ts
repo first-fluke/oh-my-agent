@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import pMap from "p-map";
-import { isWorkflowFolder } from "../../../../.agents/hooks/core/fs-utils.js";
+import { isWorkflowFolder } from "../../../../../.agents/hooks/core/fs-utils.js";
 import { INSTALLED_SKILLS_DIR } from "../../../constants/vendors.js";
 import { parseFrontmatter } from "../../../utils/frontmatter.js";
 import { evalConcurrency } from "./concurrency.js";

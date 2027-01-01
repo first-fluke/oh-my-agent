@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { z } from "zod";
-import { recallMaxAgeMs } from "../../.agents/hooks/core/agentmemory-client.ts";
+import { recallMaxAgeMs } from "../../../.agents/hooks/core/agentmemory-client.ts";
 import { getHeadCommit } from "../io/git.js";
 import { hasPrivateFile, readPrivate, writeHubJson } from "../io/hub-files.js";
 import { cursorsSchema } from "./hub-outbox.js";

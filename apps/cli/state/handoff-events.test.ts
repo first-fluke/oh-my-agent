@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { emitEvent } from "../../.agents/hooks/core/state-emit.ts";
+import { emitEvent } from "../../../.agents/hooks/core/state-emit.ts";
 import { emitEventWithMemory } from "./events.js";
 import { withSelectedHookMemory } from "./hook-memory.js";
 
@@ -34,7 +34,7 @@ vi.mock("./memory-delivery.js", () => ({
   scheduleMemoryDrain: () => f.order.push("schedule"),
   deliverPreparedMemory: () => f.order.push("deliver"),
 }));
-vi.mock("../../.agents/hooks/core/state-core.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-core.ts", () => ({
   SEMANTIC_EVENT_KINDS: new Set([
     "decision.made",
     "session.ended",

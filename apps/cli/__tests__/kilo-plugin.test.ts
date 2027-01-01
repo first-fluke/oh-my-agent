@@ -30,7 +30,7 @@ import {
   registerOpencodePlugin,
 } from "../platform/opencode-plugin-composer.js";
 
-const REPO_ROOT = join(__dirname, "../..");
+const REPO_ROOT = join(__dirname, "../../..");
 const KILO_PLUGIN_DIR = join(".kilo", "plugins", "oma");
 
 describe("opencode-family host table", () => {

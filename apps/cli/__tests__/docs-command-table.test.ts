@@ -12,7 +12,7 @@ interface DescribedCommand {
 }
 
 const page = fileURLToPath(
-  new URL("../../web/docs/cli-interfaces/commands.md", import.meta.url),
+  new URL("../../../apps/web/docs/cli-interfaces/commands.md", import.meta.url),
 );
 
 /** Family (first column) to the command paths that its row lists. */

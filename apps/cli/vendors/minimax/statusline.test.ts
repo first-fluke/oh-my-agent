@@ -21,7 +21,7 @@ import {
   removeInstalledMiniMaxStatusline,
 } from "./statusline.js";
 
-const REPO_ROOT = join(__dirname, "..", "..", "..");
+const REPO_ROOT = join(__dirname, "..", "..", "..", "..");
 
 function readConfig(dataDir: string): string {
   return readFileSync(join(dataDir, MINIMAX_CONFIG_FILE), "utf-8");

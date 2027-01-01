@@ -7,7 +7,7 @@ import { DOMAIN_PRESETS } from "../platform/domain-presets.ts";
 /** Release Please updates these files alongside the root package version. */
 export function pluginVersionTargets() {
   return [
-    { path: "cli/package.json", jsonpath: "$.version" },
+    { path: "apps/cli/package.json", jsonpath: "$.version" },
     { path: ".agents/skills/_version.json", jsonpath: "$.version" },
     { path: ".claude-plugin/plugin.json", jsonpath: "$.version" },
     { path: "plugin.json", jsonpath: "$.version" },
@@ -118,7 +118,8 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const root = resolve(
-    process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), "../.."),
+    process.argv[2] ??
+      join(dirname(fileURLToPath(import.meta.url)), "../../.."),
   );
   const issues = checkPluginVersions(root);
   if (issues.length) {

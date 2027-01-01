@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isWorkflowFolder } from "../../.agents/hooks/core/fs-utils.js";
+import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 
 export const SKILL_OWNERSHIP_PATH = ".agents/state/managed-skills.json";

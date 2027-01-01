@@ -2,7 +2,7 @@ import {
   exportSessionSummary as exportHookSessionSummary,
   type SessionSummaryExportResult,
   type SessionSummaryWriter,
-} from "../../.agents/hooks/core/session-summary.ts";
+} from "../../../.agents/hooks/core/session-summary.ts";
 import { resolveProjectRoot } from "../utils/fs-utils.js";
 
 export {
@@ -13,7 +13,7 @@ export {
   type SessionSummaryExportResult,
   type SessionSummaryWriter,
   sessionSummaryName,
-} from "../../.agents/hooks/core/session-summary.ts";
+} from "../../../.agents/hooks/core/session-summary.ts";
 
 export async function exportSessionSummary(args: {
   sid: string;

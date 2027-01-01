@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 const fallback = readFileSync(
   new URL(
-    "../../../skills/oma-recap/resources/without-cli.md",
+    "../../../../skills/oma-recap/resources/without-cli.md",
     import.meta.url,
   ),
   "utf8",

@@ -19,11 +19,11 @@ import {
   OPEN_SUBAGENT_MAX_AGE_MS,
   recordSubagentStart,
   recordSubagentStop,
-} from "../../.agents/hooks/core/open-subagents.ts";
+} from "../../../.agents/hooks/core/open-subagents.ts";
 import {
   hasGuardedGitCommit,
   run,
-} from "../../.agents/hooks/core/scm-guard.ts";
+} from "../../../.agents/hooks/core/scm-guard.ts";
 import { recordLifecycleHook } from "../commands/hook/lifecycle.js";
 
 let project: string;

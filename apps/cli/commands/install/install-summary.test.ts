@@ -13,7 +13,10 @@ import {
   renderInstallManifestSummary,
 } from "./install-summary.js";
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const repository = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../..",
+);
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0))

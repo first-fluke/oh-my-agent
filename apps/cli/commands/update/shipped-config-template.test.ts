@@ -9,7 +9,10 @@ import { appendMissingConfigKeys } from "../../platform/agent-config/config-merg
 // user receives: `oma install` copies it on a fresh install and `oma update`
 // appends any top-level key it defines that the user's file lacks. A value that
 // only fits the maintainers (their timezone) therefore lands in every install.
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const REPO_ROOT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../..",
+);
 const TEMPLATE_YAML = readFileSync(
   resolve(REPO_ROOT, ".agents", "oma-config.yaml"),
   "utf-8",

@@ -197,13 +197,13 @@ function walkUpForAssets(startDir: string): string | null {
  * For each start dir (in priority order) we walk upward through ancestor
  * directories looking for `.agents/skills/oma-slide/resources/assets/deck-stage.js`.
  * This makes the resolver layout-agnostic: it works whether the cwd is the
- * repo root, `cli/`, `cli/bin/` (bundled), or any deeply nested working dir.
+ * repo root, `apps/cli/`, `apps/cli/bin/` (bundled), or any deeply nested working dir.
  *
  * Start-dir priority:
  *   1. OMA_HOME env var  — explicit override wins
  *   2. process.cwd()     — user's project root in installed usage
- *   3. dirname(import.meta.url) — module location (source: cli/commands/slide/;
- *                                  bundled: cli/bin/; walks up to repo root either way)
+ *   3. dirname(import.meta.url) — module location (source: apps/cli/commands/slide/;
+ *                                  bundled: apps/cli/bin/; walks up to repo root either way)
  *   4. os.homedir()      — global ~/.agents install
  *
  * Returns the first assets dir found, or null (caller writes placeholder).

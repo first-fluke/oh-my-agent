@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { loadTaskFixtures } from "./fixtures.js";
 import { loadSkill, skillMentions } from "./skill-version.js";
 
-const root = join(import.meta.dirname, "../../../..");
+const root = join(import.meta.dirname, "../../../../..");
 const evalRoot = join(root, ".agents/eval");
 const skills = readdirSync(evalRoot, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())

@@ -7,7 +7,7 @@ import { platform } from "node:os";
  * Used by the search browser strategy (puppeteer-core via CDP) and by the
  * slide command (doctor / validate / export / editor) to locate a system
  * Chromium-based browser. Lives in `io/` so neither slice imports from the
- * other (see cli/ARCHITECTURE.md boundary rules).
+ * other (see apps/cli/ARCHITECTURE.md boundary rules).
  */
 
 const CHROME_CANDIDATES: Record<string, string[]> = {

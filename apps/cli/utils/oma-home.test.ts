@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { profileDir } from "../../.agents/hooks/core/session-storage.js";
+import { profileDir } from "../../../.agents/hooks/core/session-storage.js";
 import { stateHome } from "../state/profiles.js";
 import { omaHome, omaPaths, profileStateHome } from "./oma-home.js";
 

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as core from "../../.agents/hooks/core/state-core.ts";
+import * as core from "../../../.agents/hooks/core/state-core.ts";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import type { MemoryProvider } from "../types/memory.js";
 import * as providers from "../utils/providers.js";

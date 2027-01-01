@@ -23,7 +23,7 @@ import {
 } from "./copilot-plugin.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 const roots: string[] = [];
 function temp(prefix: string): string {

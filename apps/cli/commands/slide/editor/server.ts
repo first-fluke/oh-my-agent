@@ -180,7 +180,14 @@ function defaultEditorHtmlPath(): string {
     try {
       return join(fileURLToPath(new URL(".", import.meta.url)), "ui");
     } catch {
-      return join(process.cwd(), "cli", "commands", "slide", "editor", "ui");
+      return join(
+        process.cwd(),
+        "apps/cli",
+        "commands",
+        "slide",
+        "editor",
+        "ui",
+      );
     }
   })();
   return join(uiDir, "editor.html");

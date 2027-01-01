@@ -16,7 +16,7 @@ export function registerEmitCommand(program: Command): void {
         "Emit standards-conformant artifacts from the .agents/ SSOT " +
           "(Agent Skills spec, Agent Plugins package, Claude Code plugin " +
           "marketplace, Pi package, Antigravity/Grok/ZCode/Kimi plugin " +
-          "manifests, AGENTS.md, cli/AGENTS.md)",
+          "manifests, AGENTS.md, apps/cli/AGENTS.md)",
       )
       .option(
         "--target <target>",

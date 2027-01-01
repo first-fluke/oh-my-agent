@@ -18,8 +18,8 @@ import {
   profileSlot,
   projectIdentity,
   projectStateDir,
-} from "../../.agents/hooks/core/session-storage.ts";
-import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+} from "../../../.agents/hooks/core/session-storage.ts";
+import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
 import { profileStateHome } from "../utils/oma-home.js";
 import { isProcessAlive } from "../utils/process-alive.js";
 import { AgentClaimSchema, type AgentRun, RunSchema } from "./agent-results.js";

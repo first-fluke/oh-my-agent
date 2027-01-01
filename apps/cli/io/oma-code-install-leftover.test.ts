@@ -5,8 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   OMA_CODE_PROGRAM,
   omaCodeVersions,
-} from "../../.agents/hooks/core/oma-code.js";
-import release from "../../.agents/hooks/core/oma-code.json";
+} from "../../../.agents/hooks/core/oma-code.js";
+import release from "../../../.agents/hooks/core/oma-code.json";
 import manifest from "../package.json";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { installOmaCode } from "./oma-code-install.js";
@@ -18,8 +18,10 @@ const cache = vi.hoisted(() => ({
   file: true,
   files: new Map<string, string>(),
 }));
-vi.mock("../../.agents/hooks/core/oma-code.js", async (original) => ({
-  ...(await original<typeof import("../../.agents/hooks/core/oma-code.js")>()),
+vi.mock("../../../.agents/hooks/core/oma-code.js", async (original) => ({
+  ...(await original<
+    typeof import("../../../.agents/hooks/core/oma-code.js")
+  >()),
   get OMA_CODE_VERSION() {
     return cache.version;
   },

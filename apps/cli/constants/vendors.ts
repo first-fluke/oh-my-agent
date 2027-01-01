@@ -8,9 +8,9 @@ export const INSTALLED_SKILLS_DIR = AGENTS_SKILLS_DIR;
  * Canonical vendor set: host LLM CLIs that have both a type identity and a
  * hook-detection identity in this codebase. Single source of truth consumed
  * by validators, registries, doc-merging loops in cli/, and the derived
- * `VendorType` in `cli/types/vendors.ts`. NOTE: cursor is included here
+ * `VendorType` in `apps/cli/types/vendors.ts`. NOTE: cursor is included here
  * because it has hook detection, rules generation, and CLI binary identity,
- * even though it lacks a full runtime adapter under `cli/vendors/cursor/`.
+ * even though it lacks a full runtime adapter under `apps/cli/vendors/cursor/`.
  * Sites that require a fully implemented runtime (doctor probe, agent
  * review, native dispatch) keep their own narrower lists.
  */
@@ -37,7 +37,7 @@ export const VENDORS = [
  *
  * `pi` (Earendil pi-coding-agent) auto-discovers `.pi/extensions/*​/index.ts`
  * and dispatches `pi.on(event, handler)`; `installPiExtension` writes that
- * bridge. See `cli/platform/pi-extension-composer.ts`.
+ * bridge. See `apps/cli/platform/pi-extension-composer.ts`.
  *
  * `opencode` (Sst opencode) is also a pi-class in-process plugin vendor. Its
  * hooks are loaded as extensions rather than settings-file registrations, so it
@@ -69,7 +69,7 @@ export const INSTALL_ONLY_VENDORS = ["hermes"] as const;
  *
  * `zcode` (Z.ai ZCode) reads `.agents/skills` and `~/.agents/skills` beside
  * `.zcode/skills` and lists every skill in its `/` menu. It gets MCP servers
- * only (`cli/vendors/host-settings.ts`).
+ * only (`apps/cli/vendors/host-settings.ts`).
  */
 export const SHARED_ONLY_VENDORS = ["zcode"] as const;
 export type SharedOnlyVendor = (typeof SHARED_ONLY_VENDORS)[number];

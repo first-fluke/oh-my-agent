@@ -10,7 +10,7 @@ const example = (name: string) =>
   JSON.parse(
     readFileSync(
       new URL(
-        `../../crates/oma-code-core/tests/json/${name}.json`,
+        `../../../crates/oma-code-core/tests/json/${name}.json`,
         import.meta.url,
       ),
       "utf8",

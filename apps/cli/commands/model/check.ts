@@ -1,4 +1,4 @@
-// cli/commands/model/check.ts
+// apps/cli/commands/model/check.ts
 // Diff engine and formatters for model:check command.
 
 import pc from "picocolors";

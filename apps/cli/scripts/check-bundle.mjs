@@ -90,7 +90,7 @@ const HOOK_BUNDLE_LIMIT = 920_000;
 const hookBytes = statSync(hookBundle).size;
 invariant(
   hookBytes <= HOOK_BUNDLE_LIMIT,
-  `${hookBundle} has ${hookBytes} bytes and may have ${HOOK_BUNDLE_LIMIT}: every hook of every agent reads all of it. Something large is now imported under cli/cli-hook.ts. Build that file as the build script of package.json does, with --metafile-md=hook.md, find the new input and keep it out of the hooks. Raise HOOK_BUNDLE_LIMIT in cli/scripts/check-bundle.mjs only when the hooks need it.`,
+  `${hookBundle} has ${hookBytes} bytes and may have ${HOOK_BUNDLE_LIMIT}: every hook of every agent reads all of it. Something large is now imported under apps/cli/cli-hook.ts. Build that file as the build script of package.json does, with --metafile-md=hook.md, find the new input and keep it out of the hooks. Raise HOOK_BUNDLE_LIMIT in apps/cli/scripts/check-bundle.mjs only when the hooks need it.`,
 );
 console.log(`CLI hook bundle size OK (${hookBytes} bytes)`);
 
@@ -209,7 +209,7 @@ try {
   const own = hookCases.map(answerOf);
 
   // The HTTP client and Node's network modules wait for a request
-  // (cli/io/http.ts). A hook that sends none must not load them.
+  // (apps/cli/io/http.ts). A hook that sends none must not load them.
   const probe = join(scratch, "loaded.cjs");
   const loaded = join(scratch, "loaded.txt");
   writeFileSync(
@@ -237,7 +237,7 @@ try {
   invariantNoMatch(
     readFileSync(loaded, "utf8"),
     /^NativeModule (http|https|http2|tls)$/m,
-    "a hook loads Node's network modules at start. Something imports them, or axios, at the top of a file under cli/cli-hook.ts; load them where the request is made, as cli/io/http.ts does",
+    "a hook loads Node's network modules at start. Something imports them, or axios, at the top of a file under apps/cli/cli-hook.ts; load them where the request is made, as apps/cli/io/http.ts does",
   );
   console.log("CLI hook bundle loads no network modules OK");
 

@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
-import { getInstalledSkillNames } from "../cli/platform/skills-installer/skill-symlinks.js";
-import { isValidSkillManifest } from "../cli/platform/skills-installer/workflow-dependencies.js";
+import { DOMAIN_PRESETS } from "../apps/cli/platform/domain-presets.js";
+import { getInstalledSkillNames } from "../apps/cli/platform/skills-installer/skill-symlinks.js";
+import { isValidSkillManifest } from "../apps/cli/platform/skills-installer/workflow-dependencies.js";
 import {
   invariant,
   invariantDeepEqual,
@@ -46,7 +46,7 @@ export function runScopedBootstrap(
   const argsLog = join(output, `cli-${domain}.args`);
   writeFileSync(
     shim,
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${quote(argsLog)}\nexec bun --preload ${quote(join(checkout, "scripts/plugin-host-payload.ts"))} ${quote(join(checkout, "cli/cli.ts"))} "$@"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${quote(argsLog)}\nexec bun --preload ${quote(join(checkout, "scripts/plugin-host-payload.ts"))} ${quote(join(checkout, "apps/cli/cli.ts"))} "$@"\n`,
   );
   chmodSync(shim, 0o755);
   const env = {

@@ -20,7 +20,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
   spawn: spawnMock,
 }));
 
-const { run } = await import("../../.agents/hooks/core/refactor-guard.ts");
+const { run } = await import("../../../.agents/hooks/core/refactor-guard.ts");
 
 const config = { refactor_guard: { enabled: true, max_lines: 500 } };
 let projectDir: string;

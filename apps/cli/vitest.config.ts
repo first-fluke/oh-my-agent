@@ -11,12 +11,12 @@ const CLI_DIR = fileURLToPath(new URL("./", import.meta.url)).replace(
 );
 
 const GUARD = `${CLI_DIR}test/setup-real-machine-guard.ts`;
-isolateHome(fileURLToPath(new URL("../", import.meta.url)));
+isolateHome(fileURLToPath(new URL("../../", import.meta.url)));
 
 export default defineConfig({
   resolve: {
     alias: {
-      // Mirror the "@cli/*" -> "./cli/*" path alias from the root tsconfig so
+      // Mirror the "@cli/*" -> "./apps/cli/*" path alias from the root tsconfig so
       // tests resolve cross-slice imports the same way the build (bun build,
       // which reads tsconfig paths) does. The config lives in cli/, so "@cli/"
       // maps to this directory.
@@ -34,7 +34,7 @@ export default defineConfig({
     // default takes every package.json and vitest.config.*, also those of the
     // projects in examples/, which no test here reads.
     forceRerunTriggers: [
-      CLI_DIR.replace(/cli\/$/, "package.json"),
+      CLI_DIR.replace(/apps\/cli\/$/, "package.json"),
       `${CLI_DIR}package.json`,
       `${CLI_DIR}vitest.config.ts`,
     ],
@@ -56,11 +56,11 @@ export default defineConfig({
         test: { name: "main" },
       },
       {
-        // Repo scripts (scripts/sns, scripts/utils) live outside cli/ but are
+        // Repo scripts (scripts/sns, scripts/utils) live outside apps/cli/ but are
         // first-party source with first-party tests, so they run in the same
         // vitest suite. They need the "@cli/" alias — scripts/utils/agent-spawn
         // reuses the cli's vendor resolution — but not the cli setup files,
-        // which resolve relative to cli/ and seed cli-only globals.
+        // which resolve relative to apps/cli/ and seed cli-only globals.
         // Vitest 5 made inline projects inherit the root config by default, so
         // opt out explicitly: inheriting would resolve the root setupFiles
         // against scripts/ (scripts/test/setup-*.ts) and fail every suite.
@@ -72,7 +72,7 @@ export default defineConfig({
         },
         test: {
           name: "scripts",
-          root: fileURLToPath(new URL("../scripts/", import.meta.url)),
+          root: fileURLToPath(new URL("../../scripts/", import.meta.url)),
           include: ["**/*.test.ts"],
           setupFiles: [GUARD],
           testTimeout: 60_000,

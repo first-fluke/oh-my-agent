@@ -147,7 +147,8 @@ const config: Config = {
       {
         docs: {
           sidebarPath: "./sidebars.ts",
-          editUrl: "https://github.com/first-fluke/oh-my-agent/tree/main/web/",
+          editUrl:
+            "https://github.com/first-fluke/oh-my-agent/tree/main/apps/web/",
         },
         blog: false,
         theme: {

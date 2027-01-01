@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { captureCodeFingerprint } from "../../../.agents/hooks/core/code-fingerprint.js";
+import { captureCodeFingerprint } from "../../../../.agents/hooks/core/code-fingerprint.js";
 import {
   emitEvent,
   setActiveSession,

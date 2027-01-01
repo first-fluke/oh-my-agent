@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.ts";
 import { accountHome } from "../io/hub-files.js";
 import type { HandoffScope } from "./handoff-scope.js";
 

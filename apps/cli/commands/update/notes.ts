@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pc from "picocolors";
-import { isWorkflowFolder } from "../../../.agents/hooks/core/fs-utils.js";
+import { isWorkflowFolder } from "../../../../.agents/hooks/core/fs-utils.js";
 import { findLinkTexts, linkTextsMessage } from "../../platform/link-texts.js";
 import { oldEntryNotes } from "../../platform/old-host-entries.js";
 import type { HostEntry } from "../../platform/skills-installer/host-entries.js";

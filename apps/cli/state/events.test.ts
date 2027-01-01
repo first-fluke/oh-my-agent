@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import {
   activateWorkflowSession,
   deriveMeta,

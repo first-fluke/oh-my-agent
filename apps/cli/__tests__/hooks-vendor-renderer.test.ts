@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
-import { renderStateSnapshot } from "../../.agents/hooks/core/vendor-renderer.ts";
+import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.ts";
+import { renderStateSnapshot } from "../../../.agents/hooks/core/vendor-renderer.ts";
 
 describe("hook vendor renderer", () => {
   it("renders verifier-shaped missing decisions with bounded subjects and remediation", () => {

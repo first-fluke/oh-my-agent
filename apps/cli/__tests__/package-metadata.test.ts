@@ -28,7 +28,7 @@ describe("package metadata", () => {
 
   it("should keep the workspace package aligned with the renamed project", () => {
     const workspacePackage = readJson(
-      new URL("../../package.json", import.meta.url),
+      new URL("../../../package.json", import.meta.url),
     );
 
     expect(workspacePackage.name).toBe("oh-my-agent-workspace");

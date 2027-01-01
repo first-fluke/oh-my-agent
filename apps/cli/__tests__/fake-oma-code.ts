@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { vi } from "vitest";
-import { OMA_CODE_VERSION } from "../../.agents/hooks/core/oma-code.js";
+import { OMA_CODE_VERSION } from "../../../.agents/hooks/core/oma-code.js";
 
 /** Put an empty program where oma keeps oma-code. Returns its path. */
 export function placeOmaCode(

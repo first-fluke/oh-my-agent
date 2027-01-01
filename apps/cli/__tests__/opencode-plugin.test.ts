@@ -28,7 +28,7 @@ import {
 } from "../platform/opencode-plugin-composer.js";
 import { writeLauncher } from "../test/launcher.js";
 
-const REPO_ROOT = join(__dirname, "../..");
+const REPO_ROOT = join(__dirname, "../../..");
 
 describe("installOpencodePlugin", () => {
   let target: string;

@@ -10,14 +10,14 @@
       "component": "cli",
       "package-name": "oh-my-agent",
       "release-type": "node",
-      "changelog-path": "cli/CHANGELOG.md",
+      "changelog-path": "apps/cli/CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
-      "exclude-paths": ["web", "action", "docs/artifacts"],
+      "exclude-paths": ["apps/web", "apps/update-action", "action", "docs/artifacts"],
       "extra-files": [
         {
           "type": "json",
-          "path": "cli/package.json",
+          "path": "apps/cli/package.json",
           "jsonpath": "$.version"
         },
         {
@@ -121,21 +121,21 @@
         }
       ]
     },
-    "action": {
+    "apps/update-action": {
       "component": "action",
       "package-name": "oh-my-agent-action",
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
-      "include-paths": ["action"]
+      "include-paths": ["apps/update-action"]
     },
-    "web": {
+    "apps/web": {
       "component": "web",
       "package-name": "oh-my-agent-web",
       "release-type": "node",
       "changelog-path": "CHANGELOG.md",
-      "include-paths": ["web"]
+      "include-paths": ["apps/web"]
     }
   },
   "changelog-sections": [

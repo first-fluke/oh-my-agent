@@ -228,7 +228,7 @@ describe("required decision verifier", () => {
     const table = listRequiredDecisionCheckpoints();
     const eventSpec = readFileSync(
       new URL(
-        "../../.agents/skills/_shared/runtime/event-spec.md",
+        "../../../.agents/skills/_shared/runtime/event-spec.md",
         import.meta.url,
       ),
       "utf-8",
@@ -242,14 +242,17 @@ describe("required decision verifier", () => {
       ".agents/skills/oma-security/resources/findings-contract.md";
     expect(
       readFileSync(
-        new URL("../../.agents/skills/security/SKILL.md", import.meta.url),
+        new URL("../../../.agents/skills/security/SKILL.md", import.meta.url),
         "utf-8",
       ),
     ).toContain(securityContract);
 
     for (const [workflow, checkpoints] of Object.entries(table)) {
       let body = readFileSync(
-        new URL(`../../.agents/skills/${workflow}/SKILL.md`, import.meta.url),
+        new URL(
+          `../../../.agents/skills/${workflow}/SKILL.md`,
+          import.meta.url,
+        ),
         "utf-8",
       );
 
@@ -258,7 +261,7 @@ describe("required decision verifier", () => {
       );
       if (workflow === "security") {
         body += readFileSync(
-          new URL(`../../${securityContract}`, import.meta.url),
+          new URL(`../../../${securityContract}`, import.meta.url),
           "utf-8",
         );
       }
@@ -277,7 +280,7 @@ describe("required decision verifier", () => {
   const shippedCommands = (pattern: RegExp) =>
     ["skills"].flatMap((folder) => {
       const dir = fileURLToPath(
-        new URL(`../../.agents/${folder}/`, import.meta.url),
+        new URL(`../../../.agents/${folder}/`, import.meta.url),
       );
       return readdirSync(dir, { recursive: true, encoding: "utf-8" })
         .filter((file) => file.endsWith(".md"))

@@ -14,11 +14,11 @@ import {
   statSync,
 } from "node:fs";
 import path from "node:path";
-import { blockMergeInvariant } from "../../../.agents/hooks/core/merge-invariants.ts";
+import { blockMergeInvariant } from "../../../../.agents/hooks/core/merge-invariants.ts";
 import {
   loadGuardConfig,
   matchesForbidden,
-} from "../../../.agents/hooks/core/scm-guard.ts";
+} from "../../../../.agents/hooks/core/scm-guard.ts";
 import { git, runGit, tryGit } from "../../io/git.js";
 import { IGNORED_DIRS } from "../../io/project-languages.js";
 import { sanitize, worktreeStatus } from "../../io/worktree.js";

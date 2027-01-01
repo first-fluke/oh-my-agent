@@ -1,4 +1,4 @@
-// cli/commands/model/sources/cursor.ts
+// apps/cli/commands/model/sources/cursor.ts
 // Fetches model list from the Cursor CLI via `cursor agent models`
 // (falls back to legacy `cursor agent --list-models`).
 

@@ -1,6 +1,6 @@
 name: Publish Action
 
-# Copies action/ of an `action-v*` release to first-fluke/oma-update-action,
+# Copies apps/update-action/ of an `action-v*` release to first-fluke/oma-update-action,
 # with a deploy key of that repository (secret ACTION_SYNC_KEY). Such a key
 # cannot make a release, so that repository makes its release pages itself.
 # A release made by hand starts this by its event. A release made by
@@ -81,7 +81,10 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git rm -rq --ignore-unmatch .
-            cp -R "${GITHUB_WORKSPACE}/source/action/." .
+            source_dir="${GITHUB_WORKSPACE}/source/apps/update-action"
+            # Historical action-v tags predate the workspace move.
+            if [[ ! -d "$source_dir" ]]; then source_dir="${GITHUB_WORKSPACE}/source/action"; fi
+            cp -R "$source_dir/." .
             git add -A
             git commit -q --allow-empty -m "chore: sync from oh-my-agent ${TAG}"
             git tag "$version"

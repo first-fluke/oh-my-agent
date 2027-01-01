@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { isSameFile } from "../../.agents/hooks/core/fs-utils.js";
+import { isSameFile } from "../../../.agents/hooks/core/fs-utils.js";
 
 /**
  * The file `linkPath` refers to, whatever mechanism `createLink` used, so a test

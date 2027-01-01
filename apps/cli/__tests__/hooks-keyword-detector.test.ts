@@ -48,10 +48,10 @@ const {
   normalizeForMatching,
   run,
   collectLangEntries,
-} = await import("../../.agents/hooks/core/keyword-detector.ts");
+} = await import("../../../.agents/hooks/core/keyword-detector.ts");
 
 const { normalizePromptInput } = await import(
-  "../../.agents/hooks/core/prompt-input.ts"
+  "../../../.agents/hooks/core/prompt-input.ts"
 );
 
 describe("keyword-detector", () => {
@@ -136,7 +136,7 @@ describe("keyword-detector", () => {
   describe("normalizeForMatching (NFKC)", () => {
     it("collapses fullwidth Latin to ASCII", async () => {
       const { normalizeForMatching } = await import(
-        "../../.agents/hooks/core/keyword-detector.ts"
+        "../../../.agents/hooks/core/keyword-detector.ts"
       );
       expect(normalizeForMatching("ｐａｒａｌｌｅｌ")).toBe("parallel");
       expect(normalizeForMatching("ｏｒｃｈｅｓｔｒａｔｅ")).toBe(
@@ -146,7 +146,7 @@ describe("keyword-detector", () => {
 
     it("preserves native CJK characters", async () => {
       const { normalizeForMatching } = await import(
-        "../../.agents/hooks/core/keyword-detector.ts"
+        "../../../.agents/hooks/core/keyword-detector.ts"
       );
       expect(normalizeForMatching("자동 실행")).toBe("자동 실행");
       expect(normalizeForMatching("オーケストレート")).toBe("オーケストレート");
@@ -155,7 +155,7 @@ describe("keyword-detector", () => {
 
     it("lowercases ASCII", async () => {
       const { normalizeForMatching } = await import(
-        "../../.agents/hooks/core/keyword-detector.ts"
+        "../../../.agents/hooks/core/keyword-detector.ts"
       );
       expect(normalizeForMatching("ORCHESTRATE")).toBe("orchestrate");
     });
@@ -1351,7 +1351,7 @@ describe("keyword-detector", () => {
     let liveConfig: Parameters<typeof buildInformationalPatterns>[0];
 
     beforeEach(async () => {
-      const mod = await import("../../.agents/hooks/core/triggers.json", {
+      const mod = await import("../../../.agents/hooks/core/triggers.json", {
         with: { type: "json" },
       });
       liveConfig = mod.default as unknown as Parameters<
@@ -1598,7 +1598,7 @@ memory was written by Serena into its internal store.
     };
 
     beforeEach(async () => {
-      const mod = await import("../../.agents/hooks/core/triggers.json", {
+      const mod = await import("../../../.agents/hooks/core/triggers.json", {
         with: { type: "json" },
       });
       liveConfig = mod.default as unknown as typeof liveConfig;
@@ -1658,7 +1658,7 @@ memory was written by Serena into its internal store.
     };
 
     beforeEach(async () => {
-      const mod = await import("../../.agents/hooks/core/triggers.json", {
+      const mod = await import("../../../.agents/hooks/core/triggers.json", {
         with: { type: "json" },
       });
       liveTriggers = mod.default as unknown as typeof liveTriggers;

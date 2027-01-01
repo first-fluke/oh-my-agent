@@ -10,7 +10,7 @@ import {
 } from "./native-plugins.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
-const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
 
 // Grok's marketplace contract (github.com/xai-org/plugin-marketplace): kebab
 // case ids, a `source` that is either a local object or a url pinned to a

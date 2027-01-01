@@ -8,10 +8,10 @@ import {
   unlinkSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { findOmaCode } from "../../../.agents/hooks/core/oma-code.js";
-import { onlyReads } from "../../../.agents/hooks/core/reading-command.js";
-import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
-import { SHELL_TOOLS } from "../../../.agents/hooks/core/skill-route.js";
+import { findOmaCode } from "../../../../.agents/hooks/core/oma-code.js";
+import { onlyReads } from "../../../../.agents/hooks/core/reading-command.js";
+import { isRefactorableFile } from "../../../../.agents/hooks/core/refactor-guard.js";
+import { SHELL_TOOLS } from "../../../../.agents/hooks/core/skill-route.js";
 import {
   askOmaCode,
   COMPILED_FILE,

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { emitEvent } from "../../.agents/hooks/core/state-core.ts";
+import { emitEvent } from "../../../.agents/hooks/core/state-core.ts";
 
 const store = vi.hoisted(() => ({ events: "", locked: false }));
 vi.mock("node:fs", async (original) => ({
@@ -12,11 +12,11 @@ vi.mock("node:fs", async (original) => ({
   },
   mkdirSync: vi.fn(),
 }));
-vi.mock("../../.agents/hooks/core/session-storage.ts", () => ({
+vi.mock("../../../.agents/hooks/core/session-storage.ts", () => ({
   sessionDir: () => "session",
   ensureSessionStorage: vi.fn(),
 }));
-vi.mock("../../.agents/hooks/core/state-index-lock.ts", () => ({
+vi.mock("../../../.agents/hooks/core/state-index-lock.ts", () => ({
   withSessionWriteLock: (_: string, _sid: string, run: () => unknown) => {
     store.locked = true;
     try {

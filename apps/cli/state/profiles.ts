@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { LocalProfile } from "../../.agents/hooks/core/session-storage.js";
-import { profileSlot } from "../../.agents/hooks/core/session-storage.js";
+import type { LocalProfile } from "../../../.agents/hooks/core/session-storage.js";
+import { profileSlot } from "../../../.agents/hooks/core/session-storage.js";
 import { profileStateHome } from "../utils/oma-home.js";
 
 export type ShellKind = "sh" | "bash" | "zsh" | "fish";

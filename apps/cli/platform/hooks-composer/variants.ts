@@ -1,40 +1,40 @@
 // Embedded hook variants. These JSON imports are INLINED into the bundle
 // by `bun build`, so the route config travels with the oma binary — it does NOT
 // read `<project>/.agents/hooks/variants/`.
-import antigravityVariant from "../../../.agents/hooks/variants/antigravity.json" with {
+import antigravityVariant from "../../../../.agents/hooks/variants/antigravity.json" with {
   type: "json",
 };
-import claudeVariant from "../../../.agents/hooks/variants/claude.json" with {
+import claudeVariant from "../../../../.agents/hooks/variants/claude.json" with {
   type: "json",
 };
-import codexVariant from "../../../.agents/hooks/variants/codex.json" with {
+import codexVariant from "../../../../.agents/hooks/variants/codex.json" with {
   type: "json",
 };
-import commandcodeVariant from "../../../.agents/hooks/variants/commandcode.json" with {
+import commandcodeVariant from "../../../../.agents/hooks/variants/commandcode.json" with {
   type: "json",
 };
-import copilotVariant from "../../../.agents/hooks/variants/copilot.json" with {
+import copilotVariant from "../../../../.agents/hooks/variants/copilot.json" with {
   type: "json",
 };
-import cursorVariant from "../../../.agents/hooks/variants/cursor.json" with {
+import cursorVariant from "../../../../.agents/hooks/variants/cursor.json" with {
   type: "json",
 };
-import grokVariant from "../../../.agents/hooks/variants/grok.json" with {
+import grokVariant from "../../../../.agents/hooks/variants/grok.json" with {
   type: "json",
 };
-import kimiVariant from "../../../.agents/hooks/variants/kimi.json" with {
+import kimiVariant from "../../../../.agents/hooks/variants/kimi.json" with {
   type: "json",
 };
-import kiroVariant from "../../../.agents/hooks/variants/kiro.json" with {
+import kiroVariant from "../../../../.agents/hooks/variants/kiro.json" with {
   type: "json",
 };
-import minimaxVariant from "../../../.agents/hooks/variants/minimax.json" with {
+import minimaxVariant from "../../../../.agents/hooks/variants/minimax.json" with {
   type: "json",
 };
-import qoderVariant from "../../../.agents/hooks/variants/qoder.json" with {
+import qoderVariant from "../../../../.agents/hooks/variants/qoder.json" with {
   type: "json",
 };
-import qwenVariant from "../../../.agents/hooks/variants/qwen.json" with {
+import qwenVariant from "../../../../.agents/hooks/variants/qwen.json" with {
   type: "json",
 };
 import type { VendorType } from "../../types/vendors.js";

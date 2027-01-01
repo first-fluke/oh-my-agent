@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
-import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
+import { withStateIndexLock } from "../../../.agents/hooks/core/state-index-lock.ts";
 import type { CheckExecution } from "../io/command-execution.js";
 import { joinNames } from "../utils/join-names.js";
 import { isProcessAlive } from "../utils/process-alive.js";

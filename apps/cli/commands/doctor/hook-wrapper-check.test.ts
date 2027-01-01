@@ -55,7 +55,7 @@ function makeEnv(pathDirs: string[] = []): NodeJS.ProcessEnv {
 /**
  * These cases exercise POSIX resolution (':'-separated PATH, execute bit), so
  * pin the platform instead of inheriting the host's — Windows lookup is covered
- * by cli/utils/find-executable.test.ts.
+ * by apps/cli/utils/find-executable.test.ts.
  */
 function checkPosix(projectDir: string, env: NodeJS.ProcessEnv) {
   return collectHookWrapperChecks(projectDir, env, "linux");

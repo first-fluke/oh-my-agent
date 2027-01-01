@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
-import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
+import { projectIdentity } from "../../../.agents/hooks/core/session-storage.ts";
 import type {
   MemoryDeliveryIdentity,
   MemoryDeliveryTarget,

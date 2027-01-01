@@ -4,7 +4,7 @@ import {
   findOmaCode,
   OMA_CODE_VERSION,
   omaCodeVersions,
-} from "../../.agents/hooks/core/oma-code.ts";
+} from "../../../.agents/hooks/core/oma-code.ts";
 import { OMA_CODE_SERVER, OMA_CODE_TOOLS } from "../vendors/oma-code.ts";
 
 /**

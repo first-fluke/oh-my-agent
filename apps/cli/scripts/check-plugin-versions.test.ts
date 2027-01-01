@@ -15,7 +15,7 @@ import {
 } from "./check-plugin-versions.mjs";
 
 const roots: string[] = [];
-const repoRoot = resolve(import.meta.dirname, "../..");
+const repoRoot = resolve(import.meta.dirname, "../../..");
 const domainPaths = Object.keys(DOMAIN_PRESETS).flatMap((domain) => [
   `.claude-plugin/domains/${domain}/plugin.json`,
   `.claude-plugin/domains/${domain}/.claude-plugin/plugin.json`,
@@ -43,7 +43,7 @@ function fixture(version = "20.20.0") {
   );
   const files = [
     "package.json",
-    "cli/package.json",
+    "apps/cli/package.json",
     ".agents/skills/_version.json",
     ".claude-plugin/plugin.json",
     "plugin.json",
@@ -146,9 +146,9 @@ describe("plugin release version propagation", () => {
 
   it("rejects root and CLI version disagreement", () => {
     const { root } = fixture();
-    write(root, "cli/package.json", { version: "20.19.0" });
+    write(root, "apps/cli/package.json", { version: "20.19.0" });
     expect(checkPluginVersions(root)).toContain(
-      'cli/package.json: expected version 20.20.0, found "20.19.0"',
+      'apps/cli/package.json: expected version 20.20.0, found "20.19.0"',
     );
   });
 });

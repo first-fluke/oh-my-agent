@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
+import type { OmaEvent } from "../../../.agents/hooks/core/state-core.ts";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import type { MemoryProvider } from "../types/memory.js";
 import {

@@ -1,4 +1,4 @@
-import { OMA_CODE_VERSION } from "../../.agents/hooks/core/oma-code.js";
+import { OMA_CODE_VERSION } from "../../../.agents/hooks/core/oma-code.js";
 import manifest from "../package.json" with { type: "json" };
 
 /** Protocol 2 first shipped in 0.3.6. Keep older installs byte-for-byte

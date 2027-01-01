@@ -34,7 +34,12 @@ vi.mock("node:os", async (importOriginal) => {
 
 import { installVendorAdaptations } from "./vendor-adapter.js";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const repoRoot = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+);
 const AGY_PROJECT_REL = join(".gemini", "antigravity-cli");
 
 describe("installVendorAdaptations — antigravity homeOnly", () => {

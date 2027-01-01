@@ -2,7 +2,7 @@
  * The rows of migration 043: files oma no longer ships, named by hand.
  *
  * They stand beside the migration, in a file without a number of its own,
- * because `cli/scripts/generate-retired-files.ts` reads them while the
+ * because `apps/cli/scripts/generate-retired-files.ts` reads them while the
  * migration imports the generated list `043-retired-files.json`: with the rows
  * in the migration, a merge conflict in that list stopped the script before it
  * could write the list again.

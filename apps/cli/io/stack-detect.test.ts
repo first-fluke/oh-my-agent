@@ -445,7 +445,7 @@ describe("what the manifests say", () => {
         },
         devDependencies: { tailwindcss: "^4.1.0", vitest: "4.0.0" },
       }),
-      "web/src/a.spec.ts": 'import { of } from "rxjs";\n',
+      "apps/web/src/a.spec.ts": 'import { of } from "rxjs";\n',
     });
     expect(detectStack(root).frontend).toMatchObject([
       {
@@ -462,7 +462,7 @@ describe("what the manifests say", () => {
       },
     ]);
     write({
-      "web/src/a.service.ts": 'import { map } from "rxjs/operators";\n',
+      "apps/web/src/a.service.ts": 'import { map } from "rxjs/operators";\n',
       ".agents/skills/angular-developer/SKILL.md": "",
     });
     expect(detectStack(root).frontend).toMatchObject([

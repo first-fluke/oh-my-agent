@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { join, resolve } from "node:path";
-import { isSameFile } from "../../../.agents/hooks/core/fs-utils.js";
+import { isSameFile } from "../../../../.agents/hooks/core/fs-utils.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { LinkMechanism } from "../fs-link.js";
 

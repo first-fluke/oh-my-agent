@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { atomicWriteJson } from "../../.agents/hooks/core/state-core.ts";
+import { atomicWriteJson } from "../../../.agents/hooks/core/state-core.ts";
 import { isProcessAlive } from "../utils/process-alive.js";
 import { retryObservePath } from "./memory-retry-queue.js";
 

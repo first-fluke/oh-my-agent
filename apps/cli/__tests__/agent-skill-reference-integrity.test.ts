@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.ts";
+import { hasWorkflowKindFrontmatter } from "../../../.agents/hooks/core/fs-utils.ts";
 
 /**
  * Cross-file reference integrity for the shipped `.agents/` SSOT:
@@ -20,7 +20,7 @@ import { hasWorkflowKindFrontmatter } from "../../.agents/hooks/core/fs-utils.ts
  * A dangling reference is silently ignored at runtime (the skill never loads), so only a test catches it.
  */
 
-const REPO_ROOT = join(__dirname, "..", "..");
+const REPO_ROOT = join(__dirname, "..", "..", "..");
 
 // `oma-*` tokens in workflows that are not skill names.
 const NON_SKILL_TOKENS = new Set([

@@ -41,7 +41,7 @@ describe("session end lock order", () => {
     setActiveSession(root, "main", sid);
     const lockModule = resolve(
       import.meta.dirname,
-      "../../.agents/hooks/core/state-index-lock.ts",
+      "../../../.agents/hooks/core/state-index-lock.ts",
     );
     const indexHeld = join(root, "index-held");
     const sessionHeld = join(root, "session-held");

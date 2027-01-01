@@ -90,7 +90,7 @@ export function getMptProjectStatus(): MptProjectStatus {
  * Resolve the in-repo MPT driver script (`resources/mpt/driver.py`). The driver
  * ships with the oma-video skill, not the MPT clone, so it stays in-repo and
  * boundary-safe. Layout-agnostic upward walk mirrors the Hyperframes resolver:
- * works from the repo root, `cli/`, a bundled `cli/bin/`, or any nested cwd.
+ * works from the repo root, `apps/cli/`, a bundled `apps/cli/bin/`, or any nested cwd.
  */
 export function resolveMptDriverPath(): string | null {
   const override = process.env.OMA_VIDEO_MPT_DRIVER;

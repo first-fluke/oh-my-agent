@@ -56,7 +56,7 @@ describe("VENDOR_DESCRIPTORS", () => {
 describe("readingTools", () => {
   it("has the tools that oma-code marks as reading only", () => {
     const offers = readFileSync(
-      new URL("../../crates/oma-code/src/offers.rs", import.meta.url),
+      new URL("../../../crates/oma-code/src/offers.rs", import.meta.url),
       "utf8",
     );
     const operations = [...offers.matchAll(/operation: "(\w+)"/g)];

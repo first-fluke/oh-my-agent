@@ -14,7 +14,7 @@ import {
   isSameFile,
   linkedPath,
   showsWorkflow,
-} from "../../../.agents/hooks/core/fs-utils.js";
+} from "../../../../.agents/hooks/core/fs-utils.js";
 import { sameFolder } from "../../utils/host-folder.js";
 import { canonicalPath } from "../../utils/persistent-path.js";
 import {

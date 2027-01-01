@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { chainTimeoutSeconds } from "../cli/platform/hooks-composer.js";
+import { chainTimeoutSeconds } from "../apps/cli/platform/hooks-composer.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const roots: string[] = [];

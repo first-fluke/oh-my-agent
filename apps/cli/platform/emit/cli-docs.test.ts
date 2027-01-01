@@ -80,9 +80,9 @@ describe("emitCliDocs", () => {
     const repoRoot = makeDir("oma-cli-docs-repo-");
     const outDir = makeDir("oma-cli-docs-out-");
     // Existing Claude instructions must not be copied into emitted output.
-    mkdirSync(join(repoRoot, "cli"), { recursive: true });
+    mkdirSync(join(repoRoot, "apps/cli"), { recursive: true });
     writeFileSync(
-      join(repoRoot, "cli", "CLAUDE.md"),
+      join(repoRoot, "apps/cli", "CLAUDE.md"),
       "# User Claude instructions\n",
     );
 
@@ -91,28 +91,28 @@ describe("emitCliDocs", () => {
     expect(report.files).toHaveLength(1);
     const codex = report.files.find((f) => f.vendor === "codex");
     expect(codex?.changed).toBe(true);
-    expect(existsSync(join(outDir, "cli", "CLAUDE.md"))).toBe(false);
-    expect(readFileSync(join(outDir, "cli", "AGENTS.md"), "utf-8")).toContain(
-      ".codex/agents/{name}.toml",
-    );
+    expect(existsSync(join(outDir, "apps/cli", "CLAUDE.md"))).toBe(false);
+    expect(
+      readFileSync(join(outDir, "apps/cli", "AGENTS.md"), "utf-8"),
+    ).toContain(".codex/agents/{name}.toml");
   });
 
   it("is idempotent: emitting over a fresh committed doc reports unchanged", () => {
     const repoRoot = makeDir("oma-cli-docs-repo2-");
-    mkdirSync(join(repoRoot, "cli"), { recursive: true });
+    mkdirSync(join(repoRoot, "apps/cli"), { recursive: true });
     writeFileSync(
-      join(repoRoot, "cli", "AGENTS.md"),
+      join(repoRoot, "apps/cli", "AGENTS.md"),
       renderCliVendorDoc("codex", null),
     );
     const report = emitCliDocs(repoRoot, repoRoot);
     expect(report.files.every((f) => f.changed === false)).toBe(true);
-    expect(existsSync(join(repoRoot, "cli", "CLAUDE.md"))).toBe(false);
+    expect(existsSync(join(repoRoot, "apps/cli", "CLAUDE.md"))).toBe(false);
   });
 
   it("preserves an existing user CLAUDE.md when emitting in place", () => {
     const repoRoot = makeDir("oma-cli-docs-user-");
-    mkdirSync(join(repoRoot, "cli"), { recursive: true });
-    const claudePath = join(repoRoot, "cli", "CLAUDE.md");
+    mkdirSync(join(repoRoot, "apps/cli"), { recursive: true });
+    const claudePath = join(repoRoot, "apps/cli", "CLAUDE.md");
     const userContent = "# User Claude instructions\n";
     writeFileSync(claudePath, userContent);
 
