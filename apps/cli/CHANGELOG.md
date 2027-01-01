@@ -1,5 +1,12 @@
 # Changelog
 
+## [29.25.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.25.1...cli-v29.25.2) (2027-01-01)
+
+
+### Refactoring
+
+* organize applications and shared hook logic into Bun workspaces ([#1996](https://github.com/first-fluke/oh-my-agent/issues/1996)) ([e37a3cd](https://github.com/first-fluke/oh-my-agent/commit/e37a3cde20b49db16e979b3e7f4849d059d8d7f6))
+
 ## [29.25.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v29.25.0...cli-v29.25.1) (2027-01-01)
 
 
