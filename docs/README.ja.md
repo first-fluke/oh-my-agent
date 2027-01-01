@@ -39,13 +39,13 @@ oh-my-agent（`oma`）は、Claude Code、Codex CLI、Cursor とほかのコー�
 
 | タスク | 始め方 | 最初の依頼 |
 |---|---|---|
-| [AI が書いたコードをレビューする](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | この diff のバグと不足しているチェックをレビューしてください。影響する行を示してください。 |
-| [管理画面を設計する](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | 管理画面の階層とテーブルの密度をレビューしてください。 |
-| [失敗するテストを直す](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | このテストの失敗を再現し、原因を修正し、影響するチェックを実行してください。 |
+| [AI が書いたコードをレビューする](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | この diff のバグと不足しているチェックをレビューしてください。影響する行を示してください。 |
+| [管理画面を設計する](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | 管理画面の階層とテーブルの密度をレビューしてください。 |
+| [失敗するテストを直す](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | このテストの失敗を再現し、原因を修正し、影響するチェックを実行してください。 |
 | システムの境界をレビューする | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | API とワーカーの境界をレビューしてください。 |
 | チーム全体を動かす | [oma をインストールする](#install) | `/oma-mode add login to this app` |
 
-`skills use` コマンドは、エージェントのターミナルで実行します。指定したスキルが 1 つ読み込まれます。ワークフロー付きのチーム全体が必要なら、[oma をインストール](#install) してください。ほかの選択肢は [セットアップを選ぶ](../web/docs/getting-started/choose-setup.md) にあります。
+`skills use` コマンドは、エージェントのターミナルで実行します。指定したスキルが 1 つ読み込まれます。ワークフロー付きのチーム全体が必要なら、[oma をインストール](#install) してください。ほかの選択肢は [セットアップを選ぶ](../apps/web/docs/getting-started/choose-setup.md) にあります。
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -98,7 +98,7 @@ Windows ではインストーラーに Antigravity、Hermes、Kimi が表示さ�
 oma install --preset frontend --yes
 ```
 
-これで frontend プリセットの 9 つのスキルが選ばれます。インストーラーは、ランタイム、プロバイダー、共有ワークフローのファイルも設定し、以前インストールしたスキルは残します。対話式インストーラーでは、個別に選べます。[プリセットの値](../web/docs/getting-started/installation.md#presets) と [ワークフローの依存関係](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset) を参照してください。
+これで frontend プリセットの 9 つのスキルが選ばれます。インストーラーは、ランタイム、プロバイダー、共有ワークフローのファイルも設定し、以前インストールしたスキルは残します。対話式インストーラーでは、個別に選べます。[プリセットの値](../apps/web/docs/getting-started/installation.md#presets) と [ワークフローの依存関係](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset) を参照してください。
 
 <details>
 <summary>インストーラーがデフォルトでほかに行うこと</summary>
@@ -137,14 +137,14 @@ oma install --preset frontend --yes
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | スキルを 1 つずつ選択 |
 
-名前付きのプリセットのうち、docs、security、refactor、explanation、recap、video、slide、skill-creation を含むのは `All` だけです（または `Custom` で個別に選んでください）。Research と Content には、`/plan`、`/review`、`/debug`、`/architecture`、`/brainstorm` が使うスキルが含まれていません。詳しくは [プリセット外のスキルが必要なワークフロー](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset) を参照してください。
+名前付きのプリセットのうち、docs、security、refactor、explanation、recap、video、slide、skill-creation を含むのは `All` だけです（または `Custom` で個別に選んでください）。Research と Content には、`/plan`、`/review`、`/debug`、`/architecture`、`/brainstorm` が使うスキルが含まれていません。詳しくは [プリセット外のスキルが必要なワークフロー](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset) を参照してください。
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## 最初の 5 分
 
-1. **セットアップを選びます。** 下のタスクでは、`bunx skills use first-fluke/oh-my-agent@oma-scm` で `oma-scm` を読み込むか、上のランタイム用インストールコマンドを使います。[セットアップを選ぶ](../web/docs/getting-started/choose-setup.md) で、両方の経路を説明しています。
+1. **セットアップを選びます。** 下のタスクでは、`bunx skills use first-fluke/oh-my-agent@oma-scm` で `oma-scm` を読み込むか、上のランタイム用インストールコマンドを使います。[セットアップを選ぶ](../apps/web/docs/getting-started/choose-setup.md) で、両方の経路を説明しています。
 2. **ランタイムをインストールした場合は、インストールを確認します。**
 
    ```bash
@@ -387,7 +387,7 @@ TypeScript、Python、Dart のコードに関する新しい 883 問では、`om
 <details>
 <summary><strong>使うほど良くなる仕組み</strong></summary>
 
-- `oma skill eval` は、ホールドアウトタスクでスキルの向上幅を baseline と比べて測定します（[skill-eval ガイド](../web/docs/guide/skill-eval.md)）。
+- `oma skill eval` は、ホールドアウトタスクでスキルの向上幅を baseline と比べて測定します（[skill-eval ガイド](../apps/web/docs/guide/skill-eval.md)）。
 - `oma emit` は、`.agents/` のソースを Agent Skills パッケージ、Agent Plugins パッケージ、Claude Code プラグインマーケットプレイス、または `AGENTS.md` としてエクスポートします。
 
 </details>

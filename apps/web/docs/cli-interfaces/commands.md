@@ -1284,7 +1284,7 @@ Empty stdout means the chain produced a no-op for that event. An event name that
 - `statusLine`/hud entries are not routed through `oma hook run` (hot-path display stays on a direct `bun` path).
 - When both a project and a global install register an event, the global one does nothing in `oma hook run`; the project hooks handle it.
 
-See `cli/commands/hook/command.ts` for the router implementation and `cli/commands/hook/probe/` for the per-vendor compatibility matrix.
+See `apps/cli/commands/hook/command.ts` for the router implementation and `apps/cli/commands/hook/probe/` for the per-vendor compatibility matrix.
 
 **Examples:**
 ```bash

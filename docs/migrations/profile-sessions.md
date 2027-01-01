@@ -142,8 +142,8 @@ index, which becomes authoritative thereafter. Update the CLI and standalone
 hook runtime together; older runtimes only know the legacy index.
 
 The shared path implementation is
-`.agents/hooks/core/session-storage.ts`, re-exported by `cli/state/events.ts`.
-The migration implementation is `cli/state/session-migration.ts`.
+`.agents/hooks/core/session-storage.ts`, re-exported by `apps/cli/state/events.ts`.
+The migration implementation is `apps/cli/state/session-migration.ts`.
 Consumers must use `sessionDir()` and `listSessionIds()` to include legacy
 sessions and enforce project scope. `sessionsDir()` is the whole selected
 profile's session root and must not be scanned for project-scoped maintenance.

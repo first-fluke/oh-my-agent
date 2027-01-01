@@ -38,13 +38,13 @@ oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전�
 
 | 할 일 | 시작 방법 | 첫 요청 |
 |---|---|---|
-| [AI가 작성한 코드 리뷰](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "이 diff의 버그와 빠진 검사를 리뷰해 줘. 해당 줄을 인용해." |
-| [어드민 화면 설계](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "우리 어드민 페이지의 위계와 테이블 밀도를 검토해 줘." |
-| [실패하는 테스트 수정](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "이 테스트 실패를 재현하고 원인을 고친 뒤, 영향받는 검사를 실행해 줘." |
+| [AI가 작성한 코드 리뷰](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "이 diff의 버그와 빠진 검사를 리뷰해 줘. 해당 줄을 인용해." |
+| [어드민 화면 설계](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "우리 어드민 페이지의 위계와 테이블 밀도를 검토해 줘." |
+| [실패하는 테스트 수정](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "이 테스트 실패를 재현하고 원인을 고친 뒤, 영향받는 검사를 실행해 줘." |
 | 시스템 경계 검토 | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "API와 워커의 경계를 검토해 줘." |
 | 팀 전체 실행 | [oma 설치](#install) | `/oma-mode add login to this app` |
 
-에이전트 터미널에서 `skills use` 명령을 실행하세요. 스킬 하나를 불러옵니다. 워크플로우까지 포함한 팀 전체가 필요하면 [oma를 설치](#install)하세요. 다른 선택지는 [설정 선택](../web/docs/getting-started/choose-setup.md)에 있습니다.
+에이전트 터미널에서 `skills use` 명령을 실행하세요. 스킬 하나를 불러옵니다. 워크플로우까지 포함한 팀 전체가 필요하면 [oma를 설치](#install)하세요. 다른 선택지는 [설정 선택](../apps/web/docs/getting-started/choose-setup.md)에 있습니다.
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -102,7 +102,7 @@ oma install --preset marketing --yes
 | **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | 없음 | `oma-code` |
 | **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | `oma-code` |
 
-선택한 프리셋은 `.agents/oma-config.yaml`의 `preset:`에 저장되며 `oma update`가 다시 적용합니다. 다시 `--preset`을 넘기면 덮어쓸 수 있습니다(`oma update --preset <name>`, 브라우저만 바꾸려면 `oma update mcp --preset <name>`). 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등)도 계속 사용할 수 있으며 스킬 축만 선택합니다. 자세한 내용은 아래 **스킬 프리셋** 표를 참고하세요. 대화형 설치에서는 채워진 스킬 목록을 계속 직접 조정할 수 있습니다. [프리셋 값](../web/docs/getting-started/installation.md#presets)과 [워크플로우 의존성](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)을 확인하세요.
+선택한 프리셋은 `.agents/oma-config.yaml`의 `preset:`에 저장되며 `oma update`가 다시 적용합니다. 다시 `--preset`을 넘기면 덮어쓸 수 있습니다(`oma update --preset <name>`, 브라우저만 바꾸려면 `oma update mcp --preset <name>`). 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등)도 계속 사용할 수 있으며 스킬 축만 선택합니다. 자세한 내용은 아래 **스킬 프리셋** 표를 참고하세요. 대화형 설치에서는 채워진 스킬 목록을 계속 직접 조정할 수 있습니다. [프리셋 값](../apps/web/docs/getting-started/installation.md#presets)과 [워크플로우 의존성](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)을 확인하세요.
 
 <details>
 <summary>설치 프로그램이 기본으로 함께 하는 일</summary>
@@ -141,14 +141,14 @@ oma install --preset marketing --yes
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | 스킬을 하나씩 직접 선택 |
 
-이름이 붙은 프리셋 중에서 docs, security, refactor, explanation, recap, video, slide, skill-creation을 포함하는 것은 `All`뿐입니다(또는 `Custom`에서 직접 고르세요). Research와 Content에는 `/plan`, `/review`, `/debug`, `/architecture`, `/brainstorm`이 쓰는 스킬이 없습니다. [프리셋 밖의 스킬이 필요한 워크플로우](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)를 참고하세요.
+이름이 붙은 프리셋 중에서 docs, security, refactor, explanation, recap, video, slide, skill-creation을 포함하는 것은 `All`뿐입니다(또는 `Custom`에서 직접 고르세요). Research와 Content에는 `/plan`, `/review`, `/debug`, `/architecture`, `/brainstorm`이 쓰는 스킬이 없습니다. [프리셋 밖의 스킬이 필요한 워크플로우](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)를 참고하세요.
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## 처음 5분
 
-1. **설치 범위를 고릅니다.** 아래 작업을 하려면 `bunx skills use first-fluke/oh-my-agent@oma-scm`으로 `oma-scm`을 불러오거나, 위의 런타임 설치 커맨드를 사용하세요. [설치 방식 선택](../web/docs/getting-started/choose-setup.md)에서 두 경로를 설명합니다.
+1. **설치 범위를 고릅니다.** 아래 작업을 하려면 `bunx skills use first-fluke/oh-my-agent@oma-scm`으로 `oma-scm`을 불러오거나, 위의 런타임 설치 커맨드를 사용하세요. [설치 방식 선택](../apps/web/docs/getting-started/choose-setup.md)에서 두 경로를 설명합니다.
 2. **런타임을 설치했다면 상태를 확인합니다.**
 
    ```bash
@@ -392,7 +392,7 @@ TypeScript, Python, Dart 코드에 대한 새 질문 883개에서 `oma-code 0.3.
 <details>
 <summary><strong>쓸수록 나아지는 구조</strong></summary>
 
-- `oma skill eval`은 홀드아웃 태스크에서 baseline과 비교해 스킬이 성능을 얼마나 끌어올리는지 측정합니다([skill-eval 가이드](../web/docs/guide/skill-eval.md)).
+- `oma skill eval`은 홀드아웃 태스크에서 baseline과 비교해 스킬이 성능을 얼마나 끌어올리는지 측정합니다([skill-eval 가이드](../apps/web/docs/guide/skill-eval.md)).
 - `oma emit`은 `.agents/` 소스를 Agent Skills 패키지, Agent Plugins 패키지, Claude Code 플러그인 마켓플레이스, 또는 `AGENTS.md`로 내보냅니다.
 
 </details>

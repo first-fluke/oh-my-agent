@@ -38,13 +38,13 @@ Kies een taak. Laad één skill in de agent die je al gebruikt, of installeer he
 
 | Jouw taak | Begin hier | Eerste verzoek |
 |---|---|---|
-| [AI-geschreven code reviewen](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [Een adminscherm ontwerpen](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [Een falende test repareren](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [AI-geschreven code reviewen](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [Een adminscherm ontwerpen](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [Een falende test repareren](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | Systeemgrenzen reviewen | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | Het hele team laten draaien | [oma installeren](#install) | `/oma-mode add login to this app` |
 
-Voer het `skills use`-commando uit in de terminal van je agent. Het laadt die ene skill. Voor het volledige team met workflows, [installeer oma](#install). Andere opties staan in [Een setup kiezen](../web/docs/getting-started/choose-setup.md).
+Voer het `skills use`-commando uit in de terminal van je agent. Het laadt die ene skill. Voor het volledige team met workflows, [installeer oma](#install). Andere opties staan in [Een setup kiezen](../apps/web/docs/getting-started/choose-setup.md).
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -95,7 +95,7 @@ Kies een preset expliciet wanneer je de skills van een domein wilt:
 oma install --preset frontend --yes
 ```
 
-Dit selecteert de negen skills van de frontend-preset. De installer configureert nog steeds de runtime, de providers en de gedeelde workflowbestanden, en behoudt eerder geïnstalleerde skills. Een eigen selectie is beschikbaar in de interactieve installer. Zie [presetwaarden](../web/docs/getting-started/installation.md#presets) en [workflowafhankelijkheden](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Dit selecteert de negen skills van de frontend-preset. De installer configureert nog steeds de runtime, de providers en de gedeelde workflowbestanden, en behoudt eerder geïnstalleerde skills. Een eigen selectie is beschikbaar in de interactieve installer. Zie [presetwaarden](../apps/web/docs/getting-started/installation.md#presets) en [workflowafhankelijkheden](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 <details>
 <summary>Wat de installer standaard nog meer doet</summary>
@@ -134,14 +134,14 @@ Dit selecteert de negen skills van de frontend-preset. De installer configureert
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | Kies skills één voor één |
 
-Van de benoemde presets bevat alleen `All` docs, security, refactor, explanation, recap, video, slide en skill-creation (of kies ze onder `Custom`). Research en Content missen de skills achter `/plan`, `/review`, `/debug`, `/architecture` en `/brainstorm`. Zie [Workflows die skills buiten een preset nodig hebben](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Van de benoemde presets bevat alleen `All` docs, security, refactor, explanation, recap, video, slide en skill-creation (of kies ze onder `Custom`). Research en Content missen de skills achter `/plan`, `/review`, `/debug`, `/architecture` en `/brainstorm`. Zie [Workflows die skills buiten een preset nodig hebben](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## Je eerste 5 minuten
 
-1. **Kies je setup.** Voor de taak hieronder laad je `oma-scm` met `bunx skills use first-fluke/oh-my-agent@oma-scm`, of gebruik je het runtime-installatiecommando hierboven. [Een setup kiezen](../web/docs/getting-started/choose-setup.md) legt beide paden uit.
+1. **Kies je setup.** Voor de taak hieronder laad je `oma-scm` met `bunx skills use first-fluke/oh-my-agent@oma-scm`, of gebruik je het runtime-installatiecommando hierboven. [Een setup kiezen](../apps/web/docs/getting-started/choose-setup.md) legt beide paden uit.
 2. **Controleer bij een runtime-installatie de installatie:**
 
    ```bash
@@ -384,7 +384,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 <details>
 <summary><strong>Steeds beter worden</strong></summary>
 
-- `oma skill eval` meet de lift van een skill ten opzichte van een baseline op achtergehouden taken ([skill-eval-gids](../web/docs/guide/skill-eval.md)).
+- `oma skill eval` meet de lift van een skill ten opzichte van een baseline op achtergehouden taken ([skill-eval-gids](../apps/web/docs/guide/skill-eval.md)).
 - `oma emit` exporteert de `.agents/`-bron als een Agent Skills-pakket, een Agent Plugins-pakket, een Claude Code-pluginmarketplace of `AGENTS.md`.
 
 </details>

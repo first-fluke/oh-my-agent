@@ -20,7 +20,7 @@ If a project uses one host and does not need shared skills, workflows, or vendor
 
 ## Verification is a command you select
 
-Run `oma verify agent <agent-type> --workspace <path>` when you want the checks for a backend, frontend, mobile, QA, debug, or planning role. The verifier combines static inspections with configured commands such as tests, type checks, SQL checks, or `flutter analyze`; see [`cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/commands/verify/report.ts). The report shows the result of each check. Passing these checks does not establish that a feature meets its product or domain requirements, so the task's acceptance criteria still need review.
+Run `oma verify agent <agent-type> --workspace <path>` when you want the checks for a backend, frontend, mobile, QA, debug, or planning role. The verifier combines static inspections with configured commands such as tests, type checks, SQL checks, or `flutter analyze`; see [`apps/cli/commands/verify/report.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/commands/verify/report.ts). The report shows the result of each check. Passing these checks does not establish that a feature meets its product or domain requirements, so the task's acceptance criteria still need review.
 
 `/oma-mode` adds a separate [judge](./glossary.md#judge) step when you select that workflow. It rechecks the declared criteria after each iteration; it is not a gate that runs for every ordinary prompt. Skill loading also does not start every workflow or verification command.
 

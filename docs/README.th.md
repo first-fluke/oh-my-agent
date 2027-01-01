@@ -38,13 +38,13 @@ oh-my-agent (`oma`) เปลี่ยน Claude Code, Codex CLI, Cursor แล�
 
 | งานของคุณ | เริ่มที่นี่ | คำขอแรก |
 |---|---|---|
-| [รีวิวโค้ดที่ AI เขียน](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [ออกแบบหน้าแอดมิน](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [แก้เทสต์ที่ล้มเหลว](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [รีวิวโค้ดที่ AI เขียน](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [ออกแบบหน้าแอดมิน](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [แก้เทสต์ที่ล้มเหลว](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | รีวิวขอบเขตของระบบ | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | รันทั้งทีม | [ติดตั้ง oma](#install) | `/oma-mode add login to this app` |
 
-รันคำสั่ง `skills use` ในเทอร์มินัลของเอเจนต์ คำสั่งนี้โหลด skill นั้นเพียงตัวเดียว สำหรับทั้งทีมพร้อมเวิร์กโฟลว์ ให้[ติดตั้ง oma](#install) ทางเลือกอื่นอยู่ใน[เลือกวิธีตั้งค่า](../web/docs/getting-started/choose-setup.md)
+รันคำสั่ง `skills use` ในเทอร์มินัลของเอเจนต์ คำสั่งนี้โหลด skill นั้นเพียงตัวเดียว สำหรับทั้งทีมพร้อมเวิร์กโฟลว์ ให้[ติดตั้ง oma](#install) ทางเลือกอื่นอยู่ใน[เลือกวิธีตั้งค่า](../apps/web/docs/getting-started/choose-setup.md)
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -95,7 +95,7 @@ oma
 oma install --preset frontend --yes
 ```
 
-คำสั่งนี้เลือก skill เก้าตัวของ preset frontend ตัวติดตั้งยังตั้งค่า runtime, provider และไฟล์เวิร์กโฟลว์ที่ใช้ร่วมกัน และเก็บ skill ที่ติดตั้งไว้ก่อนหน้า การเลือกแบบ Custom ทำได้ในตัวติดตั้งแบบอินเทอร์แอกทีฟ ดู [ค่า preset](../web/docs/getting-started/installation.md#presets) และ [การพึ่งพาของเวิร์กโฟลว์](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
+คำสั่งนี้เลือก skill เก้าตัวของ preset frontend ตัวติดตั้งยังตั้งค่า runtime, provider และไฟล์เวิร์กโฟลว์ที่ใช้ร่วมกัน และเก็บ skill ที่ติดตั้งไว้ก่อนหน้า การเลือกแบบ Custom ทำได้ในตัวติดตั้งแบบอินเทอร์แอกทีฟ ดู [ค่า preset](../apps/web/docs/getting-started/installation.md#presets) และ [การพึ่งพาของเวิร์กโฟลว์](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
 
 <details>
 <summary>สิ่งที่ตัวติดตั้งทำเพิ่มเติมโดยค่าเริ่มต้น</summary>
@@ -134,14 +134,14 @@ oma install --preset frontend --yes
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | เลือก skill ทีละตัว |
 
-ในบรรดา preset ที่มีชื่อ มีเพียง `All` ที่รวม docs, security, refactor, explanation, recap, video, slide และ skill-creation (หรือเลือกเองได้ใน `Custom`) ส่วน Research และ Content ไม่มี skill ที่อยู่เบื้องหลัง `/plan`, `/review`, `/debug`, `/architecture` และ `/brainstorm` ดู [เวิร์กโฟลว์ที่ต้องใช้ skill นอก preset](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
+ในบรรดา preset ที่มีชื่อ มีเพียง `All` ที่รวม docs, security, refactor, explanation, recap, video, slide และ skill-creation (หรือเลือกเองได้ใน `Custom`) ส่วน Research และ Content ไม่มี skill ที่อยู่เบื้องหลัง `/plan`, `/review`, `/debug`, `/architecture` และ `/brainstorm` ดู [เวิร์กโฟลว์ที่ต้องใช้ skill นอก preset](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## 5 นาทีแรกของคุณ
 
-1. **เลือกวิธีตั้งค่า** สำหรับงานด้านล่าง ให้โหลด `oma-scm` ด้วย `bunx skills use first-fluke/oh-my-agent@oma-scm` หรือใช้คำสั่งติดตั้ง runtime ด้านบน [เลือกวิธีตั้งค่า](../web/docs/getting-started/choose-setup.md) อธิบายทั้งสองทาง
+1. **เลือกวิธีตั้งค่า** สำหรับงานด้านล่าง ให้โหลด `oma-scm` ด้วย `bunx skills use first-fluke/oh-my-agent@oma-scm` หรือใช้คำสั่งติดตั้ง runtime ด้านบน [เลือกวิธีตั้งค่า](../apps/web/docs/getting-started/choose-setup.md) อธิบายทั้งสองทาง
 2. **ถ้าติดตั้งแบบ runtime ให้ตรวจสอบการติดตั้ง:**
 
    ```bash
@@ -384,7 +384,7 @@ oma install --preset frontend --yes
 <details>
 <summary><strong>ดีขึ้นเรื่อยๆ ตามเวลา</strong></summary>
 
-- `oma skill eval` วัดว่า skill ช่วยยกระดับผลได้แค่ไหนเทียบกับ baseline บนงานที่กันไว้ ([คู่มือ skill-eval](../web/docs/guide/skill-eval.md))
+- `oma skill eval` วัดว่า skill ช่วยยกระดับผลได้แค่ไหนเทียบกับ baseline บนงานที่กันไว้ ([คู่มือ skill-eval](../apps/web/docs/guide/skill-eval.md))
 - `oma emit` ส่งออกซอร์ส `.agents/` เป็นแพ็กเกจ Agent Skills, แพ็กเกจ Agent Plugins, Claude Code plugin marketplace หรือ `AGENTS.md`
 
 </details>

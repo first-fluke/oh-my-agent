@@ -1,10 +1,10 @@
-# cli/ Architecture
+# apps/cli/ Architecture
 
-Layering boundaries (`commands/<x> -> commands/<y>`, shared layers -> `commands/`, UI imports in `command.ts` or pure `<slice>.ts`, and dependency-free `.agents/hooks/core/`) are enforced by `cli/scripts/check-boundaries.mjs`.
+Layering boundaries (`commands/<x> -> commands/<y>`, shared layers -> `commands/`, UI imports in `command.ts` or pure `<slice>.ts`, and dependency-free hook code in `packages/hook-core/`) are enforced by `apps/cli/scripts/check-boundaries.mjs`.
 
 ## Ownership & Placement Judgment Calls
 
-- Never expand `ALLOWED_EDGES` in `cli/scripts/check-boundaries.mjs` to silence a boundary failure — move shared code into the right lower layer instead:
+- Never expand `ALLOWED_EDGES` in `apps/cli/scripts/check-boundaries.mjs` to silence a boundary failure — move shared code into the right lower layer instead:
   - `vendors/<vendor>/`: vendor-specific settings, auth, and MCP adapters (iterated via `vendors/index.ts` and `vendors/descriptors.ts`).
   - `platform/`: the sole writer of generated vendor files from `.agents/` SSOT.
   - `io/`: external I/O (git, HTTP, `oma-code`, OS schedulers, AgentMemory, conversation/transcript parsers, runtime dispatch).

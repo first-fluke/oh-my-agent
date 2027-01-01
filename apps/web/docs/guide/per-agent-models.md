@@ -54,7 +54,7 @@ Built-in presets ship inside the CLI package and update automatically when you u
 
 ### Models per role
 
-The fixed presets assign these registry slugs. Owner prefixes are omitted: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/`, and `cursor/` for the first six columns, and `anthropic/` for Claude models or `openai/` for GPT models in `mixed`. The source of truth is `cli/platform/built-in-presets.ts`.
+The fixed presets assign these registry slugs. Owner prefixes are omitted: `antigravity/`, `anthropic/`, `openai/`, `qwen/`, `kiro/`, and `cursor/` for the first six columns, and `anthropic/` for Claude models or `openai/` for GPT models in `mixed`. The source of truth is `apps/cli/platform/built-in-presets.ts`.
 
 | Role | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|

@@ -5,7 +5,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 
 # Vendor capabilities and packages
 
-`CLI_SKILLS_DIR` in `cli/constants/vendors.ts` records the skill folder of each host, and marks with `native` the hosts that read the shared one. The agent directory comes from `.agents/agents/variants/` and `cli/vendors/descriptors.ts`, the hook bridge from `.agents/hooks/variants/`, and the package manifest from the emitters in `cli/platform/emit/`. Project and global installs both take their skill paths from `CLI_SKILLS_DIR`.
+`CLI_SKILLS_DIR` in `apps/cli/constants/vendors.ts` records the skill folder of each host, and marks with `native` the hosts that read the shared one. The agent directory comes from `.agents/agents/variants/` and `apps/cli/vendors/descriptors.ts`, the hook bridge from `.agents/hooks/variants/`, and the package manifest from the emitters in `apps/cli/platform/emit/`. Project and global installs both take their skill paths from `CLI_SKILLS_DIR`.
 
 | Host | Reads skills and workflows in | Starts `work` with | Agent directory | Hook bridge | Package manifest |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ skills/<name>/SKILL.md   # Agent Skills (+ bundled references/)
 com.github.copilot/      # Copilot CLI components (see below)
 ```
 
-Git and marketplace installs clone the repository without dependencies, so the root is the package. A local-path or `owner/repo:path` install instead copies the directory you point at, and the repository root also carries the source tree, `node_modules`, and the web site. For those, use the clean copy that `oma emit --target agent-plugin` writes to `codex-plugin/` (in this repository: `bun cli/cli.ts emit --target agent-plugin`), or unpack `oma-agent-plugin.tar.gz` from a [GitHub release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` is generated and gitignored, not committed. Because every host installs that tree whole, its skills reference one `skills/_shared/` copy of the shared guides; only the root `skills/` bundles them into each skill, since `bunx skills use first-fluke/oh-my-agent@<skill>` copies a single skill directory out of it.
+Git and marketplace installs clone the repository without dependencies, so the root is the package. A local-path or `owner/repo:path` install instead copies the directory you point at, and the repository root also carries the source tree, `node_modules`, and the web site. For those, use the clean copy that `oma emit --target agent-plugin` writes to `codex-plugin/` (in this repository: `bun apps/cli/cli.ts emit --target agent-plugin`), or unpack `oma-agent-plugin.tar.gz` from a [GitHub release](https://github.com/first-fluke/oh-my-agent/releases). `codex-plugin/` is generated and gitignored, not committed. Because every host installs that tree whole, its skills reference one `skills/_shared/` copy of the shared guides; only the root `skills/` bundles them into each skill, since `bunx skills use first-fluke/oh-my-agent@<skill>` copies a single skill directory out of it.
 
 The manifest keywords (`oma`, `oh-my-agent`, `multi-agent`, `orchestrator`, `orchestrate`, `workflow`, `workflows`, `skills`, `agents`) are also Kiro's activation vocabulary. The manifest declares no component paths, which the specification forbids; each host reads the fixed locations. No host needs a native manifest beside `plugin.json`: Copilot reads a root Agent Plugins manifest before `.claude-plugin/plugin.json`, and Qwen Code loads the package through its Agent Plugins adapter without generating `qwen-extension.json`.
 
@@ -88,7 +88,7 @@ oma emit --target pi-package             # or emit it locally
 pi install /absolute/path/to/pi-package
 ```
 
-In this source repository, run the local CLI as `bun cli/cli.ts emit --target pi-package`. The default output is `pi-package/` (gitignored; the tree is generated, not committed); `--output-dir <base>` writes it under `<base>/pi-package/`.
+In this source repository, run the local CLI as `bun apps/cli/cli.ts emit --target pi-package`. The default output is `pi-package/` (gitignored; the tree is generated, not committed); `--output-dir <base>` writes it under `<base>/pi-package/`.
 
 The generated `package.json` declares `pi.skills: ["./skills"]`, includes the `pi-package` keyword, and uses the repository version. The shared guides that skills reference are emitted once under `skills/_shared/` (pi loads the package whole), so no skill carries its own copy. The package has no workspace dependencies or install scripts. It distributes skills; OMA's project installation supplies its Pi hook extension separately.
 
@@ -180,7 +180,7 @@ Antigravity CLI, Grok Build CLI, ZCode, and Kimi Code read plugin manifests whos
 
 None of these packages ships hooks. The Claude plugin hooks resolve the project from `CLAUDE_PROJECT_DIR` and `${CLAUDE_PLUGIN_ROOT}`, which these hosts do not set, and Antigravity and Kimi run plugin hooks with the plugin directory as the working directory. Workflows and project hooks therefore come from the `oma` CLI (`bun install -g oh-my-agent`, then `oma install`), which provisions each host's native hook bridge. Skills, agents, rules, and MCP servers work without it.
 
-In this source repository, run the local CLI as `bun cli/cli.ts emit --target <target>`; `--output-dir <base>` writes each artifact under `<base>` at the same relative path. The CI drift gate (`bun run --cwd cli check:emit-drift`) fails when a committed manifest differs from a fresh emit, and Release Please bumps every committed manifest version with the CLI release; the generated local-path trees take their version from the release tag they are emitted at.
+In this source repository, run the local CLI as `bun apps/cli/cli.ts emit --target <target>`; `--output-dir <base>` writes each artifact under `<base>` at the same relative path. The CI drift gate (`bun run --cwd cli check:emit-drift`) fails when a committed manifest differs from a fresh emit, and Release Please bumps every committed manifest version with the CLI release; the generated local-path trees take their version from the release tag they are emitted at.
 
 ### Antigravity CLI (`agy`)
 
@@ -191,7 +191,7 @@ The package follows [antigravity.google/docs/build-plugins](https://antigravity.
 tar -xzf oma-antigravity-plugin.tar.gz        # unpacks antigravity-plugin/
 # Or from a clone (the tree is generated, not committed):
 git clone https://github.com/first-fluke/oh-my-agent
-cd oh-my-agent && bun install && bun cli/cli.ts emit --target antigravity-plugin
+cd oh-my-agent && bun install && bun apps/cli/cli.ts emit --target antigravity-plugin
 agy plugin validate --strict ./antigravity-plugin
 agy plugin install ./antigravity-plugin
 agy plugin list

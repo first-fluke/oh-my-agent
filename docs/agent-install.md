@@ -6,7 +6,7 @@ Follow these steps when a user asks you to install oh-my-agent in their project.
 
 Run the commands from the project root where the user wants OMA installed. Read its existing `AGENTS.md` and OMA configuration, when present, and retain the user's saved preferences.
 
-This guide installs project skills, agents, hooks, and workflows in that project. The `oma` CLI itself is installed globally so the generated hooks can call it. For shared configuration across projects, use the [global installation guide](../web/docs/guide/global-install.md).
+This guide installs project skills, agents, hooks, and workflows in that project. The `oma` CLI itself is installed globally so the generated hooks can call it. For shared configuration across projects, use the [global installation guide](../apps/web/docs/guide/global-install.md).
 
 ## 2. Make the CLI available
 
@@ -42,7 +42,7 @@ oma install --preset all --yes
 
 Use the user's requested preset instead of `all` when one was specified. The `all` preset includes the skills referenced by every workflow. Let the installer generate the managed files and merge supported settings.
 
-`--yes` uses saved choices where available and installer defaults otherwise. Runtime selection follows the saved configuration or the default vendor list; it does not detect which agent is reading this guide. A fresh non-interactive installation uses `model_preset: auto` and selects no browser MCP. Existing browser choices are retained. See the [installation reference](../web/docs/getting-started/installation.md) for presets, providers, runtime selection, and default setup actions.
+`--yes` uses saved choices where available and installer defaults otherwise. Runtime selection follows the saved configuration or the default vendor list; it does not detect which agent is reading this guide. A fresh non-interactive installation uses `model_preset: auto` and selects no browser MCP. Existing browser choices are retained. See the [installation reference](../apps/web/docs/getting-started/installation.md) for presets, providers, runtime selection, and default setup actions.
 
 Pass `--preset` and `--yes` to `oma install` itself. The shell bootstrap does not forward command-line arguments to the installer.
 

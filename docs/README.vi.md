@@ -39,13 +39,13 @@ Chọn một task. Tải một skill vào agent bạn đang dùng, hoặc cài c
 
 | Task của bạn | Bắt đầu tại đây | Yêu cầu đầu tiên |
 |---|---|---|
-| [Review mã do AI viết](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [Thiết kế một màn admin](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [Sửa một test đang thất bại](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [Review mã do AI viết](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [Thiết kế một màn admin](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [Sửa một test đang thất bại](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | Review ranh giới hệ thống | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | Chạy cả đội | [Cài oma](#install) | `/oma-mode add login to this app` |
 
-Chạy lệnh `skills use` trong terminal của agent. Nó tải đúng skill đó. Để có cả đội cùng workflow, [cài oma](#install). Các lựa chọn khác có trong [Chọn cách thiết lập](../web/docs/getting-started/choose-setup.md).
+Chạy lệnh `skills use` trong terminal của agent. Nó tải đúng skill đó. Để có cả đội cùng workflow, [cài oma](#install). Các lựa chọn khác có trong [Chọn cách thiết lập](../apps/web/docs/getting-started/choose-setup.md).
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -98,7 +98,7 @@ Chọn preset tường minh khi bạn muốn skill của một domain:
 oma install --preset frontend --yes
 ```
 
-Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hình runtime, provider và file workflow dùng chung, đồng thời giữ các skill đã cài trước đó. Lựa chọn Custom có trong installer tương tác. Xem [giá trị preset](../web/docs/getting-started/installation.md#presets) và [dependency của workflow](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hình runtime, provider và file workflow dùng chung, đồng thời giữ các skill đã cài trước đó. Lựa chọn Custom có trong installer tương tác. Xem [giá trị preset](../apps/web/docs/getting-started/installation.md#presets) và [dependency của workflow](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 <details>
 <summary>Những việc installer cũng làm theo mặc định</summary>
@@ -137,14 +137,14 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | Tự chọn từng skill |
 
-Trong các preset có tên, chỉ `All` mới bao gồm docs, security, refactor, explanation, recap, video, slide và skill-creation (hoặc chọn chúng trong `Custom`). Research và Content thiếu các skill đứng sau `/plan`, `/review`, `/debug`, `/architecture` và `/brainstorm`. Xem [Workflow cần skill nằm ngoài preset](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Trong các preset có tên, chỉ `All` mới bao gồm docs, security, refactor, explanation, recap, video, slide và skill-creation (hoặc chọn chúng trong `Custom`). Research và Content thiếu các skill đứng sau `/plan`, `/review`, `/debug`, `/architecture` và `/brainstorm`. Xem [Workflow cần skill nằm ngoài preset](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## 5 phút đầu tiên
 
-1. **Chọn cách thiết lập.** Với task bên dưới, tải `oma-scm` bằng `bunx skills use first-fluke/oh-my-agent@oma-scm`, hoặc dùng lệnh cài runtime ở trên. [Chọn cách thiết lập](../web/docs/getting-started/choose-setup.md) giải thích cả hai đường.
+1. **Chọn cách thiết lập.** Với task bên dưới, tải `oma-scm` bằng `bunx skills use first-fluke/oh-my-agent@oma-scm`, hoặc dùng lệnh cài runtime ở trên. [Chọn cách thiết lập](../apps/web/docs/getting-started/choose-setup.md) giải thích cả hai đường.
 2. **Với bản cài runtime, kiểm tra bản cài:**
 
    ```bash
@@ -387,7 +387,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 <details>
 <summary><strong>Ngày càng tốt hơn theo thời gian</strong></summary>
 
-- `oma skill eval` đo mức cải thiện của một skill so với baseline trên các task giữ riêng ([hướng dẫn skill-eval](../web/docs/guide/skill-eval.md)).
+- `oma skill eval` đo mức cải thiện của một skill so với baseline trên các task giữ riêng ([hướng dẫn skill-eval](../apps/web/docs/guide/skill-eval.md)).
 - `oma emit` xuất mã nguồn `.agents/` thành một gói Agent Skills, một gói Agent Plugins, một Claude Code plugin marketplace hoặc `AGENTS.md`.
 
 </details>

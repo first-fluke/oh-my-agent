@@ -341,7 +341,7 @@ A vendor's `hooks/` directory contains **only the files that something executes 
 
 #### Where the handler logic actually lives
 
-The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via `oma hook run`:
+The handlers run in-process via `oma hook run`:
 
 **`keyword-detector.ts`**: Pure handler (`run(input, ctx): HandlerResult | null`) for keyword detection. Logic:
 1. Sanitizes input (strips code blocks, quoted strings, pasted system-echo blocks)
@@ -390,7 +390,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 #### Upgrading installs older than oma 8.43.0 {#migration-from-pre-019-installs}
 
-Installs older than oma 8.43.0 that have the old `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` entries are automatically migrated the next time you run `oma install`, `oma update`, or `oma link`. The installer uses marker-based replacement: only OMA-managed hook groups (identified by their `name`/`command` patterns) are replaced; any hook groups you added yourself are preserved in their original order. The `statusLine`/hud path is not changed. The pi in-process bridge is not affected. See `cli/commands/hook/command.ts` for the router implementation and `cli/platform/hooks-composer/` for the per-vendor materialization logic.
+Installs older than oma 8.43.0 that have the old `bun "$CLAUDE_PROJECT_DIR/.claude/hooks/keyword-detector.ts"` entries are automatically migrated the next time you run `oma install`, `oma update`, or `oma link`. The installer uses marker-based replacement: only OMA-managed hook groups (identified by their `name`/`command` patterns) are replaced; any hook groups you added yourself are preserved in their original order. The `statusLine`/hud path is not changed. The pi in-process bridge is not affected. See `apps/cli/commands/hook/command.ts` for the router implementation and `apps/cli/platform/hooks-composer/` for the per-vendor materialization logic.
 
 ### skills/
 
@@ -431,19 +431,22 @@ If you are working on oh-my-agent itself (not just using it), the repository is 
 ```text
 oh-my-agent/
 ├── .agents/              ← EDITABLE in source repo (this IS the source)
-├── cli/                  ← CLI tool source (TypeScript, run with bun)
+├── apps/cli/             ← CLI tool source (TypeScript, run with bun)
 │   ├── cli.ts / bin/     ← CLI entry points
 │   ├── commands/         ← User-facing command families
 │   ├── platform/         ← Agent, vendor, skill, hook, and emit adapters
 │   ├── state/ / io/      ← Run receipts, sessions, runtime dispatch
 │   ├── vendors/ / utils/ / types/ / dashboard/
-│   ├── package.json
+│   └── package.json
+├── cli/                  ← Public installer URLs
 │   ├── install.sh        ← Bootstrap installer (macOS, Linux)
 │   └── install.ps1       ← Bootstrap installer (Windows)
-├── web/                  ← Documentation site (Docusaurus)
+├── apps/web/             ← Documentation site (Docusaurus)
 │   ├── docs/             ← English documentation pages (base locale)
 │   └── i18n/             ← Translated documentation pages
-├── action/               ← GitHub Action for automated skill updates
+├── apps/update-action/   ← GitHub Action for automated skill updates
+├── packages/hook-core/   ← Shared hook code
+├── action/action.yml     ← Public GitHub Action entry point
 ├── benchmarks/           ← Benchmark harness and results
 ├── integrations/         ← dsh, grok-bot, and orca integrations
 ├── docs/                 ← Translated READMEs and specifications

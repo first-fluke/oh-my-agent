@@ -4,10 +4,10 @@ These changes address task discovery and the path from an introduction to a usef
 
 | ID | Action | Deliverable | Acceptance |
 |---|---|---|---|
-| G1 | Give each entry task a direct destination | [Review AI code](../../web/docs/tasks/review-ai-code.md), [debug a failing test](../../web/docs/tasks/debug-failing-tests.md), [design an admin UI](../../web/docs/tasks/design-admin-ui.md) | Each page has a skill command, concrete input, prompt, result checks, and dependency scope. |
-| G2 | Put the task destinations on the homepage and README | `web/src/pages/index.tsx`, `README.md`, mirrored npm README | The three guides and worked repair are reachable from the entry pages. |
-| G3 | Publish a source-backed example | [Plugin-hook repair](../../web/docs/examples/plugin-hook-repair.md) | The before/after commits and regression fixtures resolve; verification limits are explicit. |
-| G4 | Align search and package metadata | `web/docusaurus.config.ts`, `cli/package.json` | Canonical domain matches the live site; package description matches the current entry paths. |
+| G1 | Give each entry task a direct destination | [Review AI code](../../apps/web/docs/tasks/review-ai-code.md), [debug a failing test](../../apps/web/docs/tasks/debug-failing-tests.md), [design an admin UI](../../apps/web/docs/tasks/design-admin-ui.md) | Each page has a skill command, concrete input, prompt, result checks, and dependency scope. |
+| G2 | Put the task destinations on the homepage and README | `apps/web/src/pages/index.tsx`, `README.md`, mirrored npm README | The three guides and worked repair are reachable from the entry pages. |
+| G3 | Publish a source-backed example | [Plugin-hook repair](../../apps/web/docs/examples/plugin-hook-repair.md) | The before/after commits and regression fixtures resolve; verification limits are explicit. |
+| G4 | Align search and package metadata | `apps/web/docusaurus.config.ts`, `apps/cli/package.json` | Canonical domain matches the live site; package description matches the current entry paths. |
 | G5 | Change ongoing article generation | `scripts/sns/devto/SOUL.md`, `scripts/sns/lib/devto.ts` | Generation asks for one supported problem, evidence, repair, checks, and a matching task guide; unsupported examples can be skipped. |
 | G6 | Make the next measurement repeatable | [Measurement procedure](./measurement.md), `bun run report:adoption` | A dated local snapshot preserves exact source windows and unavailable values. |
 | G7 | Prepare the next distribution experiment | [Distribution copy](./distribution.md) | The article and short post are reviewable. Publishing requires an explicit request for the target account and channel. |

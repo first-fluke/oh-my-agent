@@ -8,13 +8,13 @@ Use the Node.js version required by `package.json` and Bun. From the repository 
 
 ```bash
 bun install
-bun run --cwd web dev
+bun run --cwd apps/web dev
 ```
 
-Open the URL printed by Docusaurus. Edit a page under `web/docs/` and the development server reloads it. To preview Korean instead:
+Open the URL printed by Docusaurus. Edit a page under `apps/web/docs/` and the development server reloads it. To preview Korean instead:
 
 ```bash
-bun run --cwd web dev --locale ko
+bun run --cwd apps/web dev --locale ko
 ```
 
 ## Find the files you need
@@ -42,10 +42,10 @@ Add each new page to `sidebars.ts`. Use relative Markdown links between pages. K
 From the repository root:
 
 ```bash
-bun cli/cli.ts docs verify 'web/docs/**/*.md' --json --no-urls
-bun cli/cli.ts docs i18n --json
-bun cli/cli.ts docs lint --json
-bunx tsc --noEmit -p web/tsconfig.json
+bun apps/cli/cli.ts docs verify 'apps/web/docs/**/*.md' --json --no-urls
+bun apps/cli/cli.ts docs i18n --json
+bun apps/cli/cli.ts docs lint --json
+bunx tsc --noEmit -p apps/web/tsconfig.json
 git diff --check
 ```
 
@@ -54,7 +54,7 @@ The documentation verifier checks references; translation drift checks compare s
 When a production build is explicitly requested, run:
 
 ```bash
-bun run --cwd web build
+bun run --cwd apps/web build
 ```
 
-The generated site is written to `web/build/`. Repository CI owns deployment; consult `.github/workflows/` from the repository root for the current publish workflow.
+The generated site is written to `apps/web/build/`. Repository CI owns deployment; consult `.github/workflows/` from the repository root for the current publish workflow.

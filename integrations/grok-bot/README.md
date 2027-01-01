@@ -50,7 +50,7 @@ Before these flags are released, run from a checkout containing this change:
 git clone https://github.com/first-fluke/oh-my-agent.git
 cd oh-my-agent
 bun install
-bun cli/cli.ts install --target grok-bot
+bun apps/cli/cli.ts install --target grok-bot
 ```
 
 This source command requires Bun and does not require a build. An older published

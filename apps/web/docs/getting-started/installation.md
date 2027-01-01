@@ -87,7 +87,7 @@ bunx oh-my-agent@latest
 
 This launches the interactive installer without the dependency bootstrap. You need bun already installed.
 
-The installer asks for an install preset first, then lets you adjust each value it seeds. Role bundles are defined in `cli/platform/install-presets.ts`; the legacy skill-only presets are defined in `PRESETS` in `cli/constants/skill-data.ts`. The two layers share only one `--preset` name, `all`, which names the same every-skill list in both layers:
+The installer asks for an install preset first, then lets you adjust each value it seeds. Role bundles are defined in `apps/cli/platform/install-presets.ts`; the legacy skill-only presets are defined in `PRESETS` in `apps/cli/constants/skill-data.ts`. The two layers share only one `--preset` name, `all`, which names the same every-skill list in both layers:
 
 ### Presets
 
@@ -450,7 +450,7 @@ This updates the global oh-my-agent CLI to the latest version.
 
 ### Project skills update
 
-Skills and workflows within a project can be updated via the GitHub Action (`action/`) for automated updates, or manually by re-running the installer:
+Skills and workflows within a project can be updated via the GitHub Action (`apps/update-action/`) for automated updates, or manually by re-running the installer:
 
 ```bash
 bunx oh-my-agent@latest
