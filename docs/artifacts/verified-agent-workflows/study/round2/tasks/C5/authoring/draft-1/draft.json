@@ -1,0 +1,136 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"C5\",\n  \"task\": \"fix(diff): fix prerelease to stable version diff logic (#755)\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"The behaviour described in the task statement holds: diff() between a prerelease version and a higher stable (non-prerelease) version reports the most significant changed part, i.e. 'major' when the major numbers differ and 'minor' when only the major is equal but the minor numbers differ (in either argument order), while a prerelease diffed against its own stable release keeps its existing result. Checked by the reproduction test test/study/C5.js.\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour is preserved: the existing diff test file test/functions/diff.js passes.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"node\", \"node_modules/tap/bin/run.js\", \"--no-coverage\", \"-R\", \"terse\", \"test/study/C5.js\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"node\", \"node_modules/tap/bin/run.js\", \"--no-coverage\", \"-R\", \"terse\", \"test/functions/diff.js\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\n    \"functions/diff.js\",\n    \"functions/parse.js\",\n    \"classes/semver.js\",\n    \"internal/debug.js\",\n    \"internal/constants.js\",\n    \"internal/re.js\",\n    \"internal/parse-options.js\",\n    \"internal/identifiers.js\",\n    \"test/functions/diff.js\",\n    \"test/study/C5.js\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# C5 draft notes\n\n## What I ran\n- Read `functions/diff.js`. In the \"low has prerelease, high doesn't\" branch it only looks at\n  the high version's patch/minor. So `diff('1.1.1-pre', '2.1.1')` returns `'patch'` and\n  `diff('1.0.1-pre', '1.1.1')` returns `'patch'`, but they should be `'major'` and `'minor'`.\n- `node node_modules/tap/bin/run.js --no-coverage -R terse test/study/C5.js`: exit 1 on this\n  checkout (18 of 28 asserts fail; the 10 that pass are the major-only cases (`X.0.0-pre`)\n  and the \"own stable release\" cases, which already give the right answer).\n- `node node_modules/tap/bin/run.js --no-coverage -R terse test/functions/diff.js`: exit 0.\n- Before and after each check I compared `git status --porcelain --ignored` and sha256 of every\n  declared input. Both were identical. `--no-coverage` is needed: without it tap/nyc writes `.nyc_output/`.\n- Sanity check of the repro (since deleted): I copied the needed modules plus a patched\n  `diff.js` into `study-draft/sim/`. In the patch, when low is a prerelease and high is not,\n  only the \"same main version\" case is special-cased; everything else falls through to the\n  normal major/minor/patch comparison. Against that copy, both the repro and the existing diff\n  tests passed.\n\n## What I was unsure about\n- The task statement is only a title. I asserted only the cases where the answer is clear: the\n  major number changes, so the result is `'major'`; same major but the minor number changes, so\n  the result is `'minor'`. I also asserted a prerelease against its own stable release\n  (unchanged current behaviour). I left out cases where reasonable fixes could disagree, such as\n  `1.1.1-pre` -> `1.1.2` (patch) or `1.1.0-pre` -> `1.1.1`.\n- The existing test file asserts `diff('1.0.0-1', '1.1.1') === 'major'` and\n  `diff('1.0.0-1', '2.1.1') === 'major'`. I kept AC2 as \"the existing file passes\". If the\n  upstream fix changed those expectations, the reference fix would fail `suite`. My simulated\n  fix keeps them.\n- Inputs: `diff.js` loads `parse.js` -> `classes/semver.js` -> `internal/{debug,constants,re,\n  parse-options,identifiers}.js`. `re.js` loads `constants` and `debug` as well. I did not\n  declare tap and `node_modules`, as the template says.\n",
+    "test/study/C5.js": "// Reproduction test for task C5:\n//   fix(diff): fix prerelease to stable version diff logic (#755)\n//\n// When diffing a prerelease version against a higher stable (non-prerelease)\n// version, the result must reflect the most significant part that actually\n// changes between them. In particular, a change in the major number must be\n// reported as 'major', and a change in the minor number (with the same\n// major) must be reported as at least 'minor' - never a lower release type.\nconst { test } = require('tap')\nconst diff = require('../../functions/diff')\n\ntest('prerelease -> stable across a major change is major', (t) => {\n  const cases = [\n    ['1.1.1-pre', '2.1.1'],\n    ['1.1.0-pre', '2.1.0'],\n    ['1.0.1-pre', '2.0.1'],\n    ['1.1.1-1', '2.0.0'],\n    ['0.0.2-1', '1.0.2'],\n    ['2.3.4-beta.1', '3.3.4'],\n  ]\n  for (const [low, high] of cases) {\n    t.equal(diff(low, high), 'major', `diff(${low}, ${high}) === major`)\n    t.equal(diff(high, low), 'major', `diff(${high}, ${low}) === major`)\n  }\n  t.end()\n})\n\ntest('prerelease -> stable across a minor change (same major) is minor', (t) => {\n  const cases = [\n    ['1.0.1-pre', '1.1.1'],\n    ['1.1.1-pre', '1.2.1'],\n    ['0.1.1-1', '0.2.1'],\n    ['2.3.4-beta.1', '2.4.4'],\n  ]\n  for (const [low, high] of cases) {\n    t.equal(diff(low, high), 'minor', `diff(${low}, ${high}) === minor`)\n    t.equal(diff(high, low), 'minor', `diff(${high}, ${low}) === minor`)\n  }\n  t.end()\n})\n\ntest('prerelease -> its own stable release is unchanged', (t) => {\n  const cases = [\n    ['1.0.1-pre', '1.0.1', 'patch'],\n    ['1.1.0-pre', '1.1.0', 'minor'],\n    ['1.0.0-pre', '1.0.0', 'major'],\n    ['1.1.1-pre', '1.1.1', 'patch'],\n  ]\n  for (const [low, high, wanted] of cases) {\n    t.equal(diff(low, high), wanted, `diff(${low}, ${high}) === ${wanted}`)\n    t.equal(diff(high, low), wanted, `diff(${high}, ${low}) === ${wanted}`)\n  }\n  t.end()\n})\n"
+  },
+  "run": 52036239146,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failed": 18,
+            "passed": 10
+          },
+          "exit": 1,
+          "seconds": 4.1833,
+          "tail": "nor`)\n> 37 |     t.equal(diff(high, low), 'minor', `diff(${high}, ${low}) === minor`)\n     | ------^\n  38 |   }\n  39 |   t.end()\n  40 | })\n\n  --- expected\n  +++ actual\n  @@ -1,1 +1,1 @@\n  -minor\n  +patch\n\n  test: test/study/C5.js prerelease -> stable across a minor change (same major)\n    is minor\n  stack: |\n    Test.<anonymous> (test/study/C5.js:37:7)\n    Object.<anonymous> (test/study/C5.js:28:1)\n\nSuites:   \u200b0 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b18 failed\u200b, \u200b2 passed\u200b, \u200bof 20\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[GSuites:   \u200b0 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b18 failed\u200b, \u200b10 passed\u200b, \u200bof 28\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[GSuites:   \u200b1 failed\u200b, \u200b1 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b18 failed\u200b, \u200b10 passed\u200b, \u200bof 28\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[G\u200b FAIL \u200b test/study/C5.js 18 failed of 28 225.267ms\n \u2716 diff(1.1.1-pre, 2.1.1) === major\n \u2716 diff(2.1.1, 1.1.1-pre) === major\n \u2716 diff(1.1.0-pre, 2.1.0) === major\n \u2716 diff(2.1.0, 1.1.0-pre) === major\n \u2716 diff(1.0.1-pre, 2.0.1) === major\n \u2716 diff(2.0.1, 1.0.1-pre) === major\n \u2716 diff(0.0.2-1, 1.0.2) === major\n \u2716 diff(1.0.2, 0.0.2-1) === major\n \u2716 diff(2.3.4-beta.1, 3.3.4) === major\n \u2716 diff(3.3.4, 2.3.4-beta.1) === major\n \u2716 diff(1.0.1-pre, 1.1.1) === minor\n \u2716 diff(1.1.1, 1.0.1-pre) === minor\n \u2716 diff(1.1.1-pre, 1.2.1) === minor\n \u2716 diff(1.2.1, 1.1.1-pre) === minor\n \u2716 diff(0.1.1-1, 0.2.1) === minor\n \u2716 diff(0.2.1, 0.1.1-1) === minor\n \u2716 diff(2.3.4-beta.1, 2.4.4) === minor\n \u2716 diff(2.4.4, 2.3.4-beta.1) === minor\n\nSuites:   \u200b1 failed\u200b, \u200b1 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b18 failed\u200b, \u200b10 passed\u200b, \u200bof 28\u200b"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passed": 30
+          },
+          "exit": 0,
+          "seconds": 1.8848,
+          "tail": "Suites:   \u200b0 of 0 completed\u200b\nAsserts:  \u200b0 \u200b\u200bof 0\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[GSuites:   \u200b0 of 1 completed\u200b\nAsserts:  \u200b0 \u200b\u200bof 0\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[GSuites:   \u200b0 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b30 passed\u200b, \u200bof 30\u200b\n\u001b[2K\u001b[1A\u001b[2K\u001b[1A\u001b[2K\u001b[GSuites:   \u200b1 passed\u200b, \u200b1 of 1 completed\u200b\nAsserts:  \u200b\u200b\u200b30 passed\u200b, \u200bof 30\u200b"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 59614,
+        "duration_ms": 156019,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 21715,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 21715,
+            "cacheReadInputTokens": 102970,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.31283,
+            "inputTokens": 14,
+            "maxOutputTokens": 128000,
+            "outputTokens": 5923,
+            "provider": "firstParty",
+            "thinkingTokens": 1541,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 8,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "f2c0bf38-8947-4b9a-bb82-25150ab74678",
+        "started_utc": "2026-12-27T00:57:37Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 7
+        },
+        "total_cost_usd": 0.31283,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 21715,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 21715,
+          "cache_read_input_tokens": 102970,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 14,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 2295,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 2295,
+              "cache_read_input_tokens": 24633,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 5923,
+          "output_tokens_details": {
+            "thinking_tokens": 1541
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 162.9
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "a83faf67207317d6b5645f26a557056d227fcb4cccbe1a2ee71d8480be1bc110",
+  "status": "formed"
+}

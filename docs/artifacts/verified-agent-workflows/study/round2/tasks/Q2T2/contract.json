@@ -1,0 +1,24 @@
+{
+  "id": "Q2T2",
+  "task": "Fix fractional() emitting degenerate output when the fraction rounds to a whole (#354)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when the fractional part of the value rounds to a whole (e.g. 0.9999, 1.9999, -1.9999), humanize.fractional() returns the rounded whole number (\"1\", \"2\", \"-2\") instead of degenerate output such as \"1/1\" or \"1 1/1\"."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tests in tests/test_number.py pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_Q2T2.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_number.py"], "cwd": "."}
+  ],
+  "inputs": [
+    "src/humanize/number.py",
+    "src/humanize/i18n.py",
+    "src/humanize/__init__.py",
+    "src/humanize/filesize.py",
+    "src/humanize/lists.py",
+    "src/humanize/time.py",
+    "tests/test_number.py",
+    "tests/study/test_Q2T2.py"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

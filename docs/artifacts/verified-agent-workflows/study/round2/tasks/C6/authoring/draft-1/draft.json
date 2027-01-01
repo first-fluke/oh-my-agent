@@ -1,0 +1,241 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"C6\",\n  \"task\": \"Fix `naturalsize()` rounding rollover at unit boundaries (#329)\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"The behaviour described in the task statement holds: when the scaled value printed by naturalsize() would round up to the unit base (1000 for decimal, 1024 for binary and GNU) at the requested format precision, the result is expressed in the next larger unit (e.g. naturalsize(999999) == '1.0 MB', naturalsize(1048575, binary=True) == '1.0 MiB', naturalsize(1048575, gnu=True) == '1.0M'), including negative values and custom formats, while values that do not round up keep their unit. Checked by tests/study/test_C6.py.\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour is preserved: the existing filesize tests in tests/test_filesize.py pass.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/study/test_C6.py\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"python\", \"-B\", \"-m\", \"pytest\", \"-p\", \"no:cacheprovider\", \"-q\", \"tests/test_filesize.py\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\n    \"src/humanize/filesize.py\",\n    \"src/humanize/__init__.py\",\n    \"src/humanize/i18n.py\",\n    \"src/humanize/lists.py\",\n    \"src/humanize/number.py\",\n    \"src/humanize/time.py\",\n    \"tests/__init__.py\",\n    \"tests/test_filesize.py\",\n    \"tests/study/test_C6.py\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# C6 draft notes\n\n## What I ran\n- A small Python script (inline, not saved) that, for each required check, captured\n  `git status --porcelain --ignored --untracked-files=all` plus SHA-256 of every\n  declared input before and after running the argv from the repo root, and checked that\n  every declared input exists.\n- repro (`python -B -m pytest -p no:cacheprovider -q tests/study/test_C6.py`): exit 1,\n  11 failed / 4 passed (the 4 passing cases are guard cases with no rollover). Tree identical.\n- suite (`... tests/test_filesize.py`): exit 0, 70 passed. Tree identical.\n\n## Inputs\n- `src/humanize/filesize.py` is the file to change. Running `import humanize` executes\n  `__init__.py`, and that loads filesize, i18n, lists, number, time and `_version`. All of them\n  are declared except `_version.py`: it is generated at install time and git-ignored, so it is\n  not a file of a fresh checkout. An earlier draft declared it, and the orchestrator rejected that.\n- `tests/__init__.py` is declared because pytest imports it for `tests/test_filesize.py`\n  (rootdir package). `tests/study/` has no `__init__.py`, so the repro does not load it.\n- I left out `pyproject.toml` (pytest config: `filterwarnings = error`, testpaths) and the\n  locale `.mo` files. Neither is a project module, but both do affect how the tests run.\n\n## Uncertainties\n- The task statement is one line. I read \"rollover\" as: when the formatted mantissa rounds\n  up to the base (1000 or 1024), show the next unit instead, e.g. \"1.0 MB\" not \"1000.0 kB\".\n  The expected strings assume the rolled-over value is printed with the same format\n  (e.g. \"1.0 MB\", \"1.000 MB\" with \"%.3f\"). A fix that prints something else (like \"1 MB\")\n  would fail. I think that is unlikely.\n- Binary and GNU modes are included (1024 boundary). If the intended fix only covers decimal,\n  those cases would fail. \"Unit boundaries\" reads as general, so I kept them.\n- At the largest unit (QB) nothing can roll over, so I added a guard case\n  (`10**34*3 -> \"30000.0 QB\"`, which is already a doctest). Negative values are expected to\n  roll over symmetrically.\n- I did not test values that round to the base without going over it, like 999.95 kB with\n  \"%.1f\" beyond 999_950. Float representation could make those cases flaky.\n",
+    "tests/study/test_C6.py": "\"\"\"Reproduction test for C6: naturalsize() rounding rollover at unit boundaries.\n\nWhen the scaled value rounds up to the base (1000 for decimal, 1024 for\nbinary/GNU) at the requested precision, naturalsize() must move on to the\nnext unit instead of printing e.g. \"1000.0 kB\" or \"1024.0 KiB\".\n\"\"\"\n\nfrom __future__ import annotations\n\nimport pytest\n\nimport humanize\n\n\n@pytest.mark.parametrize(\n    \"args, kwargs, expected\",\n    [\n        # Decimal suffixes\n        ([999_999], {}, \"1.0 MB\"),\n        ([999_950], {}, \"1.0 MB\"),\n        ([999_999_999], {}, \"1.0 GB\"),\n        ([999_999_999_999], {}, \"1.0 TB\"),\n        ([-999_999], {}, \"-1.0 MB\"),\n        ([999_999.5], {\"format\": \"%.3f\"}, \"1.000 MB\"),\n        # Binary suffixes\n        ([1024**2 - 1], {\"binary\": True}, \"1.0 MiB\"),\n        ([1024**3 - 1], {\"binary\": True}, \"1.0 GiB\"),\n        ([-(1024**2 - 1)], {\"binary\": True}, \"-1.0 MiB\"),\n        # GNU suffixes\n        ([1024**2 - 1], {\"gnu\": True}, \"1.0M\"),\n        ([1024**3 - 1], {\"gnu\": True}, \"1.0G\"),\n    ],\n)\ndef test_naturalsize_rolls_over_to_next_unit(\n    args: list[float], kwargs: dict[str, object], expected: str\n) -> None:\n    assert humanize.naturalsize(*args, **kwargs) == expected\n\n\n@pytest.mark.parametrize(\n    \"args, kwargs, expected\",\n    [\n        # Values that do not round up to the base keep their unit.\n        ([999_949], {}, \"999.9 kB\"),\n        ([10**6], {}, \"1.0 MB\"),\n        ([1024**2 - 1024 * 0.06], {\"binary\": True}, \"1023.9 KiB\"),\n        ([10**34 * 3], {}, \"30000.0 QB\"),\n    ],\n)\ndef test_naturalsize_no_spurious_rollover(\n    args: list[float], kwargs: dict[str, object], expected: str\n) -> None:\n    assert humanize.naturalsize(*args, **kwargs) == expected\n"
+  },
+  "run": 52036589018,
+  "sessions": [
+    {
+      "checks": [],
+      "index": 0,
+      "problems": [
+        "declared input src/humanize/_version.py is no file of this checkout"
+      ],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 38264,
+        "duration_ms": 40774,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 12886,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 12886,
+            "cacheReadInputTokens": 90600,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.20552399999999998,
+            "inputTokens": 14,
+            "maxOutputTokens": 128000,
+            "outputTokens": 4213,
+            "provider": "firstParty",
+            "thinkingTokens": 817,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 7,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "2b23e2cb-f609-4812-843c-2ff3bb02238a",
+        "started_utc": "2026-12-27T01:09:36Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 6
+        },
+        "total_cost_usd": 0.20552399999999998,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 12886,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 12886,
+          "cache_read_input_tokens": 90600,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 14,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 982,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 982,
+              "cache_read_input_tokens": 18179,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 4213,
+          "output_tokens_details": {
+            "thinking_tokens": 817
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 41.8
+      },
+      "reply": "DRAFT READY"
+    },
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failed": 11,
+            "passed": 4
+          },
+          "exit": 1,
+          "seconds": 1.515,
+          "tail": "s/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args2-kwargs2-1.0 GB]\u001b[0m - AssertionError: assert '1000.0 MB' == '1.0 GB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args3-kwargs3-1.0 TB]\u001b[0m - AssertionError: assert '1000.0 GB' == '1.0 TB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args4-kwargs4--1.0 MB]\u001b[0m - AssertionError: assert '-1000.0 kB' == '-1.0 MB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args5-kwargs5-1.000 MB]\u001b[0m - AssertionError: assert '1000.000 kB' == '1.000 MB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args6-kwargs6-1.0 MiB]\u001b[0m - AssertionError: assert '1024.0 KiB' == '1.0 MiB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args7-kwargs7-1.0 GiB]\u001b[0m - AssertionError: assert '1024.0 MiB' == '1.0 GiB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args8-kwargs8--1.0 MiB]\u001b[0m - AssertionError: assert '-1024.0 KiB' == '-1.0 MiB'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args9-kwargs9-1.0M]\u001b[0m - AssertionError: assert '1024.0K' == '1.0M'\n\u001b[31mFAILED\u001b[0m tests/study/test_C6.py::\u001b[1mtest_naturalsize_rolls_over_to_next_unit[args10-kwargs10-1.0G]\u001b[0m - AssertionError: assert '1024.0M' == '1.0G'\n\u001b[31m\u001b[31m\u001b[1m11 failed\u001b[0m, \u001b[32m4 passed\u001b[0m\u001b[31m in 0.34s\u001b[0m\u001b[0m"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passed": 70
+          },
+          "exit": 0,
+          "seconds": 1.0168,
+          "tail": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m   [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m70 passed\u001b[0m\u001b[32m in 0.15s\u001b[0m\u001b[0m"
+        }
+      ],
+      "index": 1,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}",
+          "--resume",
+          "2b23e2cb-f609-4812-843c-2ff3bb02238a"
+        ],
+        "duration_api_ms": 44901,
+        "duration_ms": 9093,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 13981,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 13981,
+            "cacheReadInputTokens": 129066,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.23670119999999997,
+            "inputTokens": 20,
+            "maxOutputTokens": 128000,
+            "outputTokens": 4948,
+            "provider": "firstParty",
+            "thinkingTokens": 845,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 2,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "2b23e2cb-f609-4812-843c-2ff3bb02238a",
+        "started_utc": "2026-12-27T01:10:18Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 1
+        },
+        "total_cost_usd": 0.23670119999999997,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 1095,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 1095,
+          "cache_read_input_tokens": 38466,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 6,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 951,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 951,
+              "cache_read_input_tokens": 19305,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 735,
+          "output_tokens_details": {
+            "thinking_tokens": 28
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 10.3
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "c27ed39569c4c3d219e2d4a20c76bdffddb2e9f7390ac8c1cdea32743e7924ab",
+  "status": "formed"
+}

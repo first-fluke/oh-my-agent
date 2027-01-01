@@ -1,0 +1,5 @@
+{
+  "file": "src/packaging/markers.py",
+  "find": "        context: EvaluateContext = \"metadata\",\n    ) -> bool:",
+  "replace": "        context: EvaluateContext = \"requirement\",\n    ) -> bool:"
+}

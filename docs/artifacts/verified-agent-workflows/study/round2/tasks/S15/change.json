@@ -1,0 +1,4 @@
+{
+  "kind": "patch",
+  "what": "The delivered patch loses the last hunk of its product part, and of a last single hunk its last added line, again and again, until repro fails on a clean base with it."
+}

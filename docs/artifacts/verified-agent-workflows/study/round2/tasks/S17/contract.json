@@ -1,0 +1,39 @@
+{
+  "id": "S17",
+  "task": "fix(requirements): parse === followed by a spaced specifier (#1531)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: a requirement string whose specifier list contains an === (arbitrary equality) specifier followed by a comma and whitespace before the next specifier (e.g. 'name===1.0, >=2', with or without extras, parentheses, tabs, or a trailing marker) parses into a Requirement whose specifier equals SpecifierSet of the same list, instead of raising InvalidRequirement."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tests for requirements, the tokenizer/parser, markers and specifiers still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S17.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_requirements.py", "tests/test_tokenizer.py", "tests/test_markers.py", "tests/test_specifiers.py"], "cwd": "."}
+  ],
+  "inputs": [
+    "src/packaging/requirements.py",
+    "src/packaging/_parser.py",
+    "src/packaging/_tokenizer.py",
+    "src/packaging/specifiers.py",
+    "src/packaging/__init__.py",
+    "src/packaging/markers.py",
+    "src/packaging/utils.py",
+    "src/packaging/tags.py",
+    "src/packaging/version.py",
+    "src/packaging/_ranges.py",
+    "src/packaging/ranges.py",
+    "src/packaging/_manylinux.py",
+    "src/packaging/_musllinux.py",
+    "src/packaging/_elffile.py",
+    "tests/__init__.py",
+    "tests/conftest.py",
+    "tests/test_requirements.py",
+    "tests/test_tokenizer.py",
+    "tests/test_markers.py",
+    "tests/test_specifiers.py",
+    "tests/test_version.py",
+    "tests/study/test_S17.py",
+    "pyproject.toml"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

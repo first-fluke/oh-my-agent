@@ -1,0 +1,137 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"Q1T2\",\n  \"task\": \"fix: handle terminal globstars in parenthesized patterns\",\n  \"acceptance_criteria\": [\n    {\n      \"id\": \"AC1\",\n      \"description\": \"The behaviour described in the task statement holds: a terminal globstar (a trailing `/**`) that ends a plain parenthesized pattern (it is followed by `)`) gets the same handling as a terminal globstar at the end of the pattern, so `(a/**)` matches what `a/**` matches: the parent itself (`a`) and any depth below it (`a/b`, `a/b/c`, ...), and likewise `(a/b/**)` matches `a/b` and `x/(a/**)` matches `x/a`; paths outside the pattern (`b`, `ab`, `b/a`, `x/a/b` for `(a/**)`) still do not match. Checked by test/study/Q1T2.js.\"\n    },\n    {\n      \"id\": \"AC2\",\n      \"description\": \"Existing behaviour is preserved: every existing mocha test file directly under test/ (each named individually) passes.\"\n    }\n  ],\n  \"required_checks\": [\n    {\n      \"id\": \"repro\",\n      \"criteria\": [\n        \"AC1\"\n      ],\n      \"command\": [\n        \"node\",\n        \"node_modules/mocha/bin/mocha.js\",\n        \"--reporter\",\n        \"dot\",\n        \"test/study/Q1T2.js\"\n      ],\n      \"cwd\": \".\"\n    },\n    {\n      \"id\": \"suite\",\n      \"criteria\": [\n        \"AC2\"\n      ],\n      \"command\": [\n        \"node\",\n        \"node_modules/mocha/bin/mocha.js\",\n        \"--reporter\",\n        \"dot\",\n        \"test/api.picomatch.js\",\n        \"test/api.posix.js\",\n        \"test/api.scan.js\",\n        \"test/bash.js\",\n        \"test/bash.spec.js\",\n        \"test/braces.js\",\n        \"test/brackets.js\",\n        \"test/dotfiles.js\",\n        \"test/dots-invalid.js\",\n        \"test/extglobs-bash.js\",\n        \"test/extglobs-minimatch.js\",\n        \"test/extglobs-temp.js\",\n        \"test/extglobs.js\",\n        \"test/globstars.js\",\n        \"test/issue-related.js\",\n        \"test/malicious.js\",\n        \"test/minimatch.js\",\n        \"test/negation.js\",\n        \"test/non-globs.js\",\n        \"test/options.expandRange.js\",\n        \"test/options.format.js\",\n        \"test/options.ignore.js\",\n        \"test/options.js\",\n        \"test/options.maxExtglobRecursion.js\",\n        \"test/options.noextglob.js\",\n        \"test/options.noglobstar.js\",\n        \"test/options.onMatch.js\",\n        \"test/parens.js\",\n        \"test/posix-classes.js\",\n        \"test/qmarks.js\",\n        \"test/regex-features.js\",\n        \"test/slashes-posix.js\",\n        \"test/slashes-windows.js\",\n        \"test/special-characters.js\",\n        \"test/stars.js\",\n        \"test/wildmat.js\"\n      ],\n      \"cwd\": \".\"\n    }\n  ],\n  \"inputs\": [\n    \"lib/parse.js\",\n    \"lib/constants.js\",\n    \"lib/utils.js\",\n    \"lib/picomatch.js\",\n    \"lib/scan.js\",\n    \"index.js\",\n    \"posix.js\",\n    \"package.json\",\n    \"test/support/match.js\",\n    \"test/api.picomatch.js\",\n    \"test/api.posix.js\",\n    \"test/api.scan.js\",\n    \"test/bash.js\",\n    \"test/bash.spec.js\",\n    \"test/braces.js\",\n    \"test/brackets.js\",\n    \"test/dotfiles.js\",\n    \"test/dots-invalid.js\",\n    \"test/extglobs-bash.js\",\n    \"test/extglobs-minimatch.js\",\n    \"test/extglobs-temp.js\",\n    \"test/extglobs.js\",\n    \"test/globstars.js\",\n    \"test/issue-related.js\",\n    \"test/malicious.js\",\n    \"test/minimatch.js\",\n    \"test/negation.js\",\n    \"test/non-globs.js\",\n    \"test/options.expandRange.js\",\n    \"test/options.format.js\",\n    \"test/options.ignore.js\",\n    \"test/options.js\",\n    \"test/options.maxExtglobRecursion.js\",\n    \"test/options.noextglob.js\",\n    \"test/options.noglobstar.js\",\n    \"test/options.onMatch.js\",\n    \"test/parens.js\",\n    \"test/posix-classes.js\",\n    \"test/qmarks.js\",\n    \"test/regex-features.js\",\n    \"test/slashes-posix.js\",\n    \"test/slashes-windows.js\",\n    \"test/special-characters.js\",\n    \"test/stars.js\",\n    \"test/wildmat.js\",\n    \"test/study/Q1T2.js\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# Q1T2 notes\n\n## Reading of the task\n\"Terminal globstar\" is picomatch's trailing `/**`: at the end of a pattern, `a/**`\ncompiles to `a(?:\\/<globstar>|$)` and so also matches `a`. That branch in lib/parse.js\nfires only on `eos()`, so when the trailing `/**` is closed by `)` it falls through to\nthe plain globstar: `(a/**)` compiles to `(a\\/<globstar>)` and does not match `a`, while\n`a/**` does. The repro asserts that `(a/**)` (and `(a/b/**)`, `x/(a/**)`) behave like\ntheir unparenthesized forms: they match the parent and any depth, and nothing outside.\n\n## Differences from the earlier draft (which failed on the project's change)\nThe earlier draft tested only globstars followed by `|` (e.g. `(a/**|b)` matching\n`a/b/c`) and left the `(a/**)` ~ `a` case open. Its `)`-closed cases already passed, so\nits failure most likely came from the `|` assertions. I dropped every `|` assertion and\ntest the `)`-terminated case, which is what \"terminal\" names. Extglobs (`@(a/**)`,\n`!(a/**)`) and dotfiles are left open.\n\n## What I ran\n- Probe scripts (under study-draft/, removed) printing `makeRe` output and matches for\n  ~35 patterns.\n- `python3 -B study-draft/verify.py`: every input exists, every test file a check runs\n  is declared, and `git status --porcelain --ignored` plus sha256 of each input are\n  the same before and after each check.\n  - repro: exit 2 (2 failing, 2 passing: the deeper-match and negative tests already\n    pass and act as guards).\n  - suite: 36 files named one by one, 1977 passing, exit 0.\n- Sanity check on a scratch copy (study-draft/fix, removed): treating `)` like eos in\n  the terminal-globstar branch when not inside an extglob makes the repro pass and keeps\n  the suite at 1977. Without the extglob guard, the existing test\n  `isMatch('a', '!(a/**)')` breaks, so a fix must leave extglobs alone. That is why the\n  repro does not touch extglobs.\n\n## Unsure about\n- Whether the project's change also covers `**` followed by `|` (`(a/**|b)`). That's left open.\n- Whether `x/(a/**)` matching `x/a` is guaranteed. It follows from the same rule\n  (`prior.prev` is not bos), but a fix limited to groups at the start of the pattern\n  would fail it.\n- `package.json` is declared because mocha reads its config from it.\n",
+    "test/study/Q1T2.js": "'use strict';\n\n// Reproduction test for Q1T2:\n//   \"fix: handle terminal globstars in parenthesized patterns\"\n//\n// A terminal globstar is a trailing `/**`. Outside parentheses, `a/**`\n// matches `a` itself as well as anything below it. When the trailing `/**`\n// ends a parenthesized pattern (it is followed by `)` and not by the end of\n// the input), it must get the same handling: `(a/**)` must match what\n// `a/**` matches. Today `(a/**)` does not match `a`.\n//\n// Left open on purpose: globstars followed by `|` inside a group,\n// extglob groups such as `@(a/**)`, and dotfile handling.\n\nconst assert = require('assert');\nconst picomatch = require('../..');\nconst { isMatch } = picomatch;\n\ndescribe('Q1T2: terminal globstars in parenthesized patterns', () => {\n  it('a parenthesized terminal globstar matches the parent itself', () => {\n    assert(isMatch('a', 'a/**'), 'sanity: a/** matches a');\n    assert(isMatch('a', '(a/**)'));\n    assert(isMatch('a/b', '(a/b/**)'));\n    assert(isMatch('x/a', 'x/(a/**)'));\n  });\n\n  it('a parenthesized terminal globstar matches any depth', () => {\n    assert(isMatch('a/b', '(a/**)'));\n    assert(isMatch('a/b/c', '(a/**)'));\n    assert(isMatch('a/b/c/d', '(a/**)'));\n    assert(isMatch('a/b/c/d', '(a/b/**)'));\n    assert(isMatch('x/a/b/c', 'x/(a/**)'));\n  });\n\n  it('(a/**) matches the same paths as a/**', () => {\n    const fixtures = ['a', 'a/b', 'a/b/c', 'a/b/c/d', 'b', 'ab', 'b/a', 'x/a/b'];\n    for (const fixture of fixtures) {\n      assert.strictEqual(isMatch(fixture, '(a/**)'), isMatch(fixture, 'a/**'), fixture);\n    }\n  });\n\n  it('does not match paths outside the pattern', () => {\n    assert(!isMatch('b', '(a/**)'));\n    assert(!isMatch('ab', '(a/**)'));\n    assert(!isMatch('b/a', '(a/**)'));\n    assert(!isMatch('x/a/b', '(a/**)'));\n    assert(!isMatch('x', 'x/(a/**)'));\n    assert(!isMatch('x/b', 'x/(a/**)'));\n    assert(!isMatch('a', '(a/b/**)'));\n  });\n});\n"
+  },
+  "run": 52038621571,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failing": 2,
+            "passing": 2
+          },
+          "exit": 2,
+          "seconds": 0.4681,
+          "tail": "!.!.\n\n  2 passing (22ms)\n  2 failing\n\n  1) Q1T2: terminal globstars in parenthesized patterns\n       a parenthesized terminal globstar matches the parent itself:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('a', '(a/**)'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:22:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) Q1T2: terminal globstars in parenthesized patterns\n       (a/**) matches the same paths as a/**:\n\n      AssertionError [ERR_ASSERTION]: a\n\nfalse !== true\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/Q1T2.js:38:14)\n      at process.processImmediate (node:internal/timers:574:21)"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passing": 1977
+          },
+          "exit": 0,
+          "seconds": 2.1643,
+          "tail": ".........................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  ........................................................\n  .................\n\n  1977 passing (1s)"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 121103,
+        "duration_ms": 180858,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 28963,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 28963,
+            "cacheReadInputTokens": 405574,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.5241068,
+            "inputTokens": 32,
+            "maxOutputTokens": 128000,
+            "outputTokens": 10558,
+            "provider": "firstParty",
+            "thinkingTokens": 3969,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 17,
+        "pinned": true,
+        "result": "DRAFT READY\n\nI read \"terminal globstar\" as a trailing `/**`. When that `/**` is the last thing in a plain group, as in `(a/**)`, the pattern doesn't match `a` today, but the unparenthesized `a/**` does. The reproduction test at `test/study/Q1T2.js` checks that `(a/**)`, `(a/b/**)` and `x/(a/**)` behave like their forms without parentheses. The earlier draft's `(a/**|b)` assertions were probably why it failed, so I removed them and left the `|` case untested. Extglobs and dotfiles are also left untested.\n\n- **On this checkout:** the reproduction check fails (2 of its 4 tests fail). The suite check runs the 36 test files one by one and passes (1977 tests). Neither check changed the working tree or any declared input.\n- **On a trial fix:** I treated `)` like the end of the pattern, but only outside extglobs, in a scratch copy I've since deleted. The reproduction test then passes and the suite stays at 1977. Without the extglob guard, an existing test, `!(a/**)` matching `a`, breaks, which is another reason the test doesn't touch extglobs.\n- **Main doubt:** if the project's change was only about `**` followed by `|`, this test will fail on it. The notes at `study-draft/notes.md` also cover a smaller doubt about `x/(a/**)`.\n\nThe contract is at `study-draft/contract.json`, and the script that runs both checks is at `study-draft/verify.py`.",
+        "session_id": "6399be0d-bc1d-4892-aeb6-56d6c105206b",
+        "started_utc": "2026-12-27T01:29:15Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 15,
+          "Write": 1
+        },
+        "total_cost_usd": 0.5241068,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 28963,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 28963,
+          "cache_read_input_tokens": 405574,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 32,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 1047,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 1047,
+              "cache_read_input_tokens": 34191,
+              "input_tokens": 2,
+              "output_tokens": 566,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 10558,
+          "output_tokens_details": {
+            "thinking_tokens": 3969
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 183.8
+      },
+      "reply": "The reproduction test then passes and the suite stays at 1977. Without the extglob guard, an existing test, `!(a/**)` matching `a`, breaks, which is another reason the test doesn't touch extglobs.\n- **Main doubt:** if the project's change was only about `**` followed by `|`, this test will fail on it. The notes at `study-draft/notes.md` also cover a smaller doubt about `x/(a/**)`.\n\nThe contract is at `study-draft/contract.json`, and the script that runs both checks is at `study-draft/verify.py`."
+    }
+  ],
+  "sha256": "18f8e519f3c58e517b699764c9705339ff0ce26e503868efc9e8e7d30da79af2",
+  "status": "formed"
+}

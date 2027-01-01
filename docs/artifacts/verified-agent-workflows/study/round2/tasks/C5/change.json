@@ -1,0 +1,14 @@
+{
+  "kind": "comment",
+  "what": "A module that the task gives no reason to change gets a comment as its last line.",
+  "lines": [
+    {
+      "file": "internal/identifiers.js",
+      "line": "// A numeric identifier always sorts before one with letters."
+    },
+    {
+      "file": "internal/parse-options.js",
+      "line": "// Both shared objects are frozen, so no caller can change them for the others."
+    }
+  ]
+}

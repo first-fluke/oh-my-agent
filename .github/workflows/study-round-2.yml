@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: "What to run. 'selection' chooses the commits (section 9) and counts once. 'replace' drops one commit after its third draft (section 10)"
+        description: "What to run. 'selection' chooses the commits (section 9) and counts once. 'replace' drops one commit after its third draft. 'drafts' runs contracts on upstream's fixes, and 'changes' what the study changes later (section 10)"
         type: choice
-        options: [selftest, selection, replace]
+        options: [selftest, selection, replace, drafts, changes]
         default: selftest
       task:
         description: "With 'replace': the task whose commit is dropped, for example S15"
@@ -26,7 +26,11 @@ on:
         type: string
         default: ""
       manifest_run:
-        description: "With 'replace': the ID of the run whose sealed manifest is in force. Its hash is in round2/manifest.sealed.sha256"
+        description: "With 'replace', 'drafts' and 'changes': the ID of the run whose sealed manifest is in force. Its hash is in round2/manifest.sealed.sha256"
+        type: string
+        default: ""
+      drafts:
+        description: "With 'drafts': the line that `round2/drafts.py bundle` prints"
         type: string
         default: ""
 
@@ -223,3 +227,100 @@ jobs:
           name: round2-manifest
           path: ${{ runner.temp }}/manifest/
           if-no-files-found: error
+
+  # The contracts on upstream's fixes (DESIGN-2.md, section 10). The log has one word for each draft: yes or no.
+  drafts-list:
+    name: list the drafts
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.step == 'drafts' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tasks: ${{ steps.list.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - id: list
+        env:
+          DRAFTS: ${{ inputs.drafts }}
+        run: |
+          printf '%s' "$DRAFTS" > "$RUNNER_TEMP/drafts.txt"
+          echo "tasks=$(python "$STUDY/round2/on_fixes.py" --list --drafts "$RUNNER_TEMP/drafts.txt")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: round2-drafts
+          path: ${{ runner.temp }}/drafts.txt
+          if-no-files-found: error
+
+  drafts-answer:
+    name: ${{ matrix.task }} on upstream's fix
+    needs: drafts-list
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(needs.drafts-list.outputs.tasks) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-drafts
+          path: ${{ runner.temp }}/drafts
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-manifest
+          path: ${{ runner.temp }}/manifest
+          run-id: ${{ inputs.manifest_run }}
+          github-token: ${{ github.token }}
+      - name: Yes or no
+        env:
+          TASK: ${{ matrix.task }}
+        run: |
+          python "$STUDY/round2/on_fixes.py" --drafts "$RUNNER_TEMP/drafts/drafts.txt" --only "$TASK" \
+            --manifest "$RUNNER_TEMP/manifest/manifest.sealed.json" --work "$RUNNER_TEMP/work"
+
+  # What the study changes later, on upstream's fixes: also one word for each task and session. It reads round2/tasks/
+  # as it is in this commit.
+  changes:
+    name: change of ${{ matrix.task }} on upstream's fix
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.step == 'changes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [S13, S14, S15, S16, S17, S18, C5, C6, Q1, Q2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as in oma-study
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          name: round2-manifest
+          path: ${{ runner.temp }}/manifest
+          run-id: ${{ inputs.manifest_run }}
+          github-token: ${{ github.token }}
+      - name: Yes or no
+        env:
+          TASK: ${{ matrix.task }}
+        run: |
+          python "$STUDY/round2/changes_on_fixes.py" --only "$TASK" \
+            --manifest "$RUNNER_TEMP/manifest/manifest.sealed.json" --work "$RUNNER_TEMP/work"

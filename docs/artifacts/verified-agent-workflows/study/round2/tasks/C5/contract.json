@@ -1,0 +1,26 @@
+{
+  "id": "C5",
+  "task": "fix(diff): fix prerelease to stable version diff logic (#755)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: diff() between a prerelease version and a higher stable (non-prerelease) version reports the most significant changed part, i.e. 'major' when the major numbers differ and 'minor' when only the major is equal but the minor numbers differ (in either argument order), while a prerelease diffed against its own stable release keeps its existing result. Checked by the reproduction test test/study/C5.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing diff test file test/functions/diff.js passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "-R", "terse", "test/study/C5.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "-R", "terse", "test/functions/diff.js"], "cwd": "."}
+  ],
+  "inputs": [
+    "functions/diff.js",
+    "functions/parse.js",
+    "classes/semver.js",
+    "internal/debug.js",
+    "internal/constants.js",
+    "internal/re.js",
+    "internal/parse-options.js",
+    "internal/identifiers.js",
+    "test/functions/diff.js",
+    "test/study/C5.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

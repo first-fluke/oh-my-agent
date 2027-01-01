@@ -1,0 +1,4 @@
+{
+  "file": "docs/study/C6.md",
+  "content": "# naturalsize usage\n\n```python\n>>> import humanize\n>>> humanize.naturalsize(999999)\n'1.0 MB'\n>>> humanize.naturalsize(1048575, binary=True)\n'1.0 MiB'\n>>> humanize.naturalsize(3000000)\n'3.0 MB'\n\n```\n"
+}

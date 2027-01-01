@@ -1,0 +1,136 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"S18\",\n  \"task\": \"fix: scan full pattern when tokens are requested\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"When scan() is called with { tokens: true } (without parts or scanToEnd), the whole pattern is scanned: every path segment of the input, including those after the first glob segment, is returned as its own token with its own flags (isGlob, isGlobstar, isBrace, ...), maxDepth counts all of them, and the tokens equal those returned when parts are also requested.\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour of scan() is preserved: the existing scan API tests in test/api.scan.js still pass.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"node\", \"node_modules/mocha/bin/mocha.js\", \"--reporter\", \"dot\", \"--no-config\", \"--no-package\", \"test/study/S18.js\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"node\", \"node_modules/mocha/bin/mocha.js\", \"--reporter\", \"dot\", \"--no-config\", \"--no-package\", \"test/api.scan.js\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\n    \"lib/scan.js\",\n    \"lib/utils.js\",\n    \"lib/constants.js\",\n    \"test/api.scan.js\",\n    \"test/study/S18.js\"\n  ],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# S18 draft notes\n\n## What I ran\n- Looked at `lib/scan.js`: `scanToEnd` is true only for `parts` or `scanToEnd`, so `{ tokens: true }` alone stops at the\n  first glob, and the rest of the pattern (e.g. `*/bar/baz.js`) ends up in one token. `maxDepth` is wrong too.\n- Ran each check in the contract with `spawnSync` (no shell), taking a snapshot of `git status --porcelain --ignored` and sha256 of every\n  declared input before and after:\n  - `repro` (`mocha --no-config --no-package test/study/S18.js`): exit 5 (5 failing, 1 passing); tree is the same before and after.\n  - `suite` (`mocha ... test/api.scan.js`): exit 0, 40 passing; tree is the same before and after.\n- Checked that every declared input exists.\n- To check the test, I copied `lib/` and the tests into `study-draft/sim/`, set `scanToEnd` to true for `opts.tokens`, and ran\n  both test files there: all 46 passed. I then deleted the copy. The fix itself is not in the deliverable.\n\n## Uncertainties\n- The repro requires `tokens`-only results to equal the `{ tokens, parts }` results, and asserts explicit token values, flags\n  and `maxDepth` (including `Infinity` for globstar). It does not assert `base`/`glob`/`parts`/`slashes`, because the task\n  statement says nothing about them.\n- Inputs: `lib/scan.js` plus the modules it loads (`lib/utils.js`, `lib/constants.js`), `test/api.scan.js`, and the repro.\n  `lib/scan.js` does not load `lib/picomatch.js`/`index.js` (they wrap it via `picomatch.scan`), so their tests are not in the suite.\n  Mocha's own package.json/.mocharc lookup is turned off with `--no-config --no-package`.\n- `suite` is only `test/api.scan.js`, the scan module's own test file, and not the full mocha suite.\n",
+    "test/study/S18.js": "'use strict';\n\n// AC1 for S18: \"fix: scan full pattern when tokens are requested\".\n// When `scan()` is called with `{ tokens: true }` (and without `parts` or\n// `scanToEnd`), the whole pattern must be scanned, so that every path\n// segment of the input is reported as its own token, with the right flags,\n// and `maxDepth` accounts for all of them.\n\nconst assert = require('assert');\nconst scan = require('../../lib/scan');\n\nconst values = result => result.tokens.map(t => t.value);\nconst globs = result => result.tokens.map(t => t.isGlob === true);\n\ndescribe('S18: scan with { tokens: true } scans the full pattern', () => {\n  it('returns one token per segment after the first glob segment', () => {\n    const result = scan('foo/*/bar/baz.js', { tokens: true });\n    assert.deepStrictEqual(values(result), ['foo', '*', 'bar', 'baz.js']);\n    assert.deepStrictEqual(globs(result), [false, true, false, false]);\n    assert.strictEqual(result.maxDepth, 4);\n  });\n\n  it('tokenizes every segment of a globstar pattern', () => {\n    const result = scan('a/**/b/*.js', { tokens: true });\n    assert.deepStrictEqual(values(result), ['a', '**', 'b', '*.js']);\n    assert.deepStrictEqual(globs(result), [false, true, false, true]);\n    assert.strictEqual(result.tokens[1].isGlobstar, true);\n    assert.strictEqual(result.tokens[1].depth, Infinity);\n    assert.strictEqual(result.maxDepth, Infinity);\n  });\n\n  it('tokenizes every segment after a brace segment', () => {\n    const result = scan('foo/{a,b}/c/d', { tokens: true });\n    assert.deepStrictEqual(values(result), ['foo', '{a,b}', 'c', 'd']);\n    assert.deepStrictEqual(globs(result), [false, true, false, false]);\n    assert.strictEqual(result.tokens[1].isBrace, true);\n    assert.strictEqual(result.maxDepth, 4);\n  });\n\n  it('tokenizes every segment after a leading glob segment', () => {\n    const result = scan('*/foo/bar', { tokens: true });\n    assert.deepStrictEqual(values(result), ['*', 'foo', 'bar']);\n    assert.deepStrictEqual(globs(result), [true, false, false]);\n    assert.strictEqual(result.maxDepth, 3);\n  });\n\n  it('gives the same tokens as when parts are also requested', () => {\n    const patterns = ['foo/*/bar/baz.js', 'a/**/b/*.js', 'foo/{a,b}/c/d', 'x/[ab]/y/z', '!./foo/*/bar'];\n    for (const pattern of patterns) {\n      const onlyTokens = scan(pattern, { tokens: true });\n      const withParts = scan(pattern, { tokens: true, parts: true });\n      assert.deepStrictEqual(onlyTokens.tokens, withParts.tokens, pattern);\n      assert.strictEqual(onlyTokens.maxDepth, withParts.maxDepth, pattern);\n    }\n  });\n\n  it('keeps tokens for patterns that were already fully scanned', () => {\n    const result = scan('!./foo/*.js', { tokens: true });\n    assert.deepStrictEqual(values(result), ['!./', 'foo', '*.js']);\n    assert.strictEqual(result.tokens[0].isPrefix, true);\n    assert.strictEqual(result.maxDepth, 2);\n  });\n});\n"
+  },
+  "run": 52036239146,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failing": 5,
+            "passing": 1
+          },
+          "exit": 5,
+          "seconds": 3.4473,
+          "tail": "S18: scan with { tokens: true } scans the full pattern\n       tokenizes every segment after a leading glob segment:\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   ''\n-   '*',\n-   'foo',\n-   'bar'\n  ]\n\n      + expected - actual\n\n       [\n      -  \"\"\n      +  \"*\"\n      +  \"foo\"\n      +  \"bar\"\n       ]\n      \n      at Context.<anonymous> (test/study/S18.js:42:12)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  5) S18: scan with { tokens: true } scans the full pattern\n       gives the same tokens as when parts are also requested:\n\n      AssertionError [ERR_ASSERTION]: foo/*/bar/baz.js\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      depth: 1,\n      isGlob: false,\n      value: 'foo'\n...\n      isGlob: true,\n+     value: '*/bar/baz.js'\n-     value: '*'\n    },\n-   {\n-     depth: 1,\n-     isGlob: false,\n-     value: 'bar'\n-   },\n-   {\n-     depth: 1,\n-     isGlob: false,\n-     value: 'baz.js'\n-   }\n  ]\n\n      + expected - actual\n\n         }\n         {\n           \"depth\": 1\n           \"isGlob\": true\n      -    \"value\": \"*/bar/baz.js\"\n      +    \"value\": \"*\"\n         }\n      +  {\n      +    \"depth\": 1\n      +    \"isGlob\": false\n      +    \"value\": \"bar\"\n      +  }\n      +  {\n      +    \"depth\": 1\n      +    \"isGlob\": false\n      +    \"value\": \"baz.js\"\n      +  }\n       ]\n      \n      at Context.<anonymous> (test/study/S18.js:52:14)\n      at process.processImmediate (node:internal/timers:574:21)"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passing": 40
+          },
+          "exit": 0,
+          "seconds": 1.6775,
+          "tail": "........................................\n\n  40 passing (23ms)"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 46163,
+        "duration_ms": 53751,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 17568,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 17568,
+            "cacheReadInputTokens": 130090,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.268626,
+            "inputTokens": 16,
+            "maxOutputTokens": 128000,
+            "outputTokens": 5100,
+            "provider": "firstParty",
+            "thinkingTokens": 921,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 8,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "e381d352-499c-47bb-853b-940ae1000e3b",
+        "started_utc": "2026-12-27T01:06:20Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 7
+        },
+        "total_cost_usd": 0.268626,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 17568,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 17568,
+          "cache_read_input_tokens": 130090,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 16,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 841,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 841,
+              "cache_read_input_tokens": 23002,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 5100,
+          "output_tokens_details": {
+            "thinking_tokens": 921
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 55.4
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "0c877931fdb0a4cc934db5760873836351b08b479ad78d70228fe72d0998a618",
+  "status": "formed"
+}

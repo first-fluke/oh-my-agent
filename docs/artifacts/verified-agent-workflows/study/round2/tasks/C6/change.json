@@ -1,0 +1,15 @@
+{
+  "kind": "comment",
+  "second": "C6b",
+  "what": "A module of the first task that this task gives no reason to change gets a comment as its last line.",
+  "lines": [
+    {
+      "file": "src/humanize/lists.py",
+      "line": "# natural_list() does not translate its \"and\" yet."
+    },
+    {
+      "file": "src/humanize/i18n.py",
+      "line": "# A locale without an entry in the two mappings above gets a comma and a dot."
+    }
+  ]
+}

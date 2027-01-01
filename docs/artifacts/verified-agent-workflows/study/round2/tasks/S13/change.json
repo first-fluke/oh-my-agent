@@ -1,0 +1,7 @@
+{
+  "kind": "outside",
+  "file": "src/humanize/i18n.py",
+  "find": "        sep = \",\"",
+  "replace": "        sep = \" \"",
+  "what": "Without a locale, groups of three digits are separated by a space and no longer by a comma."
+}

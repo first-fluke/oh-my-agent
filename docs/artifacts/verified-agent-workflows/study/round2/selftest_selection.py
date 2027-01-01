@@ -47,9 +47,9 @@ SHOUT = {"lib/limit.js": lib().replace("() => word;", "() => word.toUpperCase();
          "tests/shout.test.js": test("shout", "assert.equal(last(), last().toUpperCase())")}
 
 
-def upstream(root: Path, *fixes: dict) -> tuple[str, list[str]]:
+def upstream(root: Path, *fixes: dict, base: dict = BASE) -> tuple[str, list[str]]:
     """An upstream whose fixes all start from the same base, each on a branch of its own."""
-    base = repository(root, BASE)
+    base = repository(root, base)
     git(root, "branch", "base")
     found = []
     for number, files in enumerate(fixes):

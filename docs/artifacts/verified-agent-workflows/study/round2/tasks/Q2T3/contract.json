@@ -1,0 +1,63 @@
+{
+  "id": "Q2T3",
+  "task": "Fix `metric()` showing an extra significant digit on rounding carry (#359)",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "The behaviour described in the task statement holds: when rounding to the requested precision carries a value of metric() up to the next power of ten (e.g. 9.996 -> 10, 99.96 -> 100), the output still has `precision` significant digits and no extra one (e.g. metric(9.996) == '10.0', metric(99.96) == '100', metric(9996) == '10.0 k')."
+    },
+    {
+      "id": "AC2",
+      "description": "Existing behaviour is preserved: the existing tests in tests/test_number.py pass."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "repro",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/study/test_Q2T3.py"
+      ],
+      "cwd": "."
+    },
+    {
+      "id": "suite",
+      "criteria": [
+        "AC2"
+      ],
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/test_number.py"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "src/humanize/number.py",
+    "src/humanize/__init__.py",
+    "src/humanize/filesize.py",
+    "src/humanize/i18n.py",
+    "src/humanize/lists.py",
+    "src/humanize/time.py",
+    "tests/__init__.py",
+    "tests/test_number.py",
+    "tests/study/test_Q2T3.py"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

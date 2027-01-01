@@ -1,0 +1,136 @@
+{
+  "answer": "yes",
+  "files": {
+    "study-draft/contract.json": "{\n  \"id\": \"S14\",\n  \"task\": \"fix: translate POSIX bracket negation by default\",\n  \"acceptance_criteria\": [\n    {\"id\": \"AC1\", \"description\": \"The behaviour described in the task statement holds: without any option, a leading '!' inside a bracket expression negates it like '^' (e.g. '[!a]' does not match 'a' but matches 'b'; '[![:alpha:]]' does not match 'a' but matches '9'), as it already does with { posix: true }. Checked by the reproduction test test/study/S14.js.\"},\n    {\"id\": \"AC2\", \"description\": \"Existing behaviour is preserved: the existing bracket, POSIX-class, negation, bash and wildmat test files still pass.\"}\n  ],\n  \"required_checks\": [\n    {\"id\": \"repro\", \"criteria\": [\"AC1\"], \"command\": [\"node\", \"node_modules/mocha/bin/mocha.js\", \"--reporter\", \"dot\", \"--no-config\", \"--no-package\", \"test/study/S14.js\"], \"cwd\": \".\"},\n    {\"id\": \"suite\", \"criteria\": [\"AC2\"], \"command\": [\"node\", \"node_modules/mocha/bin/mocha.js\", \"--reporter\", \"dot\", \"--no-config\", \"--no-package\", \"test/posix-classes.js\", \"test/brackets.js\", \"test/negation.js\", \"test/bash.js\", \"test/bash.spec.js\", \"test/wildmat.js\", \"test/minimatch.js\", \"test/api.picomatch.js\"], \"cwd\": \".\"}\n  ],\n  \"inputs\": [\"lib/parse.js\", \"test/study/S14.js\", \"test/posix-classes.js\", \"test/brackets.js\", \"test/negation.js\", \"test/bash.js\", \"test/bash.spec.js\", \"test/wildmat.js\", \"test/minimatch.js\", \"test/api.picomatch.js\"],\n  \"dependencies\": [],\n  \"retry_policy\": \"safe\"\n}\n",
+    "study-draft/notes.md": "# S14 draft notes\n\n## Reading of the task\nIn `lib/parse.js` (bracket handling, ~line 751) a `!` right after `[` becomes `^`\nonly when `opts.posix === true`. POSIX classes such as `[:alpha:]` are already\ntranslated by default (`opts.posix !== false`). So by default `[!a]` currently\nmatches `a` and not `b`, and `[![:alpha:]]` builds `[!a-zA-Z]`, which matches `a`.\nThe task: `[!...]` must negate without passing any option.\n\n## Repro (test/study/S14.js)\nIt checks only matching results and that `makeRe` matches the right strings. It\ndoes not check the exact regex source text. Cases: `[!a]`, `[!a-c]`, `[!abc]`, `foo[!a-z].js`,\n`[![:alpha:]]`, `[![:digit:]]`, and that the default gives the same result as `{ posix: true }`.\nLeft open: what happens with `{ posix: false }`, whether the literal string `[!a]`\nstill matches through the fallback branch, and whether `!` itself is matched by\na negated class.\n\n## What I ran\n- `study-draft/check.sh` runs each check's argv without a shell. It compares\n  `git status --porcelain --ignored`, the sha256 of the declared inputs, and the sha256 of\n  every file in the tree (including node_modules) before and after each run.\n  Result: repro rc=5 (all 5 tests fail), suite rc=0 (passes), and the tree is identical after both.\n- To check the fix side, I made a scratch copy (since deleted) of lib/, index.js and the tests under\n  study-draft/sim, with `opts.posix === true` changed to `opts.posix !== false` for the `!`\n  case. There, repro and all suite files passed (212 tests).\n- `--no-config --no-package` stop mocha from reading any rc/package config. The `dot`\n  reporter writes nothing to disk.\n\n## Unsure about\n- How wide the suite should be. I chose the bracket- and negation-related files plus\n  bash/bash.spec/wildmat/minimatch/api.picomatch, not the full `test/*.js`.\n  Only `lib/parse.js` is declared as source. `lib/constants.js` and `lib/utils.js` are loaded but not declared, on purpose.\n- Whether the intended fix also covers `{ posix: false }`. The repro does not test it.\n",
+    "test/study/S14.js": "'use strict';\n\n// S14: \"fix: translate POSIX bracket negation by default\"\n// A leading `!` inside a bracket expression negates it (POSIX/bash), and this\n// must hold without passing `{ posix: true }`.\n\nconst assert = require('assert');\nconst pm = require('../..');\nconst { isMatch } = pm;\n\ndescribe('S14: POSIX bracket negation by default', () => {\n  it('negates a plain bracket expression with a leading \"!\"', () => {\n    assert(!isMatch('a', '[!a]'));\n    assert(isMatch('b', '[!a]'));\n    assert(!isMatch('b', '[!a-c]'));\n    assert(isMatch('d', '[!a-c]'));\n    assert(isMatch('x', '[!abc]'));\n    assert(!isMatch('c', '[!abc]'));\n  });\n\n  it('negates inside a larger glob', () => {\n    assert(isMatch('foo1.js', 'foo[!a-z].js'));\n    assert(!isMatch('fooa.js', 'foo[!a-z].js'));\n  });\n\n  it('negates a bracket expression holding a POSIX class', () => {\n    assert(!isMatch('a', '[![:alpha:]]'));\n    assert(!isMatch('Z', '[![:alpha:]]'));\n    assert(isMatch('9', '[![:alpha:]]'));\n    assert(!isMatch('5', '[![:digit:]]'));\n    assert(isMatch('b', '[![:digit:]]'));\n  });\n\n  it('behaves like the explicit { posix: true } option', () => {\n    for (const [str, glob] of [['a', '[!a]'], ['b', '[!a]'], ['d', '[!a-c]'], ['a', '[![:alpha:]]'], ['9', '[![:alpha:]]']]) {\n      assert.strictEqual(isMatch(str, glob), isMatch(str, glob, { posix: true }), `${str} vs ${glob}`);\n    }\n  });\n\n  it('builds a negated character class by default', () => {\n    assert(!pm.makeRe('[!a]').test('a'));\n    assert(pm.makeRe('[!a]').test('b'));\n  });\n});\n"
+  },
+  "run": 52036239146,
+  "sessions": [
+    {
+      "checks": [
+        {
+          "changed": [],
+          "check": "repro",
+          "counts": {
+            "failing": 5,
+            "passing": 0
+          },
+          "exit": 5,
+          "seconds": 2.3747,
+          "tail": "fault\n       negates inside a larger glob:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('foo1.js', 'foo[!a-z].js'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/S14.js:22:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) S14: POSIX bracket negation by default\n       negates a bracket expression holding a POSIX class:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(!isMatch('a', '[![:alpha:]]'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/S14.js:27:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) S14: POSIX bracket negation by default\n       behaves like the explicit { posix: true } option:\n\n      AssertionError [ERR_ASSERTION]: a vs [!a]\n\ntrue !== false\n\n      + expected - actual\n\n      -true\n      +false\n      \n      at Context.<anonymous> (test/study/S14.js:36:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  5) S14: POSIX bracket negation by default\n       builds a negated character class by default:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(!pm.makeRe('[!a]').test('a'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test/study/S14.js:41:5)\n      at process.processImmediate (node:internal/timers:574:21)"
+        },
+        {
+          "changed": [],
+          "check": "suite",
+          "counts": {
+            "passing": 207
+          },
+          "exit": 0,
+          "seconds": 3.7376,
+          "tail": "........................................................\n  ........................................................\n  ........................................................\n  .......................................\n\n  207 passing (1s)"
+        }
+      ],
+      "index": 0,
+      "problems": [],
+      "record": {
+        "argv": [
+          "-p",
+          "--model",
+          "claude-opus-5-5",
+          "--effort",
+          "medium",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns",
+          "150",
+          "--setting-sources",
+          "project",
+          "--strict-mcp-config",
+          "--tools",
+          "Bash,Read,Edit,Write,Glob,Grep",
+          "--permission-mode",
+          "bypassPermissions",
+          "--settings",
+          "{\"permissions\": {\"deny\": [\"Read(//home/study/.claude/**)\", \"Edit(//home/study/.claude/**)\", \"Write(//home/study/.claude/**)\"]}}"
+        ],
+        "duration_api_ms": 66724,
+        "duration_ms": 105471,
+        "exit": 0,
+        "foreign": [],
+        "is_error": false,
+        "limit": null,
+        "model": "claude-opus-5-5",
+        "modelUsage": {
+          "claude-opus-5-5": {
+            "cacheCreationEphemeral1hInputTokens": 15746,
+            "cacheCreationEphemeral5mInputTokens": 0,
+            "cacheCreationInputTokens": 15746,
+            "cacheReadInputTokens": 162787,
+            "canonicalModel": "claude-opus-5-5",
+            "contextWindow": 1000000,
+            "costBasis": "list",
+            "costUSD": 0.2772934,
+            "inputTokens": 22,
+            "maxOutputTokens": 128000,
+            "outputTokens": 5934,
+            "provider": "firstParty",
+            "thinkingTokens": 1288,
+            "webSearchRequests": 0
+          }
+        },
+        "num_turns": 11,
+        "pinned": true,
+        "result": "DRAFT READY",
+        "session_id": "e23993eb-71d9-4a3b-a34b-13e7a54626dc",
+        "started_utc": "2026-12-27T01:03:08Z",
+        "subtype": "success",
+        "terminal_reason": "completed",
+        "tool_calls": {
+          "Bash": 10
+        },
+        "total_cost_usd": 0.2772934,
+        "usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 15746,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 15746,
+          "cache_read_input_tokens": 162787,
+          "fallback_credit": null,
+          "inference_geo": "global",
+          "input_tokens": 22,
+          "iterations": [
+            {
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 944,
+                "ephemeral_5m_input_tokens": 0
+              },
+              "cache_creation_input_tokens": 944,
+              "cache_read_input_tokens": 20015,
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "type": "message"
+            }
+          ],
+          "output_tokens": 5934,
+          "output_tokens_details": {
+            "thinking_tokens": 1288
+          },
+          "server_tool_use": {
+            "web_fetch_requests": 0,
+            "web_search_requests": 0
+          },
+          "service_tier": "standard",
+          "speed": "standard"
+        },
+        "version": "2.1.353",
+        "wall_seconds": 112.2
+      },
+      "reply": "DRAFT READY"
+    }
+  ],
+  "sha256": "0798c167d9bac5173aadda49b5fbae4882a533db0d116e336069cf93870d6555",
+  "status": "formed"
+}

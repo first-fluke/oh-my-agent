@@ -1,0 +1,20 @@
+[
+  {
+    "file": "lib/scan.js",
+    "find": "      negated = token.negated = true;",
+    "replace": "      token.negated = true;",
+    "what": "scan() no longer says that a pattern is negated."
+  },
+  {
+    "file": "lib/utils.js",
+    "find": "    return match === '\\\\' ? '' : match;",
+    "replace": "    return match;",
+    "what": "removeBackslashes() leaves the backslashes where they are."
+  },
+  {
+    "file": "lib/constants.js",
+    "find": "  CHAR_LEFT_CURLY_BRACE: 123, /* { */",
+    "replace": "  CHAR_LEFT_CURLY_BRACE: 125, /* { */",
+    "what": "An opening curly brace is taken for a closing one."
+  }
+]

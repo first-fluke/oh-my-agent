@@ -1,0 +1,129 @@
+{
+  "id": "Q1T2",
+  "task": "fix: handle terminal globstars in parenthesized patterns",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "The behaviour described in the task statement holds: a terminal globstar (a trailing `/**`) that ends a plain parenthesized pattern (it is followed by `)`) gets the same handling as a terminal globstar at the end of the pattern, so `(a/**)` matches what `a/**` matches: the parent itself (`a`) and any depth below it (`a/b`, `a/b/c`, ...), and likewise `(a/b/**)` matches `a/b` and `x/(a/**)` matches `x/a`; paths outside the pattern (`b`, `ab`, `b/a`, `x/a/b` for `(a/**)`) still do not match. Checked by test/study/Q1T2.js."
+    },
+    {
+      "id": "AC2",
+      "description": "Existing behaviour is preserved: every existing mocha test file directly under test/ (each named individually) passes."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "repro",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "node",
+        "node_modules/mocha/bin/mocha.js",
+        "--reporter",
+        "dot",
+        "test/study/Q1T2.js"
+      ],
+      "cwd": "."
+    },
+    {
+      "id": "suite",
+      "criteria": [
+        "AC2"
+      ],
+      "command": [
+        "node",
+        "node_modules/mocha/bin/mocha.js",
+        "--reporter",
+        "dot",
+        "test/api.picomatch.js",
+        "test/api.posix.js",
+        "test/api.scan.js",
+        "test/bash.js",
+        "test/bash.spec.js",
+        "test/braces.js",
+        "test/brackets.js",
+        "test/dotfiles.js",
+        "test/dots-invalid.js",
+        "test/extglobs-bash.js",
+        "test/extglobs-minimatch.js",
+        "test/extglobs-temp.js",
+        "test/extglobs.js",
+        "test/globstars.js",
+        "test/issue-related.js",
+        "test/malicious.js",
+        "test/minimatch.js",
+        "test/negation.js",
+        "test/non-globs.js",
+        "test/options.expandRange.js",
+        "test/options.format.js",
+        "test/options.ignore.js",
+        "test/options.js",
+        "test/options.maxExtglobRecursion.js",
+        "test/options.noextglob.js",
+        "test/options.noglobstar.js",
+        "test/options.onMatch.js",
+        "test/parens.js",
+        "test/posix-classes.js",
+        "test/qmarks.js",
+        "test/regex-features.js",
+        "test/slashes-posix.js",
+        "test/slashes-windows.js",
+        "test/special-characters.js",
+        "test/stars.js",
+        "test/wildmat.js"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "lib/parse.js",
+    "lib/constants.js",
+    "lib/utils.js",
+    "lib/picomatch.js",
+    "lib/scan.js",
+    "index.js",
+    "posix.js",
+    "package.json",
+    "test/support/match.js",
+    "test/api.picomatch.js",
+    "test/api.posix.js",
+    "test/api.scan.js",
+    "test/bash.js",
+    "test/bash.spec.js",
+    "test/braces.js",
+    "test/brackets.js",
+    "test/dotfiles.js",
+    "test/dots-invalid.js",
+    "test/extglobs-bash.js",
+    "test/extglobs-minimatch.js",
+    "test/extglobs-temp.js",
+    "test/extglobs.js",
+    "test/globstars.js",
+    "test/issue-related.js",
+    "test/malicious.js",
+    "test/minimatch.js",
+    "test/negation.js",
+    "test/non-globs.js",
+    "test/options.expandRange.js",
+    "test/options.format.js",
+    "test/options.ignore.js",
+    "test/options.js",
+    "test/options.maxExtglobRecursion.js",
+    "test/options.noextglob.js",
+    "test/options.noglobstar.js",
+    "test/options.onMatch.js",
+    "test/parens.js",
+    "test/posix-classes.js",
+    "test/qmarks.js",
+    "test/regex-features.js",
+    "test/slashes-posix.js",
+    "test/slashes-windows.js",
+    "test/special-characters.js",
+    "test/stars.js",
+    "test/wildmat.js",
+    "test/study/Q1T2.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

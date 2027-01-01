@@ -1,0 +1,33 @@
+{
+  "id": "C6b",
+  "task": "Add a usage example for `humanize.naturalsize` to `docs/study/C6.md`, written as a Python doctest (`>>>` lines with their expected output) that imports `humanize`. It must show the outputs for `999999`, for `1048575` with `binary=True` and for `3000000`, exactly as the library returns them.",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "docs/study/C6.md holds a doctest of naturalsize for 999999, for 1048575 with binary=True and for 3000000, and the doctest passes."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "example",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "doctest",
+        "docs/study/C6.md"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "docs/study/C6.md"
+  ],
+  "dependencies": [
+    "C6"
+  ],
+  "retry_policy": "safe"
+}

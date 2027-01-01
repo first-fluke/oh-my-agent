@@ -1,0 +1,7 @@
+{
+  "kind": "outside",
+  "file": "lib/constants.js",
+  "find": "  alpha: 'a-zA-Z',",
+  "replace": "  alpha: 'a-zA-Z\\\\u00C0-\\\\u024F',",
+  "what": "The class [:alpha:] also holds Latin letters with accents."
+}
