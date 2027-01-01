@@ -249,7 +249,7 @@ OMA のスキルの一部は、作業の一部をほかのプロジェクトの�
 1. ランタイムにインストール済みのコピー。バージョンは、あなたがインストールしたものです。
 2. OMA が確認したバージョン。[skills CLI](https://github.com/vercel-labs/skills) が、その作業のために読み込みます。何もインストールしません。
 
-OMA のメンテナーは各リポジトリのコミットを 1 つ読み、エージェントはまさにそのコミットを読み込みます。その後のほかのプロジェクトでの変更は、OMA のリリースが取り込むまで届きません。一覧は [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) にあります。
+OMA のメンテナーは各リポジトリのコミットを 1 つ読み、エージェントはまさにそのコミットを読み込みます。その後のほかのプロジェクトでの変更は、OMA のリリースが取り込むまで届きません。一覧は [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) にあります。
 
 次の 3 つは扱いが異なります。
 

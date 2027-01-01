@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 각 행은 단독으로 실행되는 명령 경로입니다. 도움말만 출력하는 그룹은 생략했으며, 공통 루트 플래그는 [전역 옵션](#global-options)에서 설명합니다. 기본값은 해당 옵션 옆에 표시됩니다. 경로 하나의 전체 JSON은 `oma describe "<path>"`로 확인하세요.
 
 :::note
-이 표는 `oma describe`에서 생성됩니다. 직접 편집하지 마세요. 다시 생성하려면 `node cli/scripts/generate-cli-reference.mjs`를 실행하고, 표가 오래되었을 때 실패하게 하려면 `--check`를 추가하세요.
+이 표는 `oma describe`에서 생성됩니다. 직접 편집하지 마세요. 다시 생성하려면 `node apps/cli/scripts/generate-cli-reference.mjs`를 실행하고, 표가 오래되었을 때 실패하게 하려면 `--check`를 추가하세요.
 :::
 
 <!-- oma:generated cli-registry:start -->

@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 各行は単独で実行できるコマンドパスです。ヘルプを表示するだけのグループは省略し、共通のルートフラグは [グローバルオプション](#global-options) で説明しています。デフォルト値は各オプションの横に記載しています。1 つのパスの完全な JSON は `oma describe "<path>"` で確認してください。
 
 :::note
-この表は `oma describe` から生成されています。手作業で編集しないでください。再生成するには `node cli/scripts/generate-cli-reference.mjs` を実行し、古くなっている場合に失敗させるには `--check` を付けます。
+この表は `oma describe` から生成されています。手作業で編集しないでください。再生成するには `node apps/cli/scripts/generate-cli-reference.mjs` を実行し、古くなっている場合に失敗させるには `--check` を付けます。
 :::
 
 <!-- oma:generated cli-registry:start -->

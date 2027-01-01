@@ -589,7 +589,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 每一行都是一个可以单独运行的命令路径；只打印帮助的命令组已省略，共享的根标志参见[全局选项](#global-options)。默认值显示在对应选项旁边。运行 `oma describe "<path>"` 可获取单个路径的完整 JSON。
 
 :::note
-此表由 `oma describe` 生成，请勿手动编辑：运行 `node cli/scripts/generate-cli-reference.mjs` 重新生成，或加上 `--check`，在表格过期时让检查失败。
+此表由 `oma describe` 生成，请勿手动编辑：运行 `node apps/cli/scripts/generate-cli-reference.mjs` 重新生成，或加上 `--check`，在表格过期时让检查失败。
 :::
 
 <!-- oma:generated cli-registry:start -->

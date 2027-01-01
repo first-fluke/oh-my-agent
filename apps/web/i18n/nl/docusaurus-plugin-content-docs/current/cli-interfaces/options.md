@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Elke rij is een commandopad dat zelfstandig wordt uitgevoerd; groepen die alleen help tonen zijn weggelaten, en de gedeelde rootvlaggen staan beschreven in [Globale opties](#global-options). Standaardwaarden staan naast hun optie. Voer `oma describe "<path>"` uit voor de volledige JSON van één pad.
 
 :::note
-Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: voer `node cli/scripts/generate-cli-reference.mjs` uit om de tabel opnieuw te genereren, of voeg `--check` toe om te laten falen wanneer de tabel verouderd is.
+Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: voer `node apps/cli/scripts/generate-cli-reference.mjs` uit om de tabel opnieuw te genereren, of voeg `--check` toe om te laten falen wanneer de tabel verouderd is.
 :::
 
 <!-- oma:generated cli-registry:start -->

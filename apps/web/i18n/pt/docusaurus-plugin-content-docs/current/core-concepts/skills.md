@@ -249,7 +249,7 @@ Algumas skills da OMA passam parte do trabalho para a skill de outro projeto, po
 1. Uma cópia instalada para o seu runtime, na versão que você instalou.
 2. A versão que a OMA revisou, carregada com a [skills CLI](https://github.com/vercel-labs/skills) para a tarefa em andamento. Nada é instalado.
 
-Um mantenedor da OMA lê um commit de cada repositório, e o agente carrega exatamente esse commit. Uma mudança posterior no outro projeto só chega até você quando uma versão da OMA a adota. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) lista todos.
+Um mantenedor da OMA lê um commit de cada repositório, e o agente carrega exatamente esse commit. Uma mudança posterior no outro projeto só chega até você quando uma versão da OMA a adota. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) lista todos.
 
 Três funcionam de outra forma:
 

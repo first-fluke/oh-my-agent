@@ -249,7 +249,7 @@ Sommige OMA-skills geven een deel van hun werk aan een skill van een ander proje
 1. Een kopie die voor je runtime is geïnstalleerd, in de versie die jij hebt geïnstalleerd.
 2. De versie die OMA heeft beoordeeld, door de [skills-CLI](https://github.com/vercel-labs/skills) geladen voor de taak van dat moment. Er wordt niets geïnstalleerd.
 
-Een maintainer van OMA leest één commit van elke repository, en de agent laadt precies die commit. Een latere wijziging in het andere project bereikt je pas wanneer een OMA-release die overneemt. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) somt ze allemaal op.
+Een maintainer van OMA leest één commit van elke repository, en de agent laadt precies die commit. Een latere wijziging in het andere project bereikt je pas wanneer een OMA-release die overneemt. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) somt ze allemaal op.
 
 Drie werken anders:
 

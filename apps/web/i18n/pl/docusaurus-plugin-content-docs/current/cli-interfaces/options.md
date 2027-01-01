@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Każdy wiersz to ścieżka polecenia, które działa samodzielnie; grupy, które tylko wyświetlają pomoc, pominięto, a wspólne flagi główne opisuje sekcja [Opcje globalne](#global-options). Wartości domyślne podano obok opcji. Uruchom `oma describe "<path>"`, aby uzyskać pełny JSON jednej ścieżki.
 
 :::note
-Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `node cli/scripts/generate-cli-reference.mjs`, aby ją wygenerować ponownie, albo dodaj `--check`, aby zakończyć z błędem, gdy jest nieaktualna.
+Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `node apps/cli/scripts/generate-cli-reference.mjs`, aby ją wygenerować ponownie, albo dodaj `--check`, aby zakończyć z błędem, gdy jest nieaktualna.
 :::
 
 <!-- oma:generated cli-registry:start -->

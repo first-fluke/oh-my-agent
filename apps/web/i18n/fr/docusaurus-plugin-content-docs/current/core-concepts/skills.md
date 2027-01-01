@@ -249,7 +249,7 @@ Certaines compétences d’OMA confient une partie de leur travail à la compét
 1. Une copie installée pour votre environnement, dans la version que vous avez installée.
 2. La version qu’OMA a relue, chargée avec le [CLI skills](https://github.com/vercel-labs/skills) pour la tâche en cours. Rien n’est installé.
 
-Un mainteneur d’OMA lit un commit de chaque dépôt, et l’agent charge exactement ce commit. Une modification ultérieure de l’autre projet ne vous parvient que lorsqu’une version d’OMA la reprend. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) les répertorie tous.
+Un mainteneur d’OMA lit un commit de chaque dépôt, et l’agent charge exactement ce commit. Une modification ultérieure de l’autre projet ne vous parvient que lorsqu’une version d’OMA la reprend. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) les répertorie tous.
 
 Trois fonctionnent autrement :
 

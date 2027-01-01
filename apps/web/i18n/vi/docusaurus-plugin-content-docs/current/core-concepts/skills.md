@@ -249,7 +249,7 @@ Một số skill của OMA giao một phần công việc cho skill của dự �
 1. Bản đã cài cho runtime của bạn, đúng phiên bản bạn đã cài.
 2. Phiên bản mà OMA đã xem xét, được [skills CLI](https://github.com/vercel-labs/skills) tải cho tác vụ đang làm. Không có gì được cài đặt.
 
-Người bảo trì OMA đọc một commit của mỗi repository, và agent tải đúng commit đó. Thay đổi về sau ở dự án kia chỉ đến với bạn khi một bản phát hành OMA tiếp nhận nó. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) liệt kê tất cả.
+Người bảo trì OMA đọc một commit của mỗi repository, và agent tải đúng commit đó. Thay đổi về sau ở dự án kia chỉ đến với bạn khi một bản phát hành OMA tiếp nhận nó. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) liệt kê tất cả.
 
 Ba trường hợp hoạt động khác:
 

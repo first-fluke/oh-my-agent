@@ -249,7 +249,7 @@ Some OMA skills hand part of their work to a skill of another project, for examp
 1. A copy that is installed for your runtime, in the version that you installed.
 2. The version that OMA has reviewed, loaded with the [skills CLI](https://github.com/vercel-labs/skills) for the task at hand. Nothing is installed.
 
-A maintainer of OMA reads one commit of each repository, and the agent loads exactly that commit. A later change in the other project reaches you only when an OMA release moves to it. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) lists all of them.
+A maintainer of OMA reads one commit of each repository, and the agent loads exactly that commit. A later change in the other project reaches you only when an OMA release moves to it. [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) lists all of them.
 
 Three work differently:
 

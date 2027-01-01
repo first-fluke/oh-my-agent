@@ -249,7 +249,7 @@ Niektóre umiejętności OMA przekazują część pracy umiejętności innego pr
 1. Kopię zainstalowaną dla Twojego runtime, w wersji, którą sam zainstalowałeś.
 2. Wersję sprawdzoną przez OMA, ładowaną przez [CLI skills](https://github.com/vercel-labs/skills) na potrzeby bieżącego zadania. Nic nie jest instalowane.
 
-Opiekun OMA czyta jeden commit każdego repozytorium, a agent ładuje dokładnie ten commit. Późniejsza zmiana w innym projekcie trafi do Ciebie dopiero wtedy, gdy przejmie ją wydanie OMA. Pełną listę zawiera [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts).
+Opiekun OMA czyta jeden commit każdego repozytorium, a agent ładuje dokładnie ten commit. Późniejsza zmiana w innym projekcie trafi do Ciebie dopiero wtedy, gdy przejmie ją wydanie OMA. Pełną listę zawiera [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts).
 
 Trzy działają inaczej:
 

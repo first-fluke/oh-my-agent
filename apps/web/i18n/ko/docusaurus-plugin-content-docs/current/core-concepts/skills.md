@@ -249,7 +249,7 @@ OMA 스킬 중 일부는 작업의 일부를 다른 프로젝트의 스킬에 �
 1. 런타임에 설치된 사본. 버전은 사용자가 설치한 그대로입니다.
 2. OMA가 검토한 버전. [skills CLI](https://github.com/vercel-labs/skills)가 해당 작업에만 불러오며, 아무것도 설치하지 않습니다.
 
-OMA 메인테이너가 저장소마다 커밋 하나를 읽고, 에이전트는 정확히 그 커밋을 불러옵니다. 그 뒤에 다른 프로젝트에서 바뀐 내용은 OMA 릴리스가 받아들여야 전달됩니다. 전체 목록은 [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts)에 있습니다.
+OMA 메인테이너가 저장소마다 커밋 하나를 읽고, 에이전트는 정확히 그 커밋을 불러옵니다. 그 뒤에 다른 프로젝트에서 바뀐 내용은 OMA 릴리스가 받아들여야 전달됩니다. 전체 목록은 [`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts)에 있습니다.
 
 세 가지는 방식이 다릅니다.
 

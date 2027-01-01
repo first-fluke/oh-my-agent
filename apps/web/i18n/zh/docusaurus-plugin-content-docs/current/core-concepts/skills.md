@@ -249,7 +249,7 @@ OMA 的一些技能会把部分工作交给其他项目的技能，例如用 [pp
 1. 已为你的运行时安装的副本，版本就是你安装的版本。
 2. OMA 审阅过的版本，由 [skills CLI](https://github.com/vercel-labs/skills) 为当前任务加载，不会安装任何内容。
 
-OMA 的维护者会阅读每个仓库的一个提交，智能体加载的正是这个提交。其他项目之后的改动，只有在某个 OMA 版本采纳后才会到你这里。[`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/cli/constants/external-sources.ts) 列出了全部仓库。
+OMA 的维护者会阅读每个仓库的一个提交，智能体加载的正是这个提交。其他项目之后的改动，只有在某个 OMA 版本采纳后才会到你这里。[`external-sources.ts`](https://github.com/first-fluke/oh-my-agent/blob/main/apps/cli/constants/external-sources.ts) 列出了全部仓库。
 
 有三个的方式不同：
 

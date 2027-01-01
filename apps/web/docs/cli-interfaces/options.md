@@ -602,7 +602,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Each row is a command path that runs on its own; groups that only print help are omitted, and shared root flags are described in [Global options](#global-options). Defaults appear next to their option. Run `oma describe "<path>"` for the full JSON of one path.
 
 :::note
-This table is generated from `oma describe`. Do not edit it by hand: run `node cli/scripts/generate-cli-reference.mjs` to regenerate it, or add `--check` to fail when it is stale.
+This table is generated from `oma describe`. Do not edit it by hand: run `node apps/cli/scripts/generate-cli-reference.mjs` to regenerate it, or add `--check` to fail when it is stale.
 :::
 
 <!-- oma:generated cli-registry:start -->

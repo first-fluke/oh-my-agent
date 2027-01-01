@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Mỗi hàng là một đường dẫn lệnh chạy được độc lập; các nhóm chỉ in trợ giúp bị lược bỏ, và các cờ gốc dùng chung được mô tả ở [Tùy chọn toàn cục](#global-options). Giá trị mặc định xuất hiện cạnh tùy chọn tương ứng. Chạy `oma describe "<path>"` để xem JSON đầy đủ của một đường dẫn.
 
 :::note
-Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy `node cli/scripts/generate-cli-reference.mjs` để tạo lại, hoặc thêm `--check` để báo lỗi khi bảng đã lỗi thời.
+Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy `node apps/cli/scripts/generate-cli-reference.mjs` để tạo lại, hoặc thêm `--check` để báo lỗi khi bảng đã lỗi thời.
 :::
 
 <!-- oma:generated cli-registry:start -->

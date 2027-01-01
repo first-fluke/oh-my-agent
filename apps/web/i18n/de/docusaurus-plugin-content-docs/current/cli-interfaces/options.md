@@ -588,7 +588,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Jede Zeile ist ein Befehlspfad, der eigenständig ausgeführt wird; Gruppen, die nur Hilfe ausgeben, sind weggelassen, und gemeinsame Root-Flags sind unter [Globale Optionen](#global-options) beschrieben. Standardwerte stehen neben der jeweiligen Option. Führe `oma describe "<path>"` aus, um das vollständige JSON eines Pfads zu erhalten.
 
 :::note
-Diese Tabelle wird aus `oma describe` erzeugt. Bearbeite sie nicht von Hand: Führe `node cli/scripts/generate-cli-reference.mjs` aus, um sie neu zu erzeugen, oder ergänze `--check`, damit der Lauf fehlschlägt, wenn sie veraltet ist.
+Diese Tabelle wird aus `oma describe` erzeugt. Bearbeite sie nicht von Hand: Führe `node apps/cli/scripts/generate-cli-reference.mjs` aus, um sie neu zu erzeugen, oder ergänze `--check`, damit der Lauf fehlschlägt, wenn sie veraltet ist.
 :::
 
 <!-- oma:generated cli-registry:start -->

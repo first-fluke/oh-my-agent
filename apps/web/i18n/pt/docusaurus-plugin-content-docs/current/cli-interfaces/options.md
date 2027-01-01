@@ -596,7 +596,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 Cada linha é um caminho de comando que é executado por conta própria; os grupos que apenas exibem a ajuda foram omitidos, e os indicadores raiz compartilhados estão descritos em [Opções globais](#global-options). Os valores padrão aparecem ao lado de sua opção. Execute `oma describe "<path>"` para obter o JSON completo de um caminho.
 
 :::note
-Esta tabela é gerada a partir de `oma describe`. Não a edite manualmente: execute `node cli/scripts/generate-cli-reference.mjs` para regenerá-la, ou adicione `--check` para falhar quando ela estiver desatualizada.
+Esta tabela é gerada a partir de `oma describe`. Não a edite manualmente: execute `node apps/cli/scripts/generate-cli-reference.mjs` para regenerá-la, ou adicione `--check` para falhar quando ela estiver desatualizada.
 :::
 
 <!-- oma:generated cli-registry:start -->
