@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EXTERNAL_SKILLS } from "../cli/constants/external-sources.js";
+import { EXTERNAL_SKILLS } from "../apps/cli/constants/external-sources.js";
 import {
   findMentions,
   findMoved,
@@ -346,7 +346,7 @@ describe("findMoved", () => {
       ),
     ).toMatchObject([
       {
-        place: "cli/constants/external-sources.ts",
+        place: "apps/cli/constants/external-sources.ts",
         text: "a/moved@old",
         newest: "new",
       },

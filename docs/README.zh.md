@@ -39,13 +39,13 @@ oh-my-agent（`oma`）把 Claude Code、Codex CLI、Cursor 以及其他编码 ag
 
 | 你的任务 | 从这里开始 | 第一条请求 |
 |---|---|---|
-| [审查 AI 写的代码](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [设计管理界面](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [修复失败的测试](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [审查 AI 写的代码](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [设计管理界面](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [修复失败的测试](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | 审查系统边界 | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | 运行整支团队 | [安装 oma](#install) | `/oma-mode add login to this app` |
 
-在 agent 的终端里运行 `skills use` 命令。它会加载那一个技能。需要带工作流的整支团队时，[安装 oma](#install)。其他选择见[选择设置](../web/docs/getting-started/choose-setup.md)。
+在 agent 的终端里运行 `skills use` 命令。它会加载那一个技能。需要带工作流的整支团队时，[安装 oma](#install)。其他选择见[选择设置](../apps/web/docs/getting-started/choose-setup.md)。
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -97,7 +97,7 @@ oma
 oma install --preset frontend --yes
 ```
 
-这会选中 frontend 预设的九个技能。安装器仍会配置运行时、提供商和共享工作流文件，并保留先前安装的技能。交互式安装器里可以自定义选择。参见[预设取值](../web/docs/getting-started/installation.md#presets)和[工作流依赖](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)。
+这会选中 frontend 预设的九个技能。安装器仍会配置运行时、提供商和共享工作流文件，并保留先前安装的技能。交互式安装器里可以自定义选择。参见[预设取值](../apps/web/docs/getting-started/installation.md#presets)和[工作流依赖](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)。
 
 <details>
 <summary>安装器默认还会做的事</summary>
@@ -136,14 +136,14 @@ oma install --preset frontend --yes
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | 逐个挑选技能 |
 
-在这些具名预设中，只有 `All` 包含 docs、security、refactor、explanation、recap、video、slide 和 skill-creation（也可以在 `Custom` 中单独挑选）。Research 和 Content 缺少 `/plan`、`/review`、`/debug`、`/architecture` 和 `/brainstorm` 所依赖的技能。参见[需要预设之外技能的工作流](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)。
+在这些具名预设中，只有 `All` 包含 docs、security、refactor、explanation、recap、video、slide 和 skill-creation（也可以在 `Custom` 中单独挑选）。Research 和 Content 缺少 `/plan`、`/review`、`/debug`、`/architecture` 和 `/brainstorm` 所依赖的技能。参见[需要预设之外技能的工作流](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)。
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## 最初 5 分钟
 
-1. **选择设置。** 对于下面的任务，用 `bunx skills use first-fluke/oh-my-agent@oma-scm` 加载 `oma-scm`，或使用上面的运行时安装命令。[选择设置](../web/docs/getting-started/choose-setup.md)说明了这两条路径。
+1. **选择设置。** 对于下面的任务，用 `bunx skills use first-fluke/oh-my-agent@oma-scm` 加载 `oma-scm`，或使用上面的运行时安装命令。[选择设置](../apps/web/docs/getting-started/choose-setup.md)说明了这两条路径。
 2. **运行时安装时，检查安装：**
 
    ```bash
@@ -386,7 +386,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <details>
 <summary><strong>越用越好</strong></summary>
 
-- `oma skill eval` 在留出任务上测量技能相对 baseline 的提升幅度（[skill-eval 指南](../web/docs/guide/skill-eval.md)）。
+- `oma skill eval` 在留出任务上测量技能相对 baseline 的提升幅度（[skill-eval 指南](../apps/web/docs/guide/skill-eval.md)）。
 - `oma emit` 把 `.agents/` 源导出为 Agent Skills 包、Agent Plugins 包、Claude Code 插件市场或 `AGENTS.md`。
 
 </details>

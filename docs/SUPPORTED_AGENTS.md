@@ -2,7 +2,7 @@
 
 `oh-my-agent` uses `.agents/` as the project-level source of truth for skills, workflows, agents, hooks, and shared resources.
 
-`oma install` and `oma link` project that source into each selected runtime's own layout: generated agent files, hook registrations, MCP entries, and the managed block in `AGENTS.md`. Skills and workflows stay in `.agents/skills/`, which most runtimes read themselves (see [Skills and Workflows](#skills-and-workflows)). The vendor list lives in `cli/constants/vendors.ts` (`ALL_CLI_VENDORS`); the projection runs in `cli/commands/link/run.ts`.
+`oma install` and `oma link` project that source into each selected runtime's own layout: generated agent files, hook registrations, MCP entries, and the managed block in `AGENTS.md`. Skills and workflows stay in `.agents/skills/`, which most runtimes read themselves (see [Skills and Workflows](#skills-and-workflows)). The vendor list lives in `apps/cli/constants/vendors.ts` (`ALL_CLI_VENDORS`); the projection runs in `apps/cli/commands/link/run.ts`.
 
 ## Support Matrix
 
@@ -102,10 +102,10 @@ Antigravity hooks fire in interactive sessions and in the `agy acp` sessions oma
 ## Vendor Adaptation
 
 <!-- oma-docs:ignore-start -->
-> **slug-based dispatch.** Vendor selection is driven by model slugs resolved against the built-in registry (`cli/platform/model-registry/raw-registry.ts`) plus user slugs under `models:` in `.agents/oma-config.yaml`. Per-agent overrides and the active runtime profile live in `.agents/oma-config.yaml` and the optional `.agents/oma-config.local.yaml`. See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md).
+> **slug-based dispatch.** Vendor selection is driven by model slugs resolved against the built-in registry (`apps/cli/platform/model-registry/raw-registry.ts`) plus user slugs under `models:` in `.agents/oma-config.yaml`. Per-agent overrides and the active runtime profile live in `.agents/oma-config.yaml` and the optional `.agents/oma-config.local.yaml`. See [apps/web/docs/guide/per-agent-models.md](../apps/web/docs/guide/per-agent-models.md).
 <!-- oma-docs:ignore-end -->
 
-Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, description, skills only). The CLI generates vendor-specific files from the variants in `.agents/agents/variants/` (Qwen's variant is built into `cli/platform/agent-composer.ts`):
+Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, description, skills only). The CLI generates vendor-specific files from the variants in `.agents/agents/variants/` (Qwen's variant is built into `apps/cli/platform/agent-composer.ts`):
 
 | Vendor | Generated Path | Format | Subagent Spawning |
 |--------|---------------|--------|-------------------|
@@ -187,4 +187,4 @@ For each planned agent:
 
 - [AGENTS_SPEC.md](./AGENTS_SPEC.md)
 - [README.md](../README.md)
-- [web/docs/guide/integration.md](../web/docs/guide/integration.md)
+- [apps/web/docs/guide/integration.md](../apps/web/docs/guide/integration.md)

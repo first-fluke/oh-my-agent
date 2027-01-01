@@ -6,14 +6,14 @@
  * What counts is the highest version of a product that a skill names: "Next.js
  * 15 and older" beside Next.js 16 is no outdated text.
  *
- * It also lists a repository of cli/constants/external-sources.ts, whose skills
+ * It also lists a repository of apps/cli/constants/external-sources.ts, whose skills
  * OMA loads at one commit, when that is no longer its newest one.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { EXTERNAL_SKILLS } from "../cli/constants/external-sources.js";
+import { EXTERNAL_SKILLS } from "../apps/cli/constants/external-sources.js";
 
 /**
  * Products that the texts call by name, and where their releases are listed.
@@ -356,7 +356,7 @@ export async function findMoved(
       const sha = String((await github(`${repository}/commits/HEAD`)).sha);
       if (sha === commit || sha === checked[repository]) return [];
       return {
-        place: "cli/constants/external-sources.ts",
+        place: "apps/cli/constants/external-sources.ts",
         text: `${repository}@${commit}`,
         version: commit,
         source: `github:${repository}`,
@@ -374,13 +374,13 @@ function issueBody(outdated: Outdated[]): string {
       `| \`${place}\` | \`${text}\` | \`${newest}\` |`,
   );
   return `${ISSUE_MARK}
-These texts name a version that is behind the newest release by a major version, or by a minor version below 1.0. A repository in \`cli/constants/external-sources.ts\` is listed when it has a newer commit than the pinned one.
+These texts name a version that is behind the newest release by a major version, or by a minor version below 1.0. A repository in \`apps/cli/constants/external-sources.ts\` is listed when it has a newer commit than the pinned one.
 
 | Place | Names | Newest |
 | --- | --- | --- |
 ${rows.join("\n")}
 
-Try what the text says with the new version, then change the text. Before a new commit is pinned, read what changed, as \`cli/constants/external-sources.ts\` says. If a text or a pin stays as it is, add the new version or commit to \`CHECKED\` in \`scripts/check-skill-versions.ts\` and say why.
+Try what the text says with the new version, then change the text. Before a new commit is pinned, read what changed, as \`apps/cli/constants/external-sources.ts\` says. If a text or a pin stays as it is, add the new version or commit to \`CHECKED\` in \`scripts/check-skill-versions.ts\` and say why.
 
 \`.github/workflows/skill-versions.yml\` compares every week. It updates this issue, and closes it when nothing is behind.
 `;

@@ -70,6 +70,14 @@ jobs:
           # standalone runs behave exactly as before.
           ref: ${{ inputs.ref }}
 
+      - name: Locate the CLI in the checked-out release
+        id: layout
+        shell: bash
+        run: |
+          dir=apps/cli
+          if [[ ! -f "$dir/package.json" && -f cli/package.json ]]; then dir=cli; fi
+          echo "cli=$dir" >> "$GITHUB_OUTPUT"
+
       - uses: jdx/mise-action@v5
 
       - name: Install dependencies
@@ -79,33 +87,37 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: hk validate
 
+      - name: Check the public action entrypoint
+        if: matrix.os == 'ubuntu-latest' && steps.layout.outputs.cli == 'apps/cli'
+        run: git diff --no-index -- action/action.yml apps/update-action/action.yml
+
       # Biome reads the same bytes on every OS, because .gitattributes fixes the
       # line ends. On macOS this took a fifth of the job.
       - name: Lint (cli)
         if: matrix.os == 'ubuntu-latest'
-        run: bun run --cwd cli lint
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} lint
 
       - name: Boundaries (cli)
-        run: bun run --cwd cli check:boundaries
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} check:boundaries
 
       # Deterministic gates — no OS variance, so one runner is enough.
       - name: Emit drift (cli)
         if: matrix.os == 'ubuntu-latest'
-        run: bun run --cwd cli check:emit-drift
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} check:emit-drift
 
       # The plugin directory refuses to validate a repository whose GitHub
       # archive exceeds 50 MiB, and it re-validates on every commit.
       - name: Repository archive size
         if: matrix.os == 'ubuntu-latest'
-        run: bun run --cwd cli check:repo-archive
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} check:repo-archive
 
       - name: Typecheck
         if: matrix.os == 'ubuntu-latest'
         run: bun run typecheck
 
-      # Generated docs (cli/README.md, CLI options registry, skill catalog)
+      # Generated docs (apps/cli/README.md, CLI options registry, skill catalog)
       # must match their sources. Runs before Build, whose sync:readme step
-      # would otherwise rewrite cli/README.md and hide the drift.
+      # would otherwise rewrite apps/cli/README.md and hide the drift.
       - name: Docs drift
         if: matrix.os == 'ubuntu-latest'
         run: bun run docs:check
@@ -129,14 +141,14 @@ jobs:
         env:
           HOME: ${{ runner.temp }}/oma-qoder-home
           QODER_CONFIG_DIR: ${{ runner.temp }}/oma-qoder-home/.qoder
-        run: bun run --cwd cli test qoder
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} test qoder
 
       - name: Test
         if: matrix.os != 'windows-latest'
         run: bun run test
 
       - name: Build
-        run: bun run --cwd cli build
+        run: bun run --cwd ${{ steps.layout.outputs.cli }} build
 
       # The full vitest suite hangs on Windows (see Test step above), but a few
       # files have win32-only branches that otherwise never execute on real
@@ -189,7 +201,7 @@ jobs:
         if: matrix.os == 'windows-latest'
         timeout-minutes: 5
         run: >-
-          bun run --cwd cli test agentmemory-service.test schtasks.test
+          bun run --cwd ${{ steps.layout.outputs.cli }} test agentmemory-service.test schtasks.test
           schedule/port.test test-filter-run.test events.atomic-write.test
           state/events.test __tests__/install-ps1.test.ts find-executable.test
           agentmemory-auth.test io/hub-win32.test state/hub-sync.test
@@ -231,7 +243,7 @@ jobs:
         env:
           OMA_INSTALL_NO_RUN: "1"
           # Exercise the built source rather than a concurrent npm release.
-          OMA_CLI_PACKAGE: ${{ github.workspace }}/cli
+          OMA_CLI_PACKAGE: ${{ github.workspace }}/${{ steps.layout.outputs.cli }}
         run: |
           if command -v oma >/dev/null 2>&1; then
             echo "oma must be absent before testing its bootstrap install" >&2
@@ -273,7 +285,7 @@ jobs:
         shell: pwsh
         env:
           OMA_INSTALL_NO_RUN: "1"
-          OMA_CLI_PACKAGE: ${{ github.workspace }}/cli
+          OMA_CLI_PACKAGE: ${{ github.workspace }}/${{ steps.layout.outputs.cli }}
         run: |
           if (Get-Command oma -ErrorAction SilentlyContinue) {
             Get-Command oma | Format-List Name, Source, Path
@@ -359,7 +371,7 @@ jobs:
   # Copilot CLI and Qwen Code. Kiro CLI (platform installer download,
   # login-gated beyond `powers install`) and Hermes Agent (Python, no npm
   # package) accept the same package and are covered by the local validation
-  # recorded in web/docs/guide/vendor-capabilities.md.
+  # recorded in apps/web/docs/guide/vendor-capabilities.md.
   agent-plugin-hosts:
     name: ${{ matrix.host }} Agent Plugins package installation
     if: ${{ !inputs.os || contains(fromJSON(inputs.os), 'ubuntu-latest') }}
@@ -394,7 +406,7 @@ jobs:
       # picker, so the smoke never installs the root itself.
       - name: Emit the clean Agent Plugins package
         run: |
-          bun cli/cli.ts emit --target agent-plugin --output-dir "$RUNNER_TEMP/oma-emit" --json > "$RUNNER_TEMP/oma-emit-report.json"
+          bun apps/cli/cli.ts emit --target agent-plugin --output-dir "$RUNNER_TEMP/oma-emit" --json > "$RUNNER_TEMP/oma-emit-report.json"
           test -f "$RUNNER_TEMP/oma-emit/codex-plugin/plugin.json"
       - name: Install the pinned host in runner temporary storage
         env:

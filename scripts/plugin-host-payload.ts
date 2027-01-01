@@ -12,7 +12,7 @@ if (
   throw new Error("Plugin payload preload is restricted to fresh hosted CI");
 
 const checkout = resolve(process.env.OMA_SMOKE_CHECKOUT);
-const source = resolve(checkout, "cli/io/tarball.ts");
+const source = resolve(checkout, "apps/cli/io/tarball.ts");
 const original = await import(source);
 mock.module(source, () => ({
   ...original,

@@ -63,7 +63,7 @@ jobs:
       - name: Repository archive size
         if: matrix.os == 'ubuntu-latest'
         working-directory: ${{ github.workspace }}
-        run: node cli/scripts/check-repo-archive.mjs
+        run: node apps/cli/scripts/check-repo-archive.mjs
 
       # Version and components are in crates/rust-toolchain.toml.
       - name: Install the pinned toolchain
@@ -216,7 +216,7 @@ jobs:
         run: |
           mise install node
           bun install --frozen-lockfile
-          bun run --cwd cli test io/oma-code.test.ts
+          bun run --cwd apps/cli test io/oma-code.test.ts
 
       - uses: actions/upload-artifact@v7.0.2
         with:

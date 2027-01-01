@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { emitAgentPlugin } from "../cli/platform/emit/agent-plugin.js";
+import { emitAgentPlugin } from "../apps/cli/platform/emit/agent-plugin.js";
 import {
   AGENT_PLUGIN_HOST_VERSIONS,
   type AgentPluginHost,

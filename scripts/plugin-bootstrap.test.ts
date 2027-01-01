@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
+import { DOMAIN_PRESETS } from "../packages/config/domain-presets.js";
 
 const bootstrap = fileURLToPath(
   new URL("./plugin-bootstrap.sh", import.meta.url),

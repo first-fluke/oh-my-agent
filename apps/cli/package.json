@@ -1,0 +1,141 @@
+{
+  "name": "oh-my-agent",
+  "omaHookProtocol": 2,
+  "omaHookCodeVersion": "0.3.7",
+  "version": "29.25.1",
+  "description": "Agent skills and specialist teams for Claude Code, Codex, Cursor and other coding agents. Load one skill or install domain presets, project hooks and parallel workflows with test gates.",
+  "type": "module",
+  "bin": {
+    "oh-my-agent": "./bin/cli.js",
+    "oma": "./bin/cli.js",
+    "oma-code": "./bin/oma-code.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "keywords": [
+    "oh-my-agent",
+    "antigravity",
+    ".agents",
+    "agent",
+    "skills",
+    "agent-skills",
+    "multi-agent",
+    "orchestrator",
+    "claude",
+    "claude-code",
+    "codex",
+    "opencode",
+    "copilot",
+    "cursor",
+    "chatgpt",
+    "pm",
+    "frontend",
+    "backend",
+    "mobile",
+    "qa",
+    "debug",
+    "terraform",
+    "database",
+    "workflow",
+    "bug-fixing"
+  ],
+  "author": "our.first.fluke <our.first.fluke@gmail.com>",
+  "contributors": [
+    "gracefullight <gracefullight.dev@gmail.com>",
+    "gahyun-git <go4it.gh@gmail.com>"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/first-fluke"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://buymeacoffee.com/firstfluke"
+    }
+  ],
+  "scripts": {
+    "sync:readme": "node ./scripts/sync-readme.mjs",
+    "generate:skill-data": "node ./scripts/generate-skill-data.mjs",
+    "build": "bun run generate:skill-data && bun run sync:readme && bun build cli.ts --outfile bin/cli-main.js --target node --minify --external @napi-rs/keyring --external jsonc-parser --external oxc-parser && bun build cli-hook.ts --outfile bin/cli-hook.js --target node --minify --external @napi-rs/keyring --external jsonc-parser --external oxc-parser && bun build oma-code.ts --outfile bin/oma-code.js --target node --minify && node ./scripts/write-bin-entry.mjs && bun run check:bundle",
+    "dev": "bun run generate:skill-data && bun run cli.ts",
+    "lint": "biome check . ../../packages ../../benchmarks/cli",
+    "lint:fix": "biome check --write --unsafe . ../../packages ../../benchmarks/cli",
+    "check:boundaries": "node ./scripts/check-boundaries.mjs",
+    "check:bundle": "node ./scripts/check-bundle.mjs",
+    "check:emit-drift": "node ./scripts/check-emit-drift.mjs",
+    "check:repo-archive": "node ./scripts/check-repo-archive.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "bun run build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "@dagrejs/dagre": "^3.1.5",
+    "@date-fns/tz": "^1.5.0",
+    "@napi-rs/keyring": "^2.1.3",
+    "axios": "^1.22.0",
+    "better-sqlite3": "^13.2.0",
+    "commander": "^15.1.0",
+    "date-fns": "^4.4.0",
+    "eld": "^2.1.1",
+    "fast-xml-parser": "^5.12.1",
+    "jsonc-parser": "^3.3.1",
+    "minimatch": "^11.0.13",
+    "oxc-parser": "^0.163.0",
+    "p-map": "^7.1.2",
+    "picocolors": "^1.1.1",
+    "puppeteer-core": "^26.2.0",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "smol-toml": "^1.9.1",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "jszip": "^3.10.1",
+    "pptxgenjs": "^4.0.1"
+  },
+  "devDependencies": {
+    "@babel/parser": "8.1.8",
+    "@biomejs/biome": "^2.6.11",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/first-fluke/oh-my-agent"
+  },
+  "homepage": "https://firstfluke.com/oh-my-agent",
+  "bugs": {
+    "url": "https://github.com/first-fluke/oh-my-agent/issues"
+  },
+  "antigravity": {
+    "skillsPath": ".agents/skills",
+    "skills": [
+      "oma-architecture",
+      "oma-brainstorm",
+      "oma-pm",
+      "oma-frontend",
+      "oma-backend",
+      "oma-db",
+      "oma-mobile",
+      "oma-qa",
+      "oma-debug",
+      "oma-orchestration",
+      "oma-dev-workflow",
+      "oma-tf-infra",
+      "oma-scm",
+      "oma-pdf",
+      "oma-recap"
+    ]
+  }
+}

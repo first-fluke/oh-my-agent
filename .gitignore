@@ -9,7 +9,7 @@ dist/
 build/
 *.js.map
 bin/*.js
-/cli/bin/
+/apps/cli/bin/
 /crates/target/
 !scripts/dashboard-web/**/*.js
 
@@ -69,8 +69,8 @@ docs/generated/
 
 # Serena runtime (ignored)
 .serena/
-cli/.serena/
-web/.serena/
+apps/cli/.serena/
+apps/web/.serena/
 
 # OMA runtime state (hook persistent mode)
 .agents/state/
@@ -91,7 +91,7 @@ web/.serena/
 .agents/eval/**/_runs/
 
 # oma backups — single gitignored root for migration snapshots, stack copies,
-# and safe-write siblings (see cli/io/backup.ts)
+# and safe-write siblings (see apps/cli/io/backup.ts)
 .agents/backup/
 .migration-backup/   # legacy location (pre-consolidation; no longer written)
 
@@ -107,9 +107,9 @@ web/.serena/
 # HUD statusline debug dump — written next to the hook dir when OMA_HUD_DEBUG=1
 .agents/hooks/last-hud-input.json
 
-# Nested oma artifacts (when build/tests run from cli/ with OMA_HOME unset
-# they may write a stray .agents/ under cli/ — never tracked)
-cli/.agents/
+# Nested oma artifacts (when build/tests run from apps/cli/ with OMA_HOME unset
+# they may write a stray .agents/ under apps/cli/ — never tracked)
+apps/cli/.agents/
 
 # IDE
 .vscode/

@@ -1,0 +1,5 @@
+{
+  "name": "@oma/config",
+  "private": true,
+  "type": "module"
+}

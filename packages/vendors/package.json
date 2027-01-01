@@ -1,0 +1,5 @@
+{
+  "name": "@oma/vendors",
+  "private": true,
+  "type": "module"
+}

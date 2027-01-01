@@ -17,7 +17,7 @@
 - [ ] Code samples / CLI commands are accurate and runnable
 - [ ] Matches current behavior (no drift)
 
-<!-- If the site builds, note the command, e.g. `bun run --cwd web build`. -->
+<!-- If the site builds, note the command, e.g. `bun run --cwd apps/web build`. -->
 
 ## Related issues
 

@@ -9,17 +9,19 @@
   "files": {
     "ignoreUnknown": false,
     "includes": [
-      "cli/**",
+      "apps/cli/**",
+      "packages/**",
+      "benchmarks/cli/**",
       "integrations/orca/**",
       "integrations/dsh/**",
       "bin/**",
       "scripts/**",
       "crates/*/scripts/**",
-      "web/src/**",
-      "web/content/**",
-      "web/*.ts",
-      "web/*.tsx",
-      "web/package.json",
+      "apps/web/src/**",
+      "apps/web/content/**",
+      "apps/web/*.ts",
+      "apps/web/*.tsx",
+      "apps/web/package.json",
       ".agents/hooks/**",
       ".agents/agents/variants/**",
       "package.json",
@@ -34,7 +36,7 @@
   },
   "overrides": [
     {
-      "includes": ["cli/commands/migrations/043-retired-files.json"],
+      "includes": ["apps/cli/commands/migrations/043-retired-files.json"],
       "formatter": { "enabled": false }
     }
   ],

@@ -99,7 +99,7 @@ are forwarded without option rewriting.
 
 ## Implementation and migration
 
-`cli/utils/command-paths.ts` defines path overrides and explicit state actions.
+`apps/cli/utils/command-paths.ts` defines path overrides and explicit state actions.
 `command-options.ts` defines option names and unit conversions.
 `command-surface.ts` derives routing and discovery from the registered command
 tree. It rewrites command tokens and known options, never prompt contents.

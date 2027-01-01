@@ -39,13 +39,13 @@ oh-my-agent (`oma`) превращает Claude Code, Codex CLI, Cursor и др�
 
 | Ваша задача | С чего начать | Первый запрос |
 |---|---|---|
-| [Проверить код, написанный ИИ](../web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [Спроектировать экран админки](../web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [Исправить падающий тест](../web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [Проверить код, написанный ИИ](../apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [Спроектировать экран админки](../apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [Исправить падающий тест](../apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | Проверить границы системы | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | Запустить всю команду | [Установите oma](#install) | `/oma-mode add login to this app` |
 
-Выполните команду `skills use` в терминале агента. Она загружает один этот навык. Для полной команды с рабочими процессами [установите oma](#install). Остальные варианты описаны в разделе [Выбор настройки](../web/docs/getting-started/choose-setup.md).
+Выполните команду `skills use` в терминале агента. Она загружает один этот навык. Для полной команды с рабочими процессами [установите oma](#install). Остальные варианты описаны в разделе [Выбор настройки](../apps/web/docs/getting-started/choose-setup.md).
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./assets/architecture/oh-my-agent-architecture.png)](./assets/architecture/oh-my-agent-architecture.svg)
 
@@ -97,7 +97,7 @@ oma
 oma install --preset frontend --yes
 ```
 
-Так выбираются девять навыков пресета frontend. Установщик всё равно настраивает runtime, провайдеров и общие файлы рабочих процессов и сохраняет ранее установленные навыки. Свой набор доступен в интерактивном установщике. См. [значения пресетов](../web/docs/getting-started/installation.md#presets) и [зависимости рабочих процессов](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Так выбираются девять навыков пресета frontend. Установщик всё равно настраивает runtime, провайдеров и общие файлы рабочих процессов и сохраняет ранее установленные навыки. Свой набор доступен в интерактивном установщике. См. [значения пресетов](../apps/web/docs/getting-started/installation.md#presets) и [зависимости рабочих процессов](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 <details>
 <summary>Что ещё установщик делает по умолчанию</summary>
@@ -136,14 +136,14 @@ oma install --preset frontend --yes
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | Выбор навыков по одному |
 
-Из именованных пресетов только `All` включает docs, security, refactor, explanation, recap, video, slide и skill-creation (или выберите их в `Custom`). В Research и Content нет навыков, на которых построены `/plan`, `/review`, `/debug`, `/architecture` и `/brainstorm`. См. [Workflows, которым нужны навыки вне пресета](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Из именованных пресетов только `All` включает docs, security, refactor, explanation, recap, video, slide и skill-creation (или выберите их в `Custom`). В Research и Content нет навыков, на которых построены `/plan`, `/review`, `/debug`, `/architecture` и `/brainstorm`. См. [Workflows, которым нужны навыки вне пресета](../apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 </details>
 
 <a id="your-first-5-minutes"></a>
 ## Первые 5 минут
 
-1. **Выберите настройку.** Для задачи ниже загрузите `oma-scm` командой `bunx skills use first-fluke/oh-my-agent@oma-scm` или используйте команду установки runtime выше. [Выбор настройки](../web/docs/getting-started/choose-setup.md) объясняет оба пути.
+1. **Выберите настройку.** Для задачи ниже загрузите `oma-scm` командой `bunx skills use first-fluke/oh-my-agent@oma-scm` или используйте команду установки runtime выше. [Выбор настройки](../apps/web/docs/getting-started/choose-setup.md) объясняет оба пути.
 2. **Для установки runtime проверьте установку:**
 
    ```bash
@@ -386,7 +386,7 @@ Workflow запускает slash-команда: `/work` в большинст�
 <details>
 <summary><strong>Улучшение со временем</strong></summary>
 
-- `oma skill eval` измеряет прирост от навыка относительно baseline на отложенных задачах ([гайд по skill-eval](../web/docs/guide/skill-eval.md)).
+- `oma skill eval` измеряет прирост от навыка относительно baseline на отложенных задачах ([гайд по skill-eval](../apps/web/docs/guide/skill-eval.md)).
 - `oma emit` экспортирует исходники `.agents/` как пакет Agent Skills, пакет Agent Plugins, маркетплейс плагинов Claude Code или `AGENTS.md`.
 
 </details>

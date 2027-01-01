@@ -84,8 +84,8 @@ OMA preserves custom MCP commands when you switch providers.
 ## Search provider extension interface
 
 Search integrations share the `SearchProviderDefinition` and
-`SearchProviderAdapter` contracts in `cli/types/search-provider.ts`. The explicit,
-instance-scoped `SearchProviderRegistry` lives in `cli/platform/search-providers.ts`.
+`SearchProviderAdapter` contracts in `apps/cli/types/search-provider.ts`. The explicit,
+instance-scoped `SearchProviderRegistry` lives in `apps/cli/platform/search-providers.ts`.
 An integration registers a unique ID, supported capabilities (`web`, `docs`,
 `contents`, `research`), transport (`runtime`, `mcp`, `api`), and authentication
 metadata. API credentials are resolved lazily through the supplied context;
@@ -269,7 +269,7 @@ places before you conclude that something is unused. An answer has at most 32,00
 says how much did not fit and how to see the rest.
 
 After an edit with the host's own tools, and after a shell command that has changed code,
-OMA asks which errors and warnings are new and tells the agent: [Diagnostic feedback](../web/docs/guide/configuration-reference.md#diagnostic-feedback).
+OMA asks which errors and warnings are new and tells the agent: [Diagnostic feedback](../apps/web/docs/guide/configuration-reference.md#diagnostic-feedback).
 
 ### Benchmark
 

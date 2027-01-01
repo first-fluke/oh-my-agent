@@ -10,7 +10,7 @@
 
     // Path aliases (TS 5+ resolves paths relative to tsconfig.json without baseUrl)
     "paths": {
-      "@cli/*": ["./cli/*"]
+      "@cli/*": ["./apps/cli/*"]
     },
 
     // Bundler mode
@@ -31,14 +31,19 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false,
 
-    "typeRoots": ["./cli/node_modules/@types"],
+    "typeRoots": ["./apps/cli/node_modules/@types"],
     "types": ["node"]
   },
-  "include": ["cli/**/*.ts", "cli/**/*.tsx"],
+  "include": [
+    "apps/cli/**/*.ts",
+    "apps/cli/**/*.tsx",
+    "packages/**/*.ts",
+    "benchmarks/cli/**/*.ts"
+  ],
   "exclude": [
-    "web/**",
+    "apps/web/**",
     "node_modules",
-    "cli/coverage/**",
-    "cli/node_modules/**"
+    "apps/cli/coverage/**",
+    "apps/cli/node_modules/**"
   ]
 }

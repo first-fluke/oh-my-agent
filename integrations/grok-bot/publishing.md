@@ -27,7 +27,7 @@ Not-found marketplace pages can also return HTTP 200.
 After approval, open OMA's actual `https://x.ai/bot/plugin/<id>` link. Check
 that the page names Oh My Agent, that First Fluke published it, and that it
 offers **Add to Grok Bot**. Then write the numeric ID and the time of the check
-into [the site's marketplace record](../../web/src/data/grok-bot-marketplace.json):
+into [the site's marketplace record](../../apps/web/src/data/grok-bot-marketplace.json):
 
 ```json
 { "pluginId": "<id>", "verifiedAt": "<ISO 8601 time>" }

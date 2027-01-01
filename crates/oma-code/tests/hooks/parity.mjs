@@ -51,7 +51,7 @@ async function fixtures() {
     join(work, "package.json"),
     JSON.stringify({
       name: "oh-my-agent",
-      version: JSON.parse(fs.readFileSync(join(repo, "cli/package.json"))).version,
+      version: JSON.parse(fs.readFileSync(join(repo, "apps/cli/package.json"))).version,
       omaHookProtocol: 2,
       omaHookCodeVersion: pin,
     }),
@@ -61,7 +61,7 @@ async function fixtures() {
     'process.stdout.write(JSON.stringify([process.argv.slice(2), require("node:fs").readFileSync(0).toString("base64")]));',
   );
   const result = await Bun.build({
-    entrypoints: [join(repo, "cli/cli-hook.ts")],
+    entrypoints: [join(repo, "apps/cli/cli-hook.ts")],
     target: "node",
     external: ["@napi-rs/keyring", "jsonc-parser", "oxc-parser"],
   });

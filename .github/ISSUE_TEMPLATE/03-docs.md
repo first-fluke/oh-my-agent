@@ -12,7 +12,7 @@ assignees: ''
 
 ## Current documentation
 
-<!-- Link to the existing page/section if one exists (e.g. web/docs/..., README, SKILL.md). -->
+<!-- Link to the existing page/section if one exists (e.g. apps/web/docs/..., README, SKILL.md). -->
 
 ## Additional context
 

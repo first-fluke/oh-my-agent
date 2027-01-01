@@ -10,14 +10,14 @@
 *.ps1 text eol=crlf
 
 # Anthropic's plugin directory validates the GitHub archive of the whole
-# repository (50 MiB / 10,000 entries); cli/scripts/check-repo-archive.mjs
+# repository (50 MiB / 10,000 entries); apps/cli/scripts/check-repo-archive.mjs
 # gates the same tar. The emitted plugin packages that hosts install from a
 # local path (codex-plugin/, pi-package/, antigravity-plugin/,
 # commandcode-mod/) are not committed at all, so no export-ignore is needed.
 # The example projects are only for CI and belong to no plugin.
 /examples export-ignore
 # The site is built from a checkout, and no plugin shows an icon of these.
-/web/static/icons/windows11 export-ignore
+/apps/web/static/icons/windows11 export-ignore
 
 # Mark common binaries so they aren't touched.
 *.png binary

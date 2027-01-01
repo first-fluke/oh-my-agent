@@ -7,9 +7,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
-import { BIN_ENTRY_SOURCE } from "../../../../cli/scripts/write-bin-entry.mjs";
-import { generateOmaHookWrapper } from "../../../../cli/platform/hooks-composer/oma-hook-wrapper.ts";
-import { buildCodexWindowsHookCmd } from "../../../../cli/platform/hooks-composer/hook-command.ts";
+import { BIN_ENTRY_SOURCE } from "../../../../apps/cli/scripts/write-bin-entry.mjs";
+import { generateOmaHookWrapper } from "../../../../apps/cli/platform/hooks-composer/oma-hook-wrapper.ts";
+import { buildCodexWindowsHookCmd } from "../../../../apps/cli/platform/hooks-composer/hook-command.ts";
 
 assert.equal(process.platform, "win32");
 const binary = fs.realpathSync(process.argv[2]);
@@ -69,7 +69,7 @@ function run(argv, data) {
 }
 async function fixture() {
   const result = await Bun.build({
-    entrypoints: [join(repo, "cli/cli-hook.ts")],
+    entrypoints: [join(repo, "apps/cli/cli-hook.ts")],
     target: "node",
     external: ["@napi-rs/keyring", "jsonc-parser", "oxc-parser"],
   });
@@ -81,7 +81,7 @@ async function fixture() {
     JSON.stringify({
       name: "oh-my-agent",
       type: "module",
-      version: JSON.parse(fs.readFileSync(join(repo, "cli/package.json"))).version,
+      version: JSON.parse(fs.readFileSync(join(repo, "apps/cli/package.json"))).version,
       omaHookProtocol: 2,
     }),
   );

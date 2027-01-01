@@ -148,7 +148,7 @@ agents:
     effort: high
 ```
 
-See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md) for the full resolution order.
+See [apps/web/docs/guide/per-agent-models.md](../apps/web/docs/guide/per-agent-models.md) for the full resolution order.
 
 ## Interoperability Model
 
@@ -159,7 +159,7 @@ Compatibility directories are projections, not separate sources of truth:
 - `.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/` (links to the skills and workflows)
 - `.codex/agents/` and the other agent folders (generated from `.agents/agents/`)
 
-Most runtimes read `.agents/skills/` themselves and get no skills in a folder of their own. OMA's workflows live directly at `.agents/skills/<workflow>/SKILL.md` as real files (with `metadata.oma-kind: workflow`), so every host—including Codex, which skips symlinked `SKILL.md` files—lists them directly, and no wrapper is generated (`cli/platform/skills-installer/workflow-links.ts`). In global installs and for hosts that read their own folder (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`), OMA links the workflow directory `<workflow>/`.
+Most runtimes read `.agents/skills/` themselves and get no skills in a folder of their own. OMA's workflows live directly at `.agents/skills/<workflow>/SKILL.md` as real files (with `metadata.oma-kind: workflow`), so every host—including Codex, which skips symlinked `SKILL.md` files—lists them directly, and no wrapper is generated (`apps/cli/platform/skills-installer/workflow-links.ts`). In global installs and for hosts that read their own folder (`.claude/skills/`, `.kiro/skills/`, `~/.hermes/skills/oma/`), OMA links the workflow directory `<workflow>/`.
 
 ### Claude Code Native Adapter
 

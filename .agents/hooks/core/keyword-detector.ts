@@ -53,7 +53,7 @@ export function normalizeForMatching(text: string): string {
  * Third-party harnesses (omc, omx, omo) are intentionally NOT included: they
  * are separate projects, not host CLIs a user would invoke from an Oma
  * session. opencode IS a supported vendor, but as an extension-class vendor
- * (EXTENSION_VENDORS in cli/constants/vendors.ts): its hooks load as
+ * (EXTENSION_VENDORS in apps/cli/constants/vendors.ts): its hooks load as
  * in-process extensions outside VENDORS/HOOK_VENDORS, so it is intentionally
  * absent from this brand list.
  */

@@ -39,13 +39,13 @@ Pick a task. Load one skill into the agent you already use, or install the whole
 
 | Your task | Start here | First request |
 |---|---|---|
-| [Review AI-written code](./web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
-| [Design an admin screen](./web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
-| [Fix a failing test](./web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
+| [Review AI-written code](./apps/web/docs/tasks/review-ai-code.md) | `bunx skills use first-fluke/oh-my-agent@oma-qa` | "Review this diff for bugs and missing checks. Cite the affected lines." |
+| [Design an admin screen](./apps/web/docs/tasks/design-admin-ui.md) | `bunx skills use first-fluke/oh-my-agent@oma-design` | "Review the hierarchy and table density of our admin page." |
+| [Fix a failing test](./apps/web/docs/tasks/debug-failing-tests.md) | `bunx skills use first-fluke/oh-my-agent@oma-debug` | "Reproduce this test failure, fix its cause, and run the affected checks." |
 | Review system boundaries | `bunx skills use first-fluke/oh-my-agent@oma-architecture` | "Review the boundary between our API and worker." |
 | Run the whole team | [Install oma](#install) | `/oma-mode add login to this app` |
 
-Run the `skills use` command in your agent's terminal. It loads that one skill. For the full team with workflows, [install oma](#install). Other options are in [Choose a setup](./web/docs/getting-started/choose-setup.md).
+Run the `skills use` command in your agent's terminal. It loads that one skill. For the full team with workflows, [install oma](#install). Other options are in [Choose a setup](./apps/web/docs/getting-started/choose-setup.md).
 
 [![Oh-My-Agent: A 6+1-Layer Harness Architecture](./docs/assets/architecture/oh-my-agent-architecture.png)](./docs/assets/architecture/oh-my-agent-architecture.svg)
 
@@ -103,7 +103,7 @@ oma install --preset marketing --yes
 | **researcher** | Literature, market, or document research and academic writing | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | None | `oma-code` |
 | **marketing** | Market research, visual design, content production, and decks | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | `oma-code` |
 
-A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applied by `oma update`; pass `--preset` again to override it (`oma update --preset <name>`, or `oma update mcp --preset <name>` for browsers alone). The legacy skill-only names (`fullstack`, `frontend`, `research`, `content`, ...) remain accepted and select only the skill axis; see the **Skill presets** table below. The interactive installer still lets you customize the seeded skill list. See [preset values](./web/docs/getting-started/installation.md#presets) and [workflow dependencies](./web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applied by `oma update`; pass `--preset` again to override it (`oma update --preset <name>`, or `oma update mcp --preset <name>` for browsers alone). The legacy skill-only names (`fullstack`, `frontend`, `research`, `content`, ...) remain accepted and select only the skill axis; see the **Skill presets** table below. The interactive installer still lets you customize the seeded skill list. See [preset values](./apps/web/docs/getting-started/installation.md#presets) and [workflow dependencies](./apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 <details>
 <summary>What the installer also does by default</summary>
@@ -144,13 +144,13 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 | Content | academic-writing, design, image, scm, translation, voice |
 | Custom | Pick skills one by one |
 
-Of the named presets, only `All` includes docs, security, refactor, explanation, recap, video, slide, and skill-creation (or pick them under `Custom`). Research and Content lack the skills behind `/plan`, `/review`, `/debug`, `/architecture`, and `/brainstorm`. See [Workflows that need skills outside a preset](./web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+Of the named presets, only `All` includes docs, security, refactor, explanation, recap, video, slide, and skill-creation (or pick them under `Custom`). Research and Content lack the skills behind `/plan`, `/review`, `/debug`, `/architecture`, and `/brainstorm`. See [Workflows that need skills outside a preset](./apps/web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 </details>
 
 ## Your first 5 minutes
 
-1. **Choose your setup.** For the task below, load `oma-scm` with `bunx skills use first-fluke/oh-my-agent@oma-scm`, or use the runtime install command above. [Choose a setup](./web/docs/getting-started/choose-setup.md) explains both paths.
+1. **Choose your setup.** For the task below, load `oma-scm` with `bunx skills use first-fluke/oh-my-agent@oma-scm`, or use the runtime install command above. [Choose a setup](./apps/web/docs/getting-started/choose-setup.md) explains both paths.
 2. **For a runtime installation, check the install:**
 
    ```bash
@@ -394,7 +394,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 <details>
 <summary><strong>Getting better over time</strong></summary>
 
-- `oma skill eval` measures a skill's lift over a baseline on held-out tasks ([skill-eval guide](./web/docs/guide/skill-eval.md)).
+- `oma skill eval` measures a skill's lift over a baseline on held-out tasks ([skill-eval guide](./apps/web/docs/guide/skill-eval.md)).
 - `oma emit` exports the `.agents/` source as an Agent Skills package, an Agent Plugins package, a Claude Code plugin marketplace, or `AGENTS.md`.
 
 </details>
