@@ -1,58 +1,68 @@
-# 디자인 스킬과 구현 공급자 검토
+<a id="디자인-스킬과-구현-공급자-검토"></a>
 
-검토일: 2026-10-27. 공개 저장소의 고정 커밋과 실제 스킬·실행 코드를 기준으로 분류했다. 별점 순위나 공급자의 품질 주장을 선택 근거로 사용하지 않았다.
+# Review of design skills and implementation providers
 
-## 연결한 세 스킬
+Reviewed on 2026-10-27. We classified providers by inspecting pinned commits in public repositories, including the skills and executable code. Star rankings and providers’ quality claims played no part in selection.
 
-`oma-design`은 현재 작업에 필요한 공급자 하나를 선택한다. runtime catalog에서 정확한 이름과 출처를 확인하고, 없으면 Skills CLI의 `use`로 지침과 전체 지원 디렉터리를 불러온다. 영구 설치기나 별도 에이전트 실행을 전제하지 않는다.
+<a id="연결한-세-스킬"></a>
 
-| 공급자 | 선택할 작업 | OMA가 유지할 경계 |
+## Three integrated skills
+
+`oma-design` selects one provider for the task. Check the exact name and source in the runtime catalog. If absent, load the instructions and complete support directory with the Skills CLI `use` command. This requires neither a permanent installer nor a separate agent.
+
+| Provider | When to select it | What OMA preserves |
 |---|---|---|
-| [Interface Design](https://github.com/Dammyjay93/interface-design/blob/2f9be3206855bcb2d1d0af262c8bae25cba6658d/.claude/skills/interface-design/SKILL.md) | 관리자·대시보드·SaaS 제품 화면·내부 도구의 시각 방향과 디자인 시스템 | 기존 스택·CJK·WCAG 목표 유지, canonical DESIGN.md를 upstream system.md 문맥으로 제공, 별도 문서나 반복 승인 강제 금지 |
-| [Taste](https://github.com/Leonxlnx/taste-skill) | 그 밖의 새로운 웹 시각 방향, 전체 페이지 구성, 승인된 시각 개편 | 작업별 review/component/app-screen 분기, 기존 브랜드·스택·언어, 빌드 승인, 실제 검증 근거 |
-| [Impeccable](https://github.com/pbakaus/impeccable) | 기존 UI의 critique/audit/polish, 시스템 extract/document | 작업별 참조만 로딩, 감사의 수정 금지, 프로젝트 DESIGN.md, 엔진·hook·외부 호출의 별도 실행 조건 |
+| [Interface Design](https://github.com/Dammyjay93/interface-design/blob/2f9be3206855bcb2d1d0af262c8bae25cba6658d/.claude/skills/interface-design/SKILL.md) | Visual direction and design systems for admin screens, dashboards, SaaS products and internal tools | Keep the existing stack, CJK support and WCAG targets. Supply canonical DESIGN.md as upstream system.md context without requiring another document or repeated approvals. |
+| [Taste](https://github.com/Leonxlnx/taste-skill) | Other new web directions, full-page composition and approved redesigns | Route by review/component/app-screen. Keep the existing brand, stack and language, build approval and actual verification evidence. |
+| [Impeccable](https://github.com/pbakaus/impeccable) | Existing UI critique/audit/polish and system extract/document | Load only task references. Keep audits read-only and preserve project DESIGN.md. Apply separate execution conditions to engines, hooks and external calls. |
 
-제품 UI의 방향을 정할 때는 Interface Design을 일반 Taste 경로보다 먼저 선택한다. 마케팅·랜딩·캠페인·브랜드 전용 웹 방향은 Taste, 기존 UI의 평가·감사·마감은 화면 종류와 관계없이 해당 Impeccable 작업을 사용한다.
+Prefer Interface Design over the general Taste route for product UI direction. Use Taste for marketing, landing pages, campaigns and brand-specific websites. For existing UI evaluation, audits and finishing, choose the corresponding Impeccable operation regardless of screen type.
 
-일반적인 색상·타이포그래피·간격·모션 방법론은 선택한 외부 스킬에 맡긴다. OMA에는 프로젝트의 브랜드·콘텐츠·CJK·접근성 조건, `DESIGN.md`, semantic token 계약, 구현 이관과 검증 증거를 남긴다. 기존 디자인 결정을 문서에 옮기는 일에는 외부 스킬이 필요하지 않다.
+Leave general color, typography, spacing and motion methods to the selected skill. OMA retains project brand, content, CJK and accessibility constraints, `DESIGN.md`, semantic token contracts, implementation handoff and verification evidence. Documenting existing design decisions requires no external skill.
 
-## 조건부 확장과 흡수, 남은 후보
+<a id="조건부-확장과-흡수-남은-후보"></a>
 
-| 후보 | 소스에서 확인한 역할 | 판단과 향후 연결 위치 | 직접 근거 |
+## Conditional extensions, adopted principles and remaining candidates
+
+| Candidate | Role confirmed in source | Decision and possible integration | Direct evidence |
 |---|---|---|---|
-| OpenDesign | Electron/웹 앱, daemon, CLI/MCP, 자체 에이전트 실행기를 가진 디자인 workspace | 별도 환경으로 취급. 이미 사용하는 OpenDesign의 자료를 가져올 때 선택적 MCP 연동 후보 | [MCP 구현](https://github.com/nexu-io/open-design/blob/325494e5a1e5858f7aa63bd71d7f326bdf911e7f/apps/daemon/src/mcp.ts), [설치 동작](https://github.com/nexu-io/open-design/blob/325494e5a1e5858f7aa63bd71d7f326bdf911e7f/scripts/postinstall.mjs) |
-| Hallmark | 단일 디자인 스킬, theme/scaffold, 소스·렌더 검사 도구 | 디자인 공급자 대안. 현재 선택한 공급자와의 역할 중복을 비교한 뒤 선택 경로로 검토 | [스킬](https://github.com/Nutlope/hallmark/blob/7ec868225c6caa040558c321ee0fefa0e73f83a8/skills/hallmark/SKILL.md), [theme 구현](https://github.com/Nutlope/hallmark/blob/7ec868225c6caa040558c321ee0fefa0e73f83a8/skills/hallmark/scripts/theme.mjs) |
-| CanvasUI | WebGL/WebGPU 효과 엔진과 프레임워크별 wrapper를 제공하는 source-copy registry | **조건부 확장 연결:** GPU 효과가 선택됐을 때 `oma-frontend`가 component/framework/renderer를 고름 | [registry](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/src/lib/registry.ts), [Liquid 엔진](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/src/lib/Liquid/LiquidVanilla.ts) |
-| Magic UI | React/Tailwind 기반 컴포넌트 registry와 선택 설치 스킬 | 필요한 컴포넌트가 있을 때 `oma-frontend`의 구현 후보 | [스킬](https://github.com/magicuidesign/magicui/blob/efe76fc5755eca1142dd4f74c1d6f0ace2887e3c/skills/magic-ui/SKILL.md), [실제 registry](https://github.com/magicuidesign/magicui/blob/efe76fc5755eca1142dd4f74c1d6f0ace2887e3c/apps/www/registry/registry-ui.ts) |
-| Scroll World | 사전 생성 MP4의 재생 위치를 스크롤에 맞추는 JS 엔진과 영상 제작 recipe | **조건부 확장 연결:** 시네마틱 페이지 요청을 frontend와 image/video 작업으로 분리 | [엔진](https://github.com/oso95/scroll-world/blob/71cc36d3bb150248ae36a2c552f9cbf88802a79c/skills/scroll-world/references/scrub-engine.js), [제작 파이프라인](https://github.com/oso95/scroll-world/blob/71cc36d3bb150248ae36a2c552f9cbf88802a79c/skills/scroll-world/references/pipeline.md) |
-| GSAP skills | GSAP API·timeline·ScrollTrigger·React lifecycle 등 8개 전문 스킬과 예제 | **조건부 확장 연결:** GSAP를 선택했을 때 해당 API/framework 지침만 로딩 | [React 지침](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/skills/gsap-react/SKILL.md), [실제 예제](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/examples/react/App.jsx) |
-| Emil Kowalski skills | 모션 구현·리뷰·성능·UI 마감 등 작업별 문서 스킬 15개 | **선별 흡수:** 독립 작성한 모션·상호작용 원칙을 OMA 공유 규약에 반영 | [animate](https://github.com/emilkowalski/skills/blob/2d228630ba1446365f614a108cb8252f1feda202/skills/animate/SKILL.md), [작업별 검토](https://github.com/emilkowalski/skills/blob/2d228630ba1446365f614a108cb8252f1feda202/skills/review-animations/SKILL.md) |
+| OpenDesign | Design workspace with Electron and web apps, daemon, CLI/MCP and its own agent runner | Treat as a separate environment. Consider optional MCP access for importing material from an existing OpenDesign workspace. | [MCP implementation](https://github.com/nexu-io/open-design/blob/325494e5a1e5858f7aa63bd71d7f326bdf911e7f/apps/daemon/src/mcp.ts), [installation behavior](https://github.com/nexu-io/open-design/blob/325494e5a1e5858f7aa63bd71d7f326bdf911e7f/scripts/postinstall.mjs) |
+| Hallmark | One design skill, theme/scaffold and source and render checks | Alternative design provider. Compare overlap with selected providers before considering a selection path. | [Skill](https://github.com/Nutlope/hallmark/blob/7ec868225c6caa040558c321ee0fefa0e73f83a8/skills/hallmark/SKILL.md), [theme implementation](https://github.com/Nutlope/hallmark/blob/7ec868225c6caa040558c321ee0fefa0e73f83a8/skills/hallmark/scripts/theme.mjs) |
+| CanvasUI | Source-copy registry with WebGL/WebGPU effects and framework wrappers | **Conditional extension.** When GPU effects are selected, `oma-frontend` chooses the component/framework/renderer. | [Registry](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/src/lib/registry.ts), [Liquid engine](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/src/lib/Liquid/LiquidVanilla.ts) |
+| Magic UI | React/Tailwind component registry and selective installation skill | Implementation candidate for `oma-frontend` when a specific component is needed. | [Skill](https://github.com/magicuidesign/magicui/blob/efe76fc5755eca1142dd4f74c1d6f0ace2887e3c/skills/magic-ui/SKILL.md), [actual registry](https://github.com/magicuidesign/magicui/blob/efe76fc5755eca1142dd4f74c1d6f0ace2887e3c/apps/www/registry/registry-ui.ts) |
+| Scroll World | JS engine that synchronizes prerendered MP4 playback with scrolling, plus video production recipes | **Conditional extension.** Split cinematic page requests into frontend and image/video work. | [Engine](https://github.com/oso95/scroll-world/blob/71cc36d3bb150248ae36a2c552f9cbf88802a79c/skills/scroll-world/references/scrub-engine.js), [production pipeline](https://github.com/oso95/scroll-world/blob/71cc36d3bb150248ae36a2c552f9cbf88802a79c/skills/scroll-world/references/pipeline.md) |
+| GSAP skills | Eight specialist skills and examples covering the GSAP API, timelines, ScrollTrigger, React lifecycle and more | **Conditional extension.** When GSAP is selected, load only the relevant API/framework guidance. | [React guide](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/skills/gsap-react/SKILL.md), [example source](https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/examples/react/App.jsx) |
+| Emil Kowalski skills | 15 task-specific documentation skills for motion implementation, review, performance and UI finishing | **Selective adoption.** Incorporate independently written motion and interaction principles into shared OMA rules. | [animate](https://github.com/emilkowalski/skills/blob/2d228630ba1446365f614a108cb8252f1feda202/skills/animate/SKILL.md), [task review](https://github.com/emilkowalski/skills/blob/2d228630ba1446365f614a108cb8252f1feda202/skills/review-animations/SKILL.md) |
 
-세 구현 경로는 [조건부 구현 확장](../skills/oma-frontend/resources/specialized-visual-implementation.md)에 연결했다. Emil에서 선별한 원칙은 [공유 상호작용 품질](../skills/_shared/ui-interaction-quality.md)에 모아 design과 frontend가 조건부로 참조한다. Hallmark·Magic UI·OpenDesign은 현재 검토 후보로 유지한다.
+The three implementation paths appear in [conditional implementation extensions](../skills/oma-frontend/resources/specialized-visual-implementation.md). Principles selected from Emil appear in [shared interaction quality](../skills/_shared/ui-interaction-quality.md), which design and frontend consult as needed. Hallmark, Magic UI and OpenDesign remain candidates.
 
-## 구현 코드를 보고 남긴 조건
+<a id="구현-코드를-보고-남긴-조건"></a>
 
-- **Interface Design:** `bunx skills use dammyjay93/interface-design@interface-design`으로 선택한 지침과 지원 디렉터리를 읽는다. `.interface-design/system.md` 단계에는 `DESIGN.md`의 기존 결정을 제공하고, 이미 있는 upstream 문서는 프로젝트 입력으로 읽는다. 승인된 변경은 canonical `DESIGN.md`에 반영한다. 지침 로딩은 plugin slash command 등록이나 UI 구현·브라우저 검증을 뜻하지 않는다.
-- **OpenDesign:** 프로젝트 파일과 DESIGN.md를 읽는 MCP 경로는 구현돼 있다. `start_run`은 자체 에이전트를 실행하며, 기본 설치는 workspace 빌드와 native 재빌드를 포함한다. catalog에는 별도 upstream 설치를 안내하는 stub도 많다. 선택한 디자인 스킬은 upstream을 직접 불러온다.
-- **Hallmark:** 기존 UI에는 사용자가 Hallmark를 명시한 경우만 적용하는 자체 경계가 있다. Together 이미지 생성, 설치기, Claude hook은 선택적 실행 경로다. 이미지를 사용하면 코드 MIT와 별개인 해당 이미지 출처·라이선스가 필요하다.
-- **CanvasUI:** 실제 35개 효과의 6개 사용 방식과 2개 렌더러가 registry 420개 변형을 만든다. 선택한 브라우저/GPU의 지원과 콘텐츠 fallback을 검증해야 한다. [라이선스](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/LICENSE.md)는 MIT + Commons Clause로 표시돼 있으므로, OMA에 컴포넌트 묶음을 복제해 재배포하는 설계를 전제하지 않는다.
-- **Magic UI:** 컴포넌트마다 motion/next-themes/cobe 등의 요구가 다르다. canonical registry와 root registry가 일치하지 않는 항목도 있다. 공식 MCP는 별도 패키지로 문서화돼 있으나 해당 패키지 구현·권한·연결은 이번 검토 범위 밖이다.
-- **Scroll World:** 현재 엔진에는 unmount 정리와 Blob URL 해제 경로가 보이지 않는다. 기존 SPA에 그대로 장착하는 대신 lifecycle 보정이 필요하다. 영상 생성 서비스의 인증·비용은 별도 실행 조건이다.
-- **GSAP:** 기존 Motion/CSS 선택을 대체하는 기본값으로 올리지 않는다. 제공 Nuxt 예제에는 타입 중복 선언이 있어 예제 전체의 실행 성공을 보장하지 않는다.
-- **Emil:** 실행 CLI나 애니메이션 라이브러리 대신 지침과 recipe를 제공한다. `animate-expo`는 React Native/Expo, `write-swift`는 Swift에 한정한다. 기존 frontend/mobile 스택 전체를 추천 목록으로 교체하지 않는다.
+## Conditions identified in implementation code
 
-## 검토 범위와 증거의 한계
+- **Interface Design.** Read the instructions and support directory selected with `bunx skills use dammyjay93/interface-design@interface-design`. Supply existing `DESIGN.md` decisions at the `.interface-design/system.md` step and read any existing upstream document as project input. Apply approved changes to canonical `DESIGN.md`. Loading instructions alone neither registers plugin slash commands nor implements or browser-tests UI.
+- **OpenDesign.** MCP can read project files and DESIGN.md. `start_run` launches its own agent. Default installation builds the workspace and rebuilds native dependencies. Many catalog stubs direct users to separate upstream installations. Load selected design skills directly from upstream.
+- **Hallmark.** Its own rules limit use on existing UI to explicit Hallmark requests. Together image generation, the installer and Claude hook are optional. Images require their own provenance and license information separate from the MIT code license.
+- **CanvasUI.** The registry’s 420 variants come from 35 effects, six usage modes and two renderers. Verify browser/GPU support and content fallbacks. The [license](https://github.com/DavidHDev/canvas-ui/blob/a04a99b235299ee79a123a16ccb2e6cf9da74b6b/LICENSE.md) states MIT + Commons Clause, so do not assume OMA can copy and redistribute component bundles.
+- **Magic UI.** Dependencies such as motion/next-themes/cobe vary by component. Some canonical and root registry entries differ. The official MCP is documented as a separate package. Its implementation, permissions and connectivity were outside this review.
+- **Scroll World.** The current engine shows no unmount cleanup or Blob URL revocation path. Adapt its lifecycle before integrating it into an existing SPA. Video generation service authentication and costs are separate execution conditions.
+- **GSAP.** Keep existing Motion/CSS defaults. The supplied Nuxt example has duplicate type declarations, so successful execution of every example is uncertain.
+- **Emil.** The project provides guidance and recipes without a CLI or animation library. Limit `animate-expo` to React Native/Expo and `write-swift` to Swift. Keep existing frontend/mobile stacks intact when consulting recommendations.
 
-| 저장소 | 확보한 전체 tree | 읽기·정적 스캔 범위 |
+<a id="검토-범위와-증거의-한계"></a>
+
+## Review scope and evidence limits
+
+| Repository | Full tree obtained | Reading and static scan coverage |
 |---|---:|---|
-| OpenDesign | 13,664개 파일 | 텍스트 13,076개 정적 스캔, 핵심 24개 파일 전체와 12개 일부 의미 검토 |
-| Hallmark | 820개 파일 | 텍스트 460개 수집·해시 검증·정적 스캔, 핵심 실행 경로 의미 검토 |
-| CanvasUI | 568개 파일 | 텍스트 504개 수집·해시 검증·정적 스캔, registry/wrapper/대표 엔진 의미 검토 |
-| Magic UI | 956개 파일 | 선택한 27개 파일과 관련 registry 항목·공개 payload 검토 |
-| Scroll World | 11개 파일 | 전체 원문과 구현·recipe 검토 |
-| GSAP skills | 44개 파일 | 전체 원문, 8개 스킬과 예제 소스 검토 |
-| Emil skills | 29개 파일 | 전체 원문, 15개 스킬과 지원 recipe·표준 검토 |
+| OpenDesign | 13,664 files | Statically scanned 13,076 text files. Reviewed 24 core files in full and parts of 12 others for meaning. |
+| Hallmark | 820 files | Collected, hash-verified and statically scanned 460 text files. Reviewed core execution paths for meaning. |
+| CanvasUI | 568 files | Collected, hash-verified and statically scanned 504 text files. Reviewed the registry, wrappers and representative engines for meaning. |
+| Magic UI | 956 files | Reviewed 27 selected files, related registry entries and public payloads. |
+| Scroll World | 11 files | Reviewed all source material, implementation and recipes. |
+| GSAP skills | 44 files | Reviewed all source material, eight skills and example code. |
+| Emil skills | 29 files | Reviewed all source material, 15 skills, supporting recipes and standards. |
 
-Interface Design은 고정 커밋의 SKILL.md와 지원 경로를 검토했다. upstream의 간격·밀도·크기 제안은 외부 방법론이며 OMA의 고정 기본값으로 복제하지 않는다.
+For Interface Design we reviewed SKILL.md and supporting paths at the pinned commit. Upstream spacing, density and sizing suggestions remain external guidance. OMA does not copy them as fixed defaults.
 
-대형 저장소의 전체 텍스트 정적 스캔은 모든 줄의 의미·보안 검토를 뜻하지 않는다. 바이너리 자산은 tree에 기록했으며 렌더·GPU·기기 검증을 하지 않았다. 이 목록은 구조와 적용 범위의 판단이며, 공급자 간 결과 품질·토큰·비용을 비교한 실험 결과가 아니다. 외부 스킬 실행기·설치기·MCP·이미지/영상 생성 서비스는 실행하지 않았다.
+Scanning all text in large repositories does not establish line-by-line semantic or security review. We recorded binary assets in the tree without rendering or testing on GPUs or devices. This inventory assesses structure and applicability. We ran no comparative experiments on output quality, token usage or cost, and invoked no external skill runners, installers, MCP or image/video generation services.

@@ -1,27 +1,31 @@
-# 16개 상위 스킬 구성 트리
+<a id="16개-상위-스킬-구성-트리"></a>
 
-Status: 원본 스킬 정의 기준 구성 문서. 선택된 연결과 실제 설치·실행 검증 상태를 구분한다.
+# Composition of the 16 top-level skills
 
-기준일: 2026-10-27
+Status: This document records the source skill definitions. It distinguishes selected integrations from verified installation and execution.
 
-## 읽는 방법
+As of 2026-10-27
 
-각 상위 스킬 아래에 실제로 연결되는 하위 스킬, CLI, MCP, 자체 스펙을 기록한다. API와 호스트 기능은 별도 가지로 표시한다. 가지는 실행 순서가 아니다. `conditional`과 `optional` 연결은 해당 작업에서만 사용한다.
+<a id="읽는-방법"></a>
 
-- `skills`: 하위 지침을 로딩해 따르는 관계(`load-and-follow`) 또는 작업 이관(`handoff`). 두 방식을 구분하며, 별도 에이전트 실행을 전제하지 않는다. 단순 관련 링크와 범위 밖 요청 안내는 제외한다.
-- `CLI`: 호출하는 명령, 런타임, 외부 엔진.
-- `MCP`: 직접 사용하는 서버와 기능. 다른 스킬을 통한 연결은 간접 연결로 표시한다.
-- `OMA-owned specs`: OMA가 유지하는 입력·출력 규약, 라우팅 기준, 프로필, 검증 기준. Markdown 규약도 포함한다.
-- `API / host`: MCP를 거치지 않는 외부 API와 호스트 도구.
-- `capabilities`: 프로젝트 설정에 따라 전송 방식이 결정되는 기능. MCP 여부를 이 문서에서 고정하지 않는다.
+## How to read the trees
 
-`none declared`는 현재 스킬 정의에 연결이 없다는 뜻이다. 설치 여부, 인증, 도달 가능성, 실행 품질을 검증했다는 뜻은 아니다. 외부 표준의 소유권과 OMA의 로컬 호환 규칙을 구분한다.
+Each tree lists the subordinate skills, CLI tools, MCP connections and local specifications a top-level skill actually uses. APIs and host features have separate branches. Branch order carries no execution semantics. Use `conditional` and `optional` connections only for the relevant tasks.
 
-이 저장소의 원본은 `.agents/skills/`다. `skills/`는 해당 원본에서 생성하는 포터블 배포물이며, 아래 근거 링크는 이 배포물의 대응 파일을 가리킨다. 원본과 생성물은 함께 동기화한다. 근거 링크는 이 문서 위치를 기준으로 한다.
+- `skills` distinguishes reading and following instructions (`load-and-follow`) from transferring work (`handoff`). Neither implies launching a separate agent. Related links and redirects for out-of-scope requests are omitted.
+- `CLI` lists commands, runtimes and external engines invoked.
+- `MCP` lists servers and capabilities used directly. Connections through another skill are marked indirect.
+- `OMA-owned specs` covers input and output contracts, routing criteria, profiles and validation rules maintained by OMA, including Markdown conventions.
+- `API / host` covers external APIs and host tools used outside MCP.
+- `capabilities` uses the transport configured by the project, which may or may not be MCP.
+
+`none declared` means the current skill definition declares no connection. It says nothing about installation, authentication, reachability or execution quality. Distinguish ownership of external standards from OMA’s local compatibility rules.
+
+The source lives in `.agents/skills/`. The evidence links below resolve relative to this document and point to corresponding files in the generated portable distribution under `skills/`. Keep the source and distribution in sync.
 
 ## oma-market
 
-근거: [SKILL.md](../../skills/oma-market/SKILL.md), [의도 분류](../../skills/oma-market/resources/intent-rules.md), [출력 규약](../../skills/oma-market/resources/output-laws.md).
+Sources: [SKILL.md](../../skills/oma-market/SKILL.md), [intent classification](../../skills/oma-market/resources/intent-rules.md), [output rules](../../skills/oma-market/resources/output-laws.md).
 
 ```text
 oma-market
@@ -38,11 +42,11 @@ oma-market
     └── output-laws.md / checklist.md: brief and evidence checks
 ```
 
-조사 절차와 기본 출력 계약은 upstream 스킬을 읽고 따른다. Python 엔진의 실행은 CLI 가지에 해당한다. 별도 에이전트로 dispatch하는 관계는 아니다. OMA는 의도 선택, 분석 틀, 결과 검증을 관리하며, `oma market update`는 사용자 동의를 받아 OMA가 검토한 버전을 설치한다.
+Follow the upstream skill for research procedures and the default output contract. The CLI runs the Python engine without dispatching another agent. OMA manages intent selection, analytical frameworks and result validation. With user consent, `oma market update` installs a version reviewed by OMA.
 
 ## oma-search
 
-근거: [SKILL.md](../../skills/oma-search/SKILL.md), [실행 경로](../../skills/oma-search/resources/execution-protocol.md), [출처·근거 규약](../../skills/oma-search/resources/source-provenance.md), [provider 설정](../capability-providers.md).
+Sources: [SKILL.md](../../skills/oma-search/SKILL.md), [execution paths](../../skills/oma-search/resources/execution-protocol.md), [source provenance](../../skills/oma-search/resources/source-provenance.md), [provider configuration](../capability-providers.md).
 
 ```text
 oma-search
@@ -66,11 +70,11 @@ oma-search
     └── source-provenance.md: provenance and inspected evidence
 ```
 
-`docs`·`web`·`code`·`fetch`를 요청 목적과 입력에 따라 선택한다. 웹 검색은 설정된 native·Brave·Exa 중 하나를 사용하고, 알려진 URL 읽기는 별도로 실행한다. 로컬 코드는 설정된 코드 탐색 도구로 직접 넘긴다. 일반 결과는 출처·원문 확인 상태·근거를 기록하며 숫자 도메인 점수는 선택적 진단으로 남긴다. Provider 등록이나 키 존재가 실제 API 호출 성공을 뜻하지 않는다.
+Choose `docs`, `web`, `code` or `fetch` based on the request and inputs. Search the web with the configured native, Brave or Exa provider. Retrieve known URLs separately. Hand local code directly to the configured code navigation tool. Record sources, original material inspected and evidence in ordinary results. Numeric domain scores are optional diagnostics. Registration or a key alone cannot confirm a successful API call.
 
 ## oma-scholar
 
-근거: [SKILL.md](../../skills/oma-scholar/SKILL.md), [sidecar 규약](../../skills/oma-scholar/resources/sidecar-spec.md), [API 경로](../../skills/oma-scholar/resources/api-endpoints.md).
+Sources: [SKILL.md](../../skills/oma-scholar/SKILL.md), [sidecar specification](../../skills/oma-scholar/resources/sidecar-spec.md), [API endpoints](../../skills/oma-scholar/resources/api-endpoints.md).
 
 ```text
 oma-scholar
@@ -88,11 +92,11 @@ oma-scholar
     └── execution-protocol.md / checklist.md
 ```
 
-Knows의 `.knows.yaml`은 upstream 규격이다. OMA가 유지하는 것은 로컬 생성·lint의 호환 범위와 연결 규칙이다. 로컬 lint 결과와 upstream 전체 schema 준수 여부를 구분한다.
+Knows owns the upstream `.knows.yaml` specification. OMA maintains compatibility and integration rules for local generation and linting. Passing local lint does not establish full upstream schema compliance.
 
 ## oma-pdf
 
-근거: [SKILL.md](../../skills/oma-pdf/SKILL.md), [변환 절차](../../skills/oma-pdf/resources/execution-protocol.md).
+Sources: [SKILL.md](../../skills/oma-pdf/SKILL.md), [conversion procedure](../../skills/oma-pdf/resources/execution-protocol.md).
 
 ```text
 oma-pdf
@@ -109,11 +113,11 @@ oma-pdf
     └── extraction structure and output checks in SKILL.md
 ```
 
-현재 범위는 PDF 추출이다. 일반 변환·구조 기반 변환·OCR 선택과 결과 검증을 관리한다. hybrid 실행은 `opendataloader-pdf[hybrid]`의 console script를 사용한다.
+The current scope is PDF extraction. OMA selects plain, structure-aware or OCR conversion and checks the result. Hybrid runs use the console script from `opendataloader-pdf[hybrid]`.
 
 ## oma-hwp
 
-근거: [SKILL.md](../../skills/oma-hwp/SKILL.md), [변환 절차](../../skills/oma-hwp/resources/execution-protocol.md).
+Sources: [SKILL.md](../../skills/oma-hwp/SKILL.md), [conversion procedure](../../skills/oma-hwp/resources/execution-protocol.md).
 
 ```text
 oma-hwp
@@ -128,11 +132,11 @@ oma-hwp
     └── troubleshooting.md / config/hwp-config.yaml
 ```
 
-변환은 외부 엔진 kordoc이 하고 OMA 소유의 후처리는 없다. kordoc의 다른 문서 형식·생성·편집 기능은 현재 이 상위 스킬의 지원 범위에 포함하지 않는다.
+The external kordoc engine performs conversion without OMA postprocessing. Other kordoc formats, creation and editing features remain outside this top-level skill’s scope.
 
 ## oma-design
 
-근거: [SKILL.md](../../skills/oma-design/SKILL.md), [외부 스킬 선택](../../skills/oma-design/resources/external-design-skills.md), [실행 계약](../../skills/oma-design/resources/execution-protocol.md), [DESIGN.md 규약](../../skills/oma-design/resources/design-md-spec.md), [후보 검토](../design-skill-candidates.md).
+Sources: [SKILL.md](../../skills/oma-design/SKILL.md), [external skill selection](../../skills/oma-design/resources/external-design-skills.md), [execution contract](../../skills/oma-design/resources/execution-protocol.md), [DESIGN.md specification](../../skills/oma-design/resources/design-md-spec.md), [candidate review](../design-skill-candidates.md).
 
 ```text
 oma-design
@@ -161,17 +165,17 @@ oma-design
     └── visual methods, scripts, launchers and their runtime requirements
 ```
 
-현재 작업에 맞는 공급자 하나를 선택해 지침과 지원 파일을 읽고 따른다. 관리자·대시보드·SaaS 제품 화면·내부 도구의 방향과 구현 후 계층·밀도·일관성·완성도 검수는 Interface Design을 먼저 선택한다. 구현 후 검수는 frontend에서 권장하는 design-review 경로이며, 사용자가 승인 게이트를 요구하지 않으면 필수 완료 조건으로 만들지 않는다. 그 밖의 새로운 웹 시각 방향과 승인된 전면 개편은 Taste, 나머지 기존 UI 평가와 접근성·기술 감사·마감·추출은 해당 Impeccable 작업으로 연결한다. 기존 결정을 문서나 토큰 계약에 옮기는 작업은 외부 공급자 없이 처리할 수 있다.
+Select one provider for the task and follow its instructions and support files. Prefer Interface Design for admin screens, dashboards, SaaS products and internal tools, both for direction and for reviewing hierarchy, density, consistency and finish after implementation. Frontend recommends design-review after implementation. Require it for completion only if the user requests an approval gate. Use Taste for other new web directions and approved redesigns. Use the relevant Impeccable operation for other existing UI critiques, accessibility and technical audits, polish and extraction. Documenting existing decisions or mapping them to token contracts can proceed without an external provider.
 
-Interface Design이 읽는 `.interface-design/system.md` 문맥에는 canonical `DESIGN.md`의 결정을 제공한다. 해당 upstream 문서가 이미 있으면 프로젝트 입력으로 읽고 충돌을 기록하며, 승인된 변경은 `DESIGN.md`에 반영한다. 별도 영구 문서나 plugin command 설치를 요구하지 않는다. design-review에서는 같은 upstream revision의 `.claude/commands/design-review.md`와 필요한 지원 파일을 읽으며, 지침 로딩만으로 slash command가 등록됐다고 가정하지 않는다.
+Supply canonical `DESIGN.md` decisions as the `.interface-design/system.md` context that Interface Design expects. Read any existing upstream document as project input, record conflicts and apply approved changes to `DESIGN.md`. No additional permanent document or plugin command installation is required. For design-review, read `.claude/commands/design-review.md` and the necessary support files from the same upstream revision. Loading instructions alone does not register a slash command.
 
-일반적인 타이포그래피·색상·간격·모션·시각 금지 목록을 OMA에 복제하지 않는다. OMA는 프로젝트의 브랜드·사실·언어·변경 범위·출력 규약·검증 근거를 유지한다. 구현은 기존 스택을 유지하는 플랫폼 스킬로 넘긴다. 외부 설치기·hook·엔진 다운로드·별도 에이전트 실행은 지침 로딩에 포함되지 않는다. 공급자의 빌드 요구나 반복 확인 절차보다 현재 사용자 지시와 실행 정책이 우선한다.
+Leave general typography, color, spacing, motion and lists of visual prohibitions upstream. OMA preserves project branding, facts, language, scope, output contracts and verification evidence. Hand implementation to the platform skill that preserves the existing stack. Loading instructions excludes external installers, hooks, engine downloads and separate agents. Current user instructions and execution policy take precedence over provider build requirements and repeated confirmations.
 
-CanvasUI·Scroll World·GSAP는 다음 frontend 구현 경로로 연결한다. Emil의 작업별 지침에서 선별한 원칙은 공유 상호작용 품질 규약으로 흡수한다. Hallmark·Magic UI·OpenDesign은 [검토 목록](../design-skill-candidates.md)에 남긴다. 스킬의 전체 지원 묶음 확인과 실제 UI 생성·브라우저·접근성 실행 검증을 구분한다.
+CanvasUI, Scroll World and GSAP connect through the frontend paths below. The shared interaction quality rules incorporate selected principles from Emil’s task guides. Hallmark, Magic UI and OpenDesign remain on the [review list](../design-skill-candidates.md). Checking the complete support bundle is separate from generating UI and running browser and accessibility checks.
 
 ## oma-frontend
 
-근거: [SKILL.md](../../skills/oma-frontend/SKILL.md), [조건부 구현 확장](../../skills/oma-frontend/resources/specialized-visual-implementation.md), [공유 상호작용 품질](../../skills/_shared/ui-interaction-quality.md).
+Sources: [SKILL.md](../../skills/oma-frontend/SKILL.md), [conditional implementation extensions](../../skills/oma-frontend/resources/specialized-visual-implementation.md), [shared interaction quality](../../skills/_shared/ui-interaction-quality.md).
 
 ```text
 oma-frontend
@@ -190,11 +194,11 @@ oma-frontend
     └── existing frontend stack, lifecycle, accessibility and verification rules
 ```
 
-이 세 경로는 이미 정한 디자인을 구현하는 기능 확장이다. 필요한 기능이 선택됐을 때만 해당 registry나 스킬 묶음을 읽는다. 시각 방향 공급자 하나를 고르는 규칙과 구분하며, 기존 스택과 기본 애니메이션 선택을 교체하지 않는다. 공유 상호작용 규약도 관련 작업에서만 읽고, Emil의 전체 스킬 묶음이나 라이브러리 추천 목록을 기본 지침으로 적재하지 않는다.
+These three paths extend implementation of an approved design. Read the registry or skill bundle only when its feature is selected. These extensions operate independently of the single visual direction provider and preserve the existing stack and default animation choices. Read shared interaction rules only for relevant work. Leave Emil’s full bundle and library recommendations out of default instructions.
 
 ## oma-image
 
-근거: [SKILL.md](../../skills/oma-image/SKILL.md), [호출 규약](../../skills/oma-image/resources/invocation.md). provider마다 할 수 있는 일과 그림 한 장의 비용은 `oma image doctor`가 알려 준다.
+Sources: [SKILL.md](../../skills/oma-image/SKILL.md), [invocation contract](../../skills/oma-image/resources/invocation.md). `oma image doctor` reports provider capabilities and cost per image.
 
 ```text
 oma-image
@@ -213,11 +217,11 @@ oma-image
     └── image config and output manifest contract
 ```
 
-현재는 OMA image CLI가 provider 연결을 맡는다. Gemini 계열 경로는 Antigravity(`agy`, Gemini Code Assist)이며, 직접 Gemini API/CLI 경로는 없다. 별도 외부 이미지 스킬을 설치·호출하는 연결은 현재 정의에 없다.
+The OMA image CLI handles provider connections. Gemini runs through Antigravity (`agy`, Gemini Code Assist), with no direct Gemini API or CLI path. The current definition neither installs nor invokes a separate external image skill.
 
 ## oma-voice
 
-근거: [SKILL.md](../../skills/oma-voice/SKILL.md), [음성 처리](../../skills/oma-voice/resources/audio-processing.md), [VoiceStudio 백엔드](../../skills/oma-voice/resources/voicestudio.md), [upstream VoiceStudio](https://github.com/debpalash/VoiceStudio).
+Sources: [SKILL.md](../../skills/oma-voice/SKILL.md), [audio processing](../../skills/oma-voice/resources/audio-processing.md), [VoiceStudio backend](../../skills/oma-voice/resources/voicestudio.md), [upstream VoiceStudio](https://github.com/debpalash/VoiceStudio).
 
 ```text
 oma-voice
@@ -239,13 +243,13 @@ oma-voice
     └── audio and transcript manifest contracts
 ```
 
-음성 백엔드는 `voice.backend`(`auto`·`voicebox`·`voicestudio`)로 고른다. `auto`는 Voicebox를 먼저, 꺼져 있으면 VoiceStudio를 사용하며, 명시한 백엔드는 다른 백엔드로 넘어가지 않는다. VoiceStudio의 엔드포인트·인증·클로닝·더빙 절차는 upstream `voicestudio` skill이 소유하고, OMA는 모드·길이 제한·출력 경로·manifest와 클로닝·모델 다운로드 동의를 관리한다. `oma voice`와 oma-video 나레이션 provider는 같은 백엔드 클라이언트와 설정을 쓴다.
+Select `voice.backend` (`auto`, `voicebox` or `voicestudio`). `auto` tries Voicebox first and uses VoiceStudio if Voicebox is off. Explicit choices never fall back. The upstream `voicestudio` skill owns VoiceStudio endpoints, authentication, cloning and dubbing procedures. OMA manages mode, duration limits, output paths, the manifest and consent for cloning and model downloads. `oma voice` and the oma-video narration provider share backend clients and configuration.
 
-기존 음성 가공은 Voicebox 없이 수행할 수 있다. TTS·STT와 기존 파일 가공을 분리한다. MCP tool 이름은 실제 discovery 결과로 해결한다.
+Existing audio can be processed without Voicebox. Keep TTS and STT separate from file processing. Resolve MCP tool names through actual discovery.
 
 ## oma-video
 
-근거: [SKILL.md](../../skills/oma-video/SKILL.md), [기존 영상 처리](../../skills/oma-video/resources/existing-media.md), [효과음·사운드 청취](../../skills/oma-video/resources/sound-design.md), [script 규약](../../skills/oma-video/resources/script-schema.md), [upstream ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill), [upstream earshot](https://github.com/Leonxlnx/earshot).
+Sources: [SKILL.md](../../skills/oma-video/SKILL.md), [existing video processing](../../skills/oma-video/resources/existing-media.md), [sound effects and listening](../../skills/oma-video/resources/sound-design.md), [script specification](../../skills/oma-video/resources/script-schema.md), [upstream ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill), [upstream earshot](https://github.com/Leonxlnx/earshot).
 
 ```text
 oma-video
@@ -286,19 +290,19 @@ oma-video
     └── templates/ and project.json: upstream edit format
 ```
 
-입력되거나 이미 렌더링된 영상의 편집 실행은 runtime skill catalog의 `ffmpeg-skill`을 우선 사용한다. 없거나 지원 파일이 불완전하면 `bunx skills use`를 `--agent` 없이 실행하고, 반환된 전체 지침과 지원 디렉터리를 사용한다. Python 스크립트와 `_common/` 전체, `templates/`, `references/`, `package.json`을 함께 유지하며 OMA에 vendoring하지 않는다. 연결된 MCP는 실제 discovery 결과로만 사용한다.
+For supplied or rendered video, prefer `ffmpeg-skill` from the runtime catalog. If missing or incomplete, run `bunx skills use` without `--agent` and use all returned instructions and support directories. Keep Python scripts, all of `_common/`, `templates/`, `references/` and `package.json` together outside OMA. Use connected MCP tools only as discovered.
 
-OMA는 원본 PTS·VFR·A/V offset의 근거, 샘플링 정의, 비전 해석, speech와 amplitude에 따른 편집 의도, 자막·더빙의 공통 타임라인을 관리한다. upstream이 정확한 프레임·PTS 근거를 제공하지 않으면 한계를 기록한다. contact sheet 시각이나 명목 FPS로 정확한 PTS를 만들어내지 않는다. 음성만의 작업은 `oma-voice`로 유지한다.
+OMA manages evidence for source PTS, VFR and A/V offsets, sampling definitions, visual interpretation, edits informed by speech and amplitude, and a shared timeline for captions and dubbing. Record limitations when upstream lacks exact frame or PTS evidence. Never infer exact PTS from contact sheet times or nominal FPS. Keep voice-only work in `oma-voice`.
 
-효과음·사운드 디자인·영상 오디오 청취는 earshot이 지원하는 기능이면 upstream으로 라우팅한다. 생성된 영상의 효과음은 `earshot` skill의 내장 뱅크 `sfx`/`kit`을, 실제 녹음이 필요하면 `real-sound`를, 싱크·라우드니스 검토는 `timeline`/`sheet`/`critique`를 사용한다. skill은 runtime skill catalog를 우선하고 없으면 `bunx skills use`로 불러오되, earshot Python runtime은 사용자 동의 없이 설치하지 않는다. OMA는 render-spec과 composition에서 cue 시각을 정하고, `kit.lock.json`의 측정 싱크 지점으로 HyperFrames `<audio>`를 배치하며, 측정값 기반 보고를 담당한다. 효과음 take는 CLI manifest에 들어가지 않으므로 `cues.json`·`kit.json`·`kit.lock.json`을 출처 기록으로 둔다.
+Route supported effects, sound design and video listening tasks to earshot. Use the `earshot` skill’s built-in `sfx`/`kit` bank for generated video, `real-sound` for actual recordings and `timeline`/`sheet`/`critique` for sync and loudness review. Prefer the runtime catalog, then `bunx skills use`. Install the earshot Python runtime only with user consent. OMA sets cue times in the render spec and composition, places HyperFrames `<audio>` using measured sync points from `kit.lock.json` and reports measurements. The CLI manifest omits effect takes, so retain `cues.json`, `kit.json` and `kit.lock.json` for provenance.
 
-새 영상 생성은 기존 OMA CLI와 asset bus를 사용한다. OMA `render-spec.json`과 upstream `project.json`은 별도 규약이다. 외부 스킬의 script·flag·template·검증 cookbook을 OMA 리소스에 복제하지 않는다. 사용자가 출력 형식을 지정하면 그 형식 안에서 실제 probe/check/look 근거와 미검증 범위를 전달한다.
+Generate new video with the existing OMA CLI and asset bus. OMA `render-spec.json` and upstream `project.json` have separate contracts. Keep external scripts, flags, templates and verification cookbooks upstream. Within any user-specified output format, report actual probe/check/look evidence and gaps.
 
-생성용 하위 연결은 [생성 절차](../../skills/oma-video/resources/execution-protocol.md)에 선언되어 있으며, [provider 매트릭스](../../skills/oma-video/resources/vendor-matrix.md)의 deferred 표시와 실제 설치·동작 여부를 함께 확인해야 한다. Pexels·Pixelle·Cap·Strudel과 `oma-captions`를 현재 설치되거나 완성된 하위 스킬로 표시하지 않는다. HyperFrames·MPT는 구성 가능한 compositor 경로이며 설치 완료를 뜻하지 않는다.
+Check the generation dependencies in the [generation procedure](../../skills/oma-video/resources/execution-protocol.md) against deferred entries in the [provider matrix](../../skills/oma-video/resources/vendor-matrix.md) and actual installation and operation. Do not list Pexels, Pixelle, Cap, Strudel or `oma-captions` as installed or complete subordinate skills. HyperFrames and MPT are configurable compositor paths with no installation guarantee.
 
 ## oma-slide
 
-근거: [SKILL.md](../../skills/oma-slide/SKILL.md), [stage 규약](../../skills/oma-slide/resources/fixed-stage.md), [Canva 연결](../../skills/oma-slide/resources/canva-integration.md), [native PPTX route](../../skills/oma-slide/resources/native-pptx.md), [upstream ppt-master](https://github.com/hugohe3/ppt-master).
+Sources: [SKILL.md](../../skills/oma-slide/SKILL.md), [stage specification](../../skills/oma-slide/resources/fixed-stage.md), [Canva integration](../../skills/oma-slide/resources/canva-integration.md), [native PPTX route](../../skills/oma-slide/resources/native-pptx.md), [upstream ppt-master](https://github.com/hugohe3/ppt-master).
 
 ```text
 oma-slide
@@ -330,15 +334,15 @@ oma-slide
     └── templates/: brand / style / layout / deck / chart / icon catalogs
 ```
 
-외부 출처의 preset은 현재 vendored 리소스다. 원본 스킬을 런타임에 설치·호출하는 연결과 구분한다. Canva와 시각 검토 도구는 선택적 연결이다.
+External presets are vendored resources. They imply no runtime installation or invocation of the original skill. Canva and visual review tools are optional.
 
-편집 가능한 PPTX, 기존 PPTX 수정, 문서→덱, 템플릿 생성, 나레이션 덱 요청은 `native-pptx` route로 보낸다. runtime skill catalog의 `ppt-master`를 우선 사용하고, 없거나 지원 파일이 불완전하면 `bunx skills use`를 `--agent` 없이 실행해 반환된 전체 지침과 지원 디렉터리를 사용한다. `scripts/`, `workflows/`, `references/`, `templates/`, `LICENSE`, `SPONSORS*`를 함께 유지하며 OMA에 vendoring하거나 수정하지 않는다. upstream attribution guard가 통과해야 실행한다.
+Route editable PPTX, existing PPTX edits, document conversion to decks, template creation and narrated decks to `native-pptx`. Prefer `ppt-master` in the runtime catalog. If missing or incomplete, run `bunx skills use` without `--agent` and use the complete instructions and support directories returned. Keep `scripts/`, `workflows/`, `references/`, `templates/`, `LICENSE` and `SPONSORS*` together without modifying or vendoring them in OMA. Run only after the upstream attribution guard passes.
 
-OMA는 route 선택, 인터프리터·`init --dir`·이미지 경로·원본 전처리 치환, 전달 요약만 관리한다. AI 이미지는 upstream Path B(host-native)로 기록하고 `oma-image`로 생성한다. Python 패키지는 사용자 동의 후에만 설치한다. 그 밖의 절차와 게이트는 upstream이 소유한다.
+OMA manages only routing, substitutions for the interpreter, `init --dir`, image paths and source preprocessing, and the handoff summary. Record AI images as upstream Path B (host-native) and generate them with `oma-image`. Install Python packages only with user consent. Upstream owns all other procedures and gates.
 
 ## oma-explanation
 
-근거: [SKILL.md](../../skills/oma-explanation/SKILL.md), [초안 규약](../../skills/oma-explanation/resources/draft-format.md), [HTML 계약](../../skills/oma-explanation/resources/html-contract.md), [Understand-Anything 라우트](../../skills/oma-explanation/resources/understand-anything.md), [upstream Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
+Sources: [SKILL.md](../../skills/oma-explanation/SKILL.md), [draft specification](../../skills/oma-explanation/resources/draft-format.md), [HTML contract](../../skills/oma-explanation/resources/html-contract.md), [Understand-Anything route](../../skills/oma-explanation/resources/understand-anything.md), [upstream Understand-Anything](https://github.com/KnowifyLab/Understand-Anything).
 
 ```text
 oma-explanation
@@ -368,13 +372,13 @@ oma-explanation
     └── archify SKILL.md / schemas/ / bin/archify.mjs: opt-in interactive diagram sidecar
 ```
 
-기본 경로는 단일 오프라인 HTML 설명서(`oma explain render`)다. 설명 초안과 렌더러의 역할을 구분하며 archify는 opt-in 연결이다. 전체 코드베이스 지식 그래프, 인터랙티브 대시보드, 온보딩 가이드·투어, 비즈니스 도메인 플로우, Karpathy 패턴 LLM 위키 그래프, 또는 기존 `.ua/knowledge-graph.json` 기반 질의·심층 해설·diff 영향 오버레이 요청은 `understand-anything` 라우트로 분기하고 `explain.route-selection` 결정을 기록한다.
+Default to a single offline HTML guide (`oma explain render`). Drafting and rendering have separate roles. Use archify only by request. Route whole-codebase knowledge graphs, interactive dashboards, onboarding guides and tours, business domain flows, Karpathy-style LLM wiki graphs and requests for queries, deep explanations or diff impact overlays using an existing `.ua/knowledge-graph.json` to `understand-anything`. Record the `explain.route-selection` decision.
 
-runtime skill catalog와 기존 플러그인 설치(`CLAUDE_PLUGIN_ROOT`, `~/.understand-anything-plugin`, `~/.understand-anything/repo/understand-anything-plugin` 등)를 먼저 확인하고, 없으면 `bunx skills use`를 `--agent` 없이 실행해 지침을 읽는다. 그래프 생성·대시보드·도메인·위키·Figma 작업에는 전체 `PLUGIN_ROOT`(`agents/`, `packages/core`, `packages/dashboard`)가 필요하며, 패키지 설치·빌드·뷰어 실행은 `bun`/`bunx`로 치환하되 플러그인 클론·설치·`bun` 빌드·릴리스 뷰어 다운로드는 사용자 동의 없이 실행하지 않는다. 대시보드는 `127.0.0.1` loopback과 `?token=` URL을 유지하며, 설치/빌드가 거절되거나 불가하면 기본 HTML 설명서 폴백을 안내한다.
+Check the runtime catalog and existing plugin locations (`CLAUDE_PLUGIN_ROOT`, `~/.understand-anything-plugin`, `~/.understand-anything/repo/understand-anything-plugin`, etc.) first. If absent, read instructions via `bunx skills use` without `--agent`. Graph generation, dashboard, domain, wiki and Figma tasks require the full `PLUGIN_ROOT` (`agents/`, `packages/core`, `packages/dashboard`). Substitute `bun`/`bunx` for package installation, builds and viewer launch. Obtain consent before cloning or installing plugins, building with `bun` or downloading a release viewer. Keep the dashboard on `127.0.0.1` loopback with the `?token=` URL. Offer the default HTML guide if installation or building is declined or unavailable.
 
 ## oma-recap
 
-근거: [SKILL.md](../../skills/oma-recap/SKILL.md), [출력 형식](../../skills/oma-recap/resources/output-formats.md).
+Sources: [SKILL.md](../../skills/oma-recap/SKILL.md), [output format](../../skills/oma-recap/resources/output-formats.md).
 
 ```text
 oma-recap
@@ -392,11 +396,11 @@ oma-recap
     └── requested / in-progress / completed evidence rules
 ```
 
-이력 수집은 CLI가 맡고, 요약은 현재 상위 스킬을 수행하는 에이전트가 작성한다. 별도 외부 요약 스킬은 채택되어 있지 않다.
+The CLI collects history. The agent running the top-level skill writes the summary. No separate external summarization skill has been adopted.
 
 ## oma-docs
 
-근거: [SKILL.md](../../skills/oma-docs/SKILL.md), [명령 규약](../../skills/oma-docs/resources/commands.md).
+Sources: [SKILL.md](../../skills/oma-docs/SKILL.md), [command specification](../../skills/oma-docs/resources/commands.md).
 
 ```text
 oma-docs
@@ -414,11 +418,11 @@ oma-docs
     └── shared execution policy for edit scope
 ```
 
-현재 범위는 저장소 문서의 참조 검증·동기화·번역 drift다. CLI 결과와 에이전트가 작성하는 해석·패치를 구분한다.
+The scope covers repository documentation reference checks, synchronization and translation drift. Distinguish CLI results from agent interpretations and patches.
 
 ## oma-translation
 
-근거: [SKILL.md](../../skills/oma-translation/SKILL.md), [문체 스킬 연결](../../skills/oma-translation/resources/style-skills.md), [번역 rubric](../../skills/oma-translation/resources/translation-rubric.md).
+Sources: [SKILL.md](../../skills/oma-translation/SKILL.md), [style skill integration](../../skills/oma-translation/resources/style-skills.md), [translation rubric](../../skills/oma-translation/resources/translation-rubric.md).
 
 ```text
 oma-translation
@@ -444,13 +448,13 @@ oma-translation
     └── shared anti-ai-prose.md for remaining targets; translation_voice configuration
 ```
 
-영어 문체 교정에는 [blader/humanizer](https://github.com/blader/humanizer), 한국어 문체 교정에는 [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai)를 선택했다. 외부 skill은 긴 글이거나 사용자가 요청할 때만 대상 언어의 primary subtag로 선택한다. 짧은 글은 OMA의 공유 진단과 대상 언어 프로필만 쓰고, 짧은 독립 UI 문자열은 기존 경량 경로를 유지한다. OMA는 번역 의미·용어·placeholder·구조·수정 범위를 검증한다. 다른 언어는 기존 프로필과 공유 진단을 사용한다.
+Use [blader/humanizer](https://github.com/blader/humanizer) for English style editing and [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai) for Korean. Select an external skill by the target language’s primary subtag only for long prose or by request. Short prose uses shared OMA diagnostics and the target language profile alone. Keep the lightweight path for short standalone UI strings. OMA checks meaning, terminology, placeholders, structure and edit scope. Other languages use existing profiles and shared diagnostics.
 
-영어 지침은 `bunx skills use`로 로딩한다. 한국어 runtime package는 모두 자기 폴더 밖의 스크립트나 참조를 읽으므로 저장소 전체를 한 번 clone하고 거기에서 runtime별 항목을 읽는다. 선택과 로딩 기록이 실제 윤문·게이트 통과를 뜻하지 않는다.
+Load English instructions via `bunx skills use`. Every Korean runtime package reads scripts or references outside its directory, so clone the full repository once and read runtime-specific entries there. Selection and loading records alone cannot establish that editing took place or gates passed.
 
 ## oma-academic-writing
 
-근거: [SKILL.md](../../skills/oma-academic-writing/SKILL.md), [학술 글쓰기 검사](../../skills/oma-academic-writing/resources/anti-ai-checklist.md), [hedging 규약](../../skills/oma-academic-writing/resources/hedging-guide.md).
+Sources: [SKILL.md](../../skills/oma-academic-writing/SKILL.md), [academic writing checks](../../skills/oma-academic-writing/resources/anti-ai-checklist.md), [hedging guidelines](../../skills/oma-academic-writing/resources/hedging-guide.md).
 
 ```text
 oma-academic-writing
@@ -469,10 +473,12 @@ oma-academic-writing
     └── rubric, Claim-Evidence Map and draft / revise / review contracts
 ```
 
-조건부 전환 후보다. 현재는 자체 규약을 읽은 에이전트가 수행한다.
+This is a candidate for conditional switching. Currently the agent reads and follows the local specifications.
 
-## 갱신 규칙
+<a id="갱신-규칙"></a>
 
-상위 스킬의 연결이 바뀌면 해당 가지와 근거 링크를 함께 갱신한다. 연결마다 구현 식별자, 선택 조건, 버전·설치 정책, OMA가 유지하는 규약을 관리한다. 아직 정하지 않은 값은 미선정으로 남긴다.
+## Update rules
 
-교체 후보는 각 상위 스킬 아래 별도로 기록하고, 검증 근거와 선택 상태를 붙인다. 실제 정의에 반영된 뒤 현재 구성으로 옮긴다. 이 문서는 구성 관리 문서이며 런타임 manifest로 사용하지 않는다.
+When a top-level integration changes, update its branch and evidence links together. Track each implementation identifier, selection criteria, version and installation policy, and OMA-maintained contracts. Mark undecided values as unselected.
+
+List potential replacements separately under each top-level skill with verification evidence and selection status. Move them into the current tree once the actual definition changes. This document tracks configuration and must never serve as a runtime manifest.
