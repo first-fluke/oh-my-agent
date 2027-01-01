@@ -1226,30 +1226,30 @@ limitations under the License.
 ================================================================================
 Apache License 2.0
 
-tsrs_ast 7.1.0: https://crates.io/crates/tsrs_ast/7.1.0
-tsrs_astnav 7.1.0: https://crates.io/crates/tsrs_astnav/7.1.0
-tsrs_binder 7.1.0: https://crates.io/crates/tsrs_binder/7.1.0
-tsrs_checker 7.1.0: https://crates.io/crates/tsrs_checker/7.1.0
-tsrs_compiler 7.1.0: https://crates.io/crates/tsrs_compiler/7.1.0
-tsrs_contentmapper 7.1.0: https://crates.io/crates/tsrs_contentmapper/7.1.0
-tsrs_core 7.1.0: https://crates.io/crates/tsrs_core/7.1.0
-tsrs_declarations 7.1.0: https://crates.io/crates/tsrs_declarations/7.1.0
-tsrs_diagnostics 7.1.0: https://crates.io/crates/tsrs_diagnostics/7.1.0
-tsrs_ipc 7.1.0: https://crates.io/crates/tsrs_ipc/7.1.0
-tsrs_ls 7.1.0: https://crates.io/crates/tsrs_ls/7.1.0
-tsrs_lsproto 7.1.0: https://crates.io/crates/tsrs_lsproto/7.1.0
-tsrs_module 7.1.0: https://crates.io/crates/tsrs_module/7.1.0
-tsrs_modulespecifiers 7.1.0: https://crates.io/crates/tsrs_modulespecifiers/7.1.0
-tsrs_parser 7.1.0: https://crates.io/crates/tsrs_parser/7.1.0
-tsrs_printer 7.1.0: https://crates.io/crates/tsrs_printer/7.1.0
-tsrs_projectutil 7.1.0: https://crates.io/crates/tsrs_projectutil/7.1.0
-tsrs_pseudochecker 7.1.0: https://crates.io/crates/tsrs_pseudochecker/7.1.0
-tsrs_scanner 7.1.0: https://crates.io/crates/tsrs_scanner/7.1.0
-tsrs_sourcemap 7.1.0: https://crates.io/crates/tsrs_sourcemap/7.1.0
-tsrs_spanmap 7.1.0: https://crates.io/crates/tsrs_spanmap/7.1.0
-tsrs_transformers 7.1.0: https://crates.io/crates/tsrs_transformers/7.1.0
-tsrs_tsoptions 7.1.0: https://crates.io/crates/tsrs_tsoptions/7.1.0
-tsrs_vfs 7.1.0: https://crates.io/crates/tsrs_vfs/7.1.0
+tsrs_ast 7.1.1: https://crates.io/crates/tsrs_ast/7.1.1
+tsrs_astnav 7.1.1: https://crates.io/crates/tsrs_astnav/7.1.1
+tsrs_binder 7.1.1: https://crates.io/crates/tsrs_binder/7.1.1
+tsrs_checker 7.1.1: https://crates.io/crates/tsrs_checker/7.1.1
+tsrs_compiler 7.1.1: https://crates.io/crates/tsrs_compiler/7.1.1
+tsrs_contentmapper 7.1.1: https://crates.io/crates/tsrs_contentmapper/7.1.1
+tsrs_core 7.1.1: https://crates.io/crates/tsrs_core/7.1.1
+tsrs_declarations 7.1.1: https://crates.io/crates/tsrs_declarations/7.1.1
+tsrs_diagnostics 7.1.1: https://crates.io/crates/tsrs_diagnostics/7.1.1
+tsrs_ipc 7.1.1: https://crates.io/crates/tsrs_ipc/7.1.1
+tsrs_ls 7.1.1: https://crates.io/crates/tsrs_ls/7.1.1
+tsrs_lsproto 7.1.1: https://crates.io/crates/tsrs_lsproto/7.1.1
+tsrs_module 7.1.1: https://crates.io/crates/tsrs_module/7.1.1
+tsrs_modulespecifiers 7.1.1: https://crates.io/crates/tsrs_modulespecifiers/7.1.1
+tsrs_parser 7.1.1: https://crates.io/crates/tsrs_parser/7.1.1
+tsrs_printer 7.1.1: https://crates.io/crates/tsrs_printer/7.1.1
+tsrs_projectutil 7.1.1: https://crates.io/crates/tsrs_projectutil/7.1.1
+tsrs_pseudochecker 7.1.1: https://crates.io/crates/tsrs_pseudochecker/7.1.1
+tsrs_scanner 7.1.1: https://crates.io/crates/tsrs_scanner/7.1.1
+tsrs_sourcemap 7.1.1: https://crates.io/crates/tsrs_sourcemap/7.1.1
+tsrs_spanmap 7.1.1: https://crates.io/crates/tsrs_spanmap/7.1.1
+tsrs_transformers 7.1.1: https://crates.io/crates/tsrs_transformers/7.1.1
+tsrs_tsoptions 7.1.1: https://crates.io/crates/tsrs_tsoptions/7.1.1
+tsrs_vfs 7.1.1: https://crates.io/crates/tsrs_vfs/7.1.1
 
 Apache License
 
@@ -1555,7 +1555,7 @@ DEALINGS IN THE SOFTWARE.
 ================================================================================
 Apache License 2.0
 
-tsrs_compiler 7.1.0: https://crates.io/crates/tsrs_compiler/7.1.0
+tsrs_compiler 7.1.1: https://crates.io/crates/tsrs_compiler/7.1.1
 
 tsrs
 Copyright 2026 Max Schwenk and the tsrs contributors
@@ -1563,8 +1563,35 @@ Copyright 2026 Max Schwenk and the tsrs contributors
 tsrs is a Rust port of the TypeScript 7 type checker (the Go implementation in microsoft/TypeScript, `tsc/internal`).
 It is a derivative work of TypeScript, Copyright (c) Microsoft Corporation, which is licensed under the Apache
 License, Version 2.0 (see LICENSE); the bundled lib.*.d.ts files and the structure of the code come from that
-project. The tsrs binary embeds those lib.*.d.ts files. TypeScript's notices for third-party material follow,
-unchanged from TypeScript's NOTICE.txt.
+project. The tsrs binary embeds those lib.*.d.ts files.
+
+The walk from a type's few members to a long list of properties (`pick_properties` in
+crates/tsrs_checker/src/relater_1.rs) follows the design of ts-rattle (https://github.com/pingdotgg/ts-rattle), which
+is under this license:
+
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+TypeScript's notices for third-party material follow, unchanged from TypeScript's NOTICE.txt.
 
 ================================================================================
 

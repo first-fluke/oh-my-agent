@@ -1,42 +1,42 @@
 {
  "versions": {
-  "tsrs": "7.1.0"
+  "tsrs": "7.1.1"
  },
  "platforms": {
   "linux-x64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/linux-x64-gnu/-/linux-x64-gnu-7.1.0.tgz",
-    "sha512": "V7kG7ZCcySzxBL5pGMbUhJjCkKvWqWLsnLijMHaaXMxTRl233RS2uezDWQEQPfn+fBtPSXDMCDmifLVh9G0Tvg=="
+    "url": "https://registry.npmjs.org/@tsrs/linux-x64-gnu/-/linux-x64-gnu-7.1.1.tgz",
+    "sha512": "VVP1KP20WGSSlNQWaliSjBIR0NS+QsZyYWLiZ45HKeCL5TzF15WSJrBjtU2/rQqBxbU7r2rjS+Jy+u1lzPctDA=="
    }
   },
   "linux-arm64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/linux-arm64-gnu/-/linux-arm64-gnu-7.1.0.tgz",
-    "sha512": "/Ej76GLto1RIHJsQIKnkCqis0aIVi6BK0Y5WE+ZOAXCTlHiOOZFoQJP4BelIF5hM3wcO430xw/SkemjiuILPJw=="
+    "url": "https://registry.npmjs.org/@tsrs/linux-arm64-gnu/-/linux-arm64-gnu-7.1.1.tgz",
+    "sha512": "kaSiV1Aa+1WjVyjNer7hswW4osHJ7BFHel78HXvBWOQykFgBrASb/nHDWI9JSNDGR+aAUHku7CzYmEbjt9L0xw=="
    }
   },
   "win32-x64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/win32-x64/-/win32-x64-7.1.0.tgz",
-    "sha512": "t8CVwCVu05ytGwcYdUv488VlPK/bOIiyO/6M/HCXVrW6vB/g8Yu2V82tpiqDzrOwb3C3BcCkEHTcIUFJfvgnKQ=="
+    "url": "https://registry.npmjs.org/@tsrs/win32-x64/-/win32-x64-7.1.1.tgz",
+    "sha512": "E7Yn1uneD6meZr/1yXgzLNOuwIuMYmdElnxTm64+HpJj8ZpVxkjZKYoigtSFn0zTv7qveOx3j33VOgGrWPO0Tw=="
    }
   },
   "win32-arm64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/win32-arm64/-/win32-arm64-7.1.0.tgz",
-    "sha512": "FNWE/8OiAMT/319tn12G2hPGETL9oVcJcK7E6KZg2JcQIntRaqrlhWgcSB3TRlYNN2WVqcTZPzKT3LCF/qfYPg=="
+    "url": "https://registry.npmjs.org/@tsrs/win32-arm64/-/win32-arm64-7.1.1.tgz",
+    "sha512": "lb1FHiDzsYl/VSSVU1pc1W3VzaMdCpC7hTg/fPVjP+zCqXl996Y3lLpz5BppDzQbBwRLLDdP5Qn8F0ThW++zgA=="
    }
   },
   "darwin-arm64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/darwin-arm64/-/darwin-arm64-7.1.0.tgz",
-    "sha512": "n+Wyajwi6dKXjlyUS7Qh3LVUbJTgUEi1y6C+/s0hMt+zzq/E5F0gtqC8WhUHbxhJeYFR7XFD3TzZVO/hC6n3Qg=="
+    "url": "https://registry.npmjs.org/@tsrs/darwin-arm64/-/darwin-arm64-7.1.1.tgz",
+    "sha512": "MA5QdopyRsvOXRvTFrbfOqTFDRh25E4VNcLu1fJ2AZxUsKLdN6Mad7CDUJ/8OPPacfXkcY3+rz5lwh8Invlp3Q=="
    }
   },
   "darwin-x64": {
    "tsrs": {
-    "url": "https://registry.npmjs.org/@tsrs/darwin-x64/-/darwin-x64-7.1.0.tgz",
-    "sha512": "wN2Rc18yxrbfIg6GEultdmr7pGNlQYFUElk/5vpqJ0lhfjgb0oUhKHlucjLkDlhP85KoNuU6ZhSBTAyi5qQB4g=="
+    "url": "https://registry.npmjs.org/@tsrs/darwin-x64/-/darwin-x64-7.1.1.tgz",
+    "sha512": "6e1KBPLyCSFm892CkN53g8x0VaWuPTfmO3qx4iTTK0GIuWk9oV61cUq+5hFQH0EulUpnI/xNpkJkUBF8Jj8Adg=="
    }
   }
  }
