@@ -5,9 +5,9 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-30 · 1 unstarred
+## 2027-01-02 · 1 unstarred
 
-- **@h1xy** · 0 repos · 0 followers
+- **@siwilizhao** · 0 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
@@ -687,6 +687,7 @@ summaries to spot which persona is churning.
 - @jasonpa — 2026-04-19
 - @jasonshanks — 2026-03-22
 - @JaviOFC — 2026-09-17
+- @jayabelajar — 2027-01-01
 - @jayefel — 2026-07-04
 - @jdgg777 — 2026-09-29
 - @jeasonzhang-eth — 2026-04-22
@@ -1270,7 +1271,6 @@ summaries to spot which persona is churning.
 - @sinyear — 2026-06-22
 - @sioaeko — 2026-05-14
 - @sirsimonson — 2026-07-18
-- @siwilizhao — 2026-04-24
 - @SJ-9-L — 2026-04-19
 - @skerems — 2026-04-21
 - @Skogix — 2026-06-08
